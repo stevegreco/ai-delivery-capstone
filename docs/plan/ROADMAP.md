@@ -10,29 +10,49 @@ The order is deliberate:
 3. Set up evaluation *at the same time as* the first AI feature, so every later change can be measured.
 4. Generalize to Sets A/B/C only after the reference project works.
 
-Eight weeks is tight, so most weeks combine two themes. The plan assumes **8–10 focused hours a week**. Issues labeled `stretch` are the first to cut if you fall behind. Cut them without guilt: understanding the core matters more than finishing everything.
+Eight weeks is tight, so most weeks combine two themes. The plan assumes **8–10 focused hours a week**. Understanding the core matters more than finishing everything, so scope is reviewed at checkpoints and trimmed early rather than late.
 
-**Cut order**, if you fall behind:
-1. W7-03 Sets B and C
-2. W8-03 Traceability graph view
-3. W8-04 Agentic test execution
-4. Reduce W7-02 (Set A) to coverage only
+## Plan revisions
 
-W4-05 (requirement extraction) is stretch too, but cut it as soon as Week 4 runs long. Check progress at the end of Weeks 2 and 4, and cut early rather than late.
+### Nov 5: agentic build
+The build became agentic (see [AGENTS.md](../../AGENTS.md)): Claude Code writes the code, and Steve decides, reviews and explains. The deterministic core was sequenced first: W1-04 stack ADR → W1-03 manual baseline (3 scenarios) → W2-01 delivery model ADR → W2-02 loader and validation → W2-03 → W2-04.
 
-## Catch-up (Nov 5, Week 3)
+### Nov 24: scope and depth
+Scope is focused on the end-to-end scenario (use-case §26): deterministic core → LLM calls with logging → retrieval → grounded generation → review gate → change impact → readiness explanation → evidence view → agentic test execution.
 
-At the Week 2 checkpoint, Week 1 was partly done (glossary and diagram) and Week 2 hadn't started. The build is now agentic (see [AGENTS.md](../../AGENTS.md)): Claude Code writes the code in small pieces, and Steve decides, reviews and explains. Catch-up order:
+**Depth tiers** (see [AGENTS.md](../../AGENTS.md)). Each remaining issue is built at one of two depths:
 
-1. W1-04 stack ADR (blocks all Week 2 code)
-2. W1-03 manual baseline, 3 scenarios, before any query code
-3. W2-01 delivery model ADR
-4. W2-02 loader and validation (W1-02's data profile comes from it)
-5. W2-03 traceability and coverage gaps
-6. W2-04 readiness rules v0
-7. Journals for Weeks 1 and 2
+| Tier | Issues | How it's built |
+|---|---|---|
+| **Core**: the decisions a reviewer will question | W2-03, W2-04, W3-04, W5-01, W5-04, W6-01, W6-02, W8-04 (v1) | Small pieces, each checked before the next |
+| **Supporting**: plumbing and presentation | W3-01, W3-03, W4-01, W4-02, W4-03, W4-04, W5-02, W5-03, W6-03, W7-01, W8-01, W8-03, W8-04 (v2) | Larger pieces, design choices approved together, then a lesson walkthrough |
 
-Estimate: about 9–11 focused hours, then Week 3. **Cuts: not decided yet.** The suggestion is W7-03 and W8-03 from the cut order.
+Human work: W3-02 labels, journals, ADR decisions, W8-02 defense prep.
+
+**Out of scope:**
+- W4-05 Requirement extraction and reconciliation
+- W5-05 Conflicts between current documents
+- W7-02 Set A adapter (returns, coverage only, if time allows)
+- W7-03 Sets B and C
+
+**Reduced:**
+- W3-02: 15 labeled ACs.
+- W4-01: the Doc 05 diagram is read with Claude's image input.
+- W6-03: model and effort-level comparison on a subset of scenario categories.
+- W7-01: prompt caching with one before/after table.
+- W8-04: golden scenario G-010 only.
+
+**Provider:** Claude for every LLM part, isolated behind one adapter (ADR 0003).
+
+**Remaining schedule**
+
+| Dates | Issues | Lesson |
+|---|---|---|
+| Nov 24 – Nov 30 | W2-03, W2-04, W3-01, W3-04 | 01 Deterministic core, 02 LLM calls and evaluation |
+| Dec 1 – Dec 6 | W3-02, W3-03, W4-01–04, W5-01, W5-02 | 03 Retrieval, 04 Grounded generation (part 1) |
+| Dec 7 – Dec 13 | W5-03, W5-04, W6-01, W6-02, W6-03, W7-01, W8-01, W8-03, W8-04, W8-02 | 04 (part 2), 05 Change impact and readiness, 06 Agents |
+
+If time runs short, drop in this order: W8-04 v2, W8-03, W7-01.
 
 | Week | Dates | Theme | You'll be able to explain… |
 |---|---|---|---|

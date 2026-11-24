@@ -26,6 +26,12 @@ The project is built agentically, the way software is built in 2026: the agent w
 9. **One piece, one commit.** Each piece is its own commit with a clear message. Each issue gets its own branch and PR.
 10. **Check understanding at the end.** When an issue is done, ask 2–3 short questions that test the main idea, the kind an architect would be asked, and suggest what to write in the learning journal.
 
+### Depth tiers
+Each issue is tagged in [ROADMAP.md](docs/plan/ROADMAP.md) as **core** or **supporting**. Rules 5–10 apply in full to core issues. For supporting issues:
+- The agent lists the design choices up front with a recommended default for each, and the user approves or changes them in one pass.
+- The agent then builds in larger pieces (one commit per coherent piece), and walks through the result afterward.
+- The issue ends with a lesson (see Project conventions) instead of piece-by-piece checks.
+
 ### Work that stays human
 - **Manual baselines** (W1-03 golden scenarios, W3-02 AC labels) are the user's own judgment. The agent doesn't help produce them and doesn't build the feature they measure until they exist.
 - **Journals** are written by the user. The agent may suggest prompts.
@@ -47,5 +53,7 @@ The project is built agentically, the way software is built in 2026: the agent w
 
 - **Decisions** go in `docs/adr/NNNN-title.md` (context, options, decision, consequences). The user makes the decision in the session first. Then the agent drafts the ADR from it, and the user edits and approves it. The agent never drafts a decision the user hasn't stated.
 - **Learning journal** goes in `docs/journal/week-NN.md`: what I learned, what confused me, open questions.
+- **Lessons** go in `docs/lessons/NN-topic.md`, one per checkpoint in the roadmap. The agent writes them: what was built and why, the options and the one chosen, pointers to the code, and 3–5 architect-style questions. The user answers the questions in a session, and the answers feed the journal.
+- **LLM provider isolation** ([ADR 0003](docs/adr/0003-llm-provider.md)): only the provider adapter imports a provider SDK. Everything else uses the project's own types (results, usage, citations), so swapping providers means writing a new adapter, with no changes to core logic.
 - Keep deterministic logic (traceability, coverage, readiness rules) separate from LLM logic. Don't use an LLM for anything a query can answer.
 - Every AI output must cite its sources (document ID, section, row ID) or be marked unsupported.
