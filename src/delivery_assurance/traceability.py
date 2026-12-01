@@ -37,6 +37,12 @@ def trace_upstream(conn: Connection, item: str, project: str = "REFERENCE") -> l
     return run_sql(conn, "trace_upstream", item=item, project=project)
 
 
+def requirement_gaps(conn: Connection, release: str | None = None,
+                     project: str = "REFERENCE") -> list[dict]:
+    """In-scope requirements with no ACTIVE test, per release (all releases if None)."""
+    return run_sql(conn, "requirement_gaps", release=release, project=project)
+
+
 if __name__ == "__main__":
     # `uv run python -m delivery_assurance.traceability REQ-001`
     with get_engine().connect() as conn:
