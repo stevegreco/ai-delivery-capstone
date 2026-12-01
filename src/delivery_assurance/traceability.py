@@ -26,6 +26,12 @@ def requirement_chain(conn: Connection, requirement: str,
     return run_sql(conn, "requirement_chain", requirement=requirement, project=project)
 
 
+def requirement_evidence(conn: Connection, requirement: str,
+                         project: str = "REFERENCE") -> list[dict]:
+    """Runs and defects for each test linked to one requirement, one row per test."""
+    return run_sql(conn, "requirement_evidence", requirement=requirement, project=project)
+
+
 if __name__ == "__main__":
     # `uv run python -m delivery_assurance.traceability REQ-001`
     with get_engine().connect() as conn:
