@@ -28,6 +28,17 @@ class LLMResult:
     call_id: int  # id of the llm_call row this call wrote
 
 
+@dataclass(frozen=True)
+class Attachment:
+    """A file sent with the prompt, e.g. a figure cropped from a PDF (W4-01).
+
+    The project's own type: callers never build provider content blocks.
+    media_type: "image/png", "image/jpeg", ... or "application/pdf".
+    """
+    media_type: str
+    data: bytes
+
+
 class LLMRefusal(RuntimeError):
     """The model declined the request. The call is still logged (it cost tokens)."""
 
@@ -39,4 +50,4 @@ class LLMRefusal(RuntimeError):
 
 from delivery_assurance.llm.claude import complete  # noqa: E402  (needs the types above)
 
-__all__ = ["LLMResult", "LLMRefusal", "complete"]
+__all__ = ["Attachment", "LLMResult", "LLMRefusal", "complete"]

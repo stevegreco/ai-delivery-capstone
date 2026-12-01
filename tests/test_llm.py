@@ -17,7 +17,7 @@ from sqlalchemy import delete, select
 
 from delivery_assurance import models
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import LLMRefusal, complete
+from delivery_assurance.llm import Attachment, LLMRefusal, complete
 from delivery_assurance.llm.claude import estimate_cost
 from delivery_assurance.llm.usage import LlmCall, prompt_hash
 
@@ -77,6 +77,24 @@ def test_a_call_writes_one_log_row(logged):
     # What went over the wire: instructions as system, input as the user turn, no temperature.
     assert sent["system"] == INSTRUCTIONS and "temperature" not in sent
     assert sent["output_config"] == {"effort": "low"}
+
+
+def test_attachments_go_before_the_text(logged):
+    """W4-01: an image is sent as a base64 image block, followed by the prompt text."""
+    client, sent = fake_client()
+    png = Attachment("image/png", b"\x89PNG fake bytes")
+    result = complete("test@v1", INSTRUCTIONS, "read this", attachments=[png], client=client)
+    logged.append(result.call_id)
+    image, text = sent["messages"][0]["content"]
+    assert image == {"type": "image", "source": {
+        "type": "base64", "media_type": "image/png", "data": "iVBORyBmYWtlIGJ5dGVz"}}
+    assert text == {"type": "text", "text": "read this"}
+
+
+def test_plain_text_input_stays_a_string(logged):
+    client, sent = fake_client()
+    logged.append(complete("test@v1", INSTRUCTIONS, "ping", client=client).call_id)
+    assert sent["messages"][0]["content"] == "ping"
 
 
 def test_refusal_is_logged_then_raised(logged):
