@@ -1,0 +1,124 @@
+"""W3-01 'done when', as tests: a call writes an llm_call row.
+
+All tests but the last use a fake client: no network, no key, no cost.
+The live test makes ONE real call (well under $0.01) and runs only when asked:
+    RUN_LIVE_LLM=1 uv run pytest -m live
+"""
+
+import ast
+import os
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import delete, select
+
+from delivery_assurance import models
+from delivery_assurance.db import get_engine
+from delivery_assurance.llm import LLMRefusal, complete
+from delivery_assurance.llm.claude import estimate_cost
+from delivery_assurance.llm.usage import LlmCall, prompt_hash
+
+SRC = Path(__file__).parents[1] / "src" / "delivery_assurance"
+INSTRUCTIONS = "Reply with the single word OK."
+
+
+def fake_client(model="claude-opus-5-5", stop_reason="end_turn", category=None):
+    """Something shaped like anthropic.Anthropic, returning a canned Message."""
+    message = SimpleNamespace(
+        model=model, stop_reason=stop_reason,
+        stop_details=SimpleNamespace(category=category) if category else None,
+        content=[SimpleNamespace(type="thinking", thinking=""),
+                 SimpleNamespace(type="text", text="OK")],
+        usage=SimpleNamespace(input_tokens=1000, output_tokens=200,
+                              cache_read_input_tokens=0, cache_creation_input_tokens=None),
+        _request_id="req_test",
+    )
+    sent = {}
+
+    def create(**kwargs):
+        sent.update(kwargs)
+        return message
+    return SimpleNamespace(messages=SimpleNamespace(create=create)), sent
+
+
+@pytest.fixture
+def logged():
+    """Yields a list to put call ids in; deletes those rows afterwards."""
+    ids: list[int] = []
+    yield ids
+    with get_engine().begin() as conn:
+        conn.execute(delete(LlmCall).where(LlmCall.id.in_(ids)))
+
+
+def row(call_id: int) -> LlmCall:
+    with get_engine().connect() as conn:
+        return conn.execute(select(LlmCall).where(LlmCall.id == call_id)).one()
+
+
+def test_a_call_writes_one_log_row(logged):
+    client, sent = fake_client()
+    result = complete("test@v1", INSTRUCTIONS, "ping", client=client, effort="low")
+    logged.append(result.call_id)
+
+    assert result.text == "OK"  # thinking block skipped, text kept
+    r = row(result.call_id)
+    assert (r.provider, r.model, r.effort, r.prompt_version) == (
+        "anthropic", "claude-opus-5-5", "low", "test@v1")
+    assert r.prompt_hash == prompt_hash(INSTRUCTIONS)
+    assert (r.input_tokens, r.output_tokens, r.cache_write_tokens) == (1000, 200, 0)
+    assert r.cost_usd == Decimal("0.008000")  # 1000 x $4/M + 200 x $20/M
+    assert r.request_id == "req_test" and r.latency_ms >= 0
+    # What went over the wire: instructions as system, input as the user turn, no temperature.
+    assert sent["system"] == INSTRUCTIONS and "temperature" not in sent
+    assert sent["output_config"] == {"effort": "low"}
+
+
+def test_refusal_is_logged_then_raised(logged):
+    client, _ = fake_client(stop_reason="refusal", category="cyber")
+    with pytest.raises(LLMRefusal) as caught:
+        complete("test@v1", INSTRUCTIONS, "ping", client=client)
+    logged.append(caught.value.result.call_id)
+    assert caught.value.category == "cyber"
+    assert row(caught.value.result.call_id).stop_reason == "refusal"
+
+
+def test_unpriced_model_logs_null_cost(logged):
+    client, _ = fake_client(model="claude-some-future-model")
+    result = complete("test@v1", INSTRUCTIONS, "ping", client=client)
+    logged.append(result.call_id)
+    assert result.cost_usd is None and row(result.call_id).cost_usd is None
+
+
+def test_cost_arithmetic():
+    # One million of each token type on Opus 5.5 = 4 + 20 + 0.20 + 5.00
+    assert estimate_cost("claude-opus-5-5", *[1_000_000] * 4) == Decimal("29.20")
+
+
+def test_only_the_adapter_imports_anthropic():
+    """ADR 0003: provider isolation. Parses every module; no regex guessing."""
+    offenders = []
+    for path in SRC.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            if any(n.split(".")[0] == "anthropic" for n in names):
+                offenders.append(path.relative_to(SRC).as_posix())
+    assert set(offenders) == {"llm/claude.py"}
+
+
+def test_usage_log_is_not_dropped_by_rebuild():
+    """rebuild-db drops everything in models.Base; llm_call must not be in it."""
+    assert "llm_call" not in models.Base.metadata.tables
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not (os.environ.get("RUN_LIVE_LLM") and os.environ.get("ANTHROPIC_API_KEY")),
+                    reason="live call: set RUN_LIVE_LLM=1 and ANTHROPIC_API_KEY")
+def test_live_call_writes_a_row(logged):
+    result = complete("smoke@v1", INSTRUCTIONS, "ping", effort="low", max_tokens=1024)
+    logged.append(result.call_id)
+    print(f"\n{result.model}: {result.text!r}, {result.input_tokens} in / "
+          f"{result.output_tokens} out, {result.latency_ms} ms, ${result.cost_usd}")
+    assert result.text.strip() and result.input_tokens > 0 and result.cost_usd > 0
