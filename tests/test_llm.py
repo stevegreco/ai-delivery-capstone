@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from dotenv import load_dotenv
 from sqlalchemy import delete, select
 
 from delivery_assurance import models
@@ -22,6 +23,9 @@ from delivery_assurance.llm.usage import LlmCall, prompt_hash
 
 SRC = Path(__file__).parents[1] / "src" / "delivery_assurance"
 INSTRUCTIONS = "Reply with the single word OK."
+
+# The live test's skip condition is checked at import, before complete() loads .env.
+load_dotenv()
 
 
 def fake_client(model="claude-opus-5-5", stop_reason="end_turn", category=None):
