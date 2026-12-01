@@ -49,6 +49,14 @@ def ac_gaps(conn: Connection, release: str | None = None,
     return run_sql(conn, "ac_gaps", release=release, project=project)
 
 
+def test_hygiene(conn: Connection, project: str = "REFERENCE") -> list[dict]:
+    """Orphan tests and non-ACTIVE tests that still have an ACTIVE link."""
+    return run_sql(conn, "test_hygiene", project=project)
+
+
+test_hygiene.__test__ = False  # not a pytest test, despite the name
+
+
 if __name__ == "__main__":
     # `uv run python -m delivery_assurance.traceability REQ-001`
     with get_engine().connect() as conn:

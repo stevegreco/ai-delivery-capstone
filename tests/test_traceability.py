@@ -2,7 +2,8 @@
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
-                                             requirement_gaps, trace_upstream, ac_gaps)
+                                             requirement_gaps, trace_upstream, ac_gaps,
+                                             test_hygiene)
 
 
 def chain(requirement: str) -> list[tuple]:
@@ -106,3 +107,12 @@ def test_draft_ac_with_a_test_is_not_ready_not_a_gap():
     rows = ac_rows()
     assert (rows["AC-0002"]["category"], rows["AC-0002"]["active_tests"]) == ("NOT_READY", 1)
     assert "AC-0001" not in rows  # APPROVED and covered: not listed
+
+
+def test_hygiene_finds_the_48_needs_review_tests_and_no_orphans():
+    with get_engine().connect() as conn:
+        rows = test_hygiene(conn)
+    issues = [r["issue"] for r in rows]
+    assert issues.count("ORPHAN") == 0  # every reference test has an ACTIVE link
+    assert issues.count("NOT_ACTIVE_LINKED") == 48
+    assert {r["test_status"] for r in rows} == {"NEEDS_REVIEW"}
