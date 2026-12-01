@@ -81,3 +81,12 @@ def test_workflow_figure_is_located_with_its_caption(docs):
     assert fig05["caption"].startswith("Figure: requirement-to-evidence")
     assert fig05["image_sha256"] == fig01["image_sha256"]  # same picture in both documents
     assert not any(p.startswith("Figure:") for p in by_number(docs["DOC-05"], "3.3").paragraphs)
+
+
+def test_page_break_splits_finished_paragraphs_and_joins_unfinished_ones(docs):
+    # DOC-05 page 1 ends a sentence; page 2 starts a new paragraph.
+    sec = by_number(docs["DOC-05"], "1.2")
+    assert all(len(p) < 1000 for p in sec.paragraphs)
+    # DOC-05 page 3 ends mid-sentence ("...ambiguity, the"); page 4 continues it.
+    sec = by_number(docs["DOC-05"], "3.2")
+    assert any("material ambiguity, the delivery process" in p for p in sec.paragraphs)

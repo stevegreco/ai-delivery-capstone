@@ -10,6 +10,8 @@ layout rules below are measured, not guessed (see docs/notes/pdf-extraction.md):
     preamble    regular text before the first heading ("Document status: ...")
     heading     bold, >= 11pt, starts with a section number: "3." or "3.3"
     body        9.2pt regular; a vertical gap > 5pt between lines = new paragraph
+    page break  the paragraph continues unless the last one ended a sentence
+                and the new page starts with a capital (a heuristic: see notes)
     footer      7pt line at the bottom of every page: dropped
     table       ruled grid; read by pdf_tables.py and removed from the prose
     figure      embedded image; its italic caption lines below it go with it
@@ -125,7 +127,8 @@ class SectionBuilder:
         self.subtitle_lines: list[str] = []
         self.preamble: list[str] = []
         self.sections: list[Section] = []
-        self.prev_bottom: float | None = None   # None at the top of each page
+        self.prev_bottom: float | None = None   # bottom of the last body line on this page
+        self.after_block = True                  # last thing seen was a heading, table or figure
         self.open_figure: dict | None = None     # figure still collecting caption lines
 
     def current(self, page_no: int) -> Section:
@@ -135,32 +138,40 @@ class SectionBuilder:
 
     def add_table(self, table: dict, page_no: int) -> None:
         self.current(page_no).tables.append(table)
-        self.prev_bottom = None                  # text after a table starts a new paragraph
+        self.prev_bottom = None
+        self.after_block = True                  # text after a table starts a new paragraph
 
     def add_figure(self, figure: dict, page_no: int) -> None:
         self.current(page_no).figures.append(figure)
         self.open_figure = figure
         self.prev_bottom = None
+        self.after_block = True
 
     def add_heading(self, number: str, title: str, page_no: int) -> None:
         level = number.count(".") + 1
         parent = number.rsplit(".", 1)[0] if level > 1 else None
         self.sections.append(Section(number, title, level, parent, page_no, page_no))
         self.prev_bottom = None
+        self.after_block = True
 
     def add_body(self, line: dict, page_no: int) -> None:
         if not self.sections:                    # e.g. the "Document status" line
             self.preamble.append(line["text"])
             return
         section = self.current(page_no)
-        new_paragraph = (not section.paragraphs or
-                         (self.prev_bottom is not None
-                          and line["top"] - self.prev_bottom > PARAGRAPH_GAP))
+        if self.after_block or not section.paragraphs:
+            new_paragraph = True
+        elif self.prev_bottom is None:           # first line on a new page
+            new_paragraph = (section.paragraphs[-1].endswith((".", "!", "?", ":"))
+                             and line["text"][:1].isupper())
+        else:
+            new_paragraph = line["top"] - self.prev_bottom > PARAGRAPH_GAP
         if new_paragraph:
             section.paragraphs.append(line["text"])
         else:                                    # same paragraph, incl. across a page break
             section.paragraphs[-1] += " " + line["text"]
         self.prev_bottom = line["bottom"]
+        self.after_block = False
 
     def add_line(self, line: dict, page_no: int) -> None:
         if self.open_figure is not None and is_italic(line):
