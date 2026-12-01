@@ -8,12 +8,14 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "anthropic>=2.16.0",
+    "pdfplumber>=0.11.11",
 ]
 
 [project.scripts]
 rebuild-db = "delivery_assurance.rebuild:main"
 coverage-report = "delivery_assurance.report:main"
 readiness = "delivery_assurance.readiness:main"
+extract-pdfs = "delivery_assurance.pdf_extract:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
