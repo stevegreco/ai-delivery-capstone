@@ -146,14 +146,73 @@
       "page_start": 4,
       "page_end": 4,
       "paragraphs": [
-        "Transport errors, business declines, duplicate requests, validation failures, and dependency outages require different user and operational handling. Error mappings must remain stable enough to support automated tests.",
-        "Risk Expected Control Release Impact",
-        "P0 requirement has no active testCoverage gap must be reviewed Blocks release unless formally waived",
-        "Current and archived requirement Ccounrrfelicntt approved version wins Requires source/version evidence",
-        "Failed S1/S2 defect remains openRelease risk review required Normally blocking",
-        "Requirement is ambiguous Clarification required before oracle Test generation should not invent rule"
+        "Transport errors, business declines, duplicate requests, validation failures, and dependency outages require different user and operational handling. Error mappings must remain stable enough to support automated tests."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-02-T1",
+          "page": 4,
+          "bbox": [
+            50.6,
+            211.4,
+            525.8,
+            298.4
+          ],
+          "header": [
+            "Risk",
+            "Expected Control",
+            "Release Impact"
+          ],
+          "rows": [
+            [
+              "P0 requirement has no active test",
+              "Coverage gap must be reviewed",
+              "Blocks release unless formally waived"
+            ],
+            [
+              "Current and archived requirement conflict",
+              "Current approved version wins",
+              "Requires source/version evidence"
+            ],
+            [
+              "Failed S1/S2 defect remains open",
+              "Release risk review required",
+              "Normally blocking"
+            ],
+            [
+              "Requirement is ambiguous",
+              "Clarification required before oracle",
+              "Test generation should not invent rule"
+            ]
+          ],
+          "repaired_cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      ],
       "figures": []
     },
     {

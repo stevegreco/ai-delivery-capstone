@@ -103,14 +103,48 @@
       "page_start": 3,
       "page_end": 3,
       "paragraphs": [
-        "Sensitive administrative or account actions may require step-up authentication. The requirement applies before the protected action is executed, not after.",
-        "Scenario Required Control Expected Test Evidence",
-        "Failed login burst Rate limit and security event 429/lock outcome + event correlation",
-        "Privileged admin action Step-up authentication Successful step-up before action",
-        "Expired access token Reject and refresh path 401 then approved refresh behavior",
-        "Compromised token Revoke and deny reuse Reuse attempt rejected and audited"
+        "Sensitive administrative or account actions may require step-up authentication. The requirement applies before the protected action is executed, not after."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-03-T1",
+          "page": 3,
+          "bbox": [
+            50.6,
+            211.4,
+            525.8,
+            298.4
+          ],
+          "header": [
+            "Scenario",
+            "Required Control",
+            "Expected Test Evidence"
+          ],
+          "rows": [
+            [
+              "Failed login burst",
+              "Rate limit and security event",
+              "429/lock outcome + event correlation"
+            ],
+            [
+              "Privileged admin action",
+              "Step-up authentication",
+              "Successful step-up before action"
+            ],
+            [
+              "Expired access token",
+              "Reject and refresh path",
+              "401 then approved refresh behavior"
+            ],
+            [
+              "Compromised token",
+              "Revoke and deny reuse",
+              "Reuse attempt rejected and audited"
+            ]
+          ],
+          "repaired_cells": []
+        }
+      ],
       "figures": []
     },
     {

@@ -60,15 +60,62 @@
       "page_start": 2,
       "page_end": 2,
       "paragraphs": [
-        "Performance tests should use representative traffic mix, realistic payloads, and clearly defined percentile measurements. Averages alone are not sufficient for release gates.",
-        "NFR Target Measurement",
-        "Checkout API p95 latency <= 800 ms Load test under representative mix",
-        "Payment status p95 latency <= 500 ms Service test excluding client network",
-        "Availability 99.95% monthly Service telemetry",
-        "Recovery No duplicate business transaction after retFryailure injection + state reconciliation",
-        "Audit correlation >= 99.9% events carry correlation ID Telemetry query"
+        "Performance tests should use representative traffic mix, realistic payloads, and clearly defined percentile measurements. Averages alone are not sufficient for release gates."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-06-T1",
+          "page": 2,
+          "bbox": [
+            50.6,
+            211.4,
+            529.4,
+            315.8
+          ],
+          "header": [
+            "NFR",
+            "Target",
+            "Measurement"
+          ],
+          "rows": [
+            [
+              "Checkout API p95 latency",
+              "<= 800 ms",
+              "Load test under representative mix"
+            ],
+            [
+              "Payment status p95 latency",
+              "<= 500 ms",
+              "Service test excluding client network"
+            ],
+            [
+              "Availability",
+              "99.95% monthly",
+              "Service telemetry"
+            ],
+            [
+              "Recovery",
+              "No duplicate business transaction after retry",
+              "Failure injection + state reconciliation"
+            ],
+            [
+              "Audit correlation",
+              ">= 99.9% events carry correlation ID",
+              "Telemetry query"
+            ]
+          ],
+          "repaired_cells": [
+            [
+              4,
+              1
+            ],
+            [
+              4,
+              2
+            ]
+          ]
+        }
+      ],
       "figures": []
     },
     {

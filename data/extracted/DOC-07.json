@@ -189,14 +189,57 @@
       "page_start": 5,
       "page_end": 5,
       "paragraphs": [
-        "The delivery team should produce a traceable list of affected requirements, tests, defects, and evidence gaps for each approved change.",
-        "Change Affected Areas Expected Assurance Action",
-        "CR-011 new mandatory checkout fiCelhdeckout API, UI, tests Impact analysis + regenerate/repair affected tests",
-        "CR-019 stricter admin step-up Identity/security Add negative and authorization tests",
-        "CR-027 p95 target tightened Platform NFR Update performance oracle and rerun",
-        "CR-034 refund rule change Refunds, payment policy Review traceability and regression set"
+        "The delivery team should produce a traceable list of affected requirements, tests, defects, and evidence gaps for each approved change."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-07-T1",
+          "page": 5,
+          "bbox": [
+            50.6,
+            107.0,
+            529.4,
+            194.0
+          ],
+          "header": [
+            "Change",
+            "Affected Areas",
+            "Expected Assurance Action"
+          ],
+          "rows": [
+            [
+              "CR-011 new mandatory checkout field",
+              "Checkout API, UI, tests",
+              "Impact analysis + regenerate/repair affected tests"
+            ],
+            [
+              "CR-019 stricter admin step-up",
+              "Identity/security",
+              "Add negative and authorization tests"
+            ],
+            [
+              "CR-027 p95 target tightened",
+              "Platform NFR",
+              "Update performance oracle and rerun"
+            ],
+            [
+              "CR-034 refund rule change",
+              "Refunds, payment policy",
+              "Review traceability and regression set"
+            ]
+          ],
+          "repaired_cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      ],
       "figures": []
     },
     {

@@ -11,6 +11,8 @@ layout rules below are measured, not guessed (see docs/notes/pdf-extraction.md):
     heading     bold, >= 11pt, starts with a section number: "3." or "3.3"
     body        9.2pt regular; a vertical gap > 5pt between lines = new paragraph
     footer      7pt line at the bottom of every page: dropped
+    table       ruled grid; read by pdf_tables.py and removed from the prose
+    figure      embedded image; its italic caption lines below it go with it
 
 The output is deterministic: running it twice gives byte-identical files.
 """
@@ -23,6 +25,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import pdfplumber
+
+from delivery_assurance.pdf_tables import read_table
 
 ROOT = Path(__file__).parents[2]
 DATASET = ROOT / "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset"
@@ -71,10 +75,46 @@ def font_size(line: dict) -> float:
     return line["chars"][0]["size"]
 
 
-def body_lines(page) -> list[dict]:
-    """The page's text lines, top to bottom, without the running footer."""
-    return [line for line in page.extract_text_lines(return_chars=True)
-            if line["top"] < page.height - FOOTER_ZONE]
+def is_italic(line: dict) -> bool:
+    return "Oblique" in line["chars"][0]["fontname"]
+
+
+def inside(line: dict, bbox) -> bool:
+    middle = (line["top"] + line["bottom"]) / 2
+    return bbox[1] <= middle <= bbox[3]
+
+
+def page_items(page, page_no: int, document_id: str, counters: dict) -> list[tuple]:
+    """Lines, tables and images on one page as (top, kind, payload), top to bottom.
+
+    Lines inside a table are dropped: the table carries that text as rows.
+    """
+    tables = page.find_tables()
+    items = []
+    for table in tables:
+        read = read_table(page, table)
+        counters["T"] += 1
+        items.append((read.bbox[1], "table", {
+            "table_id": f"{document_id}-T{counters['T']}", "page": page_no, "bbox": list(read.bbox),
+            "header": read.header, "rows": read.rows,
+            "repaired_cells": [list(rc) for rc in read.repaired_cells],  # (row, col), row 0 = header
+        }))
+    for image in page.images:
+        counters["F"] += 1
+        bbox = [round(image[k], 1) for k in ("x0", "top", "x1", "bottom")]
+        items.append((image["top"], "figure", {
+            "figure_id": f"{document_id}-F{counters['F']}", "page": page_no, "bbox": bbox,
+            "pixels": list(image["srcsize"]),
+            "image_sha256": hashlib.sha256(image["stream"].get_data()).hexdigest(),
+            "caption": "",
+        }))
+    for line in page.extract_text_lines(return_chars=True):
+        if line["top"] >= page.height - FOOTER_ZONE:
+            continue                                     # running footer
+        if any(inside(line, t.bbox) for t in tables):
+            continue
+        items.append((line["top"], "line", line))
+    return sorted(items, key=lambda item: item[0])
 
 
 class SectionBuilder:
@@ -86,6 +126,21 @@ class SectionBuilder:
         self.preamble: list[str] = []
         self.sections: list[Section] = []
         self.prev_bottom: float | None = None   # None at the top of each page
+        self.open_figure: dict | None = None     # figure still collecting caption lines
+
+    def current(self, page_no: int) -> Section:
+        section = self.sections[-1]
+        section.page_end = page_no
+        return section
+
+    def add_table(self, table: dict, page_no: int) -> None:
+        self.current(page_no).tables.append(table)
+        self.prev_bottom = None                  # text after a table starts a new paragraph
+
+    def add_figure(self, figure: dict, page_no: int) -> None:
+        self.current(page_no).figures.append(figure)
+        self.open_figure = figure
+        self.prev_bottom = None
 
     def add_heading(self, number: str, title: str, page_no: int) -> None:
         level = number.count(".") + 1
@@ -97,8 +152,7 @@ class SectionBuilder:
         if not self.sections:                    # e.g. the "Document status" line
             self.preamble.append(line["text"])
             return
-        section = self.sections[-1]
-        section.page_end = page_no
+        section = self.current(page_no)
         new_paragraph = (not section.paragraphs or
                          (self.prev_bottom is not None
                           and line["top"] - self.prev_bottom > PARAGRAPH_GAP))
@@ -109,6 +163,10 @@ class SectionBuilder:
         self.prev_bottom = line["bottom"]
 
     def add_line(self, line: dict, page_no: int) -> None:
+        if self.open_figure is not None and is_italic(line):
+            self.open_figure["caption"] = f"{self.open_figure['caption']} {line['text']}".strip()
+            return
+        self.open_figure = None
         heading = HEADING_NUMBER.match(line["text"])
         if font_size(line) >= TITLE_MIN_SIZE:
             self.title_lines.append(line["text"])
@@ -131,11 +189,17 @@ def load_registry() -> dict[str, str]:
 
 def extract(path: Path, document_id: str) -> ExtractedDocument:
     builder = SectionBuilder()
+    counters = {"T": 0, "F": 0}                  # table and figure numbers within the document
     with pdfplumber.open(path) as pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
             builder.prev_bottom = None
-            for line in body_lines(page):
-                builder.add_line(line, page_no)
+            for _, kind, payload in page_items(page, page_no, document_id, counters):
+                if kind == "table":
+                    builder.add_table(payload, page_no)
+                elif kind == "figure":
+                    builder.add_figure(payload, page_no)
+                else:
+                    builder.add_line(payload, page_no)
         page_count = len(pdf.pages)
     return ExtractedDocument(
         document_id=document_id, file_name=path.name,

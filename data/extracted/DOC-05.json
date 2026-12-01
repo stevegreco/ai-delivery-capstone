@@ -146,11 +146,27 @@
       "page_start": 4,
       "page_end": 4,
       "paragraphs": [
-        "Figure: requirement-to-evidence delivery assurance sequence. The visual is an authoritative part of this document and should remain retrievable during ingestion.",
         "The workflow expresses ordering and dependency: requirements are clarified before acceptance criteria are finalized; traceability links requirements to test evidence; execution results and unresolved defects inform the release decision. A system that extracts only nearby paragraphs may lose this sequence."
       ],
       "tables": [],
-      "figures": []
+      "figures": [
+        {
+          "figure_id": "DOC-05-F1",
+          "page": 4,
+          "bbox": [
+            57.6,
+            123.4,
+            554.4,
+            207.7
+          ],
+          "pixels": [
+            1300,
+            220
+          ],
+          "image_sha256": "9b4a78bf67c604b645add6b16040d98496ecb6cfb17a5a4c50b08d6d3d087acd",
+          "caption": "Figure: requirement-to-evidence delivery assurance sequence. The visual is an authoritative part of this document and should remain retrievable during ingestion."
+        }
+      ]
     },
     {
       "number": "4",
@@ -161,14 +177,73 @@
       "page_end": 4,
       "paragraphs": [
         "P0 and P1 requirements without active tests require explicit review. Open S1 defects are release blocking. Open S2 defects normally block release unless a documented risk acceptance exists.",
-        "Coverage percentage alone is insufficient; teams should consider requirement priority, test type, recent execution result, and unresolved defect severity.",
-        "Risk Expected Control Release Impact",
-        "P0 requirement has no active testCoverage gap must be reviewed Blocks release unless formally waived",
-        "Current and archived requirement Ccounrrfelicntt approved version wins Requires source/version evidence",
-        "Failed S1/S2 defect remains openRelease risk review required Normally blocking",
-        "Requirement is ambiguous Clarification required before oracle Test generation should not invent rule"
+        "Coverage percentage alone is insufficient; teams should consider requirement priority, test type, recent execution result, and unresolved defect severity."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-05-T1",
+          "page": 4,
+          "bbox": [
+            50.6,
+            382.1,
+            525.8,
+            469.1
+          ],
+          "header": [
+            "Risk",
+            "Expected Control",
+            "Release Impact"
+          ],
+          "rows": [
+            [
+              "P0 requirement has no active test",
+              "Coverage gap must be reviewed",
+              "Blocks release unless formally waived"
+            ],
+            [
+              "Current and archived requirement conflict",
+              "Current approved version wins",
+              "Requires source/version evidence"
+            ],
+            [
+              "Failed S1/S2 defect remains open",
+              "Release risk review required",
+              "Normally blocking"
+            ],
+            [
+              "Requirement is ambiguous",
+              "Clarification required before oracle",
+              "Test generation should not invent rule"
+            ]
+          ],
+          "repaired_cells": [
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      ],
       "figures": []
     },
     {

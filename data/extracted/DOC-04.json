@@ -60,14 +60,48 @@
       "page_start": 2,
       "page_end": 2,
       "paragraphs": [
-        "Validation should identify actionable fields without exposing internal implementation details. Error summaries must remain understandable and keyboard accessible.",
-        "UI State User Message Expectation Test Note",
-        "Validation error Specific field guidance Assert field + summary",
-        "Payment decline Actionable but non-sensitive Do not expose processor internals",
-        "Dependency timeout Do not imply transaction failed Guide retry only after status reconciliation",
-        "Duplicate submit Show existing outcome where known Verify no duplicate order/payment"
+        "Validation should identify actionable fields without exposing internal implementation details. Error summaries must remain understandable and keyboard accessible."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-04-T1",
+          "page": 2,
+          "bbox": [
+            50.6,
+            211.4,
+            525.8,
+            298.4
+          ],
+          "header": [
+            "UI State",
+            "User Message Expectation",
+            "Test Note"
+          ],
+          "rows": [
+            [
+              "Validation error",
+              "Specific field guidance",
+              "Assert field + summary"
+            ],
+            [
+              "Payment decline",
+              "Actionable but non-sensitive",
+              "Do not expose processor internals"
+            ],
+            [
+              "Dependency timeout",
+              "Do not imply transaction failed",
+              "Guide retry only after status reconciliation"
+            ],
+            [
+              "Duplicate submit",
+              "Show existing outcome where known",
+              "Verify no duplicate order/payment"
+            ]
+          ],
+          "repaired_cells": []
+        }
+      ],
       "figures": []
     },
     {

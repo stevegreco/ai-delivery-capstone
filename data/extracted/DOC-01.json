@@ -18,14 +18,48 @@
       "page_end": 1,
       "paragraphs": [
         "Northstar Commerce is preparing a multi-release modernization of its digital commerce platform. This specification is intentionally detailed and includes overlapping business, API, testing, and governance content so that delivery-assurance systems must reason across multiple artifacts rather than rely on one isolated paragraph.",
-        "The product requirements define business outcomes, major rules, and release scope for checkout, ordering, and customer notifications. Requirements are referenced by stable identifiers used in the structured dataset.",
-        "Area In Scope Representative Evidence",
-        "Checkout Cart validation, submission, duplicate prevention Requirement, API response, test execution",
-        "Payments Authorization, timeout, idempotency Functional spec, API contract, negative tests",
-        "Identity Authentication, step-up, throttling Security spec, audit event, test evidence",
-        "Release Traceability, defect thresholds, approvals Coverage report, execution results, sign-off"
+        "The product requirements define business outcomes, major rules, and release scope for checkout, ordering, and customer notifications. Requirements are referenced by stable identifiers used in the structured dataset."
       ],
-      "tables": [],
+      "tables": [
+        {
+          "table_id": "DOC-01-T1",
+          "page": 1,
+          "bbox": [
+            50.6,
+            237.6,
+            525.8,
+            324.6
+          ],
+          "header": [
+            "Area",
+            "In Scope",
+            "Representative Evidence"
+          ],
+          "rows": [
+            [
+              "Checkout",
+              "Cart validation, submission, duplicate prevention",
+              "Requirement, API response, test execution"
+            ],
+            [
+              "Payments",
+              "Authorization, timeout, idempotency",
+              "Functional spec, API contract, negative tests"
+            ],
+            [
+              "Identity",
+              "Authentication, step-up, throttling",
+              "Security spec, audit event, test evidence"
+            ],
+            [
+              "Release",
+              "Traceability, defect thresholds, approvals",
+              "Coverage report, execution results, sign-off"
+            ]
+          ],
+          "repaired_cells": []
+        }
+      ],
       "figures": []
     },
     {
@@ -151,11 +185,27 @@
       "page_start": 4,
       "page_end": 4,
       "paragraphs": [
-        "Figure: requirement-to-evidence delivery assurance sequence. The visual is an authoritative part of this document and should remain retrievable during ingestion.",
         "The workflow expresses ordering and dependency: requirements are clarified before acceptance criteria are finalized; traceability links requirements to test evidence; execution results and unresolved defects inform the release decision. A system that extracts only nearby paragraphs may lose this sequence."
       ],
       "tables": [],
-      "figures": []
+      "figures": [
+        {
+          "figure_id": "DOC-01-F1",
+          "page": 4,
+          "bbox": [
+            57.6,
+            251.4,
+            554.4,
+            335.7
+          ],
+          "pixels": [
+            1300,
+            220
+          ],
+          "image_sha256": "9b4a78bf67c604b645add6b16040d98496ecb6cfb17a5a4c50b08d6d3d087acd",
+          "caption": "Figure: requirement-to-evidence delivery assurance sequence. The visual is an authoritative part of this document and should remain retrievable during ingestion."
+        }
+      ]
     },
     {
       "number": "4",

@@ -45,3 +45,39 @@ def test_running_footer_is_dropped(docs):
 def test_section_spans_a_page_break(docs):
     sec = by_number(docs["DOC-05"], "1.2")
     assert (sec.page_start, sec.page_end) == (1, 2)
+
+
+def all_tables(doc):
+    return [t for s in doc.sections for t in s.tables]
+
+
+def test_one_table_per_document_except_the_archive(docs):
+    counts = {doc_id: len(all_tables(doc)) for doc_id, doc in docs.items()}
+    assert counts == {**{f"DOC-0{n}": 1 for n in range(1, 8)}, "DOC-98": 0}
+
+
+def test_overflowing_cells_are_repaired(docs):
+    table = all_tables(docs["DOC-05"])[0]
+    assert table["header"] == ["Risk", "Expected Control", "Release Impact"]
+    assert table["rows"][0][:2] == ["P0 requirement has no active test",
+                                    "Coverage gap must be reviewed"]
+    assert table["rows"][1][:2] == ["Current and archived requirement conflict",
+                                    "Current approved version wins"]
+    assert [1, 0] in table["repaired_cells"]
+    # A word that only crosses a column's text-start x is not split (DOC-07 "field").
+    assert all_tables(docs["DOC-07"])[0]["rows"][0][0] == "CR-011 new mandatory checkout field"
+
+
+def test_table_text_is_not_also_in_the_prose(docs):
+    section = by_number(docs["DOC-05"], "4")
+    assert not any("Expected Control" in p for p in section.paragraphs)
+    assert section.tables[0]["table_id"] == "DOC-05-T1"
+
+
+def test_workflow_figure_is_located_with_its_caption(docs):
+    fig05 = by_number(docs["DOC-05"], "3.3").figures[0]
+    fig01 = by_number(docs["DOC-01"], "3.3").figures[0]
+    assert fig05["figure_id"] == "DOC-05-F1" and fig05["page"] == 4
+    assert fig05["caption"].startswith("Figure: requirement-to-evidence")
+    assert fig05["image_sha256"] == fig01["image_sha256"]  # same picture in both documents
+    assert not any(p.startswith("Figure:") for p in by_number(docs["DOC-05"], "3.3").paragraphs)
