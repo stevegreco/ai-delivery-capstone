@@ -51,3 +51,13 @@ def test_uncovered_blocking_requirements_match_g002_per_release():
 def test_no_p1_review_gaps_in_reference_data():
     # Every uncovered P0/P1 in the reference data is also release-blocking.
     assert reasons("R26.10", "UNCOVERED_P1") == []
+
+
+def test_failing_latest_run_in_this_release_needs_review():
+    # R5: TC-0131 (REQ-098, P0) last ran in R26.10 as EX-00394, which failed.
+    with get_engine().connect() as conn:
+        result = assess(conn, "R26.10")
+    fail = [r for r in result.reasons if r["rule"] == "LATEST_RUN_FAIL"]
+    assert ["TC-0131", "EX-00394"] in [r["evidence"] for r in fail]
+    assert {r["impact"] for r in result.reasons if r["rule"].startswith("LATEST_RUN")} == {
+        "REVIEW_REQUIRED"}

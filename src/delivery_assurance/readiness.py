@@ -16,7 +16,7 @@ from delivery_assurance.traceability import run_sql
 IMPACT_ORDER = ("BLOCKED", "REVIEW_REQUIRED", "INFO")
 
 # One entry per SQL file in sql/readiness/, in the order reasons are reported.
-RULE_FILES = ["open_defects", "uncovered"]
+RULE_FILES = ["open_defects", "uncovered", "latest_runs"]
 
 
 @dataclass
