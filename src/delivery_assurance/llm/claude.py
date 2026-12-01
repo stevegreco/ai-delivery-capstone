@@ -1,0 +1,96 @@
+"""Claude adapter (ADR 0003): the ONLY module in the project that imports `anthropic`.
+
+One call = build the request, time it, turn the response into an LLMResult,
+write one llm_call row. Nothing Claude-shaped leaves this file.
+"""
+
+import os
+import time
+from decimal import Decimal
+
+import anthropic
+from dotenv import load_dotenv
+from sqlalchemy import Engine
+
+from delivery_assurance.db import get_engine
+from delivery_assurance.llm import LLMRefusal, LLMResult
+from delivery_assurance.llm.usage import prompt_hash, record
+
+PROVIDER = "anthropic"
+DEFAULT_MAX_TOKENS = 16000  # non-streaming ceiling; thinking tokens count against it
+
+# US dollars per million tokens: (input, output, cache read, cache write).
+# Anthropic list prices, checked 2026-12-01. Cache write = 1.25 x input (5-minute cache).
+# Output tokens include thinking tokens, which are billed as output.
+# A model missing here still works; its cost is logged as NULL.
+PRICES_PER_MTOK: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
+    "claude-opus-5-5": (Decimal("4.00"), Decimal("20.00"), Decimal("0.20"), Decimal("5.00")),
+    "claude-sonnet-5-5": (Decimal("2.00"), Decimal("10.00"), Decimal("0.10"), Decimal("2.50")),
+}
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int,
+                  cache_read: int, cache_write: int) -> Decimal | None:
+    prices = PRICES_PER_MTOK.get(model)
+    if prices is None:
+        return None
+    counts = (input_tokens, output_tokens, cache_read, cache_write)
+    return sum((n * p for n, p in zip(counts, prices)), Decimal(0)) / 1_000_000
+
+
+def complete(prompt_version: str, instructions: str, user_input: str, *,
+             model: str | None = None, effort: str | None = None,
+             max_tokens: int = DEFAULT_MAX_TOKENS,
+             client: anthropic.Anthropic | None = None,
+             engine: Engine | None = None) -> LLMResult:
+    """Send one request to Claude and log it.
+
+    instructions: the system prompt, i.e. the prompt you version.
+    user_input:   the data for this call (e.g. one AC's text).
+    client/engine are injectable so tests can run without network or a real key.
+    """
+    load_dotenv()
+    model = model or os.environ.get("LLM_MODEL", "claude-opus-5-5")
+    effort = effort or os.environ.get("LLM_EFFORT", "medium")
+    client = client or anthropic.Anthropic()
+
+    # Current models always think adaptively; `effort` is how hard. No temperature.
+    started = time.perf_counter()
+    response = client.messages.create(
+        model=model,
+        max_tokens=max_tokens,
+        system=instructions,
+        messages=[{"role": "user", "content": user_input}],
+        output_config={"effort": effort},
+    )
+    latency_ms = round((time.perf_counter() - started) * 1000)
+
+    usage = response.usage
+    cache_read = usage.cache_read_input_tokens or 0
+    cache_write = usage.cache_creation_input_tokens or 0
+    fields = dict(
+        provider=PROVIDER, model=response.model, effort=effort,
+        prompt_version=prompt_version, prompt_hash=prompt_hash(instructions),
+        input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+        cache_read_tokens=cache_read, cache_write_tokens=cache_write,
+        latency_ms=latency_ms,
+        cost_usd=estimate_cost(response.model, usage.input_tokens, usage.output_tokens,
+                               cache_read, cache_write),
+        stop_reason=response.stop_reason,
+        request_id=getattr(response, "_request_id", None),
+    )
+    with (engine or get_engine()).begin() as conn:
+        call_id = record(conn, **fields)
+
+    result = LLMResult(
+        text="".join(b.text for b in response.content if b.type == "text"),
+        model=fields["model"], stop_reason=fields["stop_reason"],
+        input_tokens=fields["input_tokens"], output_tokens=fields["output_tokens"],
+        cache_read_tokens=cache_read, cache_write_tokens=cache_write,
+        latency_ms=latency_ms, cost_usd=fields["cost_usd"],
+        prompt_version=prompt_version, prompt_hash=fields["prompt_hash"], call_id=call_id,
+    )
+    if response.stop_reason == "refusal":
+        details = getattr(response, "stop_details", None)
+        raise LLMRefusal(result, getattr(details, "category", None))
+    return result
