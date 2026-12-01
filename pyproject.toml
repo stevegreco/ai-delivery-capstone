@@ -11,6 +11,7 @@ dependencies = [
 
 [project.scripts]
 rebuild-db = "delivery_assurance.rebuild:main"
+coverage-report = "delivery_assurance.report:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
