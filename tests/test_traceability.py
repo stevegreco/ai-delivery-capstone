@@ -2,7 +2,7 @@
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
-                                             requirement_gaps, trace_upstream)
+                                             requirement_gaps, trace_upstream, ac_gaps)
 
 
 def chain(requirement: str) -> list[tuple]:
@@ -89,3 +89,20 @@ def test_needs_review_tests_do_not_count_as_coverage():
 def test_release_filter():
     assert {r["release"] for r in gaps("R27.01")} == {"R27.01"}
     assert "REQ-013" in {r["requirement"] for r in gaps("R27.01")}
+
+
+def ac_rows() -> dict[str, dict]:
+    with get_engine().connect() as conn:
+        return {r["ac"]: r for r in ac_gaps(conn)}
+
+
+def test_ac_gaps_split_approved_from_draft():
+    # D4: 276 APPROVED ACs, 192 with no active test; all 145 DRAFT ACs are NOT_READY.
+    categories = [r["category"] for r in ac_rows().values()]
+    assert (categories.count("GAP"), categories.count("NOT_READY")) == (192, 145)
+
+
+def test_draft_ac_with_a_test_is_not_ready_not_a_gap():
+    rows = ac_rows()
+    assert (rows["AC-0002"]["category"], rows["AC-0002"]["active_tests"]) == ("NOT_READY", 1)
+    assert "AC-0001" not in rows  # APPROVED and covered: not listed

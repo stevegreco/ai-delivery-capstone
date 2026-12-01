@@ -43,6 +43,12 @@ def requirement_gaps(conn: Connection, release: str | None = None,
     return run_sql(conn, "requirement_gaps", release=release, project=project)
 
 
+def ac_gaps(conn: Connection, release: str | None = None,
+            project: str = "REFERENCE") -> list[dict]:
+    """APPROVED ACs with no ACTIVE test (GAP) and DRAFT ACs (NOT_READY)."""
+    return run_sql(conn, "ac_gaps", release=release, project=project)
+
+
 if __name__ == "__main__":
     # `uv run python -m delivery_assurance.traceability REQ-001`
     with get_engine().connect() as conn:
