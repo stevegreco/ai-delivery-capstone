@@ -1,7 +1,8 @@
 """W2-03: traceability queries, checked against the reference data."""
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.traceability import requirement_chain, requirement_evidence
+from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
+                                             trace_upstream)
 
 
 def chain(requirement: str) -> list[tuple]:
@@ -46,3 +47,22 @@ def test_evidence_lists_runs_and_defects_per_test():
 
 def test_evidence_is_empty_when_no_test_is_linked():
     assert evidence("REQ-013") == []
+
+
+def upstream(item: str) -> list[tuple]:
+    with get_engine().connect() as conn:
+        rows = trace_upstream(conn, item)
+    return [(r["test"], r["ac"], r["requirement"], r["priority"], r["releases"]) for r in rows]
+
+
+def test_test_traces_up_to_its_requirement_and_release():
+    assert upstream("TC-0014") == [("TC-0014", "AC-0028", "REQ-009", "P0", "R26.10")]
+
+
+def test_defect_traces_up_through_its_test():
+    # G-007's open S1 defect lands on a P0 requirement in R26.10.
+    assert upstream("DEF-0010") == upstream("TC-0014")
+
+
+def test_unknown_item_returns_nothing():
+    assert upstream("TC-9999") == []

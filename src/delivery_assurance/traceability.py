@@ -32,6 +32,11 @@ def requirement_evidence(conn: Connection, requirement: str,
     return run_sql(conn, "requirement_evidence", requirement=requirement, project=project)
 
 
+def trace_upstream(conn: Connection, item: str, project: str = "REFERENCE") -> list[dict]:
+    """From a test (TC-…) or defect (DEF-…) up to its requirement(s) and releases."""
+    return run_sql(conn, "trace_upstream", item=item, project=project)
+
+
 if __name__ == "__main__":
     # `uv run python -m delivery_assurance.traceability REQ-001`
     with get_engine().connect() as conn:
