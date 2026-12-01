@@ -4,8 +4,10 @@ One call = build the request, time it, turn the response into an LLMResult,
 write one llm_call row. Nothing Claude-shaped leaves this file.
 """
 
+import base64
 import os
 import time
+from collections.abc import Sequence
 from decimal import Decimal
 
 import anthropic
@@ -13,7 +15,7 @@ from dotenv import load_dotenv
 from sqlalchemy import Engine
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import LLMRefusal, LLMResult
+from delivery_assurance.llm import Attachment, LLMRefusal, LLMResult
 from delivery_assurance.llm.usage import prompt_hash, record
 
 PROVIDER = "anthropic"
@@ -38,7 +40,25 @@ def estimate_cost(model: str, input_tokens: int, output_tokens: int,
     return sum((n * p for n, p in zip(counts, prices)), Decimal(0)) / 1_000_000
 
 
+def to_block(attachment: Attachment) -> dict:
+    """Project Attachment -> Claude content block (image or PDF document)."""
+    kind = "document" if attachment.media_type == "application/pdf" else "image"
+    if kind == "image" and not attachment.media_type.startswith("image/"):
+        raise ValueError(f"unsupported attachment type {attachment.media_type!r}")
+    return {"type": kind, "source": {
+        "type": "base64", "media_type": attachment.media_type,
+        "data": base64.standard_b64encode(attachment.data).decode("ascii")}}
+
+
+def user_content(user_input: str, attachments: Sequence[Attachment]) -> str | list[dict]:
+    """Plain text stays a string; with attachments, files go first, then the text."""
+    if not attachments:
+        return user_input
+    return [*(to_block(a) for a in attachments), {"type": "text", "text": user_input}]
+
+
 def complete(prompt_version: str, instructions: str, user_input: str, *,
+             attachments: Sequence[Attachment] = (),
              model: str | None = None, effort: str | None = None,
              max_tokens: int = DEFAULT_MAX_TOKENS,
              client: anthropic.Anthropic | None = None,
@@ -47,6 +67,7 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
 
     instructions: the system prompt, i.e. the prompt you version.
     user_input:   the data for this call (e.g. one AC's text).
+    attachments:  files sent with user_input, e.g. a figure image (W4-01).
     client/engine are injectable so tests can run without network or a real key.
     """
     load_dotenv()
@@ -60,7 +81,7 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
         model=model,
         max_tokens=max_tokens,
         system=instructions,
-        messages=[{"role": "user", "content": user_input}],
+        messages=[{"role": "user", "content": user_content(user_input, attachments)}],
         output_config={"effort": effort},
     )
     latency_ms = round((time.perf_counter() - started) * 1000)

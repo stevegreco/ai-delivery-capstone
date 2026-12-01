@@ -1,0 +1,270 @@
+{
+  "document_id": "DOC-03",
+  "file_name": "03_Identity_Access_API_and_Security_Specification.pdf",
+  "source_sha256": "f9eb40bdd3dd63f9ae1e8ab87ea6d5b29322c2f0fc9f66eb68d3c355f1c1c03c",
+  "pages": 6,
+  "title": "Identity, Access, API & Security Specification",
+  "subtitle": "Authentication, authorization, step-up controls and API behavior",
+  "preamble": [
+    "Document status: CURRENT unless otherwise identified | Enterprise delivery assurance training corpus"
+  ],
+  "sections": [
+    {
+      "number": "1",
+      "title": "Security Context",
+      "level": 1,
+      "parent": null,
+      "page_start": 1,
+      "page_end": 1,
+      "paragraphs": [
+        "Northstar Commerce is preparing a multi-release modernization of its digital commerce platform. This specification is intentionally detailed and includes overlapping business, API, testing, and governance content so that delivery-assurance systems must reason across multiple artifacts rather than rely on one isolated paragraph.",
+        "Identity requirements are security-sensitive and should not be inferred from general checkout behavior. Security rules take precedence over convenience when evidence is incomplete."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "1.1",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "1",
+      "page_start": 1,
+      "page_end": 1,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "1.2",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "1",
+      "page_start": 1,
+      "page_end": 2,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "2",
+      "title": "Authentication Contract",
+      "level": 1,
+      "parent": null,
+      "page_start": 2,
+      "page_end": 2,
+      "paragraphs": [
+        "Token issuance requires valid credentials and applicable device or risk checks. Repeated failed attempts are rate limited and may trigger additional controls.",
+        "Session refresh is permitted only for valid refresh context and must not resurrect a revoked session."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "2.1",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "2",
+      "page_start": 2,
+      "page_end": 2,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "2.2",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "2",
+      "page_start": 2,
+      "page_end": 3,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "3",
+      "title": "Step-Up Authentication",
+      "level": 1,
+      "parent": null,
+      "page_start": 3,
+      "page_end": 3,
+      "paragraphs": [
+        "Sensitive administrative or account actions may require step-up authentication. The requirement applies before the protected action is executed, not after."
+      ],
+      "tables": [
+        {
+          "table_id": "DOC-03-T1",
+          "page": 3,
+          "bbox": [
+            50.6,
+            211.4,
+            525.8,
+            298.4
+          ],
+          "header": [
+            "Scenario",
+            "Required Control",
+            "Expected Test Evidence"
+          ],
+          "rows": [
+            [
+              "Failed login burst",
+              "Rate limit and security event",
+              "429/lock outcome + event correlation"
+            ],
+            [
+              "Privileged admin action",
+              "Step-up authentication",
+              "Successful step-up before action"
+            ],
+            [
+              "Expired access token",
+              "Reject and refresh path",
+              "401 then approved refresh behavior"
+            ],
+            [
+              "Compromised token",
+              "Revoke and deny reuse",
+              "Reuse attempt rejected and audited"
+            ]
+          ],
+          "repaired_cells": []
+        }
+      ],
+      "figures": []
+    },
+    {
+      "number": "3.1",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "3",
+      "page_start": 3,
+      "page_end": 3,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "3.2",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "3",
+      "page_start": 3,
+      "page_end": 4,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "4",
+      "title": "Authorization and Failure Modes",
+      "level": 1,
+      "parent": null,
+      "page_start": 4,
+      "page_end": 4,
+      "paragraphs": [
+        "The API must distinguish unauthenticated, unauthorized, locked, throttled, and validation outcomes. Tests should validate both response and audit side effects."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "4.1",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "4",
+      "page_start": 4,
+      "page_end": 4,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "4.2",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "4",
+      "page_start": 4,
+      "page_end": 5,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "5",
+      "title": "Security Test Expectations",
+      "level": 1,
+      "parent": null,
+      "page_start": 5,
+      "page_end": 5,
+      "paragraphs": [
+        "Negative tests should cover expired token, revoked token, insufficient privilege, replay attempt, and burst failure behavior."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "5.1",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "5",
+      "page_start": 5,
+      "page_end": 5,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    },
+    {
+      "number": "5.2",
+      "title": "Operational Guidance",
+      "level": 2,
+      "parent": "5",
+      "page_start": 5,
+      "page_end": 6,
+      "paragraphs": [
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. Teams should distinguish defects in implementation from defects in the requirement itself; the latter may require product clarification before a test oracle can be defined.",
+        "Delivery assurance requires a consistent relationship between business intent, implementation evidence, and release decisioning. A requirement is considered ready for verification only when its scope, preconditions, expected behavior, failure behavior, and measurable acceptance conditions are sufficiently clear. Where the specification leaves material ambiguity, the delivery process should record the uncertainty rather than silently infer a business rule. Traceability must be maintained at a level that allows a reviewer to determine which tests provide evidence for each approved requirement and which release risks remain unresolved. The expected evidence includes source references, stable identifiers, ownership, version status, and execution outcomes so that downstream analysis can distinguish current policy from historical guidance."
+      ],
+      "tables": [],
+      "figures": []
+    }
+  ],
+  "extractor": "pdfplumber 0.11.11"
+}
