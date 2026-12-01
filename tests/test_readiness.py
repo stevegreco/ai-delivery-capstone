@@ -9,7 +9,8 @@ from delivery_assurance.readiness import assess, decide
 def reasons(release: str, rule: str) -> list[tuple]:
     with get_engine().connect() as conn:
         result = assess(conn, release)
-    return [(r["requirement"], r["evidence"][0]) for r in result.reasons if r["rule"] == rule]
+    return [(r["requirement"], (r["evidence"] or [None])[0])
+            for r in result.reasons if r["rule"] == rule]
 
 
 def test_decide_takes_the_worst_impact():
@@ -34,3 +35,19 @@ def test_open_s2_follows_the_requirement_not_the_logged_release():
 def test_unknown_release_is_an_error():
     with get_engine().connect() as conn, pytest.raises(ValueError):
         assess(conn, "R99.99")
+
+
+def test_uncovered_blocking_requirements_match_g002_per_release():
+    # The G-002 baseline split by release. Each has no ACTIVE test on an ACTIVE link.
+    assert [r for r, _ in reasons("R26.10", "UNCOVERED_BLOCKING")] == [
+        "REQ-005", "REQ-021", "REQ-059", "REQ-065", "REQ-072"]
+    with get_engine().connect() as conn:
+        r26_11 = assess(conn, "R26.11").reasons
+    req_090 = next(r for r in r26_11 if r["requirement"] == "REQ-090")
+    # A P0 whose two tests are still NEEDS_REVIEW: evidence names them.
+    assert (req_090["rule"], req_090["evidence"]) == ("UNCOVERED_BLOCKING", ["TC-0119", "TC-0120"])
+
+
+def test_no_p1_review_gaps_in_reference_data():
+    # Every uncovered P0/P1 in the reference data is also release-blocking.
+    assert reasons("R26.10", "UNCOVERED_P1") == []
