@@ -3,7 +3,7 @@
 import pytest
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.readiness import assess, decide
+from delivery_assurance.readiness import assess, decide, render
 
 
 def reasons(release: str, rule: str) -> list[tuple]:
@@ -45,7 +45,7 @@ def test_uncovered_blocking_requirements_match_g002_per_release():
         r26_11 = assess(conn, "R26.11").reasons
     req_090 = next(r for r in r26_11 if r["requirement"] == "REQ-090")
     # A P0 whose two tests are still NEEDS_REVIEW: evidence names them.
-    assert (req_090["rule"], req_090["evidence"]) == ("UNCOVERED_BLOCKING", ["TC-0119", "TC-0120"])
+    assert (req_090["rule"], req_090["evidence"]) == ("UNCOVERED_BLOCKING", ["REQ-090", "TC-0119", "TC-0120"])
 
 
 def test_no_p1_review_gaps_in_reference_data():
@@ -61,3 +61,12 @@ def test_failing_latest_run_in_this_release_needs_review():
     assert ["TC-0131", "EX-00394"] in [r["evidence"] for r in fail]
     assert {r["impact"] for r in result.reasons if r["rule"].startswith("LATEST_RUN")} == {
         "REVIEW_REQUIRED"}
+
+
+def test_r26_10_is_blocked_and_every_reason_cites_rows():
+    # W2-04 done-when: a decision for R26.10 with every reason traceable to rows.
+    with get_engine().connect() as conn:
+        result = assess(conn, "R26.10")
+    assert result.decision == "BLOCKED"
+    assert all(r["evidence"] for r in result.reasons)
+    assert render(result).startswith("# Readiness: R26.10\n\n**Decision: BLOCKED**")

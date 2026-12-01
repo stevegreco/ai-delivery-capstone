@@ -50,3 +50,39 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     reasons.sort(key=lambda r: IMPACT_ORDER.index(r["impact"]))  # stable: keeps rule order
     return Readiness(release, decide(reasons), reasons,
                      notes=["No waiver or risk-acceptance data exists, so no reason is waived (v0)."])
+
+
+def render(result: Readiness) -> str:
+    """The decision and its reasons as Markdown, worst impact first."""
+    from collections import Counter
+    from itertools import groupby
+
+    from delivery_assurance.report import table
+
+    out = [f"# Readiness: {result.release}", "", f"**Decision: {result.decision}**", ""]
+    counts = Counter((r["impact"], r["rule"]) for r in result.reasons)
+    out += ["| impact | rule | count |", "|---|---|---|"]
+    out += [f"| {impact} | {rule} | {n} |" for (impact, rule), n in counts.items()]
+    out.append("")
+    for impact, group in groupby(result.reasons, key=lambda r: r["impact"]):
+        rows = [{**r, "evidence": ", ".join(r["evidence"]) or "-"} for r in group]
+        out += [f"## {impact}", "",
+                table(rows, ["rule", "requirement", "priority", "detail", "evidence"]), ""]
+    out += ["## Notes", ""] + [f"- {n}" for n in result.notes]
+    return "\n".join(out) + "\n"
+
+
+def main() -> None:
+    import argparse
+
+    from delivery_assurance.db import get_engine
+
+    parser = argparse.ArgumentParser(description="Release readiness decision with reasons.")
+    parser.add_argument("release", help="e.g. R26.10")
+    args = parser.parse_args()
+    with get_engine().connect() as conn:
+        print(render(assess(conn, args.release)), end="")
+
+
+if __name__ == "__main__":
+    main()

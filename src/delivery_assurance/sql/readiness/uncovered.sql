@@ -4,7 +4,7 @@
 --                       (Doc 05 §2: every release-blocking requirement needs an active
 --                        verification path; §4: a P0 with no active test blocks unless waived)
 --   UNCOVERED_P1        other P1, no active test -> REVIEW_REQUIRED (§4: "explicit review")
--- Evidence: the release-scope row plus any linked tests that aren't ACTIVE, so the reader
+-- Evidence: the requirement plus any linked tests that aren't ACTIVE, so the reader
 -- can tell "no test written" from "tests still in review".
 WITH scoped AS (
     SELECT r.id, r.external_id, r.priority, rs.release_blocking
@@ -22,7 +22,8 @@ SELECT CASE WHEN s.release_blocking OR s.priority = 'P0' THEN 'UNCOVERED_BLOCKIN
        CASE WHEN s.release_blocking THEN 'Release-blocking ' ELSE '' END
            || s.priority || ' requirement has no active test ('
            || count(t.id) || ' linked, none ACTIVE)' AS detail,
-       array_remove(array_agg(t.external_id ORDER BY t.external_id), NULL) AS evidence
+       ARRAY[s.external_id] || array_remove(array_agg(t.external_id ORDER BY t.external_id), NULL)
+           AS evidence  -- the requirement itself first, so the list is never empty
 FROM scoped s
 LEFT JOIN trace_link l ON l.requirement_id = s.id
 LEFT JOIN test_case t ON t.id = l.test_case_id
