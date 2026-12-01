@@ -7,6 +7,7 @@ dependencies = [
     "sqlalchemy>=2.0,<2.1",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
+    "anthropic>=2.16.0",
 ]
 
 [project.scripts]
@@ -25,3 +26,4 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["live: makes a real, paid LLM call (opt-in: RUN_LIVE_LLM=1)"]

@@ -1,6 +1,6 @@
 # ADR 0003: LLM provider and provider isolation
 
-- **Status:** Proposed (draft for review)
+- **Status:** Accepted (2026-12-01)
 - **Date:** 2026-11-24
 - **Decider:** Steve Greco
 - **Issue:** W3-01 (decided ahead of the issue because Weeks 3–8 depend on it)
