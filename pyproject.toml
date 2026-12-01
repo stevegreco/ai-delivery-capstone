@@ -16,6 +16,7 @@ rebuild-db = "delivery_assurance.rebuild:main"
 coverage-report = "delivery_assurance.report:main"
 readiness = "delivery_assurance.readiness:main"
 extract-pdfs = "delivery_assurance.pdf_extract:main"
+read-diagram = "delivery_assurance.diagram:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]

@@ -1,0 +1,93 @@
+{
+  "figure_id": "DOC-05-F1",
+  "citation": {
+    "document_id": "DOC-05",
+    "file_name": "05_Release_Governance_and_Test_Strategy.pdf",
+    "section": "3.3",
+    "section_title": "Delivery Assurance Workflow",
+    "page": 4,
+    "bbox": [
+      57.6,
+      123.4,
+      554.4,
+      207.7
+    ],
+    "image_sha256": "9b4a78bf67c604b645add6b16040d98496ecb6cfb17a5a4c50b08d6d3d087acd",
+    "source_sha256": "cf02a39f32fe88874c73e8a3076ddb41a49b4d299fdf3dbf2a07e0207d91bc84"
+  },
+  "also_appears_in": [
+    {
+      "document_id": "DOC-01",
+      "figure_id": "DOC-01-F1",
+      "section": "3.3",
+      "page": 4
+    }
+  ],
+  "caption": "Figure: requirement-to-evidence delivery assurance sequence. The visual is an authoritative part of this document and should remain retrievable during ingestion.",
+  "kind": "linear_flow",
+  "steps": [
+    {
+      "order": 1,
+      "label": "Requirement"
+    },
+    {
+      "order": 2,
+      "label": "Acceptance Criteria"
+    },
+    {
+      "order": 3,
+      "label": "Traceability"
+    },
+    {
+      "order": 4,
+      "label": "Test Generation"
+    },
+    {
+      "order": 5,
+      "label": "Execution"
+    },
+    {
+      "order": 6,
+      "label": "Evidence"
+    },
+    {
+      "order": 7,
+      "label": "Release Decision"
+    }
+  ],
+  "edges": [
+    {
+      "from": 1,
+      "to": 2
+    },
+    {
+      "from": 2,
+      "to": 3
+    },
+    {
+      "from": 3,
+      "to": 4
+    },
+    {
+      "from": 4,
+      "to": 5
+    },
+    {
+      "from": 5,
+      "to": 6
+    },
+    {
+      "from": 6,
+      "to": 7
+    }
+  ],
+  "unreadable": [],
+  "read_by": {
+    "method": "llm-image",
+    "model": "claude-opus-5-5",
+    "prompt_version": "workflow-diagram@v1",
+    "prompt_hash": "ecbd556fedc4bcc67900cd848ad1ce2cf0feb8ec009cfe514f263c0086263357",
+    "llm_call_id": 17,
+    "cost_usd": "0.007148"
+  }
+}
