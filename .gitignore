@@ -34,3 +34,6 @@ build/
 
 # Eleventy site output
 _site/
+
+# Private planning notes (kept local, never committed)
+.private/

@@ -5,7 +5,9 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 **Labels**
 - Type: `learn` (reading/exploring), `build` (code), `decide` (ADR), `eval` (measurement)
 - Week: `week-N`
-- `stretch`: optional, and the first to cut if behind
+- `stretch`: optional
+
+**Depth tiers:** each remaining issue is built as *core* or *supporting*; the tier list is in [ROADMAP.md](ROADMAP.md#nov-24-scope-and-depth).
 
 **Template:** each issue has **Learn** (the concept), **Do** (the tasks), **Done when** (exit criteria) and **Check yourself** (questions you should be able to answer afterward).
 
@@ -22,7 +24,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-02 · Explore the reference data by hand
 `week-1` `learn`
-> **Catch-up change (Nov 5):** folded into W2-02. The loader's row counts, enum checks and data-quality report become `docs/notes/data-profile.md`, and the user adds the 3+ oddities they notice.
+> **Scope change (Nov 5):** folded into W2-02. The loader's row counts, enum checks and data-quality report become `docs/notes/data-profile.md`, and the user adds the 3+ oddities they notice.
 - **Learn:** How to profile a dataset before trusting it.
 - **Do:** Load the `data/` CSVs into a notebook, SQLite or a spreadsheet. Count rows, look at the values of status, priority and type, and follow one requirement end to end (REQ → ACs → tests → executions → defects).
 - **Done when:** `docs/notes/data-profile.md` lists row counts, the key columns, the enum values and at least 3 data oddities you noticed.
@@ -30,7 +32,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-03 · Solve 5 golden scenarios manually
 `week-1` `eval`
-> **Catch-up change (Nov 5):** reduced to 3 scenarios: COVERAGE_GAP, TRACEABILITY, and RELEASE or DELIVERY_READINESS, the ones W2-03 and W2-04 are compared against. Still fully manual, and it must be done before any W2-03 query code is written.
+> **Scope change (Nov 5):** reduced to 3 scenarios: COVERAGE_GAP, TRACEABILITY, and RELEASE or DELIVERY_READINESS, the ones W2-03 and W2-04 are compared against. Still fully manual, and it must be done before any W2-03 query code is written.
 - **Learn:** What a correct answer looks like. You're the first "model."
 - **Do:** Choose 5 scenarios from `developer_aid/golden_delivery_assurance_scenarios.csv` in different categories. Answer each using only the data and PDFs. Time yourself.
 - **Done when:** Your answers, the evidence you used and the time taken are recorded in `docs/notes/manual-baseline.md`.
@@ -81,6 +83,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-01 · LLM client wrapper with TokenOps logging
 `week-3` `build`
+> **Scope change (Nov 24):** Claude via the Anthropic Python SDK, behind a provider adapter ([ADR 0003](../adr/0003-llm-provider.md)). Only the adapter imports `anthropic`, and a test enforces it. Current Claude models don't accept `temperature`; learn `effort` and adaptive thinking instead.
 - **Learn:** API basics such as messages, system prompts and temperature, plus what tokens are and how they're priced.
 - **Do:** Write a thin wrapper that logs model, input and output tokens, latency, estimated cost and a prompt version to a local log or table for every call.
 - **Done when:** A test call writes a log row. `.env.example` is committed and `.env` is not.
@@ -88,6 +91,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-02 · Hand-label 30 acceptance criteria
 `week-3` `eval`
+> **Scope change (Nov 24):** reduced to 15 ACs.
 - **Learn:** Labeling is part of design, and your labels define "correct."
 - **Do:** Choose 30 ACs, mixing obvious and borderline cases. Label each as testable, ambiguous or incomplete, with a reason.
 - **Done when:** The labels are saved as a CSV with a short labeling guide.
@@ -113,6 +117,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-01 · PDF extraction: text, tables and diagram
 `week-4` `build`
+> **Scope change (Nov 24):** the Doc 05 diagram is read with Claude's PDF/image input and stored as steps with a citation.
 - **Learn:** Why PDF parsing is lossy, how tables differ from prose, and multimodal input.
 - **Do:** Extract text and tables from all 8 PDFs while keeping section headings. Extract the Doc 05 workflow diagram as structured steps, using a vision model or manual transcription.
 - **Done when:** Each PDF yields structured sections, the Doc 05 workflow exists as data with a citation, and you've noted where extraction fails.
@@ -141,6 +146,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-05 · Extract requirements from documents and reconcile with the CSV
 `week-4` `build` `stretch`
+> **Scope change (Nov 24):** out of scope.
 - **Learn:** Extracting entities from unstructured text (requirements, actors, rules, dependencies), and reconciling two sources of truth.
 - **Do:** Use the LLM to extract requirements from the current PDFs into the delivery model, with citations. Compare them with `requirements.csv`: what's in the documents but missing from the CSV, what's in the CSV with no document support, and where the two disagree.
 - **Done when:** A reconciliation report lists each mismatch with document and row citations.
@@ -180,6 +186,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-05 · Detect conflicts between current documents
 `week-5` `build`
+> **Scope change (Nov 24):** out of scope.
 - **Learn:** Comparing statements across sources, and the difference between a real conflict and different wording.
 - **Do:** For each domain, retrieve related statements from the current documents (e.g. an NFR limit in Doc 06 vs a functional spec) and ask the LLM to flag contradictions. Output each conflict with citations to both sides and a suggested question for the requirement owner.
 - **Done when:** A conflict report exists and you've checked at least 5 flagged conflicts by hand. No golden scenario covers conflicts between current documents, so add 2–3 of your own to the evaluation set.
@@ -205,6 +212,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
+> **Scope change (Nov 24):** compare Claude models (Opus, Sonnet, Haiku) and effort levels on a subset of scenario categories. Runs use the Batches API, with the cost stated before each run.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the full evaluation on at least two models, perhaps one large and one small. Produce a per-category comparison table.
 - **Done when:** An ADR records which model handles which task, and why.
@@ -216,6 +224,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W7-01 · Context minimization and caching
 `week-7` `build` `eval`
+> **Scope change (Nov 24):** prompt caching only, with one before/after table.
 - **Learn:** Prompt caching, trimming context, and how much retrieved context is actually needed.
 - **Do:** Cache the repeated system and standards context. Experiment with smaller k and summarized context. Measure the token savings and the effect on quality.
 - **Done when:** You have a before/after table of tokens, cost, latency and evaluation score.
@@ -223,6 +232,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
+> **Scope change (Nov 24):** out of scope. Returns as coverage-only if time allows.
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
 - **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
@@ -230,6 +240,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build` `stretch`
+> **Scope change (Nov 24):** out of scope.
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets.
@@ -255,6 +266,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build` `stretch`
+> **Scope change (Nov 24):** kept, focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API with an approval gate driven by the contract's risk levels. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
-- **Done when:** The EXECUTION and AI_SAFETY scenarios pass.
+- **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.

@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: capstone
       POSTGRES_DB: capstone
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"  # DB_PORT in .env when 5432 is taken
     volumes:
       - pgdata:/var/lib/postgresql/data
 
