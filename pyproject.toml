@@ -20,6 +20,7 @@ readiness = "delivery_assurance.readiness:main"
 extract-pdfs = "delivery_assurance.pdf_extract:main"
 read-diagram = "delivery_assurance.diagram:main"
 index-docs = "delivery_assurance.index_docs:main"
+eval-retrieval = "delivery_assurance.eval_retrieval:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
