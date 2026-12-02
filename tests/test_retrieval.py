@@ -7,10 +7,13 @@ Needs Postgres with rebuild-db run; the module rebuilds doc_chunk itself.
 """
 
 import pytest
+from sqlalchemy import text
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.index_docs import build_index
-from delivery_assurance.retrieval import METHODS, keyword_search, search
+from delivery_assurance.eval_retrieval import collect, mean_recall
+from delivery_assurance.retrieval import (METHODS, IndexModelMismatch, keyword_search, search,
+                                          vector_search)
 
 G003 = "What should the system do after a payment timeout during checkout?"
 QUERIES = [G003, "Can we release with an open S1 defect?",
@@ -58,3 +61,21 @@ def test_an_id_in_the_query_ranks_chunks_containing_it_first(conn):
 def test_hits_carry_registry_metadata(conn):
     for h in search(conn, G003, k=5):
         assert h.version and h.status and h.effective_date
+
+
+def test_vector_search_refuses_an_index_built_with_another_model(conn):
+    """Vectors from different models aren't comparable; the scores would look fine and mean nothing."""
+    conn.execute(text("UPDATE doc_chunk SET embedding_model = 'some-other-model' WHERE id = 1"))
+    try:
+        with pytest.raises(IndexModelMismatch, match="Run index-docs"):
+            vector_search(conn, G003)
+    finally:
+        conn.rollback()
+    assert vector_search(conn, G003)  # back to normal once the change is undone
+
+
+def test_recall_at_5_does_not_regress(conn):
+    """Floor under the W4-03 results (vector and hybrid were 0.95 on 10 golden scenarios)."""
+    queries, found = collect(conn)
+    for method in ("vector", "hybrid"):
+        assert mean_recall(queries, found, method, 5) >= 0.9, method

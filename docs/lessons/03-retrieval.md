@@ -83,7 +83,7 @@ The diagram is the one thing code can't read. Its seven step names exist only as
 | Method | recall@3 | recall@5 |
 |---|---|---|
 | keyword | 0.82 | 0.82 |
-| vector | 0.85 | 0.95 |
+| vector | 0.82 | 0.95 |
 | hybrid | 0.78 | 0.95 |
 
 Keyword search missed G-006 entirely: "how should checkout performance be validated?" shares no words with the NFR text about p95 latency. G-027 is the hard one for every method, because it needs four documents and only 5 chunks are returned. The corpus has almost no IDs (only the `CR-` numbers in DOC-07's table), so the case where keyword search should win didn't come up in these 10 queries.

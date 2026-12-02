@@ -32,7 +32,7 @@ The corpus is small and repetitive. 82 of the 125 sections are the same 327-word
 2. **Tables render each row with its header** (`Risk: …; Expected Control: …`), so a row still makes sense once it's cut out of the page.
 3. **Metadata has one source.** Version, status and effective date stay in `source_document` and are joined at query time. There's no foreign key because `rebuild-db` drops and recreates `source_document`. `index-docs` instead refuses any chunk whose document isn't in the registry.
 4. **Embeddings run locally.** They're free, need no account or key, and give the same vector every run, so recall numbers don't drift. Only `embed.py` imports `fastembed`, the same seam pattern as ADR 0003.
-5. **Hybrid is the default search method.** Vector and hybrid tie at recall@5 (0.95), and callers will take 5 chunks. Hybrid also covers exact-term and ID queries (e.g. Jira keys from Set A in W7) that embeddings blur. Vector is slightly ahead at recall@3 (0.85 vs 0.78), which ten queries can't separate from noise.
+5. **Hybrid is the default search method.** Vector and hybrid tie at recall@5 (0.95), and callers will take 5 chunks. Hybrid also covers exact-term and ID queries (e.g. Jira keys from Set A in W7) that embeddings blur. Vector is slightly ahead at recall@3 (0.82 vs 0.78), which ten queries can't separate from noise.
 6. **Version filtering happens before ranking.** Similarity can't be trusted to rank an archived rule below a current one. With archived documents allowed, DOC-98 §2 (immediate retry after a payment timeout) ranks **first** for G-003. Filtering in SQL means it is never a candidate by default.
 
 ## Consequences

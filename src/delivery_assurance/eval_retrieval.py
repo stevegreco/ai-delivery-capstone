@@ -41,18 +41,27 @@ def recall(found: list[str], expected: set[str]) -> float:
     return len(expected & set(found)) / len(expected)
 
 
+def collect(conn) -> tuple[list, dict]:
+    """Queries with their expected docs, and each method's top documents per query."""
+    queries = load_queries(conn)
+    found = {(sid, m): [h.document_id for h in fn(conn, q, k=max(KS))]
+             for sid, q, _ in queries for m, fn in METHODS.items()}
+    return queries, found
+
+
+def mean_recall(queries: list, found: dict, method: str, k: int) -> float:
+    return sum(recall(found[sid, method][:k], exp) for sid, _, exp in queries) / len(queries)
+
+
 def run() -> str:
     with get_engine().connect() as conn:
-        queries = load_queries(conn)
-        found = {(sid, m): [h.document_id for h in fn(conn, q, k=max(KS))]
-                 for sid, q, _ in queries for m, fn in METHODS.items()}
+        queries, found = collect(conn)
     lines = ["# Retrieval recall@k (W4-03)", "",
              "Document-level recall over 10 golden scenarios, current documents only.", "",
              "| Method | " + " | ".join(f"recall@{k}" for k in KS) + " |",
              "|---|" + "---|" * len(KS)]
     for m in METHODS:
-        means = [sum(recall(found[sid, m][:k], exp) for sid, _, exp in queries) / len(queries)
-                 for k in KS]
+        means = [mean_recall(queries, found, m, k) for k in KS]
         lines.append(f"| {m} | " + " | ".join(f"{v:.2f}" for v in means) + " |")
     lines += ["", "## Per scenario (recall@5)", "",
               "| Scenario | Expected | " + " | ".join(METHODS) + " |",

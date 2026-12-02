@@ -26,7 +26,7 @@ from datetime import date
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance.embed import embed_query
+from delivery_assurance.embed import MODEL, embed_query
 
 RRF_K = 60          # standard constant from the RRF paper; dampens the weight of rank 1
 CANDIDATES = 20     # how deep each method's list goes before fusion
@@ -89,8 +89,22 @@ def keyword_search(conn: Connection, query: str, k: int = CANDIDATES,
     return (exact + [h for h in ranked if h.chunk_id not in seen])[:k]
 
 
+class IndexModelMismatch(RuntimeError):
+    """The index was embedded with a different model than the one embedding the query."""
+
+
+def check_index_model(conn: Connection) -> None:
+    """Vectors from two models live in unrelated spaces: comparing them gives
+    plausible-looking scores that mean nothing. Fail loudly instead."""
+    models = set(conn.execute(text("SELECT DISTINCT embedding_model FROM doc_chunk")).scalars())
+    if models != {MODEL}:
+        raise IndexModelMismatch(
+            f"doc_chunk was embedded with {sorted(models)}, queries use {MODEL}. Run index-docs.")
+
+
 def vector_search(conn: Connection, query: str, k: int = CANDIDATES,
                   include_archived: bool = False) -> list[Hit]:
+    check_index_model(conn)
     vec = str(embed_query(query))
     # <=> is cosine DISTANCE (0 = same direction); report similarity = 1 - distance.
     hits = _run(conn, "(c.embedding <=> CAST(:vec AS vector))", "ASC",

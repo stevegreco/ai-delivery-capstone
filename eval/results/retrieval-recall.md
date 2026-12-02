@@ -5,7 +5,7 @@ Document-level recall over 10 golden scenarios, current documents only.
 | Method | recall@3 | recall@5 |
 |---|---|---|
 | keyword | 0.82 | 0.82 |
-| vector | 0.85 | 0.95 |
+| vector | 0.82 | 0.95 |
 | hybrid | 0.78 | 0.95 |
 
 ## Per scenario (recall@5)
