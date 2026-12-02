@@ -42,7 +42,7 @@ _SELECT = """
            {score} AS score
     FROM doc_chunk c JOIN source_document d ON d.external_id = c.document_id
     WHERE (:include_archived OR d.status = 'CURRENT') {extra}
-    ORDER BY score {order} LIMIT :limit
+    ORDER BY score {order}, c.chunk_id LIMIT :limit  -- chunk_id breaks ties, so ranks repeat
 """
 
 
