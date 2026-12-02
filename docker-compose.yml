@@ -1,7 +1,7 @@
 # Local Postgres for the laptop (ADR 0001). Cloud sessions use native Postgres 16 instead.
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16  # Postgres 16 + the vector extension (W4-03)
     environment:
       POSTGRES_USER: capstone
       POSTGRES_PASSWORD: capstone
