@@ -88,6 +88,8 @@ The diagram is the one thing code can't read. Its seven step names exist only as
 
 Keyword search missed G-006 entirely: "how should checkout performance be validated?" shares no words with the NFR text about p95 latency. G-027 is the hard one for every method, because it needs four documents and only 5 chunks are returned. The corpus has almost no IDs (only the `CR-` numbers in DOC-07's table), so the case where keyword search should win didn't come up in these 10 queries.
 
+**Default: hybrid.** It ties vector at k = 5, the depth callers will use, and keeps exact-term and ID matching for queries embeddings blur. Vector's lead at k = 3 is one query out of ten.
+
 ### Decisions and the options considered
 
 See [ADR 0004](../adr/0004-chunking-and-retrieval.md). In short:
@@ -100,6 +102,7 @@ See [ADR 0004](../adr/0004-chunking-and-retrieval.md). In short:
 | Embeddings | `fastembed` + BGE-small, local | Voyage AI | Free, no key, repeatable numbers |
 | Store | pgvector | numpy | Planned in ADR 0001; keyword and vector search in one SQL store |
 | Merge | RRF | Weighted blend | No score normalisation or weight tuning |
+| Default method | Hybrid | Vector | Tied at recall@5; hybrid keeps exact-term and ID matching |
 | Archived | Filter before ranking | Down-rank after | A down-ranked archived chunk can still win when the current text is a weak match |
 
 ### Where to look in the code
