@@ -9,6 +9,8 @@ dependencies = [
     "python-dotenv>=1.0",
     "anthropic>=2.16.0",
     "pdfplumber>=0.11.11",
+    "fastembed>=0.9.1",
+    "pgvector>=0.5.1",
 ]
 
 [project.scripts]
@@ -17,6 +19,8 @@ coverage-report = "delivery_assurance.report:main"
 readiness = "delivery_assurance.readiness:main"
 extract-pdfs = "delivery_assurance.pdf_extract:main"
 read-diagram = "delivery_assurance.diagram:main"
+index-docs = "delivery_assurance.index_docs:main"
+eval-retrieval = "delivery_assurance.eval_retrieval:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
