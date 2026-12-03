@@ -1,6 +1,6 @@
 # ADR 0005: No requirement extraction from the PDFs
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-03)
 - **Date:** 2026-12-03
 - **Decider:** Steve Greco
 - **Issue:** W4-05 (out of scope since the Nov 24 scope change; this records why it stays out)
