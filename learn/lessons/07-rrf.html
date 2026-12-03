@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RRF Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Concept 7 · Reciprocal rank fusion · W4-03 hybrid search</div>
+  <h1>Two rankings, one list</h1>
+  <p class="lede">After this lesson you can explain how hybrid search merges the keyword and vector rankings, why it uses positions instead of scores, what the constant 60 does, and what RRF throws away.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why RRF</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>The <a href="https://claude.ai/artifact/SxK9q2C6xyQXZ18AGZquei">keyword</a> and <a href="https://claude.ai/artifact/66TRYCHQQzi1kX8JEgjzZ9">embeddings</a> lessons showed two methods with opposite blind spots. Hybrid search runs both, so for every question we get <b>two ranked lists</b> and need one.</p>
+  <p>The obvious move, adding the scores, doesn't work, because the scores live on different scales. Keyword scores here run from about 0.1 to 1.1, and an exact ID match is a flat 1000. Cosine similarity sits between about 0.55 and 0.75 for almost every chunk. Adding 0.40 to 0.68 mixes two units that mean different things, like adding a temperature to a distance.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of two judges at a competition. One marks out of 10, the other out of 1000. You can't add their marks, but you can compare <b>where each judge placed each contestant</b>: first, second, third. A contestant both judges placed near the top is the safe winner, even if neither placed them first.</p>
+  <p>That's reciprocal rank fusion (RRF): ignore the scores, keep only the positions, and give each chunk points for where each method ranked it. Here it is on our payment-timeout question (golden scenario G-003):</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 300" role="img" aria-label="Keyword top 5 on the left, vector top 5 on the right, merged top 5 in the middle. Lines connect each chunk to its place in the merged list. Chunks that both lists rank well end up on top; DOC-01-T1 and DOC-01§4, liked by only one list, drop out.">
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor" text-anchor="middle"><text x="130" y="34">Keyword ranks</text><text x="380" y="34" fill="#0f6f6a">Merged by RRF</text><text x="630" y="34">Vector ranks</text></g>
+    <g stroke="currentColor" stroke-opacity=".45" stroke-width="1.3"><line x1="222" y1="64" x2="288" y2="64"/><line x1="222" y1="110" x2="288" y2="110"/><line x1="222" y1="202" x2="288" y2="156"/><line x1="222" y1="248" x2="288" y2="248"/><line x1="538" y1="64" x2="472" y2="202"/><line x1="538" y1="110" x2="472" y2="110"/><line x1="538" y1="156" x2="472" y2="64"/><line x1="538" y1="248" x2="472" y2="156"/></g>
+    <g font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12" fill="currentColor">
+    <rect x="40" y="48" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="52" y="68" opacity="1">1  DOC-01§2</text>
+    <rect x="40" y="94" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="52" y="114" opacity="1">2  DOC-02§2</text>
+    <rect x="40" y="140" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".3"/><text x="52" y="160" opacity=".45">3  DOC-01-T1</text>
+    <rect x="40" y="186" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="52" y="206" opacity="1">4  DOC-02§5</text>
+    <rect x="40" y="232" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="52" y="252" opacity="1">5  DOC-04-T1</text>
+    <rect x="540" y="48" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="552" y="68" opacity="1">1  DOC-04§3</text>
+    <rect x="540" y="94" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="552" y="114" opacity="1">2  DOC-02§2</text>
+    <rect x="540" y="140" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="552" y="160" opacity="1">3  DOC-01§2</text>
+    <rect x="540" y="186" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".3"/><text x="552" y="206" opacity=".45">4  DOC-01§4</text>
+    <rect x="540" y="232" width="180" height="32" rx="5" fill="none" stroke="currentColor" stroke-opacity=".6"/><text x="552" y="252" opacity="1">5  DOC-02§5</text>
+    <rect x="290" y="48" width="180" height="32" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/>
+    <text x="302" y="68">1  DOC-01§2</text><text x="460" y="68" text-anchor="end" opacity=".75">0.0323</text>
+    <rect x="290" y="94" width="180" height="32" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/>
+    <text x="302" y="114">2  DOC-02§2</text><text x="460" y="114" text-anchor="end" opacity=".75">0.0323</text>
+    <rect x="290" y="140" width="180" height="32" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/>
+    <text x="302" y="160">3  DOC-02§5</text><text x="460" y="160" text-anchor="end" opacity=".75">0.0310</text>
+    <rect x="290" y="186" width="180" height="32" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/>
+    <text x="302" y="206">4  DOC-04§3</text><text x="460" y="206" text-anchor="end" opacity=".75">0.0307</text>
+    <rect x="290" y="232" width="180" height="32" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/>
+    <text x="302" y="252">5  DOC-04-T1</text><text x="460" y="252" text-anchor="end" opacity=".75">0.0301</text>
+    </g>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="currentColor" opacity=".7"><text x="380" y="292" text-anchor="middle">DOC-04§3 and DOC-04-T1 also collect a vote from below the top 5 shown (keyword #10, vector #8)</text></g></svg>
+  <figcaption>Real ranks from the index. Chunks both methods liked (DOC-01§2, DOC-02§2, DOC-02§5) rise to the top. DOC-01-T1 (keyword #3, vector #13) and DOC-01§4 (vector #4, not matched by keyword) fall out, because only one method vouched for them.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Take each method's top 20</b> (<code>CANDIDATES = 20</code>), already filtered to current documents.</li>
+    <li><b>Each list gives each chunk a vote</b> of <code>1 / (60 + rank)</code>. Rank 1 is worth 1/61 ≈ 0.0164, rank 2 is 1/62 ≈ 0.0161, rank 10 is 1/70 ≈ 0.0143. A chunk missing from a list gets 0 from it.</li>
+    <li><b>Add the two votes.</b> The highest totals win. Equal totals are ordered by chunk ID so results repeat.</li>
+  </ol>
+  <h3>What the 60 does</h3>
+  <p>The constant <code>k</code> decides how much more rank 1 is worth than rank 10. With k = 60, the gap is small (0.0164 vs 0.0143), so <b>being liked by both methods beats being first in one</b>. A small k makes first place dominate; a huge k makes every rank worth almost the same. The value 60 comes from the 2009 paper that introduced RRF (Cormack, Clarke and Büttcher), and is the common default. We didn't tune it.</p>
+  <h3>The vocabulary</h3>
+  <ul>
+    <li><b>Reciprocal rank</b>: 1 divided by the position. "Reciprocal" is just "one over".</li>
+    <li><b>Fusion</b>: merging several ranked lists into one.</li>
+  </ul>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>The script runs our real <code>keyword_search</code> and <code>vector_search</code>, shows every chunk's rank in each list and its votes, and checks the result against <code>hybrid_search</code>. It also shows what "just add the scores" would have picked.</p>
+  <pre data-copy='uv run python learn/play/rrf.py "What should the system do after a payment timeout during checkout?"'>uv run python learn/play/rrf.py "What should the system do after a payment timeout during checkout?"</pre>
+  <p>Add <code>--k 1</code> or <code>--k 1000</code> to change the constant, or <code>--archived</code> to lift the version filter.</p>
+
+  <h3>1 · Agreement wins</h3>
+  <p>Question: <i>What should the system do after a payment timeout during checkout?</i></p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Chunk</th><th class="num">Keyword rank</th><th class="num">Vector rank</th><th class="num">1/(60+kw)</th><th class="num">1/(60+vec)</th><th class="num">RRF</th></tr>
+    <tr><td>1</td><td class="mono">DOC-01§2</td><td class="num">1</td><td class="num">3</td><td class="num">0.01639</td><td class="num">0.01587</td><td class="num">0.03227</td></tr>
+    <tr><td>2</td><td class="mono">DOC-02§2</td><td class="num">2</td><td class="num">2</td><td class="num">0.01613</td><td class="num">0.01613</td><td class="num">0.03226</td></tr>
+    <tr><td>3</td><td class="mono">DOC-02§5</td><td class="num">4</td><td class="num">5</td><td class="num">0.01562</td><td class="num">0.01538</td><td class="num">0.03101</td></tr>
+    <tr><td>4</td><td class="mono">DOC-04§3</td><td class="num">10</td><td class="num">1</td><td class="num">0.01429</td><td class="num">0.01639</td><td class="num">0.03068</td></tr>
+    <tr><td>5</td><td class="mono">DOC-04-T1</td><td class="num">5</td><td class="num">8</td><td class="num">0.01538</td><td class="num">0.01471</td><td class="num">0.03009</td></tr>
+  </table></div>
+  <div class="shows">DOC-04§3 is vector's #1 but only keyword's #10 (it says "timed out", not "timeout"). One strong vote plus one weak one still gets it into the top 5 at #4. Chunks ranked well by both methods take the top three.</div>
+
+  <h3>2 · Why not just add the scores</h3>
+  <p>Question: <i>What is the release impact of CR-019?</i></p>
+  <div class="scroll"><table>
+    <tr><th>Method</th><th>Top 5</th></tr>
+    <tr class="bad"><td>Add raw scores</td><td class="mono">DOC-07-T1 (1000.69), DOC-05-T1 (1.65), DOC-02-T1 (1.56), DOC-07§5 (0.96), DOC-07§1 (0.95)</td></tr>
+    <tr><td>RRF</td><td class="mono">DOC-07-T1, DOC-02-T1, DOC-05-T1, DOC-07§5, DOC-07§2</td></tr>
+  </table></div>
+  <p>The exact ID match scores 1000, so with added scores the keyword method alone decides everything. Under RRF that match is simply "rank 1", worth the same 1/61 as any first place. Here both agree on #1, so the answer is the same; the point is that one method can't drown out the other.</p>
+  <p>Question: <i>How should checkout performance be validated?</i> (golden scenario G-006, which needs DOC-06, the NFR document)</p>
+  <div class="scroll"><table>
+    <tr><th>Method</th><th>Top 5</th><th>DOC-06 found?</th></tr>
+    <tr class="bad"><td>Add raw scores</td><td class="mono">DOC-01§2, DOC-04-T1, DOC-04§2, DOC-07-T1, DOC-01§5</td><td>✗</td></tr>
+    <tr><td>RRF</td><td class="mono">DOC-01§2, DOC-04-T1, DOC-04§2, DOC-01§5, <b>DOC-06-T1</b></td><td>✓ at #5</td></tr>
+  </table></div>
+  <div class="shows">DOC-06-T1 is keyword #10 but vector #4. Under added scores its weak keyword score sinks it; under RRF its good vector position counts. This is the difference between passing and failing G-006.</div>
+
+  <h3>3 · The k knob</h3>
+  <p>Same G-003 question, three values of k:</p>
+  <div class="scroll"><table>
+    <tr><th>k</th><th>Top 5</th><th>What happens</th></tr>
+    <tr><td class="num">1</td><td class="mono">DOC-01§2, DOC-02§2, DOC-04§3, DOC-02§5, DOC-01-T1</td><td>First places dominate: vector's #1 jumps to #3, and keyword's #3 (DOC-01-T1, vector #13) gets in</td></tr>
+    <tr><td class="num">60</td><td class="mono">DOC-01§2, DOC-02§2, DOC-02§5, DOC-04§3, DOC-04-T1</td><td>Balanced: agreement first, a strong single vote can still get in</td></tr>
+    <tr><td class="num">1000</td><td class="mono">DOC-01§2, DOC-02§2, DOC-02§5, DOC-04§3, DOC-04-T1</td><td>Same order, but totals differ only in the 5th decimal: every rank is worth almost the same</td></tr>
+  </table></div>
+  <div class="shows">k is how much you trust each method's first choice. Small k trusts it a lot; 60 trusts agreement more.</div>
+
+  <h3>4 · RRF amplifies agreement, including on the wrong thing</h3>
+  <p>G-003 with the version filter lifted (<code>--archived</code>):</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Chunk</th><th class="num">Keyword rank</th><th class="num">Vector rank</th><th class="num">RRF</th></tr>
+    <tr class="bad"><td>1</td><td class="mono">DOC-98§2 (archived)</td><td class="num">1</td><td class="num">2</td><td class="num">0.03252</td></tr>
+    <tr><td>2</td><td class="mono">DOC-01§2</td><td class="num">2</td><td class="num">4</td><td class="num">0.03175</td></tr>
+    <tr><td>3</td><td class="mono">DOC-02§2</td><td class="num">3</td><td class="num">3</td><td class="num">0.03175</td></tr>
+  </table></div>
+  <div class="limit">Both methods find the archived "retry immediately" rule very similar, so RRF confidently puts it first. Merging two methods doesn't make either one judge truth. That's why the version filter runs before both searches, not after the merge.</div>
+</section>
+
+<section>
+  <h2>Compared with blending scores</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>RRF</th><th>Weighted score blend</th></tr>
+    <tr><td>Needs scores on one scale</td><td>✓ no, ranks only</td><td>✗ must normalize each method first</td></tr>
+    <tr><td>Settings to tune</td><td>One (k), works at the default</td><td>A weight per method, plus a normalization choice, tuned on labelled questions</td></tr>
+    <tr><td>One method can swamp the other (the 1000)</td><td>✓ can't happen</td><td>✗ can, unless normalized well</td></tr>
+    <tr><td>Keeps "how much better" information</td><td>✗ thrown away</td><td>✓ a 0.75 vs 0.55 gap still counts</td></tr>
+    <tr><td>Methods weighted differently</td><td>✗ equal by default</td><td>✓ by design</td></tr>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">retrieval.py</td><td><code>RRF_K = 60</code> and <code>CANDIDATES = 20</code> at the top. <code>hybrid_search</code> (about 10 lines) runs both searches, adds <code>1 / (RRF_K + rank)</code> per list, and returns the top k with the RRF total as the score. <code>search()</code> uses it by default.</td></tr>
+    <tr><td class="mono">eval_retrieval.py</td><td>Measures hybrid against keyword and vector alone: recall@5 is 0.95 for hybrid and vector, 0.82 for keyword.</td></tr>
+    <tr><td class="mono">learn/play/rrf.py</td><td>This lesson's playground; it checks itself against <code>hybrid_search</code>.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>The two ranked lists</td><td>Postgres full-text search and pgvector</td><td>The inputs RRF merges</td></tr>
+    <tr><td>The formula and k = 60</td><td>The 2009 RRF paper</td><td>A published, widely used method; nothing to invent</td></tr>
+  </table></div>
+  <p style="margin-top:.6rem">Nothing in our stack does the merge for us. Search engines such as Elasticsearch, OpenSearch and Azure AI Search offer RRF as a built-in hybrid option; Postgres doesn't, so we wrote it.</p>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>The merge itself</td><td><span class="mono">retrieval.py</span> <code>hybrid_search</code></td><td>About 10 lines; Postgres has no fusion function</td></tr>
+    <tr><td>Candidate depth (20 per list)</td><td><span class="mono">retrieval.py</span></td><td>How far down each list a chunk can still earn a vote</td></tr>
+    <tr><td>Tie-break by chunk ID</td><td><span class="mono">retrieval.py</span></td><td>Totals tie often (0.03227 vs 0.03226 is close); results must repeat</td></tr>
+    <tr><td>Filter before both lists</td><td><span class="mono">retrieval.py</span></td><td>Experiment 4: fusion would otherwise promote archived text</td></tr>
+    <tr><td>Hybrid as the default</td><td>ADR 0004</td><td>Your decision, based on the recall results</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The pattern holds: the database provides the two rankings; the merge and every choice around it are ours, and small enough to read in one sitting.</p>
+</section>
+
+<section id="why">
+  <h2>Why RRF</h2>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>RRF</b> (chosen)</td><td>No score normalization, no weights to tune, robust to one method's odd scores (the 1000), a standard method reviewers recognize</td><td>Throws away how much better one chunk is than the next; treats both methods as equally trustworthy</td></tr>
+    <tr><td>Weighted score blend</td><td>Keeps score magnitudes; weights can favour the stronger method</td><td>Needs normalization and weights tuned on labelled questions; we have 10, too few to tune without overfitting</td></tr>
+    <tr><td>Re-ranking model (a cross-encoder or an LLM reading each candidate)</td><td>Reads question and chunk together, so it's the most accurate ordering</td><td>Another model, slower, and for an LLM, a cost per question</td></tr>
+    <tr><td>Use one method only</td><td>Simplest</td><td>Keeps that method's blind spots: keyword failed G-006; vector blurs IDs</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits now:</b> we have two methods with incomparable scores and only 10 labelled questions. RRF is the option that needs no tuning data, and it's the one where the exact-ID score of 1000 can't distort everything else.</p>
+  <p><b>Honest weaknesses:</b> recall@3 is lower for hybrid (0.78) than for vector alone (0.82), so at very small k the merge can push a good vector result down. And k = 60 is the paper's default, not a value we measured.</p>
+  <p><b>When we'd switch:</b> once W3-04's evaluation has enough labelled questions, a weighted blend or a tuned k can be measured against RRF. If answers need the very best chunk first rather than the right chunks in the top 5, add a re-ranking step after RRF.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">RRF merges rankings by position, not score: each method votes 1/(60 + rank), so chunks both methods like rise to the top and neither method's scale can drown out the other.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Why can't we add a keyword score of 0.40 to a cosine of 0.68? What would you have to do first to make that sensible?</li>
+    <li>What information does RRF throw away, and give a case where losing it would pick the wrong chunk.</li>
+    <li>A reviewer asks why k is 60. What's your answer, and how would you check whether another value is better?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain RRF with the two-judges analogy, then say in one sentence why fusing two searches still can't stop archived text winning.</p>
+  <p><b>Next:</b> Concept 8, evaluation: what recall@k measures, and why we built it before generating answers.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
