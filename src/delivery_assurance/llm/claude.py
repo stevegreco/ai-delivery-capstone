@@ -61,6 +61,7 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
              attachments: Sequence[Attachment] = (),
              model: str | None = None, effort: str | None = None,
              max_tokens: int = DEFAULT_MAX_TOKENS,
+             output_schema: dict | None = None,
              client: anthropic.Anthropic | None = None,
              engine: Engine | None = None) -> LLMResult:
     """Send one request to Claude and log it.
@@ -68,6 +69,9 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
     instructions: the system prompt, i.e. the prompt you version.
     user_input:   the data for this call (e.g. one AC's text).
     attachments:  files sent with user_input, e.g. a figure image (W4-01).
+    output_schema: a JSON Schema (plain dict) the reply must match (W3-03). Claude's
+                  structured-output mode constrains generation to it; the caller still
+                  validates result.text, because "constrained" is the provider's promise.
     client/engine are injectable so tests can run without network or a real key.
     """
     load_dotenv()
@@ -76,13 +80,16 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
     client = client or anthropic.Anthropic()
 
     # Current models always think adaptively; `effort` is how hard. No temperature.
+    output_config: dict = {"effort": effort}
+    if output_schema is not None:
+        output_config["format"] = {"type": "json_schema", "schema": output_schema}
     started = time.perf_counter()
     response = client.messages.create(
         model=model,
         max_tokens=max_tokens,
         system=instructions,
         messages=[{"role": "user", "content": user_content(user_input, attachments)}],
-        output_config={"effort": effort},
+        output_config=output_config,
     )
     latency_ms = round((time.perf_counter() - started) * 1000)
 
