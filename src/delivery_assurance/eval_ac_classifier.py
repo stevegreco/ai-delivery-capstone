@@ -114,7 +114,7 @@ def report(results: list[dict], use_llm: bool) -> str:
     lines += ["", "## Confusion: vague-word rule", "", *confusion(results, "rule")]
     if use_llm:
         lines += ["", "## Confusion: Claude", "", *confusion(results, "llm"),
-                  "", "## Consistency on identical text (Claude)", "", *consistency(results),
+                  "", "## Consistency on identical AC text (Claude; each copy has its own parent requirement)", "", *consistency(results),
                   "", "## Disagreements: Claude", "", *disagreements(results, "llm")]
     lines += ["", "## Disagreements: vague-word rule", "", *disagreements(results, "rule"),
               "", "## Caveats", "",

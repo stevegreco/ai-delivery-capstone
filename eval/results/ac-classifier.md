@@ -25,7 +25,7 @@ Claude cost for this run: $0.2077, logged in `llm_call` (ids 87–101).
 | TESTABLE | 2 | 4 | 0 |
 | AMBIGUOUS | 0 | 7 | 2 |
 
-## Consistency on identical text (Claude)
+## Consistency on identical AC text (Claude; each copy has its own parent requirement)
 
 - ['AMBIGUOUS', 'INCOMPLETE']: The user receives a stable result code and an actionable message for a rejected or failed request.
 - ['AMBIGUOUS', 'TESTABLE']: The audit event contains requirement, release, actor, decision, and timestamp attributes sufficient for delivery assurance evidence.

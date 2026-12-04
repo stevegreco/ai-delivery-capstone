@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Classifier Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 10 · Classifying with a schema · W3-03, used again in W5-02</div>
+  <h1>Ask for a form, check it at the counter, grade it against your key</h1>
+  <p class="lede">After this lesson you can explain how the AC classifier gets a fixed-shape answer from Claude, why our code checks that answer even though the API already constrains it, how it was graded against your 15 labels, and why the same input can get a different label.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#compare">Compared</a><a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this tool</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>W5-02 will generate draft acceptance criteria, and something has to say whether each draft can be tested. Ask a model "is this AC testable?" in plain words and you get a paragraph: maybe a verdict, maybe two, phrased differently every time. Code can't branch on a paragraph. W3-03 needs one of three labels, the words that decided it, and a better version, every time, in a shape a program can read.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of a paper form at a government counter. The form has tick boxes, so you can only answer from the printed choices. That is the <b>schema</b>. The printing guides what you can write, which is what Claude's <b>structured-output mode</b> does when it holds generation to the schema. The clerk then checks the form before accepting it, and an incomplete form goes back, unchanged. That is <b>validation</b>. Later an inspector compares a sample of forms with the right answers. That is <b>evaluation</b> against your labels.</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 310" role="img" aria-label="AC-0132 and its requirement go into prompt ac-classifier@v1. Claude answers under the ACQuality schema. The reply is JSON: label AMBIGUOUS, three reasons, a rewrite, confidence high. Pydantic checks it; a valid reply becomes an ACQuality object, an invalid one raises MalformedOutput. The label is then compared with your label, AMBIGUOUS: a match.">
+    <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="currentColor"/></marker></defs>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" fill="currentColor">
+    <rect x="10" y="40" width="130" height="110" rx="7" fill="#777" fill-opacity=".05" stroke="#777" stroke-width="1.3"/>
+    <text x="75" y="62" text-anchor="middle" font-size="12.5" font-weight="600">AC-0132</text>
+    <text x="75" y="82" text-anchor="middle" font-size="10.5" opacity=".8">"should be fast and</text>
+    <text x="75" y="96" text-anchor="middle" font-size="10.5" opacity=".8">user friendly for</text>
+    <text x="75" y="110" text-anchor="middle" font-size="10.5" opacity=".8">refunds operations"</text>
+    <text x="75" y="134" text-anchor="middle" font-size="10.5" opacity=".8">+ REQ-041 text</text>
+    <rect x="170" y="40" width="130" height="110" rx="7" fill="#0f6f6a" fill-opacity=".1" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="235" y="62" text-anchor="middle" font-size="12.5" font-weight="600">Claude</text>
+    <text x="235" y="82" text-anchor="middle" font-size="10.5" opacity=".8">prompt</text>
+    <text x="235" y="96" text-anchor="middle" font-size="10.5" font-family="IBM Plex Mono, monospace">ac-classifier@v1</text>
+    <text x="235" y="118" text-anchor="middle" font-size="10.5" opacity=".8">held to the</text>
+    <text x="235" y="132" text-anchor="middle" font-size="10.5" font-weight="600">ACQuality form</text>
+    <rect x="330" y="20" width="190" height="150" rx="7" fill="#0f6f6a" fill-opacity=".05" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="425" y="40" text-anchor="middle" font-size="12.5" font-weight="600">Reply (JSON text)</text>
+    <g font-family="IBM Plex Mono, monospace" font-size="10.5">
+    <text x="342" y="62">label: AMBIGUOUS</text>
+    <text x="342" y="80">reasons: 3 sentences</text>
+    <text x="342" y="98">suggested_rewrite:</text>
+    <text x="352" y="114" opacity=".75">"…within &lt;max ms&gt;…"</text>
+    <text x="342" y="134">confidence: high</text>
+    </g>
+    <text x="425" y="158" text-anchor="middle" font-size="10" opacity=".7">llm_call #99, $0.0088</text>
+    <rect x="550" y="40" width="100" height="110" rx="7" fill="#0f6f6a" fill-opacity=".1" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="600" y="62" text-anchor="middle" font-size="12.5" font-weight="600">Check</text>
+    <text x="600" y="82" text-anchor="middle" font-size="10.5" opacity=".8">pydantic</text>
+    <text x="600" y="96" text-anchor="middle" font-size="10.5" opacity=".8">validates every</text>
+    <text x="600" y="110" text-anchor="middle" font-size="10.5" opacity=".8">field again</text>
+    <rect x="675" y="40" width="75" height="110" rx="7" fill="#777" fill-opacity=".05" stroke="#777" stroke-width="1.3"/>
+    <text x="712" y="62" text-anchor="middle" font-size="12.5" font-weight="600">Grade</text>
+    <text x="712" y="84" text-anchor="middle" font-size="10.5" opacity=".8">yours:</text>
+    <text x="712" y="98" text-anchor="middle" font-size="10.5" opacity=".8">AMBIGUOUS</text>
+    <text x="712" y="122" text-anchor="middle" font-size="12" font-weight="600" fill="#0f6f6a">match</text>
+    <path d="M140 95 L168 95" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M300 95 L328 95" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M520 95 L548 95" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M650 95 L673 95" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M600 150 L600 218" stroke="#9a5b00" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="510" y="222" width="180" height="56" rx="7" fill="#9a5b00" fill-opacity=".08" stroke="#9a5b00" stroke-width="1.3"/>
+    <text x="600" y="244" text-anchor="middle" font-size="11.5" font-weight="600" fill="#9a5b00">invalid → MalformedOutput</text>
+    <text x="600" y="262" text-anchor="middle" font-size="10.5" opacity=".8">rejected, never repaired</text>
+    <text x="235" y="240" text-anchor="middle" font-size="11" opacity=".8">The form is enforced twice: once while Claude writes,</text>
+    <text x="235" y="256" text-anchor="middle" font-size="11" opacity=".8">once by our code when the reply arrives.</text>
+    </g>
+    </svg>
+  <figcaption>One real classification from the W3-03 run. The values are AC-0132's actual reply (llm_call #99).</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Define the form once, in code.</b> <code>ACQuality</code> is a pydantic model, a Python class that describes valid data. It has a <code>label</code> limited to three values, 1 to 3 <code>reasons</code>, a <code>suggested_rewrite</code> and a <code>confidence</code> of low, medium or high. pydantic turns it into a <b>JSON Schema</b>, the standard way to describe the shape of JSON.</li>
+    <li><b>Send the schema with the prompt.</b> The adapter passes it as Claude's <b>structured-output</b> format. The API then constrains generation, so the model can only produce text that fits the schema. The prompt itself holds your three label definitions and nothing from your answer key.</li>
+    <li><b>Check the reply anyway.</b> <code>parse()</code> validates the reply text against <code>ACQuality</code>. A reply that doesn't fit raises <code>MalformedOutput</code>. The call is still logged, because it still cost money.</li>
+    <li><b>Grade it.</b> <code>eval-ac-classifier</code> runs every labeled AC and compares each answer with your label. It reports agreement, a confusion table (which label was mistaken for which), and the disagreements with Claude's reasons.</li>
+  </ol>
+  <p>Why check twice? The constraint is the provider's promise and validation is ours. The check also covers what the API's schema subset can't express: our "1 to 3 reasons" limit is removed from the schema we send and enforced only by pydantic.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <pre data-copy="uv run python learn/play/classifier.py --malformed">uv run python learn/play/classifier.py --schema       # the form Claude is held to
+uv run python learn/play/classifier.py --malformed    # five bad replies
+uv run python learn/play/classifier.py --run          # the W3-03 run, per AC text
+uv run python learn/play/classifier.py --rule "The page loads fast."</pre>
+  <p>Everything above is free. It reads the code and the saved run. <code>--live</code> makes real calls and is covered under "Going further".</p>
+
+  <h3>1 · Bad forms are sent back, not fixed</h3>
+  <p>Five replies Claude's structured-output mode should never produce, put through the same <code>parse()</code> the classifier uses:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Reply</th><th>Where</th><th>pydantic's message</th></tr></thead>
+    <tbody>
+      <tr><td>Prose instead of JSON</td><td class="mono">(whole reply)</td><td>Invalid JSON: expected value at line 1 column 1</td></tr>
+      <tr><td>Label "MOSTLY_TESTABLE"</td><td class="mono">label</td><td>Input should be 'TESTABLE', 'AMBIGUOUS' or 'INCOMPLETE'</td></tr>
+      <tr><td>Empty reasons list</td><td class="mono">reasons</td><td>List should have at least 1 item after validation, not 0</td></tr>
+      <tr><td>Extra field "severity"</td><td class="mono">severity</td><td>Extra inputs are not permitted</td></tr>
+      <tr><td>No confidence</td><td class="mono">confidence</td><td>Field required</td></tr>
+    </tbody>
+  </table></div>
+  <div class="shows">Each rejection names the field and the rule it broke. Nothing is guessed or patched. A reply that would need repair is treated as a failed call, which is what you want before anything reaches the review queue.</div>
+
+  <h3>2 · Graded against your answer key: 9 of 15</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>AC text (3 copies each)</th><th>You</th><th>Claude, per copy</th><th>Confidence</th></tr></thead>
+    <tbody>
+      <tr class="bad"><td>"Given valid preconditions… the requested business outcome…"</td><td>AMBIGUOUS</td><td class="mono">A · I · A</td><td>medium ×3</td></tr>
+      <tr class="bad"><td>"…handles the failure without creating a duplicate…" (you: unsure)</td><td>TESTABLE</td><td class="mono">A · A · A</td><td>medium ×3</td></tr>
+      <tr class="bad"><td>"…a stable result code and an actionable message…"</td><td>AMBIGUOUS</td><td class="mono">A · A · I</td><td>medium ×3</td></tr>
+      <tr class="bad"><td>"The audit event contains requirement, release, actor… sufficient for…"</td><td>TESTABLE</td><td class="mono">T · T · A</td><td>medium ×3</td></tr>
+      <tr><td>"The response should be fast and user friendly…"</td><td>AMBIGUOUS</td><td class="mono">A · A · A</td><td>high ×3</td></tr>
+    </tbody>
+  </table></div>
+  <div class="shows">The misses cluster where your own guide flags difficulty. One is the text you marked unsure. Two sit on the AMBIGUOUS/INCOMPLETE line, which your definitions don't fully separate. The one text that needed no judgment, "fast and user friendly", is also the only one Claude marked high confidence.</div>
+
+  <h3>3 · Same input, different answer</h3>
+  <p>The three copies in experiment 2 each came with a <em>different</em> parent requirement, so a flip there could be the context and not chance. To separate the two, AC-0279 was sent five times with the same requirement (REQ-090) and the same prompt.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Call</th><th>Label</th><th>Confidence</th><th class="num">Cost</th><th>The deciding reason, shortened</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">#102</td><td>TESTABLE</td><td>medium</td><td class="num">$0.0146</td><td>"sufficient…" reads as a rationale, not an extra condition</td></tr>
+      <tr><td class="mono">#103</td><td>TESTABLE</td><td>medium</td><td class="num">$0.0141</td><td>the explicit attribute list makes the outcome observable</td></tr>
+      <tr class="bad"><td class="mono">#104</td><td>AMBIGUOUS</td><td>medium</td><td class="num">$0.0172</td><td>"sufficient…" is a subjective qualifier with no criterion</td></tr>
+      <tr><td class="mono">#105</td><td>TESTABLE</td><td>medium</td><td class="num">$0.0137</td><td>the attribute list defines what sufficient means</td></tr>
+      <tr class="bad"><td class="mono">#106</td><td>AMBIGUOUS</td><td>medium</td><td class="num">$0.0195</td><td>"sufficient…" is subjective; testers could disagree</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit">Identical input gave 3 TESTABLE and 2 AMBIGUOUS. Every call noticed the same phrase and weighed it differently, and every call said "medium". Confidence didn't warn about the coin-flip cases: across the main run, all 6 misses and 6 of the 9 matches were "medium". A model's self-reported confidence is a guess, not a calibrated probability, and a gate built on one call inherits this flip rate.</div>
+
+  <h3>4 · The rule: steady, cheap, and blind</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>AC text</th><th>Rule says</th><th>Vague terms found</th></tr></thead>
+    <tbody>
+      <tr><td>The response should be fast and user friendly for refunds operations.</td><td>AMBIGUOUS</td><td>fast, user friendly</td></tr>
+      <tr><td>The response should be fast: 2 seconds at most.</td><td>TESTABLE</td><td>fast (a number is present)</td></tr>
+      <tr><td>The response is returned within 2 seconds at the 95th percentile.</td><td>TESTABLE</td><td>none</td></tr>
+      <tr class="bad"><td>Given valid preconditions for payments, when the user performs the scenario, then the requested business outcome is completed…</td><td>TESTABLE</td><td>none</td></tr>
+      <tr class="bad"><td>…the capability handles the failure without creating a duplicate business transaction.</td><td>AMBIGUOUS</td><td>handles</td></tr>
+      <tr><td>The breakfast menu is shown.</td><td>TESTABLE</td><td>none (whole words only)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit">The rule agrees with you on 6 of 15 and gives the same answer every time for free. It can't see placeholders that use plain words ("valid preconditions"), and it can't tell when a vague word sits next to a concrete outcome. It never says INCOMPLETE. It sets the floor that Claude has to beat to be worth its cost.</div>
+</section>
+
+<section id="compare">
+  <h2>Compared with the alternatives</h2>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>Vague-word rule</th><th>Claude + schema (ours)</th><th>Decision API (W6-03 candidate)</th></tr></thead>
+    <tbody>
+      <tr><td>Agreement with your 15</td><td>6/15</td><td>9/15</td><td>not measured</td></tr>
+      <tr><td>Same input → same answer</td><td>✓ always</td><td>✗ 3 of 5 on AC-0279</td><td>said to be calibrated; not tested here</td></tr>
+      <tr><td>Reasons and a rewrite</td><td>✗ only the matched words</td><td>✓ both</td><td>✗ label and probabilities only</td></tr>
+      <tr><td>Can say INCOMPLETE</td><td>✗</td><td>✓</td><td>✓ (any fixed choice)</td></tr>
+      <tr><td>Cost for 15 ACs</td><td>$0</td><td>$0.21</td><td>a fraction of a cent (OpenAI's listed price)</td></tr>
+      <tr><td>New dependency</td><td>none</td><td>none (adapter exists)</td><td>second provider, key, adapter</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in the code</h2>
+  <div class="scroll"><table>
+    <tbody>
+      <tr><td class="mono">ac_classifier.py · ACQuality</td><td>The form: fields, allowed values, no extra fields</td></tr>
+      <tr><td class="mono">ac_classifier.py · INSTRUCTIONS</td><td>Prompt <code>ac-classifier@v1</code>: the core test and three label definitions</td></tr>
+      <tr><td class="mono">ac_classifier.py · output_schema()</td><td>The schema sent to Claude, without the list limits the API doesn't accept</td></tr>
+      <tr><td class="mono">ac_classifier.py · parse(), classify_ac()</td><td>Validate or raise <code>MalformedOutput</code>. The one function W5-02 will call.</td></tr>
+      <tr><td class="mono">llm/claude.py · complete(output_schema=…)</td><td>The only place that knows the API's <code>output_config.format</code> field</td></tr>
+      <tr><td class="mono">ac_rule.py · classify_by_rule()</td><td>The baseline: vague word and no number gives AMBIGUOUS</td></tr>
+      <tr><td class="mono">eval_ac_classifier.py</td><td>The grader: agreement, confusion, consistency, disagreements</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:.7rem">The whole contract is one line of the model: <code>label: Literal["TESTABLE", "AMBIGUOUS", "INCOMPLETE"]</code>. Everything else follows from it.</p>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Piece</th><th>From</th><th>What it does for us</th></tr></thead>
+    <tbody>
+      <tr><td>Structured outputs</td><td>Claude API</td><td>Constrains generation to a JSON Schema, so a well-formed reply is the norm</td></tr>
+      <tr><td>Schema generation and validation</td><td>pydantic (added as a direct dependency in W3-03)</td><td>Turns a Python class into JSON Schema and checks replies against it with precise errors</td></tr>
+      <tr><td>Word matching</td><td>Python <code>re</code></td><td>Whole-word, case-insensitive matching for the rule</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr></thead>
+    <tbody>
+      <tr><td>The three labels and their definitions</td><td>labeling guide → prompt</td><td>"Testable" means what your team decides it means</td></tr>
+      <tr><td>Reject, never repair</td><td><code>parse()</code></td><td>A policy choice: a bad answer must not quietly become a good one</td></tr>
+      <tr><td>Keeping the answer key out of the prompt</td><td><code>INSTRUCTIONS</code></td><td>Otherwise the evaluation measures memory, not judgment</td></tr>
+      <tr><td>The vague-word list</td><td><code>ac_rule.py</code></td><td>Generic on purpose; tuning it to 15 labels would flatter it</td></tr>
+      <tr><td>The grader</td><td><code>eval_ac_classifier.py</code></td><td>Your labels and your comparisons are the only test of "good enough"</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:.7rem">The tools guarantee the shape of the answer. Whether the answer is right is judged only against your labels.</p>
+</section>
+
+<section id="why">
+  <h2>Why this tool</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Option</th><th>Main trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>Ask for JSON in the prompt, parse, retry on failure</td><td>No API feature needed, but malformed replies are common and retries cost money</td></tr>
+      <tr><td><b>Structured outputs + our validation (chosen)</b></td><td>Malformed replies become rare; the check remains for the rare case and for rules the schema can't hold</td></tr>
+      <tr><td>Strict tool use (the reply as a tool call)</td><td>Same guarantee, but it frames a judgment as an action. It's the right tool when the model must choose among actions.</td></tr>
+      <tr><td>A decision API</td><td>Cheap, calibrated probabilities, but no reasons or rewrite, and a second provider</td></tr>
+      <tr><td>Train a small classifier</td><td>Fast and deterministic, but needs hundreds of labels; you have 15 (5 distinct texts)</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:.7rem"><b>Why it fits now:</b> W5-02 needs the reasons and the rewrite, not just a label. The adapter from W3-01 already logs cost and the prompt version, so the classifier was one new function plus one new adapter option. <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0003-llm-provider.md">ADR 0003</a> keeps the API detail inside the adapter.</p>
+  <p><b>Honest weaknesses:</b> one call is a coin flip on borderline text (experiment 3). Self-reported confidence doesn't flag those cases. Claude drafted some of the reasons in your labels, so its agreement on those isn't independent.</p>
+  <p><b>Switch when:</b> W5-02 must gate drafts on the label (take a majority of 3 calls first, at 3× the cost). Volume reaches thousands of ACs a run (try Haiku, the Batches API, or a decision API). Labels grow past a few hundred (a trained classifier becomes realistic).</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">The schema makes the answer readable, validation makes it trustworthy in shape, and only your labels say whether it's right. On borderline text one call is a coin flip.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Claude labeled "handles the failure" AMBIGUOUS three times out of three, against your unsure TESTABLE. What evidence would make you change the label, and what would make you keep it?</li>
+    <li>Suppose W5-02 drops any draft the classifier calls AMBIGUOUS. Given experiment 3, how many calls per draft would you make, and how would you combine them?</li>
+    <li>Why is "the API guarantees the schema" not a reason to delete <code>parse()</code>?</li>
+  </ol>
+  <p style="margin-top:.8rem"><b>Journal prompt:</b> explain the paper-form analogy in your own words, then write down which of the three steps (form, clerk, inspector) the vague-word rule skips, and what that costs.</p>
+  <p><b>Going further (optional, paid):</b> <code>uv run python learn/play/classifier.py --live "AC text" "Requirement text" --repeat 3</code> repeats experiment 3 on any AC at about $0.015 a call. Add <code>--effort high</code> to see whether more thinking steadies the label.</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/EGhpdpUHVQ1JG9LjSWmZcj">Concept 9, grounding</a>: how search results become a cited answer, and what W5-01 adds.</p>
+</section>
+</main>
+
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
