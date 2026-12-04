@@ -213,6 +213,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 ### W6-03 · Compare two or more models
 `week-6` `eval`
 > **Scope change (Nov 24):** compare Claude models (Opus, Sonnet, Haiku) and effort levels on a subset of scenario categories. Runs use the Batches API, with the cost stated before each run.
+> **Candidate (Dec 3):** add a non-generative decision API (OpenAI's Decisions API) as a second provider for the W3-03 AC classifier, scored on the same 15 labels against Claude and the vague-word rule. It returns calibrated label probabilities but no reasons or rewrite, and it would exercise ADR 0003's adapter seam with a real second provider. Needs an OpenAI account and key, and approval for the SDK.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the full evaluation on at least two models, perhaps one large and one small. Produce a per-category comparison table.
 - **Done when:** An ADR records which model handles which task, and why.
