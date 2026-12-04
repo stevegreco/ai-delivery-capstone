@@ -1,16 +1,16 @@
 acceptance_criterion_id,label,reason,unsure
-AC-0073,AMBIGUOUS,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
-AC-0199,AMBIGUOUS,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
-AC-0416,AMBIGUOUS,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
-AC-0020,TESTABLE,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
-AC-0141,TESTABLE,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
-AC-0145,TESTABLE,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
+AC-0073,INCOMPLETE,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
+AC-0199,INCOMPLETE,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
+AC-0416,INCOMPLETE,"""Valid preconditions"", ""the scenario"" and ""the requested business outcome"" are placeholders; only the correlation identifier is observable.",
+AC-0020,AMBIGUOUS,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
+AC-0141,AMBIGUOUS,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
+AC-0145,AMBIGUOUS,"Inject a transient error and check that no duplicate transaction is created; ""handles the failure"" is vague but the core outcome is observable.",yes
 AC-0193,AMBIGUOUS,There is no description of what a stable result code or actionable message is,
 AC-0206,AMBIGUOUS,There is no description of what a stable result code or actionable message is,
 AC-0409,AMBIGUOUS,There is no description of what a stable result code or actionable message is,
-AC-0018,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test.",
-AC-0103,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test.",
-AC-0279,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test.",
+AC-0018,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test. this AC doesn't test its requirement",
+AC-0103,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test. this AC doesn't test its requirement",
+AC-0279,TESTABLE,"Five named attributes can each be checked for presence in the audit event; ""sufficient for delivery assurance evidence"" adds nothing to test. this AC doesn't test its requirement",
 AC-0132,AMBIGUOUS,"""Fast"" and ""user friendly"" have no threshold, so a tester cannot observe a pass or fail.",
 AC-0297,AMBIGUOUS,"""Fast"" and ""user friendly"" have no threshold, so a tester cannot observe a pass or fail.",
 AC-0385,AMBIGUOUS,"""Fast"" and ""user friendly"" have no threshold, so a tester cannot observe a pass or fail.",
