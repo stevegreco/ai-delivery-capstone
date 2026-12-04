@@ -102,25 +102,25 @@ Decisions cost for this run: $0.0015, logged in `llm_call` (ids 162–250).
 | AC-0073 | 1 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.17 / A 0.63 / I 0.20 |
 | AC-0199 | 1 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.32 / A 0.49 / I 0.19 |
 | AC-0416 | 1 | INCOMPLETE | TESTABLE | probabilities: T 0.56 / A 0.38 / I 0.06 |
-| AC-0020 | 1 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
-| AC-0141 | 1 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
-| AC-0145 | 1 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
+| AC-0020 | 1 | AMBIGUOUS | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
+| AC-0141 | 1 | AMBIGUOUS | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
+| AC-0145 | 1 | AMBIGUOUS | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
 | AC-0193 | 1 | AMBIGUOUS | TESTABLE | probabilities: T 0.61 / A 0.33 / I 0.06 |
 | AC-0103 | 1 | TESTABLE | AMBIGUOUS | probabilities: T 0.40 / A 0.59 / I 0.01 |
 | AC-0073 | 2 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.17 / A 0.63 / I 0.20 |
 | AC-0199 | 2 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.32 / A 0.49 / I 0.19 |
 | AC-0416 | 2 | INCOMPLETE | TESTABLE | probabilities: T 0.56 / A 0.38 / I 0.06 |
-| AC-0020 | 2 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
-| AC-0141 | 2 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
-| AC-0145 | 2 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
+| AC-0020 | 2 | AMBIGUOUS | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
+| AC-0141 | 2 | AMBIGUOUS | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
+| AC-0145 | 2 | AMBIGUOUS | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
 | AC-0193 | 2 | AMBIGUOUS | TESTABLE | probabilities: T 0.61 / A 0.33 / I 0.06 |
 | AC-0103 | 2 | TESTABLE | AMBIGUOUS | probabilities: T 0.40 / A 0.59 / I 0.01 |
 | AC-0073 | 3 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.17 / A 0.63 / I 0.20 |
 | AC-0199 | 3 | INCOMPLETE | AMBIGUOUS | probabilities: T 0.32 / A 0.49 / I 0.19 |
 | AC-0416 | 3 | INCOMPLETE | TESTABLE | probabilities: T 0.56 / A 0.38 / I 0.06 |
-| AC-0020 | 3 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
-| AC-0141 | 3 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
-| AC-0145 | 3 | AMBIGUOUS (unsure) | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
+| AC-0020 | 3 | AMBIGUOUS | TESTABLE | probabilities: T 0.70 / A 0.24 / I 0.06 |
+| AC-0141 | 3 | AMBIGUOUS | TESTABLE | probabilities: T 0.58 / A 0.32 / I 0.10 |
+| AC-0145 | 3 | AMBIGUOUS | TESTABLE | probabilities: T 0.73 / A 0.25 / I 0.02 |
 | AC-0193 | 3 | AMBIGUOUS | TESTABLE | probabilities: T 0.61 / A 0.33 / I 0.06 |
 | AC-0103 | 3 | TESTABLE | AMBIGUOUS | probabilities: T 0.40 / A 0.59 / I 0.01 |
 
@@ -137,6 +137,6 @@ Decisions cost for this run: $0.0015, logged in `llm_call` (ids 162–250).
 
 ## Caveats
 
-- The reasons for patterns 1 and 4 in the labels were drafted by Claude (see the labeling guide), so Claude agreeing on those is not independent evidence.
+- Claude helped shape the labels for patterns 1, 2 and 4 (reasons, the tie-break rule, a relabel after seeing model outputs; see the labeling guide's revision history), so Claude agreeing on those is not independent evidence.
 - Decisions returns no reasons; its 'why' column is the label probabilities.
 - 5 text patterns is a smoke test, not a benchmark.

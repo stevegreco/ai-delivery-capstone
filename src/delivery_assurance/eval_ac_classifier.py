@@ -183,8 +183,9 @@ def report(results: list[dict], which: set[str], repeat: int) -> str:
     if missing:
         lines.append(f"- No labeled AC is {', '.join(f'`{l}`' for l in missing)}, "
                      "so agreement on that label isn't measured.")
-    lines += ["- The reasons for patterns 1 and 4 in the labels were drafted by Claude (see the "
-              "labeling guide), so Claude agreeing on those is not independent evidence.",
+    lines += ["- Claude helped shape the labels for patterns 1, 2 and 4 (reasons, the tie-break "
+              "rule, a relabel after seeing model outputs; see the labeling guide's revision "
+              "history), so Claude agreeing on those is not independent evidence.",
               "- Decisions returns no reasons; its 'why' column is the label probabilities.",
               "- 5 text patterns is a smoke test, not a benchmark.", ""]
     return "\n".join(lines)
