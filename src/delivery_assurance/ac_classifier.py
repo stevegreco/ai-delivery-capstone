@@ -19,17 +19,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-# v2 (2026-12-04): adds the labeling guide's Context rule and AMBIGUOUS/INCOMPLETE
-# tie-break. v1 had neither; its misses were pattern 1 (AMBIGUOUS for INCOMPLETE)
-# and a flip from treating the requirement as a relevance test. v1 is in git history.
-PROMPT_VERSION = "ac-classifier@v2"
+# v3 (2026-12-04) = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break, nothing else.
+# v2 also limited how the requirement may be used; that removed the lever pattern 2
+# depends on ("the requirement asks for clear error outcomes") and scored worse.
+# One change per version, so a score change has one cause. v1 and v2 are in git history.
+PROMPT_VERSION = "ac-classifier@v3"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
 one AC can be tested as written. Judge it together with its parent requirement.
-Use the requirement only to interpret the AC's terms (which area, which actor,
-which kind of error). Do not judge whether the AC fits the requirement: an AC
-that tests the wrong thing can still be testable.
 
 Core test: can a tester observe a pass or fail outcome without guessing what the
 AC means? Functional ACs rarely have metrics; they have observable outcomes (a
