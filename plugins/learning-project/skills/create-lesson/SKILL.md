@@ -11,6 +11,7 @@ A lesson teaches **one concept** well enough that the learner can explain and de
 
 - **Explain in one go.** Do not stop mid-lesson to quiz the learner. Questions go at the end only.
 - **Plain language first.** The idea and an everyday analogy come before any jargon or code. Introduce each term once, at the point it is needed.
+- **One core idea, worked by hand.** Show the main mechanism on one or two real examples, step by step, before any variation. Extra metrics, alternative scores and side topics go in an optional "Going further" section at the end, not in the main experiments.
 - **Real numbers only.** Never invent scores, counts or outputs. Run the experiment, then write down what came out.
 - **Show limits, not just strengths.** At least one experiment must show where the concept fails, because that is what a reviewer will ask about.
 - **Tie it to the project.** Name the issue, file, golden scenario or decision where the concept matters.
