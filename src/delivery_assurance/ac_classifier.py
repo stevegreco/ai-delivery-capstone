@@ -19,16 +19,27 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-PROMPT_VERSION = "ac-classifier@v1"
+# v2 (2026-12-04): adds the labeling guide's Context rule and AMBIGUOUS/INCOMPLETE
+# tie-break. v1 had neither; its misses were pattern 1 (AMBIGUOUS for INCOMPLETE)
+# and a flip from treating the requirement as a relevance test. v1 is in git history.
+PROMPT_VERSION = "ac-classifier@v2"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
 one AC can be tested as written. Judge it together with its parent requirement.
+Use the requirement only to interpret the AC's terms (which area, which actor,
+which kind of error). Do not judge whether the AC fits the requirement: an AC
+that tests the wrong thing can still be testable.
 
 Core test: can a tester observe a pass or fail outcome without guessing what the
 AC means? Functional ACs rarely have metrics; they have observable outcomes (a
 field is present, a duplicate is not created, a code is returned). Performance
 ACs need a threshold to have an observable outcome.
+
+AMBIGUOUS or INCOMPLETE: decide by what the tester cannot do. If they cannot tell
+what to do or which input to use, the test cannot be set up: INCOMPLETE. If they
+can run the test but two testers could disagree on the verdict: AMBIGUOUS. If
+both apply, INCOMPLETE wins.
 
 Labels:
 - TESTABLE: every outcome that matters can be observed as pass or fail: a

@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import delete
 
 from delivery_assurance.ac_classifier import (
-    ACQuality, MalformedOutput, classify_ac, output_schema)
+    PROMPT_VERSION, ACQuality, MalformedOutput, classify_ac, output_schema)
 from delivery_assurance.db import get_engine
 from delivery_assurance.llm.usage import LlmCall
 
@@ -42,14 +42,14 @@ def cleanup():
     yield
     with get_engine().begin() as conn:
         conn.execute(delete(LlmCall).where(LlmCall.request_id == "req_test",
-                                           LlmCall.prompt_version == "ac-classifier@v1"))
+                                           LlmCall.prompt_version == PROMPT_VERSION))
 
 
 def test_valid_reply_is_parsed(cleanup):
     client, sent = fake_client(json.dumps(VALID))
     answer, result = classify_ac(AC, REQ, client=client)
     assert answer == ACQuality(**VALID)
-    assert result.prompt_version == "ac-classifier@v1"
+    assert result.prompt_version == PROMPT_VERSION
     # The schema went over the wire, and both texts reached the user turn.
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": output_schema()}
     assert AC in sent["messages"][0]["content"] and REQ in sent["messages"][0]["content"]
