@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evaluation Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Concept 8 · Evaluation · W4-03 recall, later W3-04</div>
+  <h1>A test for search</h1>
+  <p class="lede">After this lesson you can explain what recall@k measures, read the numbers behind every retrieval decision so far, say why they were built before any answer is generated, and name what they don't tell you.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this approach</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>Every retrieval choice so far needed a judgement: keyword, vector or hybrid? RRF or a weighted blend? Re-rank or not? Trying a few questions by eye and saying "looks better" doesn't hold up in a review, and it can't catch a change that fixes one question while breaking another.</p>
+  <p>Evaluation turns "looks better" into a number you can re-run. It's the reason ADR 0004 can say hybrid is the default, and the reason the <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">RRF lesson</a> could say re-ranking isn't worth it yet.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of a teacher with an answer key. For each question the key lists the sources a good answer must use. The student (our search) hands in its top 5 chunks; the teacher ticks off which listed sources appear. That fraction is the mark for the question, and the average over all questions is the grade.</p>
+  <p>The answer key is the <b>golden set</b>: questions with known right answers, written before the system existed. The mark is <b>recall@k</b>: of the documents the key expects, what share turned up in the top k results. Here is the one question we don't get fully right, G-027:</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 330" role="img" aria-label="G-027 scored with hybrid search: the top 5 chunks are mapped to their documents, the documents are compared with the four expected ones, and two of four are found, so recall at 5 is 0.50.">
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor" text-anchor="middle"><text x="110" y="40">1 · Search returns top 5 chunks</text><text x="380" y="40">2 · Expected documents (the label)</text><text x="645" y="40">3 · Score</text></g>
+    <g stroke="#0f6f6a" stroke-opacity=".7" stroke-width="1.3" fill="none">
+    <line x1="200" y1="118" x2="320" y2="98"/>
+    <line x1="200" y1="158" x2="320" y2="98"/>
+    <line x1="200" y1="198" x2="320" y2="230"/>
+    </g>
+    <g font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12" fill="currentColor">
+    <rect x="20" y="63" width="180" height="30" rx="5" fill="none" fill-opacity=".10" stroke="currentColor" stroke-opacity="0.4"/><text x="32" y="82">1  DOC-04-T1</text><text x="190" y="82" text-anchor="end" opacity=".6">DOC-04</text>
+    <rect x="20" y="103" width="180" height="30" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-opacity="1"/><text x="32" y="122">2  DOC-01§2</text><text x="190" y="122" text-anchor="end" opacity=".6">DOC-01</text>
+    <rect x="20" y="143" width="180" height="30" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-opacity="1"/><text x="32" y="162">3  DOC-01§4</text><text x="190" y="162" text-anchor="end" opacity=".6">DOC-01</text>
+    <rect x="20" y="183" width="180" height="30" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-opacity="1"/><text x="32" y="202">4  DOC-06§3</text><text x="190" y="202" text-anchor="end" opacity=".6">DOC-06</text>
+    <rect x="20" y="223" width="180" height="30" rx="5" fill="none" fill-opacity=".10" stroke="currentColor" stroke-opacity="0.4"/><text x="32" y="242">5  DOC-03-T1</text><text x="190" y="242" text-anchor="end" opacity=".6">DOC-03</text>
+    <rect x="320" y="83" width="120" height="30" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/><text x="334" y="102">DOC-01</text><text x="428" y="102" text-anchor="end" fill="#0f6f6a" font-weight="600">found</text>
+    <rect x="320" y="127" width="120" height="30" rx="5" fill="#9a5b00" fill-opacity=".10" stroke="#9a5b00" stroke-width="1.4"/><text x="334" y="146">DOC-02</text><text x="428" y="146" text-anchor="end" fill="#9a5b00" font-weight="600">missed</text>
+    <rect x="320" y="171" width="120" height="30" rx="5" fill="#9a5b00" fill-opacity=".10" stroke="#9a5b00" stroke-width="1.4"/><text x="334" y="190">DOC-05</text><text x="428" y="190" text-anchor="end" fill="#9a5b00" font-weight="600">missed</text>
+    <rect x="320" y="215" width="120" height="30" rx="5" fill="#0f6f6a" fill-opacity=".10" stroke="#0f6f6a" stroke-width="1.4"/><text x="334" y="234">DOC-06</text><text x="428" y="234" text-anchor="end" fill="#0f6f6a" font-weight="600">found</text>
+    </g>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" fill="currentColor" text-anchor="middle"><rect x="545" y="95" width="200" height="140" rx="8" fill="none" stroke="currentColor" stroke-opacity=".4"/><text x="645" y="128" font-size="13">found ÷ expected</text><text x="645" y="168" font-size="30" font-weight="600" fill="#0f6f6a">2 ÷ 4</text><text x="645" y="205" font-size="14">recall@5 = 0.50</text></g>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="currentColor" opacity=".7" text-anchor="middle"><text x="110" y="290">DOC-01 fills two slots but counts once</text><text x="380" y="290">DOC-04 and DOC-03 aren't in the label, so they score nothing</text><text x="645" y="290">then average over all 10 questions</text></g></svg>
+  <figcaption>Real hybrid output for G-027, "A checkout timeout occurred and the user retried. What evidence is needed to show no duplicate payment/order?" It needs four documents; the top 5 chunks touch two of them.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Pick the questions.</b> The dataset ships 30 golden scenarios. Ten of them are questions answered from the PDFs (G-003 to G-009, G-027 to G-029); the rest test traceability, tests or readiness, which a query answers, not search.</li>
+    <li><b>Read the label.</b> Each scenario lists <code>expected_document_ids</code>. We drop archived DOC-98 from it, because the version filter removes DOC-98 on purpose; G-003 lists it so the answer can say it's superseded, not so search returns it.</li>
+    <li><b>Run each method</b> on each question and take the top k chunks.</li>
+    <li><b>Map chunks to documents</b> and count how many expected documents appear. Divide by how many were expected.</li>
+    <li><b>Average</b> over the ten questions, once per method and per k.</li>
+  </ol>
+  <h3>The vocabulary</h3>
+  <ul>
+    <li><b>Golden set</b> (or test set): questions with agreed right answers, fixed in advance.</li>
+    <li><b>Recall@k</b>: share of the expected items found in the top k. "Did we find what we needed?"</li>
+    <li><b>Precision@k</b>: share of the top k that were expected. "How much of what we returned was needed?"</li>
+    <li><b>MRR</b> (mean reciprocal rank): 1 divided by the position of the first correct result, averaged. "How soon did the first right thing appear?"</li>
+    <li><b>Document-level</b>: we check documents, not chunks, because the label names documents. Any chunk from DOC-06 counts as finding DOC-06.</li>
+  </ul>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>The script uses <code>eval_retrieval.py</code>'s own question loader and recall function, and the real search methods.</p>
+  <pre data-copy="uv run python learn/play/evaluation.py">uv run python learn/play/evaluation.py</pre>
+  <p>Then look at one question chunk by chunk:</p>
+  <pre data-copy="uv run python learn/play/evaluation.py --scenario G-027 --method vector">uv run python learn/play/evaluation.py --scenario G-027 --method vector</pre>
+
+  <h3>1 · One question carries the whole gap</h3>
+  <div class="scroll"><table>
+    <tr><th>Scenario</th><th>Expected</th><th class="num">keyword</th><th class="num">vector</th><th class="num">hybrid</th></tr>
+    <tr><td>8 others</td><td>1–3 docs each</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">1.00</td></tr>
+    <tr class="bad"><td class="mono">G-006</td><td class="mono">DOC-06</td><td class="num">0.00</td><td class="num">1.00</td><td class="num">1.00</td></tr>
+    <tr class="bad"><td class="mono">G-027</td><td class="mono">DOC-01, 02, 05, 06</td><td class="num">0.25</td><td class="num">0.50</td><td class="num">0.50</td></tr>
+    <tr><td><b>Mean recall@5</b></td><td></td><td class="num"><b>0.82</b></td><td class="num"><b>0.95</b></td><td class="num"><b>0.95</b></td></tr>
+  </table></div>
+  <div class="shows">0.95 means "nine perfect questions and one half-right one". With ten questions every question is worth 0.1, so one question flipping moves the headline number more than most design changes would. That's why ADR 0004 says vector and hybrid can't be separated.</div>
+
+  <h3>2 · The same score can hide different failures</h3>
+  <p>G-027 at recall@5, chunk by chunk:</p>
+  <div class="scroll"><table>
+    <tr><th>Method</th><th>Top 5 (✓ = expected document)</th><th>Missed</th></tr>
+    <tr><td>vector</td><td class="mono">✓DOC-01§4, ✓DOC-02§2, ✓DOC-01§2, DOC-04§3, DOC-04-T1</td><td class="mono">DOC-05, DOC-06</td></tr>
+    <tr><td>hybrid</td><td class="mono">DOC-04-T1, ✓DOC-01§2, ✓DOC-01§4, ✓DOC-06§3, DOC-03-T1</td><td class="mono">DOC-02, DOC-05</td></tr>
+  </table></div>
+  <div class="shows">Both score 0.50, but they miss different documents. Hybrid finds the NFR document and loses the payment spec, for a question about a duplicate payment. Averages say "tied"; reading the misses says which failure matters more. Note also that DOC-01 takes two of the five slots but counts once: duplicate chunks from one document waste room.</div>
+
+  <h3>3 · Recall depends on k</h3>
+  <div class="scroll"><table>
+    <tr><th class="num">k</th><th class="num">keyword</th><th class="num">vector</th><th class="num">hybrid</th></tr>
+    <tr><td class="num">1</td><td class="num">0.53</td><td class="num">0.41</td><td class="num">0.63</td></tr>
+    <tr><td class="num">3</td><td class="num">0.82</td><td class="num">0.82</td><td class="num">0.78</td></tr>
+    <tr><td class="num">4</td><td class="num">0.82</td><td class="num">0.95</td><td class="num">0.80</td></tr>
+    <tr><td class="num">5</td><td class="num">0.82</td><td class="num">0.95</td><td class="num">0.95</td></tr>
+    <tr><td class="num">10</td><td class="num">0.97</td><td class="num">0.97</td><td class="num">0.97</td></tr>
+  </table></div>
+  <div class="shows">The "winner" changes with k: hybrid leads at 1, vector at 4, they tie at 5. Recall only goes up as k grows (return all 52 chunks and it's 1.00), so a recall number means nothing without its k. Pick k from how many chunks the answer step will actually read; we chose 5. Even at 10, G-027 never finds DOC-05.</div>
+
+  <h3>4 · Other ways to score the same results</h3>
+  <div class="scroll"><table>
+    <tr><th>Method (top 5)</th><th class="num">Mean recall</th><th class="num">Micro recall</th><th class="num">MRR</th></tr>
+    <tr><td>keyword</td><td class="num">0.82</td><td class="num">0.76</td><td class="num">0.80</td></tr>
+    <tr><td>vector</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.74</td></tr>
+    <tr><td>hybrid</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.87</td></tr>
+  </table></div>
+  <p><b>Micro recall</b> pools all 17 expected documents instead of averaging per question. It's lower because G-027 holds 4 of the 17, while the mean counts it as one question in ten. <b>MRR</b> rewards finding the first right document early. Vector has the best recall and the worst MRR: it often puts other documents first.</p>
+  <div class="limit">Change the metric and the ranking of methods changes. No single number is "the" quality of search; you choose the one that matches how results are used, and say why. Our answer step reads all 5 chunks, so recall@5 is the one that decides.</div>
+</section>
+
+<section>
+  <h2>Compared with judging the final answer</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>Retrieval recall@k</th><th>Answer quality (human or LLM judge)</th></tr>
+    <tr><td>Cost to run</td><td>✓ free, seconds, no API calls</td><td>✗ an LLM call per answer, or a person's time</td></tr>
+    <tr><td>Repeatable</td><td>✓ same number every run</td><td>✗ judges vary between runs</td></tr>
+    <tr><td>Tells you where a failure is</td><td>✓ search found the sources or didn't</td><td>✗ a bad answer could be search or generation</td></tr>
+    <tr><td>Measures what the user sees</td><td>✗ only the inputs to the answer</td><td>✓ the answer itself</td></tr>
+    <tr><td>Labels needed</td><td>Expected documents per question</td><td>Expected answer content, or a rubric</td></tr>
+  </table></div>
+  <p style="margin-top:.6rem">They answer different questions, so a full system uses both. Measuring retrieval first means that when answers arrive and one is wrong, we already know whether the sources were there.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">eval_retrieval.py</td><td><code>SCENARIOS</code> (the ten questions), <code>load_queries</code> (reads the golden CSV, drops non-current documents from the label), <code>recall</code> (one line: found ÷ expected), <code>mean_recall</code>, and <code>main</code> behind <code>uv run eval-retrieval</code>.</td></tr>
+    <tr><td class="mono">eval/results/retrieval-recall.md</td><td>The written result: means per method and k, and per-scenario misses. Committed, so a change in the numbers shows up in a diff.</td></tr>
+    <tr><td class="mono">retrieval.py</td><td><code>METHODS</code>: the three search functions being compared.</td></tr>
+    <tr><td class="mono">learn/play/evaluation.py</td><td>This lesson's playground: the k curve, micro recall, MRR, and one question chunk by chunk.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>The golden scenarios and expected documents</td><td>The capstone dataset (read-only)</td><td>The answer key; we didn't write the labels, so we can't grade our own homework</td></tr>
+    <tr><td>Recall@k, precision, MRR</td><td>Standard information-retrieval metrics</td><td>Definitions reviewers already know</td></tr>
+    <tr><td>CSV reading</td><td>Python's <code>csv</code> module</td><td>Loads the golden file</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>Which 10 of 30 scenarios are retrieval questions</td><td><span class="mono">eval_retrieval.py</span> <code>SCENARIOS</code></td><td>A judgement about what search is responsible for</td></tr>
+    <tr><td>Dropping archived documents from the label</td><td><code>load_queries</code></td><td>Matches our version-filter decision (ADR 0004)</td></tr>
+    <tr><td>Document-level scoring</td><td><code>collect</code>, <code>recall</code></td><td>The labels name documents, not chunks</td></tr>
+    <tr><td>k = 3 and 5 as the reported cut-offs</td><td><code>KS</code></td><td>Tied to how many chunks the answer step reads</td></tr>
+    <tr><td>Per-scenario misses in the report</td><td><code>run</code></td><td>The averages hide which question failed (experiment 2)</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The metrics are standard; deciding what to count, what to exclude and which k matters is ours, and that's where an evaluation is right or wrong.</p>
+</section>
+
+<section id="why">
+  <h2>Why this approach</h2>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>Own script, document-level recall@k</b> (chosen)</td><td>About 80 lines, no dependency, uses the labels we have, runs in seconds</td><td>Only measures retrieval; we maintain it</td></tr>
+    <tr><td>IR library (e.g. ranx, pytrec_eval)</td><td>Many metrics, tested implementations</td><td>A dependency for one line of arithmetic</td></tr>
+    <tr><td>RAG evaluation framework (e.g. RAGAS, DeepEval)</td><td>Scores answers and context with an LLM judge</td><td>LLM calls per question cost money and vary; nothing to judge until answers exist</td></tr>
+    <tr><td>Eyeballing a few questions</td><td>Fast</td><td>Not repeatable; can't catch regressions</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits now:</b> we have labels at document level, no answers yet, and three search methods to choose between. A small deterministic script is the cheapest thing that can make that choice defensible.</p>
+  <p><b>Honest weaknesses:</b> ten questions is too few to separate close methods. Document-level scoring is generous: the right document in the wrong section still counts. The labels may be incomplete (hybrid's DOC-04 hit on G-027 might be useful, but scores nothing). And it says nothing about whether the final answer is correct.</p>
+  <p><b>When we'd switch or add:</b> W3-04 widens this into one runner over all 30 golden scenarios, with a scoring method per category (decision states, IDs, retrieval). When grounded answers exist, add answer-level checks (citations, unsupported claims). When we have chunk-level labels, score chunks. When the question set grows past a few dozen, a library's extra metrics become worth a dependency.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">Recall@5 asks "of the documents a good answer needs, how many did search put in the top 5?", averaged over ten labelled questions; it's cheap and repeatable, but only as good as its labels and its k.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Hybrid and vector both score 0.95 at recall@5. A reviewer asks which is better. What do you answer, and what would you need to answer it properly?</li>
+    <li>Why measure retrieval before any answer is generated, when the user only ever sees the answer?</li>
+    <li>Recall@10 is higher than recall@5. Why not pass 10 chunks to the answer step and report the better number?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain recall@k with the answer-key analogy, then describe G-027 in two sentences: what it needs, and why the average hides it.</p>
+  <p><b>Next:</b> Concept 6, chunking: why one chunk per section, and how that choice shapes these numbers.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
