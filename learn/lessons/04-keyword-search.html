@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keyword Search Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 4 · Keyword search · W4-03 hybrid search</div>
+  <h1>Matching words, exactly</h1>
+  <p class="lede">After this lesson you can explain how Postgres turns text into searchable stems, why we match any word instead of all of them, where keyword search beats embeddings and where it fails, and why we use Postgres for it.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why Postgres</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>Embeddings understand paraphrase but blur exact names. In the <a href="https://claude.ai/artifact/66TRYCHQQzi1kX8JEgjzZ9">embeddings lesson</a>, "What does REQ-013 require?" scored REQ-013 only 0.015 above REQ-014. A release manager who names a requirement, a change request (<code>CR-019</code>) or a document (<code>DOC-05</code>) wants <i>that</i> one, not something similar to it.</p>
+  <p>Keyword search is the other half of our hybrid search. It doesn't understand anything; it matches words. That makes it precise exactly where embeddings are vague.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Keyword search is the index at the back of a book. You look up a word and get every page that uses it. To make that work for questions written in everyday language, both the text and the question are first reduced to the same <b>stems</b>, then compared.</p>
+  <div class="scroll"><figure>
+  <svg viewBox="0 0 760 300" role="img" aria-label="A chunk and a question go through the same steps: split into words, drop stop words, stem. The chunk's stems are stored as a tsvector; the question's stems are joined with OR into a tsquery. The @@ operator checks for a match and ts_rank_cd scores it.">
+    <defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" fill="currentColor" opacity=".7">
+      <text x="20" y="22">CHUNK (at index time)</text><text x="20" y="172">QUESTION (at search time)</text>
+    </g>
+    <g fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.2">
+      <rect x="20" y="32" width="200" height="74" rx="6"/><rect x="262" y="32" width="200" height="74" rx="6"/>
+      <rect x="20" y="182" width="200" height="74" rx="6"/><rect x="262" y="182" width="200" height="74" rx="6"/>
+      <rect x="560" y="110" width="180" height="78" rx="6" stroke-width="1.8"/>
+    </g>
+    <g font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" fill="currentColor">
+      <text x="32" y="56">Never retry the payment</text><text x="32" y="72">immediately after a</text><text x="32" y="88">timeout.</text>
+      <text x="274" y="56">'never':1 'retri':2</text><text x="274" y="72">'payment':4 'immedi':5</text><text x="274" y="88">'timeout':8</text>
+      <text x="32" y="206">Should we retry a</text><text x="32" y="222">payment right after</text><text x="32" y="238">a timeout?</text>
+      <text x="274" y="206">'retri' | 'payment'</text><text x="274" y="222">| 'right'</text><text x="274" y="238">| 'timeout'</text>
+    </g>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" fill="currentColor" text-anchor="middle">
+      <text x="650" y="138" font-weight="600">@@ match?</text><text x="650" y="156">yes: 3 stems shared</text><text x="650" y="174" opacity=".75">ts_rank_cd → 0.30</text>
+    </g>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="#0f6f6a" text-anchor="middle">
+      <text x="241" y="64">stem,</text><text x="241" y="78">drop</text>
+      <text x="241" y="214">stem,</text><text x="241" y="228">join OR</text>
+      <text x="362" y="122">tsvector (stored)</text><text x="362" y="272">tsquery</text>
+    </g>
+    <g stroke="currentColor" stroke-width="1.3" fill="none" marker-end="url(#k)">
+      <line x1="220" y1="90" x2="260" y2="90"/><line x1="220" y1="240" x2="260" y2="240"/>
+      <path d="M462,69 C510,69 520,130 558,138"/><path d="M462,219 C510,219 520,165 558,160"/>
+    </g>
+  </svg>
+  <figcaption>Both sides go through the same reduction, so "retry", "retries" and "retrying" all meet at <code>retri</code>. "The", "a", "after", "should" and "we" are dropped as stop words. The real outputs from Postgres are shown.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <h3>Step 1 · Reduce text to stems: <code>to_tsvector</code></h3>
+  <p><b>Stemming</b> cuts words to a shared root, so variants match. Stems aren't real words (<code>retri</code>, <code>immedi</code>); they're just a common key. <b>Stop words</b> that almost every sentence has are dropped. The numbers after each stem are its <b>positions</b>, which ranking uses.</p>
+  <h3>Step 2 · Turn the question into a query: <code>plainto_tsquery</code></h3>
+  <p>The question goes through the same reduction, and its stems are joined. Postgres joins them with <b>AND</b> (<code>&amp;</code>): a chunk must contain every stem. Real questions contain stray words ("right") that no chunk has, so AND almost never matches. We swap to <b>OR</b> (<code>|</code>): any shared stem counts, and ranking decides what matters most.</p>
+  <h3>Step 3 · Match and rank: <code>@@</code> and <code>ts_rank_cd</code></h3>
+  <p><code>@@</code> answers "does this chunk match?". <code>ts_rank_cd</code> scores the match: roughly, <b>more shared stems, closer together, score higher</b>. Like cosine similarity, the number only means something compared with other chunks.</p>
+  <h3>Step 4 · IDs get their own rule</h3>
+  <p>Postgres splits <code>REQ-013</code> into <code>req</code> and <code>-013</code>, and every requirement matches <code>req</code>. So our code first finds anything shaped like an ID in the question (two to four capitals, a dash, digits), matches it <b>exactly against the raw text</b>, and puts those chunks first with a fixed score of 1000.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>This script runs the same Postgres functions as <code>keyword_search</code> on sentences you choose, and shows the stems, both query versions and the rank:</p>
+  <pre data-copy='uv run python learn/play/keywords.py "Should we retry a payment right after a timeout?" "Retry the payment immediately after a timeout." "Never retry the payment immediately after a timeout." "Reconcile the payment state before any retry."'>uv run python learn/play/keywords.py "Should we retry a payment right after a timeout?" \
+  "Retry the payment immediately after a timeout." \
+  "Never retry the payment immediately after a timeout." \
+  "Reconcile the payment state before any retry."</pre>
+  <p>These are the same experiments as the embeddings lesson, so you can compare the two methods directly.</p>
+
+  <h3>1 · Paraphrase: keywords are literal</h3>
+  <p>Question: <i>What should happen if the payment gateway <b>times out</b>?</i> → <code>'happen' | 'payment' | 'gateway' | 'time'</code></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Rank</th><th>Sentence</th><th>Matched on</th></tr>
+    <tr><td class="num">0.10</td><td>Check the final payment status before letting the customer try again.</td><td class="mono">payment</td></tr>
+    <tr><td class="num">0.10</td><td>A gateway <b>timeout</b> does not prove that authorization failed.</td><td class="mono">gateway</td></tr>
+    <tr><td class="num">0.00</td><td>The login page has a blue sign-in button.</td><td>nothing</td></tr>
+  </table></div>
+  <div class="limit">"Times out" stems to <code>time</code>, "timeout" stays <code>timeout</code>: no match. Embeddings scored these two sentences 0.70 and clearly best; keywords barely separate them from noise.</div>
+
+  <h3>2 · Negation: keywords ignore it too</h3>
+  <p>Question: <i>Should we retry a payment right after a timeout?</i></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Rank</th><th>Sentence</th><th>Matched on</th></tr>
+    <tr><td class="num">0.30</td><td>Retry the payment immediately after a timeout.</td><td class="mono">retri, payment, timeout</td></tr>
+    <tr><td class="num">0.30</td><td><b>Never</b> retry the payment immediately after a timeout.</td><td class="mono">retri, payment, timeout</td></tr>
+    <tr><td class="num">0.20</td><td>Reconcile the payment state before any retry.</td><td class="mono">retri, payment</td></tr>
+  </table></div>
+  <p>Add "never" to the question and the "Never retry" sentence jumps to 0.40, the only one that matches all stems, even with AND. The ranking follows your <i>wording</i>, not the truth.</p>
+  <div class="limit">The correct rule ranks last because it never says "timeout". Keyword search rewards echoing the question's words, not answering it. Neither method judges truth.</div>
+
+  <h3>3 · IDs: better than embeddings, not enough on stems alone</h3>
+  <p>Question: <i>What does REQ-013 require?</i> → <code>'req' | '-013' | 'requir'</code></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Rank</th><th>Sentence</th><th>Matched on</th></tr>
+    <tr><td class="num">0.20</td><td>REQ-013: Refunds must be logged for audit.</td><td class="mono">req, -013</td></tr>
+    <tr><td class="num">0.10</td><td>REQ-014: Checkout must validate inventory before payment.</td><td class="mono">req</td></tr>
+  </table></div>
+  <div class="shows">The right one wins, by one stem. In the real index the exact-ID rule makes it decisive: asking about <code>CR-019</code> puts DOC-07's change-request table first with score 1000.</div>
+
+  <h3>4 · Shared words aren't shared meaning</h3>
+  <p>Question: <i>How should checkout performance be <b>validated</b>?</i> (golden scenario G-006)</p>
+  <div class="scroll"><table>
+    <tr><th class="num">Rank</th><th>Sentence</th><th>Matched on</th></tr>
+    <tr class="bad"><td class="num">0.20</td><td>Checkout <b>validation</b> must reject missing customer data.</td><td class="mono">checkout, valid</td></tr>
+    <tr><td class="num">0.10</td><td>Checkout p95 latency must stay under 800 ms at peak traffic.</td><td class="mono">checkout</td></tr>
+  </table></div>
+  <div class="limit">"Validated" and "validation" share the stem <code>valid</code>, so a sentence about <i>data</i> validation beats the one about performance. The right answer says "latency", "p95" and "ms", none of which are in the question. That's why keyword search scored 0 on G-006 in our evaluation and vector search found it.</div>
+</section>
+
+<section>
+  <h2>Compared with embeddings</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>Keyword</th><th>Embeddings</th></tr>
+    <tr><td>Exact IDs (REQ-013 vs REQ-014)</td><td>✓ with the exact-match rule</td><td>✗ barely tells them apart</td></tr>
+    <tr><td>Paraphrase ("timed out" ≈ "timeout")</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Different words for the same idea (G-006)</td><td>✗</td><td>✓</td></tr>
+    <tr><td>Same word, different meaning ("validation")</td><td>✗ fooled</td><td>mostly ✓</td></tr>
+    <tr><td>Negation and truth</td><td>✗</td><td>✗</td></tr>
+    <tr><td>Explain why something matched</td><td>✓ you can see the stems</td><td>✗ 384 numbers</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The two are near mirror images, which is why hybrid search merges them (Concept 7, RRF).</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">index_docs.py</td><td>The <code>tsv</code> column is <code>to_tsvector('english', search_text)</code>, computed and stored by Postgres, with a GIN index for fast lookup.</td></tr>
+    <tr><td class="mono">retrieval.py</td><td><code>keyword_search</code>: exact ID matches first (regex, score 1000), then <code>ts_rank_cd</code> with the question's stems joined by OR. Ties are broken by chunk ID so ranks repeat.</td></tr>
+    <tr><td class="mono">tests/test_retrieval.py</td><td>An ID in the query ranks the chunk containing it first.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box (built into Postgres)</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>What it does for us</th></tr>
+    <tr><td>The <code>english</code> text search configuration</td><td>A word splitter, the Snowball English stemmer and an English stop-word list</td></tr>
+    <tr><td><code>to_tsvector</code>, <code>plainto_tsquery</code></td><td>Reduce text and questions to stems</td></tr>
+    <tr><td><code>@@</code></td><td>Does this chunk match this query?</td></tr>
+    <tr><td><code>ts_rank_cd</code></td><td>Scores matches by shared stems and how close together they are</td></tr>
+    <tr><td>GIN index</td><td>The back-of-the-book index: stem → chunks</td></tr>
+    <tr><td>Generated column</td><td>Keeps <code>tsv</code> in step with the text automatically</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>AND → OR swap</td><td><span class="mono">retrieval.py</span></td><td>The default AND matched nothing on real questions</td></tr>
+    <tr><td>Exact ID matching, ranked first</td><td><span class="mono">retrieval.py</span></td><td>Postgres splits <code>REQ-013</code> into <code>req</code> + <code>-013</code></td></tr>
+    <tr><td>What text is searched</td><td><span class="mono">chunking.py</span></td><td>Heading + body, so a chunk matches on its document and section title too</td></tr>
+    <tr><td>Tie-breaking by chunk ID</td><td><span class="mono">retrieval.py</span></td><td>Equal scores came back in different orders, so ranks didn't repeat</td></tr>
+    <tr><td>Combining with vectors</td><td><span class="mono">retrieval.py</span> (RRF)</td><td>Our design: two lists, merged by rank</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The pattern: Postgres provides the mechanics (stem, match, score, index); our code encodes three judgments about this corpus: match any word, treat IDs exactly, and make results repeatable.</p>
+</section>
+
+<section id="why">
+  <h2>Why Postgres</h2>
+  <p>This is the choice a reviewer is most likely to question, because dedicated search engines exist. Here are the realistic options:</p>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>Postgres full-text search</b> (chosen)</td><td>Already our database; text, vectors, registry and delivery data in one place; one SQL query can filter, match and rank; transactions; nothing extra to run</td><td>Ranking is simpler than BM25 (see below); fewer language tools; no typo tolerance</td></tr>
+    <tr><td>Elasticsearch / OpenSearch</td><td>The standard for search: BM25 ranking, fuzzy matching, synonyms, analyzers per language, scales out</td><td>A second service to run, secure and keep in sync with Postgres; heavy for 52 chunks</td></tr>
+    <tr><td>SQLite FTS5</td><td>BM25 built in, zero setup</td><td>Not our database (ADR 0001 chose Postgres for foreign keys and pgvector)</td></tr>
+    <tr><td><code>rank_bm25</code> in Python</td><td>True BM25 in a few lines</td><td>In memory only, rebuilt each run, can't JOIN to the registry</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits this project now:</b></p>
+  <ul>
+    <li><b>One query does everything.</b> Filtering to current documents, matching and ranking happen in the same SQL statement as the JOIN to <code>source_document</code>. With a separate search engine, document status would have to be copied into it and kept in sync, and a stale copy could let archived text back in.</li>
+    <li><b>The same database serves both searches.</b> Keyword (<code>tsvector</code>) and vector (<code>pgvector</code>) live in one table, so hybrid search reads one set of rows.</li>
+    <li><b>Scale.</b> 52 chunks. A search cluster would be machinery without a problem to solve.</li>
+    <li><b>Already decided and running.</b> ADR 0001 chose Postgres for the delivery model, expecting this.</li>
+  </ul>
+  <p style="margin-top:.8rem"><b>Honest weakness: no word rarity.</b> BM25, the standard search ranking, gives rare words more weight: matching <code>-013</code> (one requirement) should count for more than matching <code>req</code> (every requirement). <code>ts_rank_cd</code> only looks at the chunk itself, not at how common a word is across all chunks. Our exact-ID rule covers the most important case, and hybrid search covers much of the rest, but it's a real gap.</p>
+  <p><b>When we'd switch:</b> keyword recall becomes the bottleneck on the golden scenarios; users need typo tolerance or synonyms; documents arrive in several languages; or the corpus grows to a size where search needs its own cluster. A middle step would be a Postgres extension that adds BM25, before adding a separate service.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">Keyword search matches stems exactly: precise for names and IDs, blind to paraphrase and fooled by shared words, the mirror image of embeddings.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Why does Postgres default to AND, and why is OR right for our questions? What does OR cost us?</li>
+    <li>A reviewer says "you should have used Elasticsearch". What do you gain, what do you have to keep in sync, and what could go wrong if it drifts?</li>
+    <li>Name a question a release manager might ask where keyword search would beat embeddings, and one where it would lose.</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> what does "word rarity" mean in BM25, and why does it matter for IDs like <code>REQ-013</code>?</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">Concept 7, RRF</a>: how the keyword and vector rankings become one list.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

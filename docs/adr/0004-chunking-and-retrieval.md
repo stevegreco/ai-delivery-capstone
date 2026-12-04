@@ -24,6 +24,7 @@ The corpus is small and repetitive. 82 of the 125 sections are the same 327-word
 | Vector store | numpy in memory; pgvector | **pgvector** (`pgvector/pgvector:pg16` image) |
 | Keyword search | Postgres full-text; BM25 library | **Postgres full-text** with OR semantics, plus exact ID matches ranked first |
 | Merge | Weighted score blend; reciprocal rank fusion | **RRF, k = 60** |
+| Re-ranking | None; cross-encoder after RRF; LLM re-ranker | **None for now** (see Consequences) |
 | Archived documents | Down-rank after ranking; filter before ranking; detect intent from the query | **Filter before ranking**; `include_archived=True` lifts it, and hits are labelled with their superseding document |
 
 ## Decision
@@ -41,4 +42,4 @@ The corpus is small and repetitive. 82 of the 125 sections are the same 327-word
 - `index-docs` has to be rerun after `rebuild-db` drops `source_document`, or after the extraction JSON changes.
 - `superseded_by` is inferred from the registry as the newest current document of the same `document_type`. That's correct for DOC-98 → DOC-01, but the registry has no explicit supersedes column. A second archived document of another type would need one.
 - Recall@5 on 10 golden scenarios is 0.82 (keyword), 0.95 (vector) and 0.95 (hybrid) ([results](../../eval/results/retrieval-recall.md)). Ten queries is too few to separate vector from hybrid.
-
+- **Re-ranking is deferred (2026-12-03).** A re-ranker (a model that reads the question and each candidate together) can only re-order what RRF returns, so it improves order, not recall. Recall@5 is already 0.95 and callers take 5 chunks, so order inside that set matters little. Ten golden questions also can't measure a gain. Revisit if any of these happen: a token budget forces fewer than 5 chunks (hybrid recall@3 is 0.78), grounding shows answers citing a weaker chunk while a better one was in the top 5, the evaluation set grows enough to measure a before/after, or the corpus grows to enterprise scale. This corpus has 52 chunks; a real delivery organization's documents would number in the thousands, with many near-duplicate chunks competing for the top 5, which is where re-ranking usually pays off. If added, a local cross-encoder from `fastembed` re-ranks RRF's top 20 down to 5, with no new dependency and no per-question cost.

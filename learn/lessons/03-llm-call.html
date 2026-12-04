@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LLM Call Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 3 · The LLM call · W3-01, ADR 0003</div>
+  <h1>One door to the model, and a receipt for every call</h1>
+  <p class="lede">After this lesson you can explain what happens when the project calls Claude, what one call costs and why, how the prompt hash catches silent edits, and why only one file is allowed to talk to the provider.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this approach</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>Everything so far gives the same answer every run. An LLM doesn't: it's a paid service, it can answer differently each time, and it can change when the provider ships a new model. If calls to it are scattered through the code, three things go wrong: nobody knows what the AI features cost, nobody can tell which prompt produced a given output, and switching provider means touching every file.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of a company with one purchasing desk. Anyone can ask it to buy something, but only the desk deals with the supplier, and it files a receipt for every order: what, from whom, how much. Changing supplier means retraining one desk, not the whole company.</p>
+  <p>In the project the desk is one function, <code>complete()</code>. Callers hand it a named prompt and some input; it talks to Claude, writes a receipt (a row in <code>llm_call</code>), and hands back an answer in the project's own format.</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 300" role="img" aria-label="A caller such as diagram.py calls complete() with a prompt version, instructions and input. Only the adapter claude.py talks to the Anthropic API. It times the call, writes one llm_call row with tokens and cost, and returns the project's own LLMResult type.">
+    <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="currentColor"/></marker></defs>
+    <rect x="10" y="70" width="150" height="78" rx="7" fill="#777" fill-opacity="0.05" stroke="#777" stroke-width="1.3"/><text x="85.0" y="93" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12.5" font-weight="600" fill="currentColor">diagram.py</text><text x="85.0" y="112" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">any caller</text><text x="85.0" y="126" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">(later: W5 generation)</text>
+    <line x1="215" y1="30" x2="215" y2="270" stroke="#0f6f6a" stroke-dasharray="5 5" stroke-width="1.3"/>
+    <text x="221" y="44" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="#0f6f6a" font-weight="600">the seam: llm/__init__.py</text>
+    <rect x="250" y="60" width="170" height="98" rx="7" fill="#0f6f6a" fill-opacity="0.1" stroke="#0f6f6a" stroke-width="1.3"/><text x="335.0" y="83" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12.5" font-weight="600" fill="currentColor">llm/claude.py</text><text x="335.0" y="102" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">the adapter: the only file</text><text x="335.0" y="116" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">that imports anthropic</text><text x="335.0" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">times, prices, logs</text>
+    <rect x="590" y="60" width="160" height="98" rx="7" fill="#9a5b00" fill-opacity="0.07" stroke="#9a5b00" stroke-width="1.3"/><text x="670.0" y="83" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Anthropic API</text><text x="670.0" y="102" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">Claude model</text><text x="670.0" y="116" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">tokens in, text out</text><text x="670.0" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">billed per token</text>
+    <rect x="320" y="205" width="170" height="60" rx="7" fill="#777" fill-opacity="0.05" stroke="#777" stroke-width="1.3"/><text x="405.0" y="228" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12.5" font-weight="600" fill="currentColor">llm_call row</text><text x="405.0" y="247" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">model, tokens, ms, $, hash</text>
+    <path d="M160 92 L248 92" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/><text x="204.0" y="84.0" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" fill="currentColor" opacity=".7">complete(version, instructions, input)</text>
+    <path d="M248 132 L162 132" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/><text x="205.0" y="146.0" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" fill="currentColor" opacity=".7">LLMResult (our type)</text>
+    <path d="M420 95 L588 95" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/><text x="504.0" y="89.0" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" fill="currentColor" opacity=".7">request</text>
+    <path d="M588 125 L422 125" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/><text x="505.0" y="139.0" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10" fill="currentColor" opacity=".7">response + usage</text>
+    <path d="M360 158 L380 203" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    </svg>
+  <figcaption>Everything left of the dashed line uses only the project's own types. Only <code>claude.py</code> knows Claude exists.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <h3>What goes in</h3>
+  <ul>
+    <li><b>Instructions</b> (the system prompt): the fixed part that says what to do. This is the part you version and improve.</li>
+    <li><b>Input</b>: the data for this one call, such as one AC's text or a cropped diagram image.</li>
+    <li><b>Prompt version</b>: a name the caller gives the instructions, e.g. <code>workflow-diagram@v1</code>.</li>
+    <li><b>Model and effort</b>: which Claude model, and how hard it thinks (<code>low</code>, <code>medium</code>, <code>high</code>). Current models don't take a <code>temperature</code>; effort trades quality against tokens and time.</li>
+  </ul>
+  <h3>What comes out</h3>
+  <ul>
+    <li><b>Tokens</b>: the units models read and write, roughly ¾ of a word each. You pay per token, and output tokens (including the model's thinking) cost five times input tokens.</li>
+    <li><b>An <code>LLMResult</code></b>: the text plus tokens, latency, cost and the log row's id, in the project's own type.</li>
+    <li><b>One <code>llm_call</code> row</b>: the receipt. Written even when the model refuses, because a refusal still costs tokens.</li>
+  </ul>
+  <h3>The prompt hash</h3>
+  <p>The adapter fingerprints the instructions (SHA-256) and logs that next to the version name. Edit a prompt but forget to rename it <code>@v2</code>, and the log shows one version with two fingerprints, so you can tell the outputs apart.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>Free: reads the log, does the arithmetic, checks the seam. No API call.</p>
+  <pre data-copy="uv run python learn/play/llm_call.py">uv run python learn/play/llm_call.py</pre>
+
+  <h3>1 · Anatomy of a real call</h3>
+  <p>The one call in your log so far: W4-01 reading the Doc 05 workflow diagram from an image.</p>
+  <div class="scroll"><table>
+    <tr><th>Field</th><th>Value</th><th>What it tells you</th></tr>
+    <tr><td>prompt_version</td><td class="mono">workflow-diagram@v1</td><td>Which prompt produced the output</td></tr>
+    <tr><td>model, effort</td><td class="mono">claude-opus-5-5, low</td><td>Who answered, and how hard it thought</td></tr>
+    <tr><td>tokens</td><td class="num">697 in, 218 out</td><td>The image and caption in; the steps as JSON out</td></tr>
+    <tr><td>latency</td><td class="num">2,516 ms</td><td>Slow next to a database query (milliseconds)</td></tr>
+    <tr><td>cost</td><td class="num">$0.007148</td><td>Under a cent</td></tr>
+    <tr><td>stop_reason</td><td class="mono">end_turn</td><td>It finished normally (not cut off, not refused)</td></tr>
+    <tr><td>prompt_hash</td><td class="mono">ecbd556fedc4…</td><td>Fingerprint of the instructions used</td></tr>
+  </table></div>
+  <div class="shows">Every call leaves this receipt, so "what do the AI features cost, and which prompt made this?" is a SQL query, not a guess.</div>
+
+  <h3>2 · Where the money goes</h3>
+  <div class="scroll"><table>
+    <tr><th>Model</th><th>Input</th><th>Output</th><th class="num">One call</th><th class="num">1,000 calls</th></tr>
+    <tr><td class="mono">claude-opus-5-5</td><td>697 × $4/M = $0.0028</td><td>218 × $20/M = $0.0044</td><td class="num">$0.0071</td><td class="num">$7.15</td></tr>
+    <tr><td class="mono">claude-sonnet-5-5</td><td>697 × $2/M = $0.0014</td><td>218 × $10/M = $0.0022</td><td class="num">$0.0036</td><td class="num">$3.57</td></tr>
+  </table></div>
+  <div class="shows">218 output tokens cost more than 697 input tokens, because output is priced at five times input. Long answers and heavy thinking are what drive cost, which is why effort is a cost lever. One call is cheap; the bill comes from volume.</div>
+
+  <h3>3 · The hash notices any edit</h3>
+  <pre data-copy='uv run python learn/play/llm_call.py --hash "Classify this acceptance criterion as TESTABLE or AMBIGUOUS." "Classify this acceptance criterion as TESTABLE or AMBIGUOUS. "'>uv run python learn/play/llm_call.py --hash "Classify this acceptance criterion as TESTABLE or AMBIGUOUS." "Classify this acceptance criterion as TESTABLE or AMBIGUOUS. "</pre>
+  <div class="scroll"><table>
+    <tr><th>Instructions</th><th>Hash</th></tr>
+    <tr><td>Classify this acceptance criterion as TESTABLE or AMBIGUOUS.</td><td class="mono">c08ddf1bbda5…</td></tr>
+    <tr class="bad"><td>…the same, with one trailing space</td><td class="mono">988da97347b8…</td></tr>
+    <tr><td>…with "testable or ambiguous" in lower case</td><td class="mono">815ed862105c…</td></tr>
+  </table></div>
+  <div class="limit">One invisible space gives a completely different fingerprint. That's the point (nothing slips by), and also the limit: the hash says "the text changed", not "the meaning changed". Whether a change matters is what evaluation (Concept 8) is for.</div>
+
+  <h3>4 · The seam holds</h3>
+  <div class="scroll"><table>
+    <tr><th>Check</th><th>Result</th></tr>
+    <tr><td>Modules that import <code>anthropic</code></td><td><span class="mono">llm/claude.py</span> only, of 23</td></tr>
+    <tr><td><code>uv run pytest tests/test_llm.py</code></td><td>8 passed, 1 skipped (the live call, which runs only on request)</td></tr>
+  </table></div>
+  <div class="shows">A test parses every module's imports and fails if a second file imports the SDK, so the rule can't erode quietly. The other tests hand <code>complete()</code> a fake client, so they run with no network, no key and no cost.</div>
+
+  <h3>Optional: one live call</h3>
+  <p>One request on Sonnet 5.5 at low effort, logged like any other. Well under $0.01.</p>
+  <pre data-copy='uv run python learn/play/llm_call.py --live "Say hello in five words."'>uv run python learn/play/llm_call.py --live "Say hello in five words."</pre>
+  <p>Run it twice: the wording can differ, and so can the token count. That's the non-determinism the rest of the system is built to contain.</p>
+</section>
+
+<section>
+  <h2>Compared with calling the SDK directly</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>One adapter behind <code>complete()</code></th><th><code>anthropic</code> imported wherever needed</th></tr>
+    <tr><td>Every call logged and priced</td><td>✓ can't be skipped</td><td>✗ each caller must remember</td></tr>
+    <tr><td>Switch provider</td><td>✓ write one new adapter</td><td>✗ edit every caller</td></tr>
+    <tr><td>Test without network or cost</td><td>✓ inject a fake client in one place</td><td>✗ patch every call site</td></tr>
+    <tr><td>Use every provider feature directly</td><td>✗ only what the adapter exposes</td><td>✓ anything the SDK offers</td></tr>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">llm/__init__.py</td><td>The seam: <code>LLMResult</code>, <code>Attachment</code>, <code>LLMRefusal</code>, and <code>complete</code>. Callers import only from here.</td></tr>
+    <tr><td class="mono">llm/claude.py</td><td><code>complete</code> builds the request, times it, prices it (<code>PRICES_PER_MTOK</code>, <code>estimate_cost</code>) and logs it.</td></tr>
+    <tr><td class="mono">llm/usage.py</td><td>The <code>llm_call</code> table (outside the rebuilt tables) and <code>prompt_hash</code>.</td></tr>
+    <tr><td class="mono">tests/test_llm.py</td><td>Fake-client tests, cost arithmetic, the import rule, and one opt-in live call.</td></tr>
+    <tr><td class="mono">diagram.py</td><td>The first real caller (W4-01).</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>The model</td><td>Anthropic (Claude)</td><td>Reads text and images, writes the answer</td></tr>
+    <tr><td>HTTP, retries, auth, typed responses</td><td><code>anthropic</code> Python SDK</td><td>Sends the request and reports token usage</td></tr>
+    <tr><td>Token counts and stop reason</td><td>The API response</td><td>The raw numbers our log records</td></tr>
+    <tr><td>SHA-256</td><td>Python <code>hashlib</code></td><td>The prompt fingerprint</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>The seam and our result types</td><td><span class="mono">llm/__init__.py</span></td><td>Keeps provider types out of core logic (ADR 0003)</td></tr>
+    <tr><td>Price table and cost estimate</td><td><span class="mono">llm/claude.py</span></td><td>The API reports tokens, not dollars</td></tr>
+    <tr><td>The <code>llm_call</code> log</td><td><span class="mono">llm/usage.py</span></td><td>Cost and prompt history joined with project data in SQL</td></tr>
+    <tr><td>Prompt version plus hash</td><td><span class="mono">llm/usage.py</span></td><td>Ties every output to the exact instructions</td></tr>
+    <tr><td>The import rule as a test</td><td><span class="mono">tests/test_llm.py</span></td><td>A rule nobody checks erodes</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The provider supplies the intelligence and the transport; knowing what each call cost, which prompt made it, and keeping the provider replaceable is ours.</p>
+</section>
+
+<section id="why">
+  <h2>Why this approach</h2>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>Claude via its SDK, behind our own adapter</b> (chosen, ADR 0003)</td><td>One platform used in depth; full logging; swap = one new file</td><td>We maintain the adapter and price table</td></tr>
+    <tr><td>Framework (LangChain, LiteLLM)</td><td>Many providers behind one API, ready-made</td><td>Another layer to learn and defend, for a swap that may never happen</td></tr>
+    <tr><td>Hosted observability (e.g. LangSmith)</td><td>Dashboards and tracing out of the box</td><td>Another service and account; data leaves the project</td></tr>
+    <tr><td>SDK called directly everywhere</td><td>Least code today</td><td>No single place to log, price or test</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits now:</b> the project makes few, deliberate calls and must account for every one. A ~120-line adapter gives logging, pricing and isolation without a framework to explain.</p>
+  <p><b>Honest weaknesses:</b> the price table is typed in by hand and goes stale when prices change; a model missing from it logs a <code>NULL</code> cost. And the adapter exposes only what we've needed so far (no streaming, no tool use yet).</p>
+  <p><b>When we'd switch:</b> if the system had to route between several providers in production, or a team needed shared dashboards, a gateway or tracing service would earn its place.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">Every model call goes through one function that only one file implements; it returns our own result type and writes a receipt with model, tokens, cost and a fingerprint of the prompt.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>A reviewer says "you've locked yourself to Anthropic." What would switching actually take?</li>
+    <li>Why fingerprint the instructions and not the input?</li>
+    <li>Output tokens cost five times input. Name two ways this project could lower cost per call.</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain the seam with the purchasing-desk analogy, then walk through the receipt for call #17.</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/1yqAvK8hRoWYby28hUw2qE">Concept 6, chunking</a>: preparing documents so search, and later the model, get the right pieces.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

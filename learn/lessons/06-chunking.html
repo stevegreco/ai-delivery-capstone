@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chunking Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 6 · Chunking · W4-02, ADR 0004</div>
+  <h1>Cutting documents into citable pieces</h1>
+  <p class="lede">After this lesson you can explain how the eight PDFs become 52 search chunks, why we cut by section instead of by size, why repeated boilerplate is thrown out, and what our evaluation can and can't tell you about that choice.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this approach</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>Search can't return "DOC-02". It has to return a piece small enough to be about one thing, so it can be compared with a question, shown to the model without wasting tokens, and cited ("DOC-02 §2"). How you cut documents into pieces decides what search can find and what an answer can cite. In this corpus there's a second problem: almost every word is the same filler repeated in section after section.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of making index cards from a textbook. You could cut every 200 words regardless of where topics start, or make one card per numbered section, so each card is one topic with its section number on top. And if every chapter repeats the same legal notice, you don't copy it onto every card.</p>
+  <p>A <b>chunk</b> is one of those cards: the unit search scores and returns. We make one per section, one per table and one per read figure, and drop any paragraph that repeats across three or more sections.</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 330" role="img" aria-label="Three sections of DOC-02. Each paragraph is shown as a bar sized by its word count. Boilerplate paragraphs are crossed out. Section 1 keeps a 23-word paragraph and becomes chunk DOC-02 section 1. Section 1.1 is entirely boilerplate and produces no chunk. Section 2 keeps both paragraphs and becomes a 51-word chunk.">
+    <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="currentColor"/></marker></defs>
+    <text x="20" y="28" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="13" font-weight="600" fill="currentColor">DOC-02, as extracted (bar length = words)</text>
+    <text x="560" y="28" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="13" font-weight="600" fill="#0f6f6a">Chunks indexed</text>
+    <text x="20" y="64" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="600" fill="currentColor">§1 Scope and Terminology</text>
+    <rect x="20" y="74" width="109.2" height="13" rx="3" fill="#9a5b00" fill-opacity="0.25"/>
+    <line x1="20" y1="80.5" x2="129.2" y2="80.5" stroke="#9a5b00" stroke-width="1.6"/>
+    <text x="137.2" y="85" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">42 boilerplate</text>
+    <rect x="20" y="92" width="59.800000000000004" height="13" rx="3" fill="#0f6f6a" fill-opacity="0.55"/>
+    <text x="87.80000000000001" y="103" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">23</text>
+    <path d="M420 80.0 L548 80.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="555" y="63.0" width="180" height="34" rx="6" fill="#0f6f6a" fill-opacity=".1" stroke="#0f6f6a" stroke-width="1.3"/><text x="567" y="85.0" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12.5" fill="currentColor">DOC-02§1</text><text x="725" y="85.0" text-anchor="end" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".7">23 words</text>
+    <text x="20" y="140" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="600" fill="currentColor">§1.1 Operational Guidance</text>
+    <rect x="20" y="150" width="283.40000000000003" height="13" rx="3" fill="#9a5b00" fill-opacity="0.25"/>
+    <line x1="20" y1="156.5" x2="303.40000000000003" y2="156.5" stroke="#9a5b00" stroke-width="1.6"/>
+    <text x="311.40000000000003" y="161" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">109 boilerplate</text>
+    <rect x="20" y="168" width="283.40000000000003" height="13" rx="3" fill="#9a5b00" fill-opacity="0.25"/>
+    <line x1="20" y1="174.5" x2="303.40000000000003" y2="174.5" stroke="#9a5b00" stroke-width="1.6"/>
+    <text x="311.40000000000003" y="179" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">109 boilerplate</text>
+    <rect x="20" y="186" width="283.40000000000003" height="13" rx="3" fill="#9a5b00" fill-opacity="0.25"/>
+    <line x1="20" y1="192.5" x2="303.40000000000003" y2="192.5" stroke="#9a5b00" stroke-width="1.6"/>
+    <text x="311.40000000000003" y="197" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">109 boilerplate</text>
+    <text x="555" y="170.0" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" fill="#9a5b00" font-weight="600">— nothing left: no chunk</text>
+    <text x="20" y="234" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" font-weight="600" fill="currentColor">§2 Payment Authorization</text>
+    <rect x="20" y="244" width="75.4" height="13" rx="3" fill="#0f6f6a" fill-opacity="0.55"/>
+    <text x="103.4" y="255" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">29</text>
+    <rect x="20" y="262" width="57.2" height="13" rx="3" fill="#0f6f6a" fill-opacity="0.55"/>
+    <text x="85.2" y="273" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" fill="currentColor" opacity=".7">22</text>
+    <path d="M420 250.0 L548 250.0" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="555" y="233.0" width="180" height="34" rx="6" fill="#0f6f6a" fill-opacity=".1" stroke="#0f6f6a" stroke-width="1.3"/><text x="567" y="255.0" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12.5" fill="currentColor">DOC-02§2</text><text x="725" y="255.0" text-anchor="end" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".7">51 words</text>
+    <text x="380" y="318" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="currentColor" opacity=".7">Each chunk also gets a heading (document title + section) on top, and tables become one chunk each.</text></svg>
+  <figcaption>The first three sections of DOC-02, real word counts. §1.1 "Operational Guidance" is the same filler found in 82 sections across the corpus.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Start from the extraction</b> (W4-01): each PDF is already JSON with numbered sections, their paragraphs, tables and figures.</li>
+    <li><b>Find boilerplate</b>: count, for every paragraph, how many sections it appears in, word for word. Three or more means boilerplate.</li>
+    <li><b>One prose chunk per section</b>: its paragraphs minus boilerplate. A section with nothing left produces no chunk.</li>
+    <li><b>One chunk per table</b>, each row written with its column names (<code>NFR: Checkout API p95 latency; Target: &lt;= 800 ms; …</code>), so a row still makes sense on its own.</li>
+    <li><b>One chunk per read figure</b>: its caption and steps.</li>
+    <li><b>Add a heading</b> to each: document title, ID, section number and title. Search sees heading plus body. The chunk ID (<code>DOC-02§2</code>, <code>DOC-06-T1</code>) is the citation.</li>
+  </ol>
+  <p>Version and status are <i>not</i> copied onto chunks. They stay in the document registry and are joined in at search time (see the tables lesson).</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <pre data-copy="uv run python learn/play/chunking.py">uv run python learn/play/chunking.py</pre>
+  <pre data-copy="uv run python learn/play/chunking.py --show DOC-06-T1">uv run python learn/play/chunking.py --show DOC-06-T1</pre>
+  <pre data-copy="uv run python learn/play/chunking.py --compare">uv run python learn/play/chunking.py --compare</pre>
+  <p><code>--compare</code> embeds several chunkings with the project's local model (free, about a minute) and scores each with recall@5, the measure from the <a href="https://claude.ai/artifact/42VPUGTd4hf7XH7XJCdW6o">evaluation lesson</a>. It's all in memory; the real index isn't touched.</p>
+
+  <h3>1 · The corpus is 96% filler</h3>
+  <div class="scroll"><table>
+    <tr><th>What</th><th class="num">Value</th></tr>
+    <tr><td>Words of prose across 8 PDFs, 125 sections</td><td class="num">28,396</td></tr>
+    <tr class="bad"><td>Two 109-word paragraphs, each found in 82 sections</td><td>the "Operational Guidance" filler</td></tr>
+    <tr><td>Two shorter repeated paragraphs (status line, project intro)</td><td>in 8 and 7 sections</td></tr>
+    <tr><td>Prose words left after removing them</td><td class="num">1,192 (4%)</td></tr>
+    <tr><td>Chunks produced</td><td class="num">52: 43 prose, 7 tables, 2 figures</td></tr>
+    <tr><td>Prose chunk size</td><td>median 24 words, 13 to 53</td></tr>
+  </table></div>
+  <div class="shows">The real content is small and the filler is huge. That's unusual and specific to this dataset, which is why the boilerplate rule had to be measured, not assumed.</div>
+
+  <h3>2 · A table row has to stand on its own</h3>
+  <p><code>--show DOC-06-T1</code> prints what search sees:</p>
+  <pre>Non-Functional Requirements &amp; SLOs | DOC-06 §2 Performance Targets
+NFR: Checkout API p95 latency; Target: &lt;= 800 ms; Measurement: Load test under representative mix
+NFR: Payment status p95 latency; Target: &lt;= 500 ms; Measurement: Service test excluding client network
+…</pre>
+  <div class="shows">Without the column names, a row is "Checkout API p95 latency; &lt;= 800 ms; Load test under representative mix", and nothing says which number is the target. With them, the chunk answers G-006 on its own.</div>
+
+  <h3>3 · Leaving the filler in costs recall</h3>
+  <div class="scroll"><table>
+    <tr><th>Chunking (vector search)</th><th class="num">Chunks</th><th class="num">Recall@5</th><th class="num">Words in top 5</th></tr>
+    <tr><td>Ours: sections and tables, boilerplate cut</td><td class="num">48</td><td class="num">0.95</td><td class="num">287</td></tr>
+    <tr class="bad"><td>Same sections, boilerplate kept in</td><td class="num">122</td><td class="num">0.85</td><td class="num">540</td></tr>
+  </table></div>
+  <div class="shows">With the filler kept, dozens of sections share most of their text, so their embeddings sit close together. G-029 ("The source documents disagree…") drops to 0, and the answer step would read nearly twice as many words, most of them filler.</div>
+
+  <h3>4 · Fixed-size windows: same score, different costs</h3>
+  <div class="scroll"><table>
+    <tr><th>Chunking (vector search)</th><th class="num">Chunks</th><th class="num">Recall@5</th><th class="num">Words in top 5</th><th>Can cite a section?</th></tr>
+    <tr><td>Ours</td><td class="num">48</td><td class="num">0.95</td><td class="num">287</td><td>✓ <span class="mono">DOC-02§2</span></td></tr>
+    <tr><td>Windows of 200 words, 50 overlap</td><td class="num">176</td><td class="num">0.95</td><td class="num">986</td><td>✗ document only</td></tr>
+    <tr><td>Windows of 100 words, 25 overlap</td><td class="num">350</td><td class="num">0.95</td><td class="num">500</td><td>✗ document only</td></tr>
+    <tr><td>Windows of 50 words, 10 overlap, boilerplate cut</td><td class="num">41</td><td class="num">0.95</td><td class="num">248</td><td>✗ document only</td></tr>
+  </table></div>
+  <div class="limit">Fixed windows find the right documents just as often. Our recall measure works at document level, so it can't see the difference. What section chunks buy is not recall but a precise citation (every AI output must cite a section or row), less than a third of the text that 200-word windows hand the answer step, and no chunk that starts mid-sentence. That's the honest defence of the choice, and a reminder that a metric only measures what it's built to measure.</div>
+</section>
+
+<section>
+  <h2>Compared with fixed-size windows</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>By section</th><th>Fixed windows with overlap</th></tr>
+    <tr><td>Citation</td><td>✓ section number is the ID</td><td>✗ needs extra work to map a window back to sections</td></tr>
+    <tr><td>Each chunk about one topic</td><td>✓ the author's own structure</td><td>✗ windows cross topic boundaries</td></tr>
+    <tr><td>Works on any document</td><td>✗ needs reliable section structure</td><td>✓ only needs text</td></tr>
+    <tr><td>Even chunk sizes</td><td>✗ 13 to 53 words here; a long section would be huge</td><td>✓ by construction</td></tr>
+    <tr><td>Document-level recall here</td><td>0.95</td><td>0.95</td></tr>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">chunking.py</td><td><code>find_boilerplate</code> (counts paragraph repeats, threshold <code>BOILERPLATE_MIN = 3</code>), <code>render_table</code>, <code>render_figure</code>, <code>chunk_docs</code>. Pure functions: no database, no model.</td></tr>
+    <tr><td class="mono">index_docs.py</td><td>Stores the chunks in <code>doc_chunk</code> with their search text and embeddings (<code>uv run index-docs</code>).</td></tr>
+    <tr><td class="mono">tests/test_chunking.py</td><td>Boilerplate detection, table rendering, chunk IDs.</td></tr>
+    <tr><td class="mono">docs/adr/0004-…</td><td>The decision and the options considered.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>Section structure</td><td>The PDF authors, via W4-01 extraction</td><td>Numbered sections to cut along</td></tr>
+    <tr><td>Counting repeats</td><td>Python <code>collections.Counter</code></td><td>Finds paragraphs that recur</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>Cut by section, table, figure</td><td><code>chunk_docs</code></td><td>A choice about this corpus (ADR 0004)</td></tr>
+    <tr><td>Boilerplate rule and its threshold of 3</td><td><code>find_boilerplate</code></td><td>Specific to how these PDFs repeat filler</td></tr>
+    <tr><td>Header-on-every-row tables</td><td><code>render_table</code></td><td>So a row is readable once cut from its table</td></tr>
+    <tr><td>Chunk IDs as citations</td><td><code>Chunk.chunk_id</code></td><td>Matches the project rule that every output cites a section or row</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">Libraries such as LangChain or LlamaIndex ship ready-made splitters (fixed-size, by headings, "semantic"). We wrote about 110 lines instead, because the rules that matter here (the filler, the tables, the citation IDs) are about this corpus.</p>
+</section>
+
+<section id="why">
+  <h2>Why this approach</h2>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>By section, boilerplate removed</b> (chosen, ADR 0004)</td><td>Section-level citations; small, single-topic chunks; little text for the answer step</td><td>Depends on clean section structure; uneven sizes</td></tr>
+    <tr><td>Fixed-size windows with overlap</td><td>Works on any text; the common default</td><td>No section citation; mostly filler here unless cleaned; cuts mid-thought</td></tr>
+    <tr><td>Semantic splitting (cut where meaning shifts, using embeddings)</td><td>Adapts to content without headings</td><td>Another model pass; harder to explain and to cite</td></tr>
+    <tr><td>Library splitter (LangChain, LlamaIndex)</td><td>Ready-made</td><td>A framework dependency for ~110 lines, and still needs our filler and table rules</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits now:</b> the PDFs have clean numbered sections, sections are short once filler is removed, and citations are a hard project rule.</p>
+  <p><b>Honest weaknesses:</b> our evaluation can't show this beats windows on recall (experiment 4). A real-world document with a 3,000-word section would produce one oversized chunk; we have no size cap. And the threshold of 3 is a judgement: a genuinely important sentence repeated in three places would be thrown away.</p>
+  <p><b>When we'd switch:</b> documents without reliable headings (scans, emails), or very long sections: then split long sections into windows inside the section, keeping the section ID on each piece.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">We cut each document along its own sections and tables, drop paragraphs repeated in three or more sections, and use the section as the chunk's ID, so every search hit is small, single-topic and citable.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Fixed windows score the same recall@5 as our sections. How do you defend section chunking to a reviewer who points that out?</li>
+    <li>Why write every table row with its column names instead of the row alone?</li>
+    <li>A new document has a 3,000-word section. What happens today, and what would you change?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain chunking with the index-card analogy, then explain why removing 96% of the words made search better, not worse.</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/66TRYCHQQzi1kX8JEgjzZ9">Concept 5, embeddings</a>: how each chunk becomes a point in a map of meaning.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

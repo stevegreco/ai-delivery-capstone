@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Embeddings Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 5 · Embeddings · W4-03 vector search</div>
+  <h1>A map of meaning</h1>
+  <p class="lede">After this lesson you can explain what an embedding is, why "close together" means "about the same thing", what embeddings are good and bad at, and why we run them locally next to Postgres.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this tool</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>A computer compares text letter by letter. To it, "timeout" and "timed out" are different strings, and so are "car" and "automobile". Keyword search can be smarter about word endings, but it still only matches words, never meaning.</p>
+  <p>That cost us in Week 4. For the question "what should the system do after a payment timeout?", DOC-04 §3 is exactly on topic ("the interface must avoid telling the user that payment definitely failed"), yet it says "timed out" and never "timeout", so keyword search ranked it 10th. We needed a way to ask <b>"do these two texts mean roughly the same thing?"</b></p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of a supermarket. Nobody prints a rule saying "pasta goes next to tomato sauce", but things used together end up shelved near each other. If you know where something sits, you know roughly what it's for.</p>
+  <p>An embedding gives every piece of text <b>a position on a map</b>, and places texts with similar meaning close together. Here is a real one: nine sentences and our question, embedded by our model, then flattened to two dimensions so you can see them.</p>
+  <div class="scroll"><figure>
+  <svg viewBox="0 0 760 400" role="img" aria-label="A 2D map of ten real embeddings. Payment and timeout sentences cluster on the left near the question. 'Retry immediately' and 'never retry immediately' sit almost on top of each other. Interface sentences sit on the right.">
+    <rect x="40" y="20" width="680" height="370" rx="8" fill="none" stroke="currentColor" stroke-opacity=".18"/>
+    <ellipse cx="170" cy="170" rx="135" ry="105" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-opacity=".45" stroke-dasharray="4 3"/>
+    <text x="60" y="44" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" fill="#0f6f6a" font-weight="600">payments and timeouts</text>
+    <text x="700" y="44" text-anchor="end" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" fill="currentColor" opacity=".6">screens, invoices, audit</text>
+    <g fill="currentColor">
+      <circle cx="271" cy="360" r="5"/><circle cx="241" cy="84" r="5"/>
+      <circle cx="499" cy="63" r="5"/><circle cx="667" cy="330" r="5"/><circle cx="525" cy="192" r="5"/>
+      <circle cx="317" cy="221" r="5"/><circle cx="583" cy="53" r="5"/>
+    </g>
+    <circle cx="111" cy="152" r="6" fill="#c98a1d"/>
+    <circle cx="97" cy="163" r="6" fill="#c98a1d"/>
+    <rect x="148" y="217" width="13" height="13" fill="#0f6f6a" transform="rotate(45 155 224)"/>
+    <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12" fill="currentColor">
+      <text x="282" y="364">gateway timeout ≠ failure</text>
+      <text x="252" y="88">check payment status first</text>
+      <text x="122" y="140" fill="#c98a1d" font-weight="600">retry immediately</text>
+      <text x="62" y="186" fill="#c98a1d" font-weight="600">never retry immediately</text>
+      <text x="168" y="246" fill="#0f6f6a" font-weight="600">the question</text>
+      <text x="328" y="225">p95 latency &lt; 800 ms</text>
+      <text x="536" y="196">error names the field</text>
+      <text x="510" y="84">refunds logged for audit</text>
+      <text x="594" y="50">invoices as PDF</text>
+      <text x="656" y="352" text-anchor="end">blue sign-in button</text>
+    </g>
+  </svg>
+  <figcaption>Real positions, squashed from 384 dimensions to 2 (this view keeps about 40% of the information, so some distances are distorted; the scores in the experiments are the exact ones). Note the two amber dots: "retry immediately" and "never retry immediately" land almost on top of each other.</figcaption>
+  </figure></div>
+  <p>A paper map has 2 directions. Our model's map has <b>384</b>. That's why each text becomes a list of 384 numbers: its position along each direction. You can't picture 384 dimensions, but the rule is the same: <b>close together means similar meaning</b>.</p>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <h3>Who drew the map?</h3>
+  <p>Nobody chose those 384 directions. The model, <b>BGE-small</b> (about 70 MB, running on your laptop), learned them by training on millions of pairs like <i>question ↔ the passage that answers it</i>. Training pulled matching pairs closer and pushed unrelated ones apart, over and over, until position encoded meaning. No single number means "about payments"; the meaning is spread across all 384.</p>
+  <h3>Measuring "close": cosine similarity</h3>
+  <p>We compare the <b>direction</b> two vectors point in. That measure is called <b>cosine similarity</b>. 1.0 means the same direction. With this model, unrelated text still lands around 0.45–0.55, not 0. So a score on its own tells you little: <b>only the ranking matters</b>, which text is closer than the others.</p>
+  <h3>Questions are embedded slightly differently</h3>
+  <p>BGE was trained with an instruction in front of every question ("Represent this sentence for searching relevant passages: ") and none in front of passages. Our code adds it to questions only. We first assumed the library added it, and a test caught that it didn't.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>From the project folder, compare one question with any sentences you like. The script uses our real <code>embed.py</code>:</p>
+  <pre data-copy='uv run python learn/play/embeddings.py "What should happen if the payment gateway times out?" "Check the final payment status before letting the customer try again." "The login page has a blue sign-in button." "A gateway timeout does not prove that authorization failed."'>uv run python learn/play/embeddings.py "What should happen if the payment gateway times out?" \
+  "Check the final payment status before letting the customer try again." \
+  "The login page has a blue sign-in button." \
+  "A gateway timeout does not prove that authorization failed."</pre>
+
+  <h3>1 · It understands paraphrase</h3>
+  <p>Question: <i>What should happen if the payment gateway times out?</i></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Score</th><th>Sentence</th></tr>
+    <tr><td class="num">0.697</td><td>A gateway timeout does not prove that authorization failed.</td></tr>
+    <tr><td class="num">0.695</td><td>Check the final payment status before letting the customer try again.</td></tr>
+    <tr><td class="num">0.525</td><td>Customers can download their invoices as PDF files.</td></tr>
+    <tr><td class="num">0.464</td><td>The login page has a blue sign-in button.</td></tr>
+  </table></div>
+  <div class="shows">The second sentence shares almost none of the question's words, yet it's near the top. This is why we use embeddings.</div>
+
+  <h3>2 · It barely notices "not"</h3>
+  <p>Question: <i>Should we retry a payment right after a timeout?</i></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Score</th><th>Sentence</th></tr>
+    <tr class="bad"><td class="num">0.891</td><td>Retry the payment immediately after a timeout.</td></tr>
+    <tr><td class="num">0.835</td><td><b>Never</b> retry the payment immediately after a timeout.</td></tr>
+    <tr><td class="num">0.786</td><td>Reconcile the payment state before any retry.</td></tr>
+  </table></div>
+  <p>Moving the negation to the end makes it nearly invisible: "Retrying the payment immediately after a timeout <b>is not allowed</b>" scores 0.886, only 0.005 behind. The order you pass sentences in changes nothing; each is embedded on its own.</p>
+  <div class="limit"><b>Embeddings measure what text is about, not whether it's true.</b> The wrong rule wins because it's the most purely "about" retrying after timeouts. This is the Doc 98 problem in miniature, and why the version filter comes from the registry, not from similarity.</div>
+
+  <h3>3 · It's weak on IDs</h3>
+  <p>Question: <i>What does REQ-013 require?</i></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Score</th><th>Sentence</th></tr>
+    <tr><td class="num">0.697</td><td>REQ-013: Refunds must be logged for audit.</td></tr>
+    <tr><td class="num">0.682</td><td>REQ-014: Checkout must validate inventory before payment.</td></tr>
+  </table></div>
+  <div class="limit">The right ID wins by 0.015. To the model, REQ-013 and REQ-014 look nearly identical. Keyword search with exact ID matching covers this.</div>
+
+  <h3>4 · It doesn't judge quality</h3>
+  <p>Question: <i>How fast must checkout respond?</i></p>
+  <div class="scroll"><table>
+    <tr><th class="num">Score</th><th>Sentence</th></tr>
+    <tr class="bad"><td class="num">0.723</td><td>Checkout should be quick and pleasant for users.</td></tr>
+    <tr><td class="num">0.695</td><td>Checkout p95 latency must stay under 800 ms at peak traffic.</td></tr>
+  </table></div>
+  <div class="limit">The vague sentence beats the measurable one. Retrieval finds text <i>about</i> a topic; judging whether it's testable is a separate job (W3-03, golden scenario G-001).</div>
+</section>
+
+<section>
+  <h2>Compared with keyword search</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>Embeddings</th><th>Keyword</th></tr>
+    <tr><td>Paraphrase ("timed out" ≈ "timeout")</td><td>✓</td><td>✗</td></tr>
+    <tr><td>Different words for the same idea</td><td>✓</td><td>✗</td></tr>
+    <tr><td>Exact IDs (REQ-013 vs REQ-014)</td><td>✗ barely tells them apart</td><td>✓ with exact matching</td></tr>
+    <tr><td>Negation and truth</td><td>✗</td><td>✗</td></tr>
+    <tr><td>Explain why something matched</td><td>✗ 384 numbers</td><td>✓ the shared words</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">Each covers the other's blind spots, except truth. That's the case for hybrid search, and for keeping judgment in other layers. The <a href="https://claude.ai/artifact/PBWSHAi95on5BNDwGqf55V">W4 Retrieval Walkthrough</a> shows both on the real index.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">embed.py</td><td><code>embed_passages</code> turns chunks into vectors; <code>embed_query</code> adds BGE's instruction and turns a question into a vector. The only file that imports fastembed.</td></tr>
+    <tr><td class="mono">index_docs.py</td><td>Embeds every chunk's heading + body and stores the 384 numbers in <code>doc_chunk.embedding</code>, with the model's name.</td></tr>
+    <tr><td class="mono">retrieval.py</td><td><code>vector_search</code>: checks the index was built with the same model, then ranks by <code>embedding &lt;=&gt; query</code> (cosine distance, 1 − similarity).</td></tr>
+    <tr><td class="mono">tests/test_embed.py</td><td>Size and length, same text → same vector, question ≠ passage, answer beats unrelated text, isolation.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>The 384-direction map</td><td><b>BGE-small</b>, trained by BAAI (open model)</td><td>All the "understanding". We trained nothing.</td></tr>
+    <tr><td>Download, tokenize, run, normalize</td><td><b>fastembed</b> library (ONNX runtime)</td><td>Fetches the model once, splits text into tokens, runs it on the CPU, returns vectors of length 1</td></tr>
+    <tr><td><code>vector(384)</code> column</td><td><b>pgvector</b>, a Postgres extension we added</td><td>Stores embeddings next to the rest of the data</td></tr>
+    <tr><td><code>&lt;=&gt;</code> operator</td><td><b>pgvector</b></td><td>Cosine distance inside SQL, so ranking is one <code>ORDER BY</code></td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>The embedding seam</td><td><span class="mono">embed.py</span></td><td>Keeps the model swappable, like the LLM adapter (ADR 0003 pattern)</td></tr>
+    <tr><td>BGE query instruction</td><td><span class="mono">embed.py</span></td><td>fastembed didn't add it for this model</td></tr>
+    <tr><td>What text gets embedded</td><td><span class="mono">chunking.py</span></td><td>Heading + body, boilerplate removed: our call about what a chunk means</td></tr>
+    <tr><td>Model-name check</td><td><span class="mono">retrieval.py</span></td><td>Vectors from two models aren't comparable, and nothing else would notice</td></tr>
+    <tr><td>Using ranks, not scores</td><td><span class="mono">retrieval.py</span> (RRF)</td><td>Cosine values aren't on the same scale as keyword scores</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The pattern: the model and the libraries provide the mechanics; everything that encodes this project's judgment is ours and is small enough to read.</p>
+</section>
+
+<section id="why">
+  <h2>Why this tool</h2>
+  <h3>The model: local BGE-small</h3>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>BGE-small via fastembed</b> (chosen)</td><td>Free, no account or key, runs offline, same vector every run so recall numbers don't drift</td><td>Smaller than hosted models; English only</td></tr>
+    <tr><td>Voyage AI (Anthropic's recommendation)</td><td>Higher quality, larger context, domain models</td><td>New account and key, a network call per query, cost (tiny here)</td></tr>
+    <tr><td>sentence-transformers</td><td>Huge model choice</td><td>Pulls in PyTorch (about 1 GB)</td></tr>
+  </table></div>
+  <h3>The store: pgvector inside Postgres</h3>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>pgvector</b> (chosen)</td><td>Same database as the registry and delivery data, so the version filter is a <code>JOIN … WHERE status = 'CURRENT'</code> in the same query as the ranking; transactions; already running</td><td>Fewer vector features than dedicated stores; tuning indexes is on us at scale</td></tr>
+    <tr><td>Dedicated vector DB (Pinecone, Qdrant, Weaviate)</td><td>Built for millions of vectors, managed indexes, filtering on metadata</td><td>A second system: status must be copied into it and kept in sync, or the archived filter drifts</td></tr>
+    <tr><td>numpy / FAISS in memory</td><td>Simplest; fine for 52 chunks</td><td>No persistence, no filtering by SQL, rebuild on every run</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem"><b>The strongest argument:</b> the safety rule (never rank archived text) lives in the registry. Keeping vectors in the same database makes that rule a JOIN instead of a sync job. Decided in <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0001-stack.md">ADR 0001</a> and ADR 0004 (<code>docs/adr/0004-chunking-and-retrieval.md</code>).</p>
+  <p><b>Honest weaknesses:</b> we compare the question with every chunk (no vector index), which is fine for 52 rows and not for 5 million; and a small English model will miss nuance a larger one catches.</p>
+  <p><b>When we'd switch:</b> the corpus grows past tens of thousands of chunks (add an HNSW index first, then consider a dedicated store); documents in other languages (multilingual model); recall on the golden scenarios stops improving with better chunking (try a larger or hosted model, and measure).</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">An embedding places text on a map where nearby means "about the same thing": great for paraphrase, blind to negation, IDs and quality, so it never decides on its own.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Why did "retry immediately" beat "never retry"? What does that mean for trusting similarity in a delivery-assurance tool?</li>
+    <li>A teammate proposes moving vectors to a managed vector database. What would you need to keep in sync, and what could go wrong if it drifts?</li>
+    <li>Similarity scores of 0.70 and 0.68 look close. When does that difference matter, and when doesn't it?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> in your own words, what is an embedding, and what is the one thing you'd never let it decide?</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/SxK9q2C6xyQXZ18AGZquei">Concept 4, keyword search</a>, the other half of hybrid search.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

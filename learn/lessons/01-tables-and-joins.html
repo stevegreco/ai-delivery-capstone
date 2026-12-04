@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tables and Joins Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 1 · Tables and joins · W2-01, W2-03</div>
+  <h1>Facts in tables, answers from joins</h1>
+  <p class="lede">After this lesson you can explain how the project stores requirements, tests and their links, how a JOIN answers "is this requirement covered?", and why a LEFT JOIN is the one that finds gaps.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why Postgres</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>A release manager asks: "Which release-blocking requirements have no working test?" The answer depends on five kinds of record (requirements, acceptance criteria, links, tests, runs) spread across separate CSV files. Working through them by hand for golden scenario G-002 (W1-03) found 2 of the 8 gaps the system later found: six requirements had linked tests, but every one was still in review. We need a way to connect the records that is exact, repeatable, and strict about what counts.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of a filing cabinet with one drawer per kind of thing: a drawer of requirements, a drawer of tests, and so on. Each card has a number. A test card doesn't copy the whole requirement onto itself; it just writes "belongs to requirement 5". To find a requirement's tests, you look up every card that says "5".</p>
+  <p>That's a relational database. Each drawer is a <b>table</b>, each card a <b>row</b>, and "belongs to 5" is a <b>foreign key</b>. A <b>JOIN</b> is the look-up: it pairs rows whose numbers match.</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 250" role="img" aria-label="Five tables in a chain: requirement, acceptance criterion, trace link, test case, test execution. Each holds the id of the one before it, and a join follows those ids. Example values for REQ-005 are shown.">
+    <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="currentColor"/></marker></defs>
+    <rect x="12" y="60" width="136" height="110" rx="7" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="80.0" y="84" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" font-weight="600" fill="currentColor">requirement</text>
+    <text x="80.0" y="118" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" fill="#0f6f6a" font-weight="600">REQ-005</text>
+    <text x="80.0" y="144" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">id, external_id,</text>
+    <text x="80.0" y="158" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">priority</text>
+    <path d="M149 115 L160 115" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="162" y="60" width="136" height="110" rx="7" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="230.0" y="84" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" font-weight="600" fill="currentColor">acceptance_criterion</text>
+    <text x="230.0" y="118" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" fill="#0f6f6a" font-weight="600">AC-0015</text>
+    <text x="230.0" y="144" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">requirement_id → requirement.id</text>
+    <path d="M299 115 L310 115" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="312" y="60" width="136" height="110" rx="7" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="380.0" y="84" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" font-weight="600" fill="currentColor">trace_link</text>
+    <text x="380.0" y="118" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" fill="#0f6f6a" font-weight="600">TR-00009</text>
+    <text x="380.0" y="144" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">acceptance_criterion_id,</text>
+    <text x="380.0" y="158" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">test_case_id</text>
+    <path d="M449 115 L460 115" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="462" y="60" width="136" height="110" rx="7" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="530.0" y="84" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" font-weight="600" fill="currentColor">test_case</text>
+    <text x="530.0" y="118" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" fill="#0f6f6a" font-weight="600">TC-0009</text>
+    <text x="530.0" y="144" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">status = NEEDS_REVIEW</text>
+    <path d="M599 115 L610 115" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <rect x="612" y="60" width="136" height="110" rx="7" fill="#0f6f6a" fill-opacity=".07" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="680.0" y="84" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" font-weight="600" fill="currentColor">test_execution</text>
+    <text x="680.0" y="118" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="15" fill="#0f6f6a" font-weight="600">2 runs</text>
+    <text x="680.0" y="144" text-anchor="middle" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="9.5" fill="currentColor" opacity=".7">test_case_id → test_case.id</text>
+    <text x="380" y="36" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="13" font-weight="600" fill="currentColor">Each table stores the id of the one it belongs to; a JOIN follows those ids</text>
+    <text x="380" y="210" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11.5" fill="currentColor" opacity=".75">One requirement → many ACs → links → tests → many runs. The arrows are foreign keys, which the database enforces.</text>
+    </svg>
+  <figcaption>The coverage chain, with REQ-005's real values. Two of its tests exist, but both are NEEDS_REVIEW, so REQ-005 counts as a gap.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <h3>Storing facts once</h3>
+  <ul>
+    <li><b>Primary key</b>: every row gets an internal <code>id</code>. People see the <b>external ID</b> (<code>REQ-005</code>) instead, which the database keeps unique per project.</li>
+    <li><b>Foreign key</b>: a column holding another table's <code>id</code>, like <code>test_case.requirement_id</code>. The database refuses a value that points at nothing.</li>
+    <li><b>Link table</b>: a test can cover several ACs and an AC can have several tests, so <code>trace_link</code> is its own table, one row per pairing, with its own status.</li>
+  </ul>
+  <h3>Two kinds of join</h3>
+  <ul>
+    <li><b>INNER JOIN</b> (written just <code>JOIN</code>) keeps only rows that found a match on both sides. An AC with no link disappears.</li>
+    <li><b>LEFT JOIN</b> keeps every row from the left table and fills the missing side with empty values (<code>NULL</code>). An AC with no link stays, showing blanks where the test would be.</li>
+  </ul>
+  <p>For coverage, the missing rows are the answer, so the project's gap queries use <code>LEFT JOIN</code>. That choice is written into lesson 01 of the project as a decision.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <pre data-copy="uv run python learn/play/joins.py">uv run python learn/play/joins.py</pre>
+  <pre data-copy="uv run python learn/play/joins.py --req REQ-005">uv run python learn/play/joins.py --req REQ-005</pre>
+
+  <h3>1 · Following one requirement</h3>
+  <div class="scroll"><table>
+    <tr><th>AC</th><th>AC status</th><th>Link</th><th>Link status</th><th>Test</th><th>Test status</th></tr>
+    <tr><td class="mono">AC-0015</td><td>APPROVED</td><td class="mono">TR-00009</td><td>ACTIVE</td><td class="mono">TC-0009</td><td>NEEDS_REVIEW</td></tr>
+    <tr><td class="mono">AC-0016</td><td>APPROVED</td><td class="mono">TR-00010</td><td>ACTIVE</td><td class="mono">TC-0010</td><td>NEEDS_REVIEW</td></tr>
+    <tr class="bad"><td class="mono">AC-0017</td><td>APPROVED</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+    <tr><td class="mono">AC-0018</td><td>DRAFT</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+  </table></div>
+  <div class="shows">One query walks four tables. REQ-005 "has tests", but neither is ACTIVE, and AC-0017 is approved with nothing linked at all. That's why it's one of the 7 gaps in release R26.10.</div>
+
+  <h3>2 · INNER drops exactly what you're looking for</h3>
+  <div class="scroll"><table>
+    <tr><th>Query</th><th class="num">ACs returned</th></tr>
+    <tr><td>ACs <code>JOIN</code> trace links</td><td class="num">183</td></tr>
+    <tr><td>ACs <code>LEFT JOIN</code> trace links</td><td class="num">421</td></tr>
+    <tr class="bad"><td>…where the link is <code>NULL</code></td><td class="num">238</td></tr>
+  </table></div>
+  <div class="shows">More than half the ACs have no link. An INNER JOIN would show 183 ACs and say nothing about the other 238; the report would look clean because the gaps were silently filtered out.</div>
+
+  <h3>3 · Joins multiply rows</h3>
+  <div class="scroll"><table>
+    <tr><th>REQ-005 joined down to test runs</th><th class="num">Result</th></tr>
+    <tr class="bad"><td><code>count(*)</code>: rows</td><td class="num">6</td></tr>
+    <tr><td><code>count(DISTINCT t.id)</code>: tests</td><td class="num">2</td></tr>
+  </table></div>
+  <div class="limit">Joining a test to its runs gives one row per run, so REQ-005's two tests, with six runs between them, come back as six rows. Counting rows after a join answers "how many runs", not "how many tests". The gap query counts <code>DISTINCT</code> tests for this reason.</div>
+
+  <h3>4 · The same idea powers search</h3>
+  <p>Search chunks don't store a document's version or status. They join to the registry at query time:</p>
+  <div class="scroll"><table>
+    <tr><th>Chunks by document status (via JOIN)</th><th class="num">Count</th></tr>
+    <tr><td>CURRENT</td><td class="num">48</td></tr>
+    <tr><td>ARCHIVED (DOC-98)</td><td class="num">4</td></tr>
+  </table></div>
+  <div class="shows">Status lives in one place, <code>source_document</code>. If DOC-02 were archived tomorrow, one row changes and every search excludes its chunks immediately. That's the version filter from the RRF lesson, and it's just a JOIN plus a WHERE.</div>
+</section>
+
+<section>
+  <h2>Compared with one big spreadsheet</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>Tables + joins</th><th>One flat sheet (a row per requirement–test pair)</th></tr>
+    <tr><td>Each fact stored once</td><td>✓ a test's status lives in one row</td><td>✗ repeated on every row that mentions it; copies drift</td></tr>
+    <tr><td>Broken references caught</td><td>✓ foreign keys refuse them</td><td>✗ a typo'd ID just sits there</td></tr>
+    <tr><td>Shows things with nothing linked</td><td>✓ LEFT JOIN</td><td>✗ only if someone added an empty row by hand</td></tr>
+    <tr><td>Easy to read at a glance</td><td>✗ needs a query</td><td>✓ open and scroll</td></tr>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td class="mono">models.py</td><td>Every table, its keys and foreign keys, unique constraints on <code>(project_id, external_id)</code>.</td></tr>
+    <tr><td class="mono">sql/requirement_chain.sql</td><td>Experiment 1: requirement → AC → link → test with LEFT JOINs.</td></tr>
+    <tr><td class="mono">sql/requirement_gaps.sql</td><td>In-scope requirements with no ACTIVE test on an ACTIVE link, counting <code>DISTINCT</code> tests.</td></tr>
+    <tr><td class="mono">traceability.py</td><td><code>run_sql</code> loads a <code>.sql</code> file and runs it with parameters. Python never decides coverage itself.</td></tr>
+    <tr><td class="mono">retrieval.py</td><td>Search joins <code>doc_chunk</code> to <code>source_document</code> to filter by status.</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box (Postgres)</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>What it does for us</th></tr>
+    <tr><td>Tables, primary and foreign keys</td><td>Stores each fact once and refuses links to nothing</td></tr>
+    <tr><td>JOIN, LEFT JOIN, GROUP BY, <code>count(DISTINCT)</code>, <code>FILTER</code></td><td>The whole coverage question in one query</td></tr>
+    <tr><td>Query planner</td><td>Works out how to run the join fast; we only say what we want</td></tr>
+    <tr><td>SQLAlchemy (library)</td><td>Defines tables in Python and sends the SQL</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Why it isn't off the shelf</th></tr>
+    <tr><td>The data model (which tables, which links)</td><td><span class="mono">models.py</span>, ADR 0002</td><td>Describes our domain: requirements, ACs, tests, releases</td></tr>
+    <tr><td>What "covered" means</td><td><span class="mono">requirement_gaps.sql</span></td><td>ACTIVE test on an ACTIVE link: a policy choice, from Doc 05</td></tr>
+    <tr><td>LEFT vs INNER in each query</td><td><span class="mono">sql/*.sql</span></td><td>Depends on whether missing rows are the answer</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The database provides the mechanics of storing and joining; what counts as coverage is ours.</p>
+</section>
+
+<section id="why">
+  <h2>Why Postgres</h2>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>For</th><th>Against</th></tr>
+    <tr><td><b>Postgres</b> (chosen, ADR 0001)</td><td>Foreign keys and constraints always enforced; full-text search and pgvector mean search lives in the same database; what a team would deploy</td><td>Needs a running server (Docker locally)</td></tr>
+    <tr><td>SQLite</td><td>No setup, one file</td><td>Foreign keys off unless switched on per connection; vector search needs an add-on; rarely the production choice</td></tr>
+    <tr><td>Document database (e.g. MongoDB)</td><td>Flexible shapes</td><td>Joins are awkward, and joins are the whole point of traceability</td></tr>
+    <tr><td>pandas over the CSVs</td><td>Quick to explore</td><td>Nothing enforces links; logic lives in Python code instead of reviewable queries</td></tr>
+  </table></div>
+  <p style="margin-top:.8rem"><b>Why it fits now:</b> traceability is a chain of joins, and the same database later held the search index, so the version filter became a JOIN instead of a second system to keep in sync.</p>
+  <p><b>Honest weaknesses:</b> a server to run, and for 2,000 rows it's more than strictly needed.</p>
+  <p><b>When we'd switch:</b> we wouldn't for this workload. A managed Postgres (e.g. a cloud service) would replace Docker for a team deployment.</p>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">Each fact lives once in its own table, foreign keys tie them together, and a LEFT JOIN walks the chain while keeping the empty links, which are the coverage gaps.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>Why is <code>trace_link</code> its own table instead of a <code>test_id</code> column on the AC?</li>
+    <li>A colleague rewrites the gap query with INNER JOINs and gets zero gaps. What happened?</li>
+    <li>Why join to <code>source_document</code> for status instead of copying the status onto each chunk?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain foreign keys with the filing-cabinet analogy, then explain why REQ-005 is a gap even though it has two linked tests.</p>
+  <p><b>Next:</b> <a href="https://claude.ai/artifact/Ha4y2qQeppV1sc8GPxJg5Z">Concept 2, transactions and checks</a>: how the data gets into these tables safely.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
