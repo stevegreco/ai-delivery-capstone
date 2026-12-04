@@ -1,0 +1,98 @@
+"""AC quality classifier (W3-03): is this acceptance criterion testable as written?
+
+One Claude call per AC. The reply must match ACQuality, a pydantic model:
+  - its JSON Schema goes to the adapter as `output_schema`, so Claude's
+    structured-output mode constrains what can be generated;
+  - the reply text is then validated against the same model here. Anything that
+    doesn't validate is rejected (MalformedOutput), never repaired or guessed at.
+
+The labels and their definitions are the ones in eval/labels/LABELING_GUIDE.md.
+The guide's borderline cases are deliberately left out of the prompt: they are the
+answer key, and putting them in would turn the evaluation into a memory test.
+
+W5-02 reuses classify_ac() to rate generated draft ACs.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from delivery_assurance.llm import LLMResult, complete
+
+PROMPT_VERSION = "ac-classifier@v1"
+
+INSTRUCTIONS = """\
+You review acceptance criteria (ACs) for a software delivery team. Decide whether
+one AC can be tested as written. Judge it together with its parent requirement.
+
+Core test: can a tester observe a pass or fail outcome without guessing what the
+AC means? Functional ACs rarely have metrics; they have observable outcomes (a
+field is present, a duplicate is not created, a code is returned). Performance
+ACs need a threshold to have an observable outcome.
+
+Labels:
+- TESTABLE: every outcome that matters can be observed as pass or fail: a
+  concrete state, value or threshold.
+- AMBIGUOUS: the AC names an outcome, but a key term is a placeholder or has no
+  threshold, so two testers could reach different verdicts.
+- INCOMPLETE: the AC names no outcome to observe at all, or leaves out something
+  a test cannot run without (which input, which actor, which error).
+
+Return:
+- label: one of the three labels.
+- reasons: one to three short sentences, each naming the words in the AC that
+  decided the label.
+- suggested_rewrite: a Given/When/Then rewrite that would be TESTABLE, using only
+  facts stated in the AC or the requirement. Where a needed value is not stated,
+  write a placeholder in angle brackets (e.g. <max latency in ms>) instead of
+  inventing one. Empty string if the label is TESTABLE.
+- confidence: low, medium or high.
+"""
+
+
+class ACQuality(BaseModel):
+    """The classifier's answer. Field names match the W3-03 issue."""
+    model_config = ConfigDict(extra="forbid")  # -> "additionalProperties": false
+
+    label: Literal["TESTABLE", "AMBIGUOUS", "INCOMPLETE"]
+    reasons: list[str] = Field(min_length=1, max_length=3)
+    suggested_rewrite: str
+    confidence: Literal["low", "medium", "high"]
+
+
+class MalformedOutput(ValueError):
+    """The reply didn't validate against ACQuality. The call is still logged."""
+
+    def __init__(self, result: LLMResult, error: ValidationError):
+        super().__init__(f"reply failed validation (llm_call id {result.call_id}): {error}")
+        self.result = result
+        self.error = error
+
+
+def output_schema() -> dict:
+    """ACQuality as a JSON Schema. Structured outputs support a subset of JSON
+    Schema; list-length limits are outside it, so they are dropped here and
+    enforced by pydantic on the way back instead."""
+    schema = ACQuality.model_json_schema()
+    schema["properties"]["reasons"].pop("minItems", None)
+    schema["properties"]["reasons"].pop("maxItems", None)
+    return schema
+
+
+def user_input(ac_text: str, requirement_text: str) -> str:
+    return f"Requirement:\n{requirement_text}\n\nAcceptance criterion:\n{ac_text}"
+
+
+def parse(result: LLMResult) -> ACQuality:
+    try:
+        return ACQuality.model_validate_json(result.text)
+    except ValidationError as e:
+        raise MalformedOutput(result, e) from e
+
+
+def classify_ac(ac_text: str, requirement_text: str, **llm_options) -> tuple[ACQuality, LLMResult]:
+    """Classify one AC. Returns the validated answer and the call record (cost,
+    llm_call id). llm_options pass through to complete(): model, effort, client."""
+    result = complete(PROMPT_VERSION, INSTRUCTIONS, user_input(ac_text, requirement_text),
+                      output_schema=output_schema(), **llm_options)
+    return parse(result), result

@@ -79,6 +79,17 @@ def test_a_call_writes_one_log_row(logged):
     assert sent["output_config"] == {"effort": "low"}
 
 
+
+def test_output_schema_is_sent_as_structured_output_format(logged):
+    schema = {"type": "object", "properties": {"label": {"type": "string"}},
+              "required": ["label"], "additionalProperties": False}
+    client, sent = fake_client()
+    result = complete("test@v1", INSTRUCTIONS, "ping", client=client, effort="low",
+                      output_schema=schema)
+    logged.append(result.call_id)
+    assert sent["output_config"] == {
+        "effort": "low", "format": {"type": "json_schema", "schema": schema}}
+
 def test_attachments_go_before_the_text(logged):
     """W4-01: an image is sent as a base64 image block, followed by the prompt text."""
     client, sent = fake_client()
