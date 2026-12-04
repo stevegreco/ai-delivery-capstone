@@ -154,7 +154,7 @@ def report(results: list[dict], which: set[str], repeat: int) -> str:
     keys = ["rule"] + (["llm"] if "claude" in which else []) + (["dec"] if "decisions" in which else [])
     lines = ["# AC classifiers vs your labels (W3-03)", "",
              f"{len(results) // repeat} hand-labeled ACs from `eval/labels/ac_labels.csv`, "
-             f"{repeat} run(s) each. They are 5 distinct texts, 3 times each, each copy under its "
+             f"{repeat} run(s) each. They follow 5 text patterns, 3 ACs each (some copies differ by one domain word), each under its "
              "own parent requirement.", "",
              "## Agreement (all runs)", "", "| Classifier | Agreement with you |", "|---|---|",
              f"| {NAMES['rule']} | {agreement(results, 'rule')} |"]
@@ -181,7 +181,7 @@ def report(results: list[dict], which: set[str], repeat: int) -> str:
               "- The reasons for patterns 1 and 4 in the labels were drafted by Claude (see the "
               "labeling guide), so Claude agreeing on those is not independent evidence.",
               "- Decisions returns no reasons; its 'why' column is the label probabilities.",
-              "- 5 distinct texts is a smoke test, not a benchmark.", ""]
+              "- 5 text patterns is a smoke test, not a benchmark.", ""]
     return "\n".join(lines)
 
 
