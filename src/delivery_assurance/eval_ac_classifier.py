@@ -13,7 +13,8 @@ questions the first run mixed up: does the model flip on an identical input
 
 Writes eval/results/ac-classifier.md (summary, read this) and
 eval/results/ac-classifier-outputs.csv (every answer, one row per AC per run).
-Options: --model, --effort (Claude only, default from .env), --rule-only (no LLM calls).
+Options: --model, --effort (Claude only, default from .env), --rule-only (no LLM calls),
+--rescore (re-score the saved outputs CSV against the current labels; no LLM calls).
 """
 
 import argparse
@@ -176,9 +177,13 @@ def report(results: list[dict], which: set[str], repeat: int) -> str:
     for key in keys[1:] + ["rule"]:
         once = results if key != "rule" else [r for r in results if r["run"] == 1]
         lines += ["", f"## Disagreements: {NAMES[key]}", "", *disagreements(once, key)]
-    lines += ["", "## Caveats", "",
-              "- No labeled AC is `INCOMPLETE`, so agreement on that label isn't measured.",
-              "- The reasons for patterns 1 and 4 in the labels were drafted by Claude (see the "
+    missing = [l for l in ("TESTABLE", "AMBIGUOUS", "INCOMPLETE")
+               if not any(r["human"] == l for r in results)]
+    lines += ["", "## Caveats", ""]
+    if missing:
+        lines.append(f"- No labeled AC is {', '.join(f'`{l}`' for l in missing)}, "
+                     "so agreement on that label isn't measured.")
+    lines += ["- The reasons for patterns 1 and 4 in the labels were drafted by Claude (see the "
               "labeling guide), so Claude agreeing on those is not independent evidence.",
               "- Decisions returns no reasons; its 'why' column is the label probabilities.",
               "- 5 text patterns is a smoke test, not a benchmark.", ""]
@@ -188,11 +193,41 @@ def report(results: list[dict], which: set[str], repeat: int) -> str:
 def write_outputs(results: list[dict]) -> None:
     fields = ["ac_id", "run", "req_id", "human", "unsure", "rule", "rule_terms",
               "llm", "confidence", "reasons", "rewrite", "cost", "call_id",
-              "dec", "dec_conf", "dec_probs", "dec_cost", "dec_call_id", "ac_text"]
+              "dec", "dec_conf", "dec_probs", "dec_cost", "dec_call_id", "model", "dec_model",
+              "ac_text"]
     with OUT_CSV.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
         w.writeheader()
         w.writerows(results)
+
+
+def rescore() -> tuple[list[dict], set[str], int]:
+    """Re-score the saved outputs against the CURRENT labels. No LLM calls, no cost.
+
+    Only `human` and `unsure` change; every model answer is read back as it was.
+    Models missing from an older CSV are looked up in llm_call by call id."""
+    with LABELS.open() as f:
+        labels = {l["acceptance_criterion_id"]: l for l in csv.DictReader(f)}
+    with OUT_CSV.open() as f:
+        results = list(csv.DictReader(f))
+    which = {name for name, key in (("claude", "llm"), ("decisions", "dec"))
+             if any(r.get(key) for r in results)}
+    for r in results:
+        r.update(human=labels[r["ac_id"]]["label"], unsure=labels[r["ac_id"]]["unsure"],
+                 run=int(r["run"]))
+        for key in ("cost", "dec_cost"):
+            r[key] = Decimal(r[key]) if r.get(key) else Decimal(0)
+        for key in ("call_id", "dec_call_id"):
+            r[key] = int(r[key]) if r.get(key) else None
+    for name, id_key, model_key in (("claude", "call_id", "model"),
+                                    ("decisions", "dec_call_id", "dec_model")):
+        if name in which and not results[0].get(model_key):
+            with get_engine().connect() as conn:
+                model = conn.execute(text("SELECT model FROM llm_call WHERE id = :i"),
+                                     {"i": results[0][id_key]}).scalar_one()
+            for r in results:
+                r[model_key] = model
+    return results, which, max(r["run"] for r in results)
 
 
 def main() -> None:
@@ -202,7 +237,15 @@ def main() -> None:
     parser.add_argument("--model", help="Claude model")
     parser.add_argument("--effort", help="Claude effort")
     parser.add_argument("--rule-only", action="store_true", help="skip the LLMs (no cost)")
+    parser.add_argument("--rescore", action="store_true",
+                        help="re-score the saved outputs against the current labels (no cost)")
     args = parser.parse_args()
+    if args.rescore:
+        results, which, repeat = rescore()
+        OUT_MD.write_text(report(results, which, repeat))
+        write_outputs(results)
+        print(f"Re-scored {len(results)} saved answers; wrote {OUT_MD.relative_to(ROOT)}")
+        return
     llm_options = {k: v for k, v in (("model", args.model), ("effort", args.effort)) if v}
     which = (set() if args.rule_only else
              {"claude", "decisions"} if args.classifier == "both" else {args.classifier})
