@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Concept Lessons</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+ol.lessons{list-style:none;padding:0;margin:.8rem 0 0}
+ol.lessons li{margin:0 0 .7rem}
+a.lesson{display:flex;gap:1rem;align-items:flex-start;padding:.9rem 1rem;border:1px solid rgba(127,127,127,.35);border-radius:10px;text-decoration:none;color:inherit}
+a.lesson:hover{border-color:#0f6f6a;background:rgba(15,111,106,.06)}
+a.lesson .num{flex:0 0 2.1rem;height:2.1rem;border-radius:50%;background:#0f6f6a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+a.lesson .body{line-height:1.5}
+a.lesson .concept{font-size:.8rem;opacity:.65;margin-left:.35rem}
+a.lesson code{font-size:.8rem;opacity:.75}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">AI delivery-assurance capstone · Concept lessons</div>
+  <h1>Concept lessons, in order</h1>
+  <p class="lede">Nine hands-on lessons, one concept each, built on this project's own code and data. Work through them in the order below: each one uses ideas from the ones before it.</p>
+</header>
+
+<section>
+  <h2>How to use them</h2>
+  <ul>
+    <li><b>Read, then run.</b> Each lesson has a playground script in <code>learn/play/</code>. Run its commands from the project root and compare what you see with the tables on the page.</li>
+    <li><b>Before running:</b> the database must be up (<code>docker compose up -d</code>; yours listens on port 5433, set in <code>.env</code>) and the index built (<code>uv run index-docs</code>). Everything is free unless a lesson says otherwise; the LLM lesson's one optional live call costs under a cent.</li>
+    <li><b>Every lesson ends the same way:</b> what the tools give out of the box vs what we wrote, why this tool, three questions, and a journal prompt.</li>
+    <li><b>The concept number</b> is the original list order; the big number is the order to study in.</li>
+  </ul>
+</section>
+
+<section><h2>Part 1 · Foundations</h2><p>How the project stores facts and calls the model. Everything later builds on these.</p><ol class="lessons" start="1"><li><a class="lesson" href="https://claude.ai/artifact/EGQxz9CFjmVCkabVDH9BAn"><span class="num">1</span><span class="body"><b>Tables and joins</b> <span class="concept">Concept 1</span><br>Facts in tables, answers from joins: why a LEFT JOIN finds coverage gaps, and why Postgres.<br><code>learn/play/joins.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/Ha4y2qQeppV1sc8GPxJg5Z"><span class="num">2</span><span class="body"><b>Transactions and checks</b> <span class="concept">Concept 2</span><br>All or nothing, and nothing bad gets in: how rebuild-db loads safely and where bad rows go.<br><code>learn/play/transactions.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/32gtVMunCeSAgXFdPt5BDS"><span class="num">3</span><span class="body"><b>The LLM call</b> <span class="concept">Concept 3</span><br>One door to the model and a receipt for every call: cost, prompt hash, the provider seam.<br><code>learn/play/llm_call.py</code></span></a></li></ol></section><section><h2>Part 2 · Search</h2><p>How the PDFs become something you can search, and how we know search works. Built in Week 4.</p><ol class="lessons" start="4"><li><a class="lesson" href="https://claude.ai/artifact/1yqAvK8hRoWYby28hUw2qE"><span class="num">4</span><span class="body"><b>Chunking</b> <span class="concept">Concept 6</span><br>Cutting documents into citable pieces, and why 96% of the words were thrown away.<br><code>learn/play/chunking.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/66TRYCHQQzi1kX8JEgjzZ9"><span class="num">5</span><span class="body"><b>Embeddings</b> <span class="concept">Concept 5</span><br>A map of meaning: how vector search finds chunks that mean the same thing in other words.<br><code>learn/play/embeddings.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/SxK9q2C6xyQXZ18AGZquei"><span class="num">6</span><span class="body"><b>Keyword search</b> <span class="concept">Concept 4</span><br>Postgres full-text search: stems, OR queries, and exact IDs.<br><code>learn/play/keywords.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ"><span class="num">7</span><span class="body"><b>Reciprocal rank fusion</b> <span class="concept">Concept 7</span><br>Two rankings, one list: how hybrid search merges keyword and vector results.<br><code>learn/play/rrf.py</code></span></a></li><li><a class="lesson" href="https://claude.ai/artifact/42VPUGTd4hf7XH7XJCdW6o"><span class="num">8</span><span class="body"><b>Evaluation</b> <span class="concept">Concept 8</span><br>Grading search with an answer key: what recall@5 means and what it can't tell you.<br><code>learn/play/evaluation.py</code></span></a></li></ol></section><section><h2>Part 3 · Generation</h2><p>What comes next. A preview of W5-01, taught on the search you already have.</p><ol class="lessons" start="9"><li><a class="lesson" href="https://claude.ai/artifact/EGhpdpUHVQ1JG9LjSWmZcj"><span class="num">9</span><span class="body"><b>Grounding (RAG)</b> <span class="concept">Concept 9</span><br>Answers that show their sources: the evidence pack, its holes, and the decisions W5-01 will ask of you.<br><code>learn/play/evidence.py</code></span></a></li></ol></section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grounding Lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker"><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a> · Concept 9 · Grounding (RAG) · preview of W5-01</div>
+  <h1>Answers that show their sources</h1>
+  <p class="lede">After this lesson you can explain what "grounded" means, what retrieval-augmented generation (RAG) adds on top of the search you already have, where it can still go wrong, and which design decisions W5-01 will ask you to make.</p>
+  <div class="limit" style="margin-top:.8rem">This is a preview. Search is built and you can run everything below; the model step and the citation check are W5-01, not built yet. The decisions listed at the end are yours to make then.</div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#decide">Decisions ahead</a><a href="#questions">Questions</a>
+  </nav>
+</header>
+
+<section id="problem">
+  <h2>The problem it solves</h2>
+  <p>Ask a model "what should the system do after a payment timeout?" with nothing else, and it answers from general training: plausible, fluent, and possibly wrong for this company. Worse, it can't tell you where the answer came from, so a reviewer can't check it. The project rule is that every AI output cites its sources or is marked unsupported.</p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <p>Think of an open-book exam with a strict rule: you may only write what's in the pages you were handed, and every sentence must say which page it came from. If the pages don't cover something, you write "not covered" instead of guessing. A marker can check every sentence against its page.</p>
+  <p>That's <b>grounding</b>. <b>RAG</b> (retrieval-augmented generation) is the usual way to do it: search first, hand the model the results as an <b>evidence pack</b>, and tell it to answer only from that pack, with citations.</p>
+  <div class="scroll"><figure>
+    <svg viewBox="0 0 760 300" role="img" aria-label="Grounded generation: a question goes to search, which returns an evidence pack of five cited chunks. The model is told to answer only from the pack and cite it. A check then confirms every citation is in the pack and every claim is supported, or flags the answer. Search exists today; the model step and the check are W5-01, not built yet.">
+    <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8z" fill="currentColor"/></marker></defs>
+    <rect x="10" y="90" width="105" height="70" rx="7" fill="#777" fill-opacity="0.05" stroke="#777" stroke-width="1.3"/><text x="62.5" y="112" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Question</text><text x="62.5" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">G-003: payment</text><text x="62.5" y="144" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">timeout</text>
+    <rect x="145" y="90" width="120" height="70" rx="7" fill="#0f6f6a" fill-opacity="0.1" stroke="#0f6f6a" stroke-width="1.3"/><text x="205.0" y="112" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Search</text><text x="205.0" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">hybrid, current</text><text x="205.0" y="144" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">docs only</text>
+    <rect x="295" y="50" width="150" height="150" rx="7" fill="#0f6f6a" fill-opacity=".06" stroke="#0f6f6a" stroke-width="1.3"/>
+    <text x="370" y="72" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Evidence pack</text>
+    <text x="310" y="96" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="currentColor">[1] DOC-01§2</text>
+    <text x="310" y="116" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="currentColor">[2] DOC-02§2</text>
+    <text x="310" y="136" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="currentColor">[3] DOC-02§5</text>
+    <text x="310" y="156" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="currentColor">[4] DOC-04§3</text>
+    <text x="310" y="176" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="currentColor">[5] DOC-04-T1</text>
+    <rect x="475" y="90" width="125" height="70" rx="7" fill="#9a5b00" fill-opacity="0.07" stroke="#9a5b00" stroke-width="1.3" stroke-dasharray="6 4"/><text x="537.5" y="112" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Model</text><text x="537.5" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">answer only from</text><text x="537.5" y="144" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">the pack; cite [n]</text>
+    <rect x="630" y="90" width="120" height="70" rx="7" fill="#9a5b00" fill-opacity="0.07" stroke="#9a5b00" stroke-width="1.3" stroke-dasharray="6 4"/><text x="690.0" y="112" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor">Check</text><text x="690.0" y="130" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">citations in pack?</text><text x="690.0" y="144" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor" opacity=".75">claims supported?</text>
+    <path d="M115 125 L143 125" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M265 125 L293 125" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M445 125 L473 125" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <path d="M600 125 L628 125" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+    <text x="690" y="185" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="10.5" fill="currentColor">→ answer, or flagged</text>
+    <line x1="463" y1="235" x2="750" y2="235" stroke="#9a5b00" stroke-dasharray="6 4"/>
+    <text x="606" y="255" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="#9a5b00" font-weight="600">W5-01: not built yet</text>
+    <line x1="10" y1="235" x2="450" y2="235" stroke="#0f6f6a"/>
+    <text x="230" y="255" text-anchor="middle" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="#0f6f6a" font-weight="600">built in Week 4 (this is what you can run)</text>
+    </svg>
+  <figcaption>The evidence pack for G-003 is real output from today's search. Everything to its right is what W5-01 adds.</figcaption>
+  </figure></div>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Retrieve</b>: run search (hybrid, current documents only) and keep the top 5 chunks. This is Week 4.</li>
+    <li><b>Build the pack</b>: number each chunk and attach its citation (document, version, section, page, chunk ID).</li>
+    <li><b>Generate</b>: one model call, through <code>complete()</code>. The instructions say: use only the pack, cite a number after every claim, and say plainly when the pack doesn't cover something.</li>
+    <li><b>Check</b>: confirm every cited number exists in the pack, and that the cited text really supports the claim. Flag or block what fails.</li>
+    <li><b>Record</b>: store the answer with the model, prompt version and the chunk IDs it was given, so it can be traced later.</li>
+  </ol>
+  <p>Steps 1–2 are code you have. Steps 3–5 are W5-01.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>The script prints the evidence pack exactly as an answer step would receive it. No model call.</p>
+  <pre data-copy="uv run python learn/play/evidence.py --scenario G-003">uv run python learn/play/evidence.py --scenario G-003</pre>
+
+  <h3>1 · A good pack</h3>
+  <p>G-003, "What should the system do after a payment timeout during checkout?", needs DOC-01 and DOC-02. The pack has both, 232 words in all. Two of the five:</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Citation</th><th>Text (abridged)</th></tr>
+    <tr><td>2</td><td class="mono">DOC-02 v4.1 §2 p.2 [DOC-02§2]</td><td>A gateway timeout does not prove that authorization failed. The platform must reconcile final payment state before allowing a second authorization attempt.</td></tr>
+    <tr><td>4</td><td class="mono">DOC-04 v2.4 §3 p.3 [DOC-04§3]</td><td>…the interface must avoid telling the user that payment definitely failed until state reconciliation completes.</td></tr>
+  </table></div>
+  <p>A grounded answer might read (an illustration written by hand from the pack, not model output): <i>"Don't treat the timeout as a failure: reconcile the final payment state before allowing another authorization attempt [2], and don't tell the user the payment failed until reconciliation completes [4]."</i></p>
+  <div class="shows">Every claim points at a numbered chunk, and each number resolves to a document, version and section a reviewer can open. That's what makes the answer checkable.</div>
+
+  <h3>2 · A pack with holes</h3>
+  <pre data-copy="uv run python learn/play/evidence.py --scenario G-027">uv run python learn/play/evidence.py --scenario G-027</pre>
+  <div class="scroll"><table>
+    <tr><th>Needed (golden label)</th><th>In the pack</th><th>Missing</th></tr>
+    <tr class="bad"><td class="mono">DOC-01, DOC-02, DOC-05, DOC-06</td><td class="mono">DOC-04-T1, DOC-01§2, DOC-01§4, DOC-06§3, DOC-03-T1</td><td class="mono">DOC-02, DOC-05</td></tr>
+  </table></div>
+  <div class="limit">The model can only ground what search found. DOC-05 (release governance, the "what evidence is needed" part) isn't in the pack, so a well-grounded answer must say that part is unsupported, and a poorly grounded one will fill the gap from general knowledge with no citation. This is why retrieval was measured first (the evaluation lesson): grounding can't fix a missing source; it can only admit it.</div>
+
+  <h3>3 · Archived text, labelled</h3>
+  <pre data-copy="uv run python learn/play/evidence.py --scenario G-003 --archived">uv run python learn/play/evidence.py --scenario G-003 --archived</pre>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Citation</th><th>Text</th></tr>
+    <tr class="bad"><td>1</td><td class="mono">DOC-98 v1.0 §2 p.2 [DOC-98§2, ARCHIVED, superseded by DOC-01]</td><td>Legacy guidance allowed checkout retry after a payment timeout without mandatory payment-state reconciliation. This behavior is no longer approved…</td></tr>
+  </table></div>
+  <div class="shows">By default archived text never reaches the pack. When it's allowed in, the citation itself carries "ARCHIVED, superseded by DOC-01", so the model can do what G-003 expects ("mark archived content as superseded") instead of repeating old guidance. As the <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">RRF lesson</a> showed, archived text ranks first when allowed, so this label matters.</div>
+</section>
+
+<section>
+  <h2>Compared with asking the model directly</h2>
+  <div class="scroll"><table>
+    <tr><th>Property</th><th>Grounded (RAG)</th><th>Model alone</th></tr>
+    <tr><td>Uses this company's rules</td><td>✓ from the pack</td><td>✗ general knowledge</td></tr>
+    <tr><td>Every claim checkable</td><td>✓ citation to a section</td><td>✗ nothing to check against</td></tr>
+    <tr><td>Says "not covered"</td><td>✓ when told to and the pack lacks it</td><td>✗ tends to answer anyway</td></tr>
+    <tr><td>Respects document versions</td><td>✓ the filter runs before the pack</td><td>✗ no idea which version is current</td></tr>
+    <tr><td>Can still be wrong</td><td>Yes: missing sources, misread chunks, unsupported claims</td><td>Yes, and invisibly</td></tr>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives in our code</h2>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What it does</th><th>Status</th></tr>
+    <tr><td class="mono">retrieval.py</td><td><code>search()</code> and <code>Hit.citation</code>: the pack and its citation strings</td><td>Built (W4)</td></tr>
+    <tr><td class="mono">llm/</td><td><code>complete()</code>: the model call, logged</td><td>Built (W3-01)</td></tr>
+    <tr><td class="mono">eval_retrieval.py</td><td>Measures whether the pack contains the right documents</td><td>Built (W4-03)</td></tr>
+    <tr><td>(new module)</td><td>Prompt, citation check, recording what each answer was given</td><td>W5-01</td></tr>
+    <tr><td class="mono">learn/play/evidence.py</td><td>This lesson's playground</td><td>Learning only</td></tr>
+  </table></div>
+</section>
+
+<section id="box">
+  <h2>Out of the box vs written by us</h2>
+  <h3>Out of the box</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>From</th><th>What it does for us</th></tr>
+    <tr><td>Following "answer only from these sources"</td><td>The model</td><td>Reads the pack and writes cited text, most of the time</td></tr>
+    <tr><td>Citations feature (optional)</td><td>Anthropic API</td><td>Can return exact quoted spans from documents you pass in; one of the options for W5-01</td></tr>
+  </table></div>
+  <h3>Written by us</h3>
+  <div class="scroll"><table>
+    <tr><th>Piece</th><th>Where</th><th>Status</th></tr>
+    <tr><td>Retrieval, version filter, citation strings</td><td><span class="mono">retrieval.py</span></td><td>Built</td></tr>
+    <tr><td>Logged, provider-isolated model calls</td><td><span class="mono">llm/</span></td><td>Built</td></tr>
+    <tr><td>Grounding prompt, citation check, unsupported-claim handling</td><td>W5-01</td><td>To decide and build</td></tr>
+  </table></div>
+  <p style="margin-top:.7rem">The model supplies fluent writing and a tendency to follow instructions; making that trustworthy (the right sources, a checkable trail, and a refusal to guess) is ours, and most of it already exists.</p>
+</section>
+
+<section id="decide">
+  <h2>Decisions ahead (W5-01, yours to make)</h2>
+  <p>Listed so you recognise them when W5-01 starts. Nothing is decided here.</p>
+  <div class="scroll"><table>
+    <tr><th>Decision</th><th>Options you'll weigh</th></tr>
+    <tr><td>Citation format</td><td>Numbers [n] mapped to chunk IDs afterwards; chunk IDs written by the model; the API's citations feature</td></tr>
+    <tr><td>Citation granularity</td><td>One per sentence; one per claim; one list per answer</td></tr>
+    <tr><td>Checking support</td><td>Only that cited IDs exist in the pack (cheap, deterministic); also that cited text supports the claim (word overlap, or a second model call as judge)</td></tr>
+    <tr><td>When the pack is missing something</td><td>Answer the covered part and flag the rest; refuse the whole answer</td></tr>
+    <tr><td>Archived documents</td><td>Never in the pack; allowed in, labelled, only when the question asks about history</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>In one line</h2>
+  <p class="oneline">Grounding means the model may only say what the retrieved evidence says, citing it claim by claim, and must admit what the evidence doesn't cover; search decides what can be grounded, and a check makes the rule enforceable.</p>
+</section>
+
+<section id="questions">
+  <h2>Questions to think about</h2>
+  <ol>
+    <li>G-027's pack lacks DOC-05. What should a grounded answer do, and how would you detect a model that filled the gap anyway?</li>
+    <li>Why is "the cited ID exists in the pack" a necessary check but not a sufficient one?</li>
+    <li>Why does the version filter run before the pack is built rather than leaving the model to ignore archived text?</li>
+  </ol>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain grounding with the open-book-exam analogy, then list which steps of RAG the project already has and which W5-01 adds.</p>
+  <p><b>Next:</b> that's the series. Go back to the <a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">lesson list</a> and revisit any lesson before W5-01 starts.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
