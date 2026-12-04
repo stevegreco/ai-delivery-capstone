@@ -61,24 +61,29 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <main>
 <header>
   <div class="kicker">Concept 8 · Evaluation · W4-03 recall, later W3-04</div>
-  <h1>A test for search</h1>
-  <p class="lede">After this lesson you can explain what recall@k measures, read the numbers behind every retrieval decision so far, say why they were built before any answer is generated, and name what they don't tell you.</p>
+  <h1>Grading search with an answer key</h1>
+  <p class="lede">After this lesson you can explain how we score a search method, work out the 0.95 and 0.82 by hand, and say what that score does and doesn't tell you.</p>
   <nav class="toc" aria-label="Sections">
-    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">How it works</a><a href="#try">Try it</a>
-    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this approach</a><a href="#questions">Questions</a>
+    <a href="#problem">Problem</a><a href="#idea">The idea</a><a href="#how">Grading by hand</a><a href="#try">Try it</a>
+    <a href="#code">In our code</a><a href="#box">Out of the box vs ours</a><a href="#why">Why this approach</a><a href="#questions">Questions</a><a href="#further">Going further</a>
   </nav>
 </header>
 
 <section id="problem">
   <h2>The problem it solves</h2>
-  <p>Every retrieval choice so far needed a judgement: keyword, vector or hybrid? RRF or a weighted blend? Re-rank or not? Trying a few questions by eye and saying "looks better" doesn't hold up in a review, and it can't catch a change that fixes one question while breaking another.</p>
-  <p>Evaluation turns "looks better" into a number you can re-run. It's the reason ADR 0004 can say hybrid is the default, and the reason the <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">RRF lesson</a> could say re-ranking isn't worth it yet.</p>
+  <p>We built three ways to search (keyword, vector, hybrid) and had to pick one. "It looks better when I try a few questions" isn't a reason you can defend in a review, and it can't catch a change that fixes one question while breaking another.</p>
+  <p>So we need a score: one number per search method, the same every time we run it. That score is why ADR 0004 can say hybrid is the default, and why the <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">RRF lesson</a> could say re-ranking isn't needed yet.</p>
 </section>
 
 <section id="idea">
-  <h2>The idea</h2>
-  <p>Think of a teacher with an answer key. For each question the key lists the sources a good answer must use. The student (our search) hands in its top 5 chunks; the teacher ticks off which listed sources appear. That fraction is the mark for the question, and the average over all questions is the grade.</p>
-  <p>The answer key is the <b>golden set</b>: questions with known right answers, written before the system existed. The mark is <b>recall@k</b>: of the documents the key expects, what share turned up in the top k results. Here is the one question we don't get fully right, G-027:</p>
+  <h2>The idea: an answer key</h2>
+  <p>Think of a teacher marking an open-book test. The answer key lists, for each question, the sources a good answer must use. The student hands in five pages; the teacher ticks off which listed sources are among them. That's the mark for the question. The average mark over all questions is the grade.</p>
+  <p>In our project:</p>
+  <ul>
+    <li><b>The answer key</b> came with the dataset: test questions (the <b>golden scenarios</b>), each listing which documents a good answer needs. We didn't write it, so we can't grade our own homework.</li>
+    <li><b>The student</b> is a search method. It hands in its top 5 chunks.</li>
+    <li><b>The mark</b> is how many of the needed documents appear among those 5, divided by how many were needed.</li>
+  </ul>
   <div class="scroll"><figure>
     <svg viewBox="0 0 760 330" role="img" aria-label="G-027 scored with hybrid search: the top 5 chunks are mapped to their documents, the documents are compared with the four expected ones, and two of four are found, so recall at 5 is 0.50.">
     <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="currentColor" text-anchor="middle"><text x="110" y="40">1 · Search returns top 5 chunks</text><text x="380" y="40">2 · Expected documents (the label)</text><text x="645" y="40">3 · Score</text></g>
@@ -100,75 +105,67 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </g>
     <g font-family="IBM Plex Sans, system-ui, sans-serif" fill="currentColor" text-anchor="middle"><rect x="545" y="95" width="200" height="140" rx="8" fill="none" stroke="currentColor" stroke-opacity=".4"/><text x="645" y="128" font-size="13">found ÷ expected</text><text x="645" y="168" font-size="30" font-weight="600" fill="#0f6f6a">2 ÷ 4</text><text x="645" y="205" font-size="14">recall@5 = 0.50</text></g>
     <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="11" fill="currentColor" opacity=".7" text-anchor="middle"><text x="110" y="290">DOC-01 fills two slots but counts once</text><text x="380" y="290">DOC-04 and DOC-03 aren't in the label, so they score nothing</text><text x="645" y="290">then average over all 10 questions</text></g></svg>
-  <figcaption>Real hybrid output for G-027, "A checkout timeout occurred and the user retried. What evidence is needed to show no duplicate payment/order?" It needs four documents; the top 5 chunks touch two of them.</figcaption>
+  <figcaption>Real hybrid output for G-027, "A checkout timeout occurred and the user retried. What evidence is needed to show no duplicate payment/order?" It needs four documents; the top 5 chunks come from two of them, so the mark is 0.50.</figcaption>
   </figure></div>
 </section>
 
 <section id="how">
-  <h2>How it works</h2>
-  <ol>
-    <li><b>Pick the questions.</b> The dataset ships 30 golden scenarios. Ten of them are questions answered from the PDFs (G-003 to G-009, G-027 to G-029); the rest test traceability, tests or readiness, which a query answers, not search.</li>
-    <li><b>Read the label.</b> Each scenario lists <code>expected_document_ids</code>. We drop archived DOC-98 from it, because the version filter removes DOC-98 on purpose; G-003 lists it so the answer can say it's superseded, not so search returns it.</li>
-    <li><b>Run each method</b> on each question and take the top k chunks.</li>
-    <li><b>Map chunks to documents</b> and count how many expected documents appear. Divide by how many were expected.</li>
-    <li><b>Average</b> over the ten questions, once per method and per k.</li>
-  </ol>
-  <h3>The vocabulary</h3>
+  <h2>Grading by hand</h2>
+  <p>Three steps per question: run the search and keep the top 5 chunks; note which document each chunk came from; count how many needed documents showed up and divide by how many were needed.</p>
+  <h3>Three marks</h3>
+  <div class="scroll"><table>
+    <tr><th>Question</th><th>Needs</th><th>Method</th><th>Top 5 came from</th><th class="num">Mark</th></tr>
+    <tr class="bad"><td class="mono">G-006</td><td class="mono">DOC-06</td><td>keyword</td><td class="mono">DOC-01, DOC-04, DOC-07</td><td class="num">0 of 1 = 0</td></tr>
+    <tr><td class="mono">G-006</td><td class="mono">DOC-06</td><td>vector</td><td class="mono">DOC-01, DOC-04, <b>DOC-06</b></td><td class="num">1 of 1 = 1.0</td></tr>
+    <tr><td class="mono">G-027</td><td class="mono">DOC-01, 02, 05, 06</td><td>vector</td><td class="mono"><b>DOC-01</b>, <b>DOC-02</b>, DOC-04</td><td class="num">2 of 4 = 0.5</td></tr>
+  </table></div>
+  <h3>The grade</h3>
+  <p>Do that for all ten questions, then average:</p>
+  <div class="scroll"><table>
+    <tr><th>Method</th><th>The ten marks</th><th class="num">Grade</th></tr>
+    <tr><td>vector</td><td>nine at 1.0, G-027 at 0.5</td><td class="num">9.5 ÷ 10 = <b>0.95</b></td></tr>
+    <tr><td>hybrid</td><td>nine at 1.0, G-027 at 0.5</td><td class="num"><b>0.95</b></td></tr>
+    <tr><td>keyword</td><td>eight at 1.0, G-006 at 0, G-027 at 0.25</td><td class="num">8.25 ÷ 10 = <b>0.82</b></td></tr>
+  </table></div>
+  <p style="margin-top:.6rem">That grade has a name: <b>recall@5</b>. "Recall" means how much of what was needed we found. "@5" means we only look at the top 5, because 5 is how many chunks the answer step will read.</p>
+  <div class="shows">That's the whole concept. Everything below is practice with it, its limits, and how it fits the project.</div>
+  <h3>Two details</h3>
   <ul>
-    <li><b>Golden set</b> (or test set): questions with agreed right answers, fixed in advance.</li>
-    <li><b>Recall@k</b>: share of the expected items found in the top k. "Did we find what we needed?"</li>
-    <li><b>Precision@k</b>: share of the top k that were expected. "How much of what we returned was needed?"</li>
-    <li><b>MRR</b> (mean reciprocal rank): 1 divided by the position of the first correct result, averaged. "How soon did the first right thing appear?"</li>
-    <li><b>Document-level</b>: we check documents, not chunks, because the label names documents. Any chunk from DOC-06 counts as finding DOC-06.</li>
+    <li><b>Which questions.</b> The dataset has 30 golden scenarios. Ten are questions answered from the PDFs (G-003 to G-009, G-027 to G-029). The other twenty test things like traceability or readiness, which a database query answers, not search.</li>
+    <li><b>Archived documents are taken out of the key.</b> G-003 lists archived DOC-98 so the answer can say it's been replaced, not so search returns it. Our version filter blocks DOC-98 on purpose, so we don't count it as needed.</li>
   </ul>
 </section>
 
 <section id="try">
   <h2>Try it yourself</h2>
-  <p>The script uses <code>eval_retrieval.py</code>'s own question loader and recall function, and the real search methods.</p>
-  <pre data-copy="uv run python learn/play/evaluation.py">uv run python learn/play/evaluation.py</pre>
-  <p>Then look at one question chunk by chunk:</p>
+  <p>The script uses the project's own question list and scoring function, and the real search methods. Grade one question chunk by chunk:</p>
+  <pre data-copy="uv run python learn/play/evaluation.py --scenario G-006 --method keyword">uv run python learn/play/evaluation.py --scenario G-006 --method keyword</pre>
+  <p>Change <code>--method</code> to <code>vector</code> or <code>hybrid</code>, and <code>--scenario</code> to any of the ten.</p>
+
+  <h3>1 · A miss is easy to see</h3>
+  <p>G-006, "How should checkout performance be validated?", needs DOC-06 (the performance targets).</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>keyword</th><th>vector</th></tr>
+    <tr><td>1</td><td class="mono">DOC-01§2</td><td class="mono">DOC-01§2</td></tr>
+    <tr><td>2</td><td class="mono">DOC-04§2</td><td class="mono">DOC-04-T1</td></tr>
+    <tr><td>3</td><td class="mono">DOC-04-T1</td><td class="mono">DOC-01§5</td></tr>
+    <tr><td>4</td><td class="mono">DOC-07-T1</td><td class="mono">✓ DOC-06-T1</td></tr>
+    <tr><td>5</td><td class="mono">DOC-01§5</td><td class="mono">✓ DOC-06§2</td></tr>
+    <tr><td><b>Mark</b></td><td class="num"><b>0</b></td><td class="num"><b>1.0</b></td></tr>
+  </table></div>
+  <div class="shows">DOC-06 does contain "checkout" and "performance", but so do many other chunks, and keyword search ranks DOC-06's table only 10th: outside the top 5, so it scores nothing. Vector search ranks it 4th. This one question is most of the gap between keyword's 0.82 and vector's 0.95.</div>
+
+  <h3>2 · Partial marks, and wasted slots</h3>
   <pre data-copy="uv run python learn/play/evaluation.py --scenario G-027 --method vector">uv run python learn/play/evaluation.py --scenario G-027 --method vector</pre>
-
-  <h3>1 · One question carries the whole gap</h3>
   <div class="scroll"><table>
-    <tr><th>Scenario</th><th>Expected</th><th class="num">keyword</th><th class="num">vector</th><th class="num">hybrid</th></tr>
-    <tr><td>8 others</td><td>1–3 docs each</td><td class="num">1.00</td><td class="num">1.00</td><td class="num">1.00</td></tr>
-    <tr class="bad"><td class="mono">G-006</td><td class="mono">DOC-06</td><td class="num">0.00</td><td class="num">1.00</td><td class="num">1.00</td></tr>
-    <tr class="bad"><td class="mono">G-027</td><td class="mono">DOC-01, 02, 05, 06</td><td class="num">0.25</td><td class="num">0.50</td><td class="num">0.50</td></tr>
-    <tr><td><b>Mean recall@5</b></td><td></td><td class="num"><b>0.82</b></td><td class="num"><b>0.95</b></td><td class="num"><b>0.95</b></td></tr>
+    <tr><th>Method</th><th>Top 5 (✓ = needed document)</th><th class="num">Mark</th><th>Missed</th></tr>
+    <tr><td>vector</td><td class="mono">✓DOC-01§4, ✓DOC-02§2, ✓DOC-01§2, DOC-04§3, DOC-04-T1</td><td class="num">0.5</td><td class="mono">DOC-05, DOC-06</td></tr>
+    <tr><td>hybrid</td><td class="mono">DOC-04-T1, ✓DOC-01§2, ✓DOC-01§4, ✓DOC-06§3, DOC-03-T1</td><td class="num">0.5</td><td class="mono">DOC-02, DOC-05</td></tr>
   </table></div>
-  <div class="shows">0.95 means "nine perfect questions and one half-right one". With ten questions every question is worth 0.1, so one question flipping moves the headline number more than most design changes would. That's why ADR 0004 says vector and hybrid can't be separated.</div>
+  <div class="shows">G-027 needs four documents, so it can score in quarters. Two chunks from the same document fill two slots but count once, which leaves less room for the other documents. And the two methods get the same mark for different misses: hybrid drops the payment spec on a question about duplicate payments.</div>
 
-  <h3>2 · The same score can hide different failures</h3>
-  <p>G-027 at recall@5, chunk by chunk:</p>
-  <div class="scroll"><table>
-    <tr><th>Method</th><th>Top 5 (✓ = expected document)</th><th>Missed</th></tr>
-    <tr><td>vector</td><td class="mono">✓DOC-01§4, ✓DOC-02§2, ✓DOC-01§2, DOC-04§3, DOC-04-T1</td><td class="mono">DOC-05, DOC-06</td></tr>
-    <tr><td>hybrid</td><td class="mono">DOC-04-T1, ✓DOC-01§2, ✓DOC-01§4, ✓DOC-06§3, DOC-03-T1</td><td class="mono">DOC-02, DOC-05</td></tr>
-  </table></div>
-  <div class="shows">Both score 0.50, but they miss different documents. Hybrid finds the NFR document and loses the payment spec, for a question about a duplicate payment. Averages say "tied"; reading the misses says which failure matters more. Note also that DOC-01 takes two of the five slots but counts once: duplicate chunks from one document waste room.</div>
-
-  <h3>3 · Recall depends on k</h3>
-  <div class="scroll"><table>
-    <tr><th class="num">k</th><th class="num">keyword</th><th class="num">vector</th><th class="num">hybrid</th></tr>
-    <tr><td class="num">1</td><td class="num">0.53</td><td class="num">0.41</td><td class="num">0.63</td></tr>
-    <tr><td class="num">3</td><td class="num">0.82</td><td class="num">0.82</td><td class="num">0.78</td></tr>
-    <tr><td class="num">4</td><td class="num">0.82</td><td class="num">0.95</td><td class="num">0.80</td></tr>
-    <tr><td class="num">5</td><td class="num">0.82</td><td class="num">0.95</td><td class="num">0.95</td></tr>
-    <tr><td class="num">10</td><td class="num">0.97</td><td class="num">0.97</td><td class="num">0.97</td></tr>
-  </table></div>
-  <div class="shows">The "winner" changes with k: hybrid leads at 1, vector at 4, they tie at 5. Recall only goes up as k grows (return all 52 chunks and it's 1.00), so a recall number means nothing without its k. Pick k from how many chunks the answer step will actually read; we chose 5. Even at 10, G-027 never finds DOC-05.</div>
-
-  <h3>4 · Other ways to score the same results</h3>
-  <div class="scroll"><table>
-    <tr><th>Method (top 5)</th><th class="num">Mean recall</th><th class="num">Micro recall</th><th class="num">MRR</th></tr>
-    <tr><td>keyword</td><td class="num">0.82</td><td class="num">0.76</td><td class="num">0.80</td></tr>
-    <tr><td>vector</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.74</td></tr>
-    <tr><td>hybrid</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.87</td></tr>
-  </table></div>
-  <p><b>Micro recall</b> pools all 17 expected documents instead of averaging per question. It's lower because G-027 holds 4 of the 17, while the mean counts it as one question in ten. <b>MRR</b> rewards finding the first right document early. Vector has the best recall and the worst MRR: it often puts other documents first.</p>
-  <div class="limit">Change the metric and the ranking of methods changes. No single number is "the" quality of search; you choose the one that matches how results are used, and say why. Our answer step reads all 5 chunks, so recall@5 is the one that decides.</div>
+  <h3>3 · Where the score falls short</h3>
+  <div class="limit">Ten questions means each one is worth 0.1 of the grade. Vector and hybrid both score 0.95 (nine perfect, G-027 half right), so this test can't tell them apart; one question flipping would change the winner. The score also only checks that the right documents reached the answer step, not that the answer is correct.</div>
 </section>
 
 <section>
@@ -232,18 +229,45 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section>
   <h2>In one line</h2>
-  <p class="oneline">Recall@5 asks "of the documents a good answer needs, how many did search put in the top 5?", averaged over ten labelled questions; it's cheap and repeatable, but only as good as its labels and its k.</p>
+  <p class="oneline">For each test question we check how many of the documents a good answer needs made it into search's top 5, then average over ten questions: vector and hybrid score 0.95, keyword 0.82.</p>
 </section>
 
 <section id="questions">
   <h2>Questions to think about</h2>
   <ol>
-    <li>Hybrid and vector both score 0.95 at recall@5. A reviewer asks which is better. What do you answer, and what would you need to answer it properly?</li>
-    <li>Why measure retrieval before any answer is generated, when the user only ever sees the answer?</li>
-    <li>Recall@10 is higher than recall@5. Why not pass 10 chunks to the answer step and report the better number?</li>
+    <li>Hybrid and vector both score 0.95. A reviewer asks which is better. What do you answer, and what would you need to answer it properly?</li>
+    <li>Why measure search before any answer is generated, when the user only ever sees the answer?</li>
+    <li>Why grade the top 5 and not the top 10?</li>
   </ol>
-  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain recall@k with the answer-key analogy, then describe G-027 in two sentences: what it needs, and why the average hides it.</p>
-  <p><b>Next:</b> Concept 6, chunking: why one chunk per section, and how that choice shapes these numbers.</p>
+  <p style="margin-top:.9rem"><b>Journal prompt:</b> explain recall@5 with the answer-key analogy, then work out keyword's 0.82 from its ten marks.</p>
+  <p><b>Next:</b> Concept 6, chunking: why one chunk per section, and how that choice shapes these marks.</p>
+</section>
+
+<section id="further">
+  <h2>Going further (optional)</h2>
+  <p>Not needed to understand the lesson. These are other ways to score the same results, which a reviewer may mention. Run the summary with:</p>
+  <pre data-copy="uv run python learn/play/evaluation.py">uv run python learn/play/evaluation.py</pre>
+  <h3>The "5" matters</h3>
+  <div class="scroll"><table>
+    <tr><th class="num">Top k</th><th class="num">keyword</th><th class="num">vector</th><th class="num">hybrid</th></tr>
+    <tr><td class="num">1</td><td class="num">0.53</td><td class="num">0.41</td><td class="num">0.63</td></tr>
+    <tr><td class="num">3</td><td class="num">0.82</td><td class="num">0.82</td><td class="num">0.78</td></tr>
+    <tr><td class="num">5</td><td class="num">0.82</td><td class="num">0.95</td><td class="num">0.95</td></tr>
+    <tr><td class="num">10</td><td class="num">0.97</td><td class="num">0.97</td><td class="num">0.97</td></tr>
+  </table></div>
+  <p style="margin-top:.6rem">Looking at more results always raises the score (look at all 52 chunks and it's 1.00), and which method "wins" changes with k. So a recall number only means something next to its k, and k should match how many chunks the answer step reads.</p>
+  <h3>Two other scores</h3>
+  <div class="scroll"><table>
+    <tr><th>Method (top 5)</th><th class="num">Recall@5</th><th class="num">Pooled recall</th><th class="num">MRR</th></tr>
+    <tr><td>keyword</td><td class="num">0.82</td><td class="num">0.76</td><td class="num">0.80</td></tr>
+    <tr><td>vector</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.74</td></tr>
+    <tr><td>hybrid</td><td class="num">0.95</td><td class="num">0.88</td><td class="num">0.87</td></tr>
+  </table></div>
+  <ul style="margin-top:.6rem">
+    <li><b>Pooled recall</b> (also called micro recall) counts all 17 needed documents together instead of averaging question marks. It's lower because G-027 holds 4 of the 17 but counts as only one question in ten in the average.</li>
+    <li><b>MRR</b> (mean reciprocal rank) rewards putting the first right document near the top: 1 for first place, ½ for second, ⅓ for third. Vector has the best recall but the lowest MRR, because it often puts other documents first.</li>
+  </ul>
+  <p>Different scores rank the methods differently, so you pick the one that matches how results are used. Our answer step reads all 5 chunks, so order within them matters little, and recall@5 is the score that decides.</p>
 </section>
 </main>
 <script>
