@@ -13,9 +13,8 @@ as DRAFT; nothing becomes an acceptance criterion here (that is W5-04).
 import argparse
 from collections import Counter
 
-from delivery_assurance.ac_generation import Generation, load_target, run_one
+from delivery_assurance.ac_generation import Generation, build_target_pack, load_target, run_one
 from delivery_assurance.db import get_engine
-from delivery_assurance.grounding import build_pack
 
 # D1: the five AMBIGUITY goldens (G-017..G-021, "fast and user friendly"), plus
 # one AC per other template the W3 classifier rated non-TESTABLE.
@@ -71,7 +70,7 @@ def main() -> None:
     for ac in acs:
         with engine.connect() as conn:
             target = load_target(conn, ac)
-            pack = build_pack(conn, target.query, k=a.k)
+            pack = build_target_pack(conn, target, k=a.k)
         g = run_one(target, pack, engine=engine, judge_model=a.judge_model)
         show(g)
         runs.append(g)

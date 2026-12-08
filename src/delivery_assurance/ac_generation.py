@@ -24,7 +24,7 @@ from delivery_assurance.ac_classifier import ACQuality, classify_ac
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
-                                          Verdict, check_citations, judge_support)
+                                          Verdict, build_pack, check_citations, judge_support)
 from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
 
 
@@ -61,6 +61,52 @@ def load_target(conn: Connection, ac: str, project: str = "REFERENCE") -> Target
     if row is None:
         raise KeyError(f"{ac} not found in project {project}")
     return Target(project, *row)
+
+
+# --- Retrieval: the AC's own query plus one per quality it names (v2) ----------
+
+# v1 searched with requirement title + AC text only. For "The response should be
+# fast and user friendly" that never found the latency targets (DOC-06-T1):
+# "fast" shares no words with "p95 latency", and the requirement title pulled the
+# pack toward its own domain. So v2 adds a short search per quality the AC
+# names, written in the vocabulary the standards use. Deterministic: a word list,
+# not a model call. Each entry is a generic topic, not a pointer to a document.
+QUALITY_QUERIES = (
+    (("fast", "quick", "quickly", "slow", "responsive", "latency", "performance"),
+     "response time and latency performance targets"),
+    (("user friendly", "user-friendly", "easy", "intuitive", "usable", "usability"),
+     "usability and accessibility acceptance"),
+    (("result code", "actionable", "message", "rejected"),
+     "result code error mapping actionable message"),
+    (("transient", "handles the failure", "retry", "retries", "dependent service", "timeout"),
+     "resiliency retries dependency timeout"),
+    (("audit", "evidence"),
+     "audit event attributes evidence"),
+)
+
+
+def quality_queries(ac_text: str) -> list[str]:
+    text_ = ac_text.lower()
+    return [query for terms, query in QUALITY_QUERIES
+            if any(re.search(rf"\b{re.escape(t)}\b", text_) for t in terms)]
+
+
+def build_target_pack(conn: Connection, target: Target, k: int = 6,
+                      k_quality: int = 3) -> EvidencePack:
+    """The main search (k hits), then k_quality hits per quality query, duplicates
+    dropped, main hits first. Same EvidencePack as W5-01, so numbering, checks
+    and the judge work unchanged; the question records every query used."""
+    main = build_pack(conn, target.query, k=k)
+    hits, seen = list(main.hits), set(main.chunk_ids)
+    extra = quality_queries(target.ac_text)
+    for q in extra:
+        for h in build_pack(conn, q, k=k_quality).hits:
+            if h.chunk_id not in seen:
+                hits.append(h)
+                seen.add(h.chunk_id)
+    question = " | ".join([target.query, *extra])
+    return EvidencePack(question, tuple(hits), main.method + ("+quality" if extra else ""),
+                        len(hits), False)
 
 
 # --- Generation ----------------------------------------------------------------

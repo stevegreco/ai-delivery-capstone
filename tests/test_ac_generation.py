@@ -3,7 +3,8 @@ A real run is `uv run gen-ac --demo`."""
 
 from datetime import date
 
-from delivery_assurance.ac_generation import ACDraft, Candidate, Target, check_numbers, numbers_in
+from delivery_assurance.ac_generation import (ACDraft, Candidate, Target, check_numbers, numbers_in,
+                                             quality_queries)
 from delivery_assurance.grounding import EvidencePack
 from delivery_assurance.retrieval import Hit
 
@@ -25,6 +26,13 @@ def draft(*candidates: tuple[str, list[int]]) -> ACDraft:
     return ACDraft(candidates=[Candidate(given="a cart", when="the user applies a promotion",
                                          then=then, cites=cites) for then, cites in candidates],
                    open_questions=[])
+
+
+def test_quality_words_add_searches_in_the_standards_vocabulary():
+    assert quality_queries("The response should be fast and user friendly.") == [
+        "response time and latency performance targets", "usability and accessibility acceptance"]
+    assert quality_queries("Given valid preconditions, the outcome is completed.") == []
+    assert quality_queries("A steadfast reviewer") == []   # whole words only
 
 
 def test_numbers_inside_placeholders_are_ignored():
