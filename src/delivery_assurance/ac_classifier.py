@@ -19,12 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-# v4 (2026-12-08) = v3 + one sentence: a phrase that only restates the AC's purpose
-# doesn't make it AMBIGUOUS (pattern 4, "sufficient for delivery assurance evidence").
-# v3 = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break. v2 also limited how the
-# requirement may be used; that removed the lever pattern 2 depends on and scored worse.
-# One change per version, so a score change has one cause. Earlier versions: git history.
-PROMPT_VERSION = "ac-classifier@v4"
+# v5 (2026-12-08) = v4 with its one added rule narrowed. v4's "a phrase that only
+# restates the AC's purpose doesn't make it AMBIGUOUS" fixed pattern 4 but was also
+# applied to "handles the failure" (pattern 2). v5 limits it to phrases that qualify
+# items the AC already lists, and says a phrase describing system behaviour is an outcome.
+# v3 = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break. One change per version;
+# earlier versions are in git history.
+PROMPT_VERSION = "ac-classifier@v5"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -33,8 +34,10 @@ one AC can be tested as written. Judge it together with its parent requirement.
 Core test: can a tester observe a pass or fail outcome without guessing what the
 AC means? Functional ACs rarely have metrics; they have observable outcomes (a
 field is present, a duplicate is not created, a code is returned). Performance
-ACs need a threshold to have an observable outcome. A phrase that only restates
-the AC's purpose, without adding a condition, does not make it AMBIGUOUS.
+ACs need a threshold to have an observable outcome. A phrase that only
+qualifies items the AC already lists, or states why they exist, does not make it
+AMBIGUOUS. A phrase that describes what the system does ("handles", "processes",
+"responds") is an outcome, even when vague.
 
 AMBIGUOUS or INCOMPLETE: decide by what the tester cannot do. If they cannot tell
 what to do or which input to use, the test cannot be set up: INCOMPLETE. If they
