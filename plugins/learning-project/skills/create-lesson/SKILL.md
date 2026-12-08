@@ -36,4 +36,4 @@ A lesson teaches **one concept** well enough that the learner can explain and de
 
 - Length: what the concept needs, usually 900–1,600 words of page text plus tables.
 - One lesson per concept. If a concept splits naturally (e.g. extraction vs chunking), make two.
-- Lessons are separate from checkpoint lessons the project may keep in `docs/lessons/`; those summarize built issues, these teach concepts.
+- Concept lessons teach one idea. **Checkpoint lessons** summarize built issues (decisions, results, gotchas, architect questions) and follow [references/checkpoint-structure.md](references/checkpoint-structure.md). Both live under `learn/` (`learn/lessons/`, `learn/checkpoints/`) and share one index page, `learn/lessons/index.html`. When adding either kind, update the index and republish it.

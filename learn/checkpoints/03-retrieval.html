@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 03: Retrieval</title>
+<meta name="claude:search" content="Checkpoint lesson on turning PDFs into cited chunks and searching them with keyword, vector and hybrid search, with archived documents filtered out. Lists decisions, recall results, gotchas with evidence and architect review questions. One reading column in a teal and amber lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 03 · W4-01 to W4-05</div>
+  <h1>Retrieval can only find what ingestion kept, and only current documents compete</h1>
+  <p class="lede">The PDFs become cited text, the text becomes section-sized chunks, and hybrid search finds them, with archived documents filtered out before ranking. After reading this you can defend each step from PDF to search hit, and say where each one fails.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Command</th><th>Output</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td><code>uv run extract-pdfs</code></td><td><code>data/extracted/DOC-NN.json</code>: sections with page spans, paragraphs, tables, figure locations</td><td>Free, deterministic</td></tr>
+      <tr><td><code>uv run read-diagram --yes</code></td><td>The Doc 05 workflow diagram read into 7 ordered steps and 6 edges, with a citation</td><td>One call, $0.0071</td></tr>
+      <tr><td><code>uv run index-docs</code></td><td><code>doc_chunk</code>: 52 chunks (43 prose, 7 table, 2 figure), each embedded and full-text indexed</td><td>Free, local model</td></tr>
+      <tr><td><code>search(conn, query)</code></td><td>Top-k hits with document, version, status, section, pages and a citation</td><td>Free</td></tr>
+      <tr><td><code>uv run eval-retrieval</code></td><td>recall@3 and @5 per method on 10 golden questions</td><td>Free</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Extraction (W4-01).</b> A PDF is just characters at coordinates. Headings are text that's bold, 11pt or larger and starts with a section number. A paragraph break is a vertical gap over 5pt. A table cell's text is assigned by drawing order. The diagram, the one thing code can't read, goes to Claude as a cropped image, through the adapter's <code>Attachment</code>.</li>
+    <li><b>Chunking (W4-02).</b> The section is the chunk. Tables become their own chunks with the header repeated on every row. Repeated boilerplate is detected, counted and left out of the index.</li>
+    <li><b>Search (W4-03).</b> Keyword (<code>ts_rank_cd</code>, with IDs such as <code>CR-019</code> matched exactly), vector (BGE-small via <code>fastembed</code>, cosine in pgvector), and hybrid (reciprocal rank fusion, <code>1/(60+rank)</code> per list).</li>
+    <li><b>Versions (W4-04).</b> <code>WHERE status = 'CURRENT'</code> runs before ranking. <code>include_archived=True</code> lifts it, and each archived hit is labelled "superseded by".</li>
+    <li><b>No requirement extraction (W4-05, ADR 0005).</b> Requirements come from the CSVs. The PDFs are cited, not mined.</li>
+  </ul>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>See <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0004-chunking-and-retrieval.md">ADR 0004</a> and <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0005-no-requirement-extraction.md">ADR 0005</a>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>PDF library</td><td><code>pdfplumber</code> (MIT)</td><td>PyMuPDF; <code>pypdf</code>; every PDF to Claude</td><td>Positions, fonts and tables in one library. PyMuPDF is AGPL. An LLM for what code does reliably costs money and isn't repeatable</td></tr>
+      <tr><td>Diagram</td><td>Cropped image + caption, one call, result committed</td><td>Whole page; manual transcription</td><td>Fewest tokens, and with no paragraph to copy from, the steps provably came from the image</td></tr>
+      <tr><td>Chunk unit</td><td>Section, table, figure</td><td>Fixed-size windows</td><td>Sections are already small and citable; windows would carry boilerplate</td></tr>
+      <tr><td>Metadata</td><td>Join to the document registry at query time</td><td>Copy onto chunks</td><td>One source of truth; a registry change needs no re-index</td></tr>
+      <tr><td>Embeddings</td><td><code>fastembed</code> + BGE-small, local</td><td>Voyage AI</td><td>Free, no key, repeatable</td></tr>
+      <tr><td>Default method</td><td>Hybrid (RRF)</td><td>Vector</td><td>Tied at recall@5, and keeps exact-term and ID matching</td></tr>
+      <tr><td>Archived documents</td><td>Filter before ranking</td><td>Down-rank after</td><td>A down-ranked archived chunk can still win against weak current text</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Method</th><th class="num">recall@3</th><th class="num">recall@5</th></tr></thead>
+    <tbody>
+      <tr><td>keyword</td><td class="num">0.82</td><td class="num">0.82</td></tr>
+      <tr><td>vector</td><td class="num">0.82</td><td class="num">0.95</td></tr>
+      <tr><td>hybrid</td><td class="num">0.78</td><td class="num">0.95</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ten queries is a small sample: vector's lead at k=3 is one query. G-027 is hard for every method because it needs four documents and only 5 chunks come back. The corpus has almost no IDs, so the case where keyword search should win never came up.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <ul>
+    <li>Extraction: <code>pdf_extract.py</code>, <code>pdf_tables.py</code> (<code>split_runs</code>), <code>diagram.py</code>; notes in <code>docs/notes/pdf-extraction.md</code></li>
+    <li>Chunks and index: <code>chunking.py</code> (<code>find_boilerplate</code>), <code>embed.py</code>, <code>index_docs.py</code></li>
+    <li>Search: <code>retrieval.py</code>; eval: <code>eval_retrieval.py</code> → <code>eval/results/retrieval-recall.md</code></li>
+    <li>Citation check against the PDFs: <code>cited_sections.py</code></li>
+    <li>Tests: <code>test_pdf_extract.py</code>, <code>test_diagram.py</code>, <code>test_chunking.py</code>, <code>test_retrieval.py</code> (G-003 is <code>test_g003_default_answer_cites_current_payment_guidance_only</code>)</li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha">
+    <h3>Three quarters of the corpus was one paragraph block, repeated</h3>
+    <p>82 sections carry the same "Operational Guidance" block word for word, about 75% of the text. Indexed, it would dominate both rankings.</p>
+    <p class="ev">Evidence: <code>find_boilerplate</code> cut 4 paragraphs that appeared 179 times in total.</p>
+    <p class="now"><b>Now:</b> anything found in 3+ sections is counted and excluded, not indexed.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Cropping table cells by their borders garbled the text</h3>
+    <p>Text that spills over a border was cut in two: <code>test</code> became <code>tes</code> + <code>t</code>, and two overlapping strings mixed into <code>Ccounrrfelicntt</code>.</p>
+    <p class="ev">Evidence: <code>pdf_tables.py</code> and the <code>repaired_cells</code> list.</p>
+    <p class="now"><b>Now:</b> a run of characters belongs to the column it starts in, by drawing order. This depends on the generator: a PDF from another tool needs re-checking.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Font size alone finds the wrong headings</h3>
+    <p>The subtitle is the same size as a section heading.</p>
+    <p class="ev">Evidence: the heading rule in <code>pdf_extract.py</code>.</p>
+    <p class="now"><b>Now:</b> a heading must be bold, 11pt or larger, <i>and</i> start with a section number.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Two documents contain the same diagram</h3>
+    <p>DOC-01 and DOC-05 embed the identical workflow image.</p>
+    <p class="ev">Evidence: the same image sha256; the citation lists <code>also_appears_in</code>.</p>
+    <p class="now"><b>Now:</b> read once, cited in both.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Users and standards use different words</h3>
+    <p>Keyword search missed G-006: "how should checkout performance be validated?" shares no words with "p95 latency". The same gap came back in W5-02, where "fast" never retrieved the latency table.</p>
+    <p class="ev">Evidence: <code>eval/results/retrieval-recall.md</code>; Checkpoint 04's quality searches.</p>
+    <p class="now"><b>Now:</b> hybrid is the default. W5-02 adds searches written in the standards' own vocabulary.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Without the filter, the archived rule wins</h3>
+    <p>For G-003 ("payment timeout during checkout"), DOC-98 §2, the archived rule allowing an immediate retry, ranks <b>first</b> when archived documents compete.</p>
+    <p class="ev">Evidence: <code>test_retrieval.py</code>; ADR 0004.</p>
+    <p class="now"><b>Now:</b> filter before ranking. Archived text only comes in on request, and it comes labelled.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The requirements' own citations mostly don't hold up</h3>
+    <p>Checked against the PDFs, 77 requirement citations point at sections that don't exist and 54 point at boilerplate.</p>
+    <p class="ev">Evidence: <code>cited_sections.py</code>; ADR 0005.</p>
+    <p class="now"><b>Now:</b> no requirement extraction from the PDFs. This thinness is also why W5-02 tops out at 5/9.</p>
+  </div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>How would you tell that a table was extracted wrong, without looking at the PDF?</li>
+    <li>What breaks if chunks are too small? Too large? Why didn't fixed-size windows fit this corpus?</li>
+    <li>Why filter archived documents before ranking instead of down-ranking them? Give a case where down-ranking fails.</li>
+    <li>RRF uses only ranks. What does that buy you, and what information does it throw away?</li>
+    <li>The diagram read is checked for shape, not truth. How would you check truth for 200 diagrams?</li>
+    <li><code>superseded_by</code> is inferred from <code>document_type</code>. What would make it explicit, and who should own that field?</li>
+  </ol>
+  <p class="lede">Journal prompt: the G-006 vocabulary gap showed up again in W5-02. What does that say about evaluating retrieval on 10 questions?</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/FHNCwDhZnKKNtcFVBA15ZP">← Checkpoint 02</a></span>
+  <span>Concepts: <a href="https://claude.ai/artifact/1yqAvK8hRoWYby28hUw2qE">Chunking</a> · <a href="https://claude.ai/artifact/66TRYCHQQzi1kX8JEgjzZ9">Embeddings</a> · <a href="https://claude.ai/artifact/SxK9q2C6xyQXZ18AGZquei">Keyword search</a> · <a href="https://claude.ai/artifact/W6NaU9VC2PbqMJhbTferZQ">RRF</a></span>
+  <span><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04 →</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
