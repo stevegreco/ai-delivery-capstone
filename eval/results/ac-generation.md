@@ -5,6 +5,31 @@ Candidates are in ac_candidate (grounded_output #112-#120), all status DRAFT.
 
 v1 for comparison: 2/9 ACs with an OK + TESTABLE candidate ($0.64); DOC-06-T1 never retrieved for the "fast" ACs.
 
+## Document gaps
+
+Result: 5/9 ACs got an OK + TESTABLE candidate. That is close to the ceiling for this corpus. The other 4 fail because the facts a test needs aren't in any document. The pipeline then does what it should: it writes placeholders and open questions instead of making values up. The goldens expect this. G-017 to G-021 want `CLARIFICATION_REQUIRED`, with "propose measurable candidate but keep it unapproved".
+
+Missing facts, each with the AC it blocks:
+
+| Missing fact | Blocks | Evidence |
+|---|---|---|
+| Latency target for refunds and identity operations | AC-0132; AC-0220's latency candidate | DOC-06-T1 is the only table of numeric targets. It covers checkout API p95 ≤ 800 ms and payment status p95 ≤ 500 ms, plus availability, recovery and audit correlation. |
+| Latency target for payment authorization | AC-0066 and AC-0077 authorization candidates (both pass on payment status instead) | DOC-06-T1 has a target for payment status only. |
+| Whether 800 ms still applies after CR-027 | AC-0044: passes the checks, but may be out of date | DOC-07-T1: "CR-027 p95 target tightened". No new value is given anywhere. |
+| Promotion eligibility rule (and the other "scenario N" rules) | AC-0042, plus AC-0045's scenario setup | Requirement descriptions are templates ("support apply promotion eligibility - scenario 14 while preserving deterministic business rules…"). |
+| Audit event attributes: format, allowed decision values, timestamp tolerance | AC-0045 | No passage defines them. Retrieval returns workflow figures, and the judge rates the cited candidates UNSUPPORTED. |
+| Result-code mapping per failure class | AC-0052 | DOC-02§4 says mappings must be "stable" and the failure classes handled distinctly. No document lists the codes. Candidate source: the OpenAPI samples (W5-03). |
+| Representative load profile (traffic mix, load level) | AC-0044's latency candidate rated INCOMPLETE | DOC-06§2 asks for a "representative traffic mix" without defining it. |
+
+Why the corpus looks like this:
+- 135 requirements share 31 distinct AC texts: 5 templates, varied only by domain.
+- Doc 04 and Doc 06 each have 5 short sections and one table.
+- W4-05 ([ADR 0005](../../docs/adr/0005-no-requirement-extraction.md)) found that 77 requirement citations are missing from the PDFs and 54 point to boilerplate.
+
+What this means:
+- Read the pass rate together with this table, not as a model score. A higher rate on this corpus would be a warning sign, because it would mean values are being invented.
+- These open questions are what a requirement owner would get. W5-04's review gate should show them next to each candidate.
+
 ```text
 
 === AC-0044 (APPROVED) on REQ-014: The response should be fast and user friendly for checkout operations.
