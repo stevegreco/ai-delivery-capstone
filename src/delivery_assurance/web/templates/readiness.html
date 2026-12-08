@@ -1,0 +1,50 @@
+{% extends "release_base.html" %}
+{% block release_content %}
+{% macro ids(items) -%}
+  <ul class="inline-list">
+  {%- for i in items %}<li><ds-link href="{{ href_for(i) }}"><span class="id">{{ i }}</span></ds-link></li>{% endfor -%}
+  </ul>
+{%- endmacro %}
+
+<h2>Rules that fired</h2>
+<p class="muted small">The decision is the worst impact among the reasons. INFO reasons are listed but never change it.</p>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Impact</th><th>Rule</th><th>Reasons</th></tr></thead>
+    <tbody>
+    {% for (impact, rule), n in rule_counts.items() %}
+      <tr>
+        <td><ds-badge variant="{{ badge(impact) }}">{{ impact }}</ds-badge></td>
+        <td><ds-link href="#{{ rule }}"><span class="id">{{ rule }}</span></ds-link></td>
+        <td>{{ n }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3">No reasons: nothing blocks or needs review.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% for impact, reasons in by_impact.items() %}
+<h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Rule</th><th>Requirement</th><th>Priority</th><th>Detail</th><th>Evidence</th></tr></thead>
+    <tbody>
+    {% for r in reasons %}
+      <tr{% if loop.first or reasons[loop.index0 - 1].rule != r.rule %} id="{{ r.rule }}"{% endif %}>
+        <td><span class="id">{{ r.rule }}</span></td>
+        <td>{% if r.requirement %}<ds-link href="{{ href_for(r.requirement) }}"><span class="id">{{ r.requirement }}</span></ds-link>{% else %}-{% endif %}</td>
+        <td>{{ r.priority or '-' }}</td>
+        <td>{{ r.detail }}</td>
+        <td>{{ ids(r.evidence) if r.evidence else '-' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<h2>Notes</h2>
+<ul>{% for n in result.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+{% endblock %}

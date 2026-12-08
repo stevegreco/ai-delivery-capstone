@@ -2,5 +2,21 @@
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
-<p class="muted">The reviewer view is running. Release pages come next.</p>
+<p class="muted">Readiness comes from the deterministic rules in <code>readiness.py</code> (Doc 05 §4). Open a release to see every reason and the evidence behind it.</p>
+
+<ul class="cards">
+  {% for r in releases %}
+  <li>
+    <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
+      <p><ds-badge variant="{{ badge(r.decision) }}">{{ r.decision }}</ds-badge></p>
+      <p class="small">
+        {{ r.counts.get('BLOCKED', 0) }} blocking ·
+        {{ r.counts.get('REVIEW_REQUIRED', 0) }} for review ·
+        {{ r.counts.get('INFO', 0) }} info
+      </p>
+      <p class="small muted">{{ r.in_scope }} requirements in scope, {{ r.release_blocking }} release-blocking</p>
+    </ds-card>
+  </li>
+  {% endfor %}
+</ul>
 {% endblock %}

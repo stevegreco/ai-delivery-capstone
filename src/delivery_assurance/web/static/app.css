@@ -97,3 +97,22 @@ th {
   margin: 0;
   list-style: none;
 }
+
+.cards {
+  list-style: none;
+  padding: 0;
+}
+
+.subnav {
+  display: flex;
+  gap: var(--ds-primitives-space-6);
+  padding-bottom: var(--ds-primitives-space-2);
+  margin-bottom: var(--ds-primitives-space-6);
+  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+/* The current view is marked by weight and an underline bar, not color alone. */
+.subnav [aria-current="page"] {
+  font-weight: 700;
+  box-shadow: 0 var(--ds-primitives-space-2) 0 calc(-1 * var(--ds-primitives-space-1)) var(--ds-semantic-color-border-strong);
+}

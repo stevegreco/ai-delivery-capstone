@@ -5,18 +5,24 @@ The routes decide nothing. Each one calls a function the CLI and tests already u
 from the @taproot-ds web components and tokens, served as static files from ui/.
 """
 
+import re
+from collections import Counter
 from collections.abc import Iterator
 from functools import cache
+from itertools import groupby
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.readiness import Readiness, assess
+from delivery_assurance.traceability import run_sql
 
+PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2]
 TAPROOT = ROOT / "ui" / "node_modules" / "@taproot-ds"
@@ -48,9 +54,55 @@ def page(request: Request, name: str, **context) -> HTMLResponse:
     return templates.TemplateResponse(request, name, context)
 
 
+# --- Template helpers: how IDs and impacts look. Display only, no decisions. ---
+
+# Impact or decision -> ds-badge variant. The badge text always names the state,
+# so meaning never rests on color alone (component.badge#not-color-alone).
+BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info"}
+
+
+RELEASE_ID = re.compile(r"R\d+\.\d+")
+
+
+def href_for(item: str) -> str:
+    """Where an evidence ID leads: a release page, or the item page for REQ/TC/DEF/EX/AC."""
+    if RELEASE_ID.fullmatch(item):
+        return f"/releases/{item}"
+    return f"/items/{item}"
+
+
+templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for)
+
+
+# --- Pages ----------------------------------------------------------------------
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, conn: Connection = Depends(db)):
-    return page(request, "home.html")
+    """Every release with its readiness decision and reason counts."""
+    releases = []
+    for row in run_sql(conn, "releases", project=PROJECT):
+        result = assess(conn, row["release"], PROJECT)
+        counts = Counter(r["impact"] for r in result.reasons)
+        releases.append({**row, "decision": result.decision, "counts": counts})
+    return page(request, "home.html", releases=releases)
+
+
+def release_or_404(conn: Connection, release: str) -> Readiness:
+    try:
+        return assess(conn, release, PROJECT)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.get("/releases/{release}", response_class=HTMLResponse)
+def release_readiness(request: Request, release: str, conn: Connection = Depends(db)):
+    """The decision, the rules that fired, and every reason with links to its evidence."""
+    result = release_or_404(conn, release)
+    rule_counts = Counter((r["impact"], r["rule"]) for r in result.reasons)
+    by_impact = {impact: list(group)
+                 for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
+    return page(request, "readiness.html", result=result, rule_counts=rule_counts,
+                by_impact=by_impact, tab="readiness")
 
 
 def main() -> None:
