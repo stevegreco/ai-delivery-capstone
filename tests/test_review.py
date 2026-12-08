@@ -27,14 +27,16 @@ def conn():
         tx.rollback()
 
 
-def candidate(conn, *, check="OK", label="TESTABLE", cites=("DOC-06-T1",), gwt=P95) -> int:
+def candidate(conn, *, check="OK", label="TESTABLE", cites=("DOC-06-T1",), gwt=P95,
+              questions=()) -> int:
     """A fake AC-0044 candidate with the provenance chain a real one has."""
     call = record_call(conn, provider="fake", model="fake-model", prompt_version="ac-generation@v2",
                        prompt_hash="0" * 64, input_tokens=0, output_tokens=0,
                        cache_read_tokens=0, cache_write_tokens=0, latency_ms=0)
     out = record_output(conn, question="q", retrieval_method="hybrid", k=6,
                         include_archived=False, chunk_ids=list(cites),
-                        prompt_version="ac-generation@v2", answer_call_id=call, answer=None,
+                        prompt_version="ac-generation@v2", answer_call_id=call,
+                        answer={"candidates": [], "open_questions": list(questions)},
                         citation_problems=[], verdicts=[], status=check)
     return record_candidate(conn, grounded_output_id=out, project="REFERENCE",
                             requirement="REQ-014", source_ac="AC-0044", position=1,
@@ -90,6 +92,13 @@ def test_flagged_or_not_testable_needs_a_note(conn):
     with pytest.raises(ReviewError, match="needs a note"):
         approve(conn, candidate(conn, label="AMBIGUOUS"), ME)
     assert approve(conn, candidate(conn, check="FLAGGED"), ME, note="judge missed DOC-06 row 1")
+
+
+def test_open_questions_need_a_note_even_when_every_check_passed(conn):
+    cid = candidate(conn, questions=["Has CR-027 replaced the 800 ms target?"])
+    with pytest.raises(ReviewError, match="1 open question"):
+        approve(conn, cid, ME)
+    assert approve(conn, cid, ME, note="CR-027 owner confirmed 800 ms still applies")
 
 
 def test_reject_needs_a_reason_and_is_final(conn):

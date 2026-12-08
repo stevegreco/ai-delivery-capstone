@@ -38,22 +38,24 @@ def cmd_list(conn: Connection, args) -> None:
                         FROM ac_candidate GROUP BY project, source_ac)
         SELECT c.id, c.source_ac, c.requirement, c.position, c.check_status,
                coalesce(c.classifier_label, '-') AS label, c.status, c.then,
+               jsonb_array_length(coalesce(g.answer->'open_questions', '[]')) AS questions,
                EXISTS (SELECT 1 FROM review_decision d WHERE d.candidate_id = c.id
                        AND d.action = 'EDIT') AS edited
         FROM ac_candidate c
+        JOIN grounded_output g ON g.id = c.grounded_output_id
         JOIN latest l ON l.project = c.project AND l.source_ac = c.source_ac
         WHERE (:all_runs OR c.grounded_output_id = l.run)
           AND (:status = 'ALL' OR c.status = :status)
           AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
         ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
         {"all_runs": args.all_runs, "status": args.status, "ac": args.ac}).all()
-    print(f"{'id':>4}  {'AC':<8} {'req':<8} # {'check':<8} {'classifier':<11} {'status':<9} then")
+    print(f"{'id':>4}  {'AC':<8} {'req':<8} # {'check':<8} {'classifier':<11} {'status':<9} {'Q':>2} then")
     for r in rows:
         mark = "*" if r.edited else " "
         print(f"{r.id:>4}{mark} {r.source_ac:<8} {r.requirement:<8} {r.position} "
-              f"{r.check_status:<8} {r.label:<11} {r.status:<9} {r.then[:60]}")
-    print(f"\n{len(rows)} candidate(s); * = edited. Approvable without a note: check OK "
-          "and classifier TESTABLE, unedited.")
+              f"{r.check_status:<8} {r.label:<11} {r.status:<9} {r.questions:>2} {r.then[:56]}")
+    print(f"\n{len(rows)} candidate(s); * = edited; Q = open questions from its run. "
+          "Approvable without a note: check OK, classifier TESTABLE, unedited, Q = 0.")
 
 
 def cmd_show(conn: Connection, args) -> None:
@@ -85,8 +87,12 @@ def cmd_show(conn: Connection, args) -> None:
             print(wrap(f"- {q}"))
     history(conn, s.id)
     if s.status == "DRAFT":
-        print("\nApprove needs --note" if s.needs_note else "\nApprovable without a note",
-              "(BLOCKED: edit or reject)" if s.check_status == "BLOCKED" else "")
+        if s.check_status == "BLOCKED":
+            print("\nBLOCKED: edit or reject")
+        elif s.needs_note:
+            print(f"\nApprove needs --note: {'; '.join(s.note_reasons())}")
+        else:
+            print("\nApprovable without a note")
 
 
 def history(conn: Connection, candidate_id: int | None) -> None:

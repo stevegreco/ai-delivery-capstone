@@ -13,7 +13,10 @@ Rules (decisions D2-D5, 2026-12-08):
   - A BLOCKED text can't be approved: reject it, or edit it until it passes.
   - A note is required to approve anything that wasn't both judged SUPPORTED
     and classified TESTABLE: FLAGGED, a non-TESTABLE label, or an edited text
-    (the judge and the classifier never saw an edit).
+    (the judge and the classifier never saw an edit). It is also required when
+    the generation run left open questions for the requirement owner, so the
+    reviewer says how they were settled (decision 2026-12-08: AC-0044's 800 ms
+    candidate passed every check while asking whether CR-027 replaced 800 ms).
   - EDIT re-runs the free deterministic checks on the new text (D5): it must
     still cite something, and every number must be in the cited chunks, the
     requirement or the AC it rewrites. No LLM call.
@@ -78,15 +81,30 @@ class State:
     classifier_label: str | None
     cited_chunk_ids: list[str]
     edited: bool
+    open_questions: list[str]   # from the run that generated it; shared by its candidates
+
+    def note_reasons(self) -> list[str]:
+        """Why approving needs a note; empty when it doesn't."""
+        reasons = []
+        if self.edited:
+            reasons.append("it was edited")
+        if self.check_status != "OK" or self.classifier_label != "TESTABLE":
+            reasons.append(f"check {self.check_status}, classifier {self.classifier_label}")
+        if self.open_questions:
+            reasons.append(f"{len(self.open_questions)} open question(s) for the requirement owner")
+        return reasons
 
     @property
     def needs_note(self) -> bool:
-        return self.edited or self.check_status != "OK" or self.classifier_label != "TESTABLE"
+        return bool(self.note_reasons())
 
 
 def load_state(conn: Connection, candidate_id: int) -> State:
     UsageBase.metadata.create_all(conn, checkfirst=True)
-    c = conn.execute(text("SELECT * FROM ac_candidate WHERE id = :id"),
+    c = conn.execute(text("""
+        SELECT c.*, coalesce(g.answer->'open_questions', '[]') AS open_questions
+        FROM ac_candidate c JOIN grounded_output g ON g.id = c.grounded_output_id
+        WHERE c.id = :id"""),
                      {"id": candidate_id}).mappings().one_or_none()
     if c is None:
         raise ReviewError(f"candidate {candidate_id} not found")
@@ -102,6 +120,7 @@ def load_state(conn: Connection, candidate_id: int) -> State:
         check_status=last_edit["check_status"] if last_edit else c["check_status"],
         problems=last_edit["problems"] if last_edit else c["problems"],
         classifier_label=c["classifier_label"], cited_chunk_ids=list(c["cited_chunk_ids"]),
+        open_questions=list(c["open_questions"]),
         edited=last_edit is not None)
 
 
@@ -188,9 +207,7 @@ def approve(conn: Connection, candidate_id: int, reviewer: str,
                           f"({', '.join(p['problem'] for p in state.problems)}): "
                           "edit it until it passes, or reject it")
     if state.needs_note and not (note or "").strip():
-        why = ("it was edited" if state.edited else
-               f"check {state.check_status}, classifier {state.classifier_label}")
-        raise ReviewError(f"approving needs a note (--note): {why}")
+        raise ReviewError(f"approving needs a note (--note): {'; '.join(state.note_reasons())}")
     external_id = next_external_id(conn, state)
     decision_id = record(conn, state, "APPROVE", reviewer, after=state.current,
                          diff=gwt_diff(state.original, state.current), note=note,

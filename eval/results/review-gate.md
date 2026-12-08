@@ -6,7 +6,8 @@ What it shows, in order:
 
 | Step | Candidate | Result |
 |---|---|---|
-| approve | 78, AC-0044 p95 ≤ 800 ms (OK, TESTABLE) | AC-0044-G1 in core, no note needed |
+| approve without note | 78, AC-0044 p95 ≤ 800 ms (OK, TESTABLE, 4 open questions) | refused: open questions need a note |
+| approve with note | 78 | AC-0044-G1 in core |
 | approve without note | 79 (FLAGGED) | refused: needs a note |
 | edit, adding "within 2 seconds" | 79 | BLOCKED: UNSOURCED_NUMBER 2 |
 | edit, dropping "no order is created" | 79 | passes the re-check (EDITED) |
@@ -17,57 +18,62 @@ What it shows, in order:
 | `ac_gaps` for REQ-014 | n/a | AC-0044-G1 and -G2 listed as GAP with 0 tests (expected until W5-03) |
 | REQ-014 version 2.3 → 2.4, `review stale` | n/a | 2 stale approvals |
 
-Not caught: candidate 78 was approved **without a note**, although its own open question asks whether CR-027 has replaced the 800 ms target. `review show` displays open questions, but the gate doesn't require you to answer them, and `stale` only notices a change to the requirement's `version`. It doesn't notice a change request against the requirement.
+Change after the first run: candidate 78 used to go through **without a note**, although its own open question asks whether CR-027 replaced the 800 ms target. Steve's decision (2026-12-08): open questions from the generation run also require a note. As a result, none of the 26 current candidates can be approved without one, because every run left open questions.
+
+Still not caught: `review stale` only notices a change to the requirement's `version`. It doesn't notice a change request against the requirement (W6-01).
 
 ## Output
 
 ```text
->> approve 78 (OK, TESTABLE)
-   (23, 'AC-0044-G1')
+>> approve 78 (OK, TESTABLE, 4 open questions) without note
+   refused: approving needs a note (--note): 4 open question(s) for the requirement owner
+>> approve 78 with note
+   (53, 'AC-0044-G1')
 >> approve 79 (FLAGGED) without note
-   refused: approving needs a note (--note): check FLAGGED, classifier TESTABLE
+   refused: approving needs a note (--note): check FLAGGED, classifier TESTABLE; 4 open question(s) for the requirement owner
 >> edit 79 then= '... within 2 seconds'
-   (24, [{'problem': 'UNSOURCED_NUMBER', 'detail': '2 is not in the cited text, requirement or AC'}])
+   (54, [{'problem': 'UNSOURCED_NUMBER', 'detail': '2 is not in the cited text, requirement or AC'}])
 >> edit 79 then= without the number
-   (25, [])
+   (55, [])
 >> approve 79 with note
-   (26, 'AC-0044-G2')
+   (56, 'AC-0044-G2')
 >> approve 87 (BLOCKED)
    refused: candidate 87 is BLOCKED (UNSOURCED_NUMBER): edit it until it passes, or reject it
 >> reject 87
-   27
+   57
 >> rebuild (drops and reloads core)
-[('AC-0044-G1', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 23, 'Given the checkout API is under a load test using a representative tra'), ('AC-0044-G2', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 26, 'Given a customer submits checkout with a required customer data field ')]
+[('AC-0044-G1', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 53, 'Given the checkout API is under a load test using a representative tra'), ('AC-0044-G2', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 56, 'Given a customer submits checkout with a required customer data field ')]
 >> ac_gaps for REQ-014
 [('R26.10', 'REQ-014', 'P3', 'AC-0042', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0043', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044-G1', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044-G2', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0045', 'DRAFT', 'NOT_READY', 0)]
 >> requirement REQ-014 version 2.3 -> 2.4, then stale
-#23 AC-0044-G1: approved on REQ-014 v2.3, now v2.4
-#26 AC-0044-G2: approved on REQ-014 v2.3, now v2.4
+#53 AC-0044-G1: approved on REQ-014 v2.3, now v2.4
+#56 AC-0044-G2: approved on REQ-014 v2.3, now v2.4
 2 stale approval(s)
 
 Decisions:
-  #27 2026-12-08 22:50 REJECT  candidate 87 by Demo reviewer (BLOCKED; REQ-041 v1.0)
+  #57 2026-12-08 22:54 REJECT  candidate 87 by Demo reviewer (BLOCKED; REQ-041 v1.0)
       note: no refund latency target in any document; placeholder only
-  #26 2026-12-08 22:50 APPROVE candidate 79 -> AC-0044-G2 by Demo reviewer (EDITED; REQ-014 v2.3)
+  #56 2026-12-08 22:54 APPROVE candidate 79 -> AC-0044-G2 by Demo reviewer (EDITED; REQ-014 v2.3)
       note: dropped 'no order is created': no passage states it (judge PARTIAL)
       @@ -1,3 +1,3 @@
        given: a customer submits checkout with a required customer data field missing or invalid, while applying a promotion under scenario 14
        when: the checkout validation error is shown
       -then: the UI shows specific guidance associated with the affected field and an error summary, and no order is created
       +then: the UI shows specific guidance associated with the affected field and an error summary
-  #25 2026-12-08 22:50 EDIT    candidate 79 by Demo reviewer (EDITED; REQ-014 v2.3)
+  #55 2026-12-08 22:54 EDIT    candidate 79 by Demo reviewer (EDITED; REQ-014 v2.3)
       @@ -1,3 +1,3 @@
        given: a customer submits checkout with a required customer data field missing or invalid, while applying a promotion under scenario 14
        when: the checkout validation error is shown
       -then: the UI shows specific guidance associated with the affected field within 2 seconds, and no order is created
       +then: the UI shows specific guidance associated with the affected field and an error summary
-  #24 2026-12-08 22:50 EDIT    candidate 79 by Demo reviewer (BLOCKED; REQ-014 v2.3)
+  #54 2026-12-08 22:54 EDIT    candidate 79 by Demo reviewer (BLOCKED; REQ-014 v2.3)
       @@ -1,3 +1,3 @@
        given: a customer submits checkout with a required customer data field missing or invalid, while applying a promotion under scenario 14
        when: the checkout validation error is shown
       -then: the UI shows specific guidance associated with the affected field and an error summary, and no order is created
       +then: the UI shows specific guidance associated with the affected field within 2 seconds, and no order is created
-  #23 2026-12-08 22:50 APPROVE candidate 78 -> AC-0044-G1 by Demo reviewer (OK; REQ-014 v2.3)
+  #53 2026-12-08 22:54 APPROVE candidate 78 -> AC-0044-G1 by Demo reviewer (OK; REQ-014 v2.3)
+      note: CR-027: confirm with the NFR owner before release; 800 ms is the last stated target
 ```
 
 ## Script
@@ -82,7 +88,10 @@ from delivery_assurance.rebuild import rebuild
 R = "Demo reviewer"
 with get_engine().connect() as c:
     tx = c.begin()
-    print(">> approve 78 (OK, TESTABLE)"); print("  ", approve(c, 78, R))
+    print(">> approve 78 (OK, TESTABLE, 4 open questions) without note")
+    try: approve(c, 78, R)
+    except ReviewError as e: print("   refused:", e)
+    print(">> approve 78 with note"); print("  ", approve(c, 78, R, note="CR-027: confirm with the NFR owner before release; 800 ms is the last stated target"))
     print(">> approve 79 (FLAGGED) without note")
     try: approve(c, 79, R)
     except ReviewError as e: print("   refused:", e)

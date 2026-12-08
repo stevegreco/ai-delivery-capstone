@@ -123,7 +123,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Approval record (W5-04 D1)</td><td>Append-only <code>review_decision</code> on <code>UsageBase</code></td><td>Status columns on <code>ac_candidate</code></td><td>Keeps every action, not just the last; survives rebuilds</td></tr>
       <tr><td>Into the graph (D2)</td><td>Insert as <code>AI_APPROVED</code>; rebuild replays approvals; CHECK requires a decision ID</td><td>UNION drafts into coverage queries</td><td>Core stays the one coverage path; the database, not the CLI, holds the rule</td></tr>
       <tr><td>Original AC (D3)</td><td>New AC alongside, original kept</td><td>Supersede the original</td><td>The original's tests and trace links stay valid</td></tr>
-      <tr><td>What needs a note (D4)</td><td>BLOCKED never approvable; note unless OK + TESTABLE + unedited; reject needs a reason</td><td>Approve anything</td><td>The reviewer has to state why they overrule a check</td></tr>
+      <tr><td>What needs a note (D4)</td><td>BLOCKED never approvable; note unless OK + TESTABLE + unedited <i>and no open questions</i>; reject needs a reason</td><td>Approve anything</td><td>The reviewer has to state why they overrule a check</td></tr>
       <tr><td>Edits (D5)</td><td>Re-run citation and number checks, free</td><td>Trust human edits</td><td>A reviewer can type an unsourced number too</td></tr>
       <tr><td>Stale approvals (D8)</td><td>Store requirement version; <code>review stale</code> lists changes</td><td>Ignore</td><td>What to do about them is W6-01's decision</td></tr>
       <tr><td>Judge model</td><td>Same model as the answer by default; <code>--judge-model</code> available</td><td>Cheaper judge by default</td><td>Sonnet judged differently, and there's no judge eval set to choose by <span class="open">open</span></td></tr>
@@ -156,7 +156,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="scroll"><table>
     <thead><tr><th>Action</th><th>Candidate</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>approve</td><td>78, p95 ≤ 800 ms (OK, TESTABLE)</td><td>AC-0044-G1 in core</td></tr>
+      <tr class="bad"><td>approve, no note</td><td>78, p95 ≤ 800 ms (OK, TESTABLE, 4 open questions)</td><td>refused</td></tr>
+      <tr><td>approve with note</td><td>78</td><td>AC-0044-G1 in core</td></tr>
       <tr class="bad"><td>approve, no note</td><td>79 (FLAGGED)</td><td>refused</td></tr>
       <tr class="bad"><td>edit adding "within 2 seconds"</td><td>79</td><td>BLOCKED: UNSOURCED_NUMBER 2</td></tr>
       <tr><td>edit, then approve with note</td><td>79</td><td>AC-0044-G2 in core</td></tr>
@@ -231,9 +232,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   </div>
   <div class="gotcha">
     <h3>The gate approves what passed the checks, open questions and all</h3>
-    <p>Candidate 78 (p95 ≤ 800 ms) is OK and TESTABLE, so it can be approved without a note, even though its own open question asks whether CR-027 replaced 800 ms. The note rule looks only at the checks, not at the questions.</p>
-    <p class="ev">Evidence: W5-04 demo, decision on candidate 78; <code>review show 78</code>.</p>
-    <p class="now"><b>Now:</b> <span class="open">open</span> whether open questions should also require a note.</p>
+    <p>In the first version of the gate, candidate 78 (p95 ≤ 800 ms) was OK and TESTABLE, so it went through without a note, even though its own open question asked whether CR-027 replaced 800 ms. The note rule looked only at the checks.</p>
+    <p class="ev">Evidence: first W5-04 demo, candidate 78; <code>review show 78</code>.</p>
+    <p class="now"><b>Now:</b> open questions also require a note. On this corpus every run leaves some, so all 26 current candidates need one. The no-note path exists but never fires here.</p>
   </div>
   <div class="gotcha">
     <h3>A stale check that watches the wrong field</h3>
