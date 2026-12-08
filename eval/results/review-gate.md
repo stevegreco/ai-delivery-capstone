@@ -39,7 +39,6 @@ Not caught: candidate 78 was approved **without a note**, although its own open 
 >> rebuild (drops and reloads core)
 [('AC-0044-G1', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 23, 'Given the checkout API is under a load test using a representative tra'), ('AC-0044-G2', 'AI_APPROVED', 'APPROVED', 'Demo reviewer', 26, 'Given a customer submits checkout with a required customer data field ')]
 >> ac_gaps for REQ-014
-<class 'list'>
 [('R26.10', 'REQ-014', 'P3', 'AC-0042', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0043', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044-G1', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0044-G2', 'APPROVED', 'GAP', 0), ('R26.10', 'REQ-014', 'P3', 'AC-0045', 'DRAFT', 'NOT_READY', 0)]
 >> requirement REQ-014 version 2.3 -> 2.4, then stale
 #23 AC-0044-G1: approved on REQ-014 v2.3, now v2.4
@@ -99,7 +98,6 @@ with get_engine().connect() as c:
     print(">> rebuild (drops and reloads core)"); rebuild(c)
     print(c.execute(text("SELECT external_id, origin, status, approved_by, review_decision_id, left(criterion, 70) FROM acceptance_criterion WHERE origin <> 'HUMAN' ORDER BY id")).all())
     print(">> ac_gaps for REQ-014")
-    print(c.execute(text(open('src/delivery_assurance/sql/ac_gaps.sql').read()), {"project": "REFERENCE", "release": None}).all().__class__)
     print([r for r in c.execute(text(open('src/delivery_assurance/sql/ac_gaps.sql').read()), {"project": "REFERENCE", "release": None}).all() if r.requirement == "REQ-014"])
     print(">> requirement REQ-014 version 2.3 -> 2.4, then stale")
     c.execute(text("UPDATE requirement SET version = '2.4' WHERE external_id = 'REQ-014'"))
