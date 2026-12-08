@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from delivery_assurance.llm import LLMResult, complete
+from delivery_assurance.llm import LLMResult, MalformedOutput, complete
 
 # v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
 # "is an outcome, even when vague"; Claude read that as permission and kept pattern 2
@@ -74,15 +74,6 @@ class ACQuality(BaseModel):
     reasons: list[str] = Field(min_length=1, max_length=3)
     suggested_rewrite: str
     confidence: Literal["low", "medium", "high"]
-
-
-class MalformedOutput(ValueError):
-    """The reply didn't validate against ACQuality. The call is still logged."""
-
-    def __init__(self, result: LLMResult, error: ValidationError):
-        super().__init__(f"reply failed validation (llm_call id {result.call_id}): {error}")
-        self.result = result
-        self.error = error
 
 
 def output_schema() -> dict:

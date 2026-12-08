@@ -52,6 +52,19 @@ class LLMRefusal(RuntimeError):
         self.category = category
 
 
+class MalformedOutput(ValueError):
+    """A reply didn't validate against the schema the caller asked for.
+
+    The call is still logged (it cost tokens); result.call_id points at its row.
+    error is the validation error (pydantic's ValidationError in practice).
+    """
+
+    def __init__(self, result: LLMResult, error: Exception):
+        super().__init__(f"reply failed validation (llm_call id {result.call_id}): {error}")
+        self.result = result
+        self.error = error
+
+
 @dataclass(frozen=True)
 class LLMDecision:
     """One pick from a fixed set of labels, with how sure the model was.
@@ -80,4 +93,5 @@ class LLMDecision:
 from delivery_assurance.llm.claude import complete  # noqa: E402  (needs the types above)
 from delivery_assurance.llm.openai_decisions import decide  # noqa: E402
 
-__all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "complete", "decide"]
+__all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "MalformedOutput",
+           "complete", "decide"]

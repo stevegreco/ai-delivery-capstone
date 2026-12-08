@@ -30,7 +30,7 @@ from sqlalchemy import Connection, Engine
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 
-from delivery_assurance.llm import LLMResult, complete
+from delivery_assurance.llm import LLMResult, MalformedOutput, complete
 from delivery_assurance.retrieval import Hit, search
 
 
@@ -107,15 +107,6 @@ class GroundedAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     claims: list[Claim]
     not_covered: list[str]
-
-
-class MalformedOutput(ValueError):
-    """A reply didn't validate against its schema. The call is still logged."""
-
-    def __init__(self, result: LLMResult, error: ValidationError):
-        super().__init__(f"reply failed validation (llm_call id {result.call_id}): {error}")
-        self.result = result
-        self.error = error
 
 
 def answer_input(pack: EvidencePack) -> str:
