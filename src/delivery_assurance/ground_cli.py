@@ -4,6 +4,7 @@
     uv run ground --scenario G-003            # a golden scenario's question
     uv run ground --scenario G-003 --archived # let archived documents in, labelled
     uv run ground --demo                      # the "done when" cases
+    uv run ground --demo --judge-model claude-sonnet-5-5  # a different model judges
 
 Each run makes 1-2 paid model calls (answer, then judge) and writes one
 grounded_output row. --demo makes up to 8 (about $0.10-0.20 on Opus).
@@ -55,7 +56,8 @@ def show(title: str, g: Grounded) -> None:
         print(f"  ! {g.error}")
     cost = sum((r.cost_usd or 0) for r in (g.answer_call, g.judge_call) if r)
     print(f"STATUS {g.status}   grounded_output #{g.output_id}   "
-          f"prompt {g.answer_call.prompt_version}   model {g.answer_call.model}   ${cost:.4f}")
+          f"prompt {g.answer_call.prompt_version}   model {g.answer_call.model}"
+          + (f"   judge {g.judge_call.model}" if g.judge_call else "") + f"   ${cost:.4f}")
 
 
 def main() -> None:
@@ -65,6 +67,8 @@ def main() -> None:
     ap.add_argument("--archived", action="store_true")
     ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--judge-model", help="model for the judge call, e.g. claude-sonnet-5-5 "
+                                          "(default: same as the answer)")
     a = ap.parse_args()
     engine = get_engine()
     with engine.connect() as conn:
@@ -86,7 +90,7 @@ def main() -> None:
             cases = [(a.scenario or "question",
                       build_pack(conn, question, k=a.k, include_archived=a.archived), {})]
     for title, pack, options in cases:
-        show(title, ground(pack, engine=engine, **options))
+        show(title, ground(pack, engine=engine, judge_model=a.judge_model, **options))
 
 
 if __name__ == "__main__":

@@ -184,3 +184,11 @@ def test_judge_sees_the_archived_label():
                        "hybrid", 5, True)
     text = judge_input(answer(("Retry without reconciliation.", [1])), old)
     assert "ARCHIVED, superseded by DOC-01" in text
+
+
+def test_judge_can_run_on_another_model(cleanup):
+    client, sent = fake_client(
+        {"claims": [{"text": "A timeout is not a failure.", "cites": [1]}], "not_covered": []},
+        {"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "stated in [1]"}]})
+    ground(PACK, client=client, model="claude-opus-5-5", judge_model="claude-sonnet-5-5")
+    assert [s["model"] for s in sent] == ["claude-opus-5-5", "claude-sonnet-5-5"]

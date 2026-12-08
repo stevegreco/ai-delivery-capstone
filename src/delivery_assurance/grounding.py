@@ -247,7 +247,7 @@ def status_of(problems: list[CitationProblem], verdicts: list[Verdict]) -> str:
 
 def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
            instructions: str = ANSWER_INSTRUCTIONS, engine: Engine | None = None,
-           **llm_options) -> Grounded:
+           judge_model: str | None = None, **llm_options) -> Grounded:
     """Answer from the pack, check it, judge it if the check passed, record it.
 
     A BLOCKED answer isn't judged: its citations don't resolve, so there's
@@ -258,7 +258,12 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
     ERROR rather than raised: the call was logged and paid for, so its run must
     be traceable too. (A network error before any reply has no llm_call row and
     nothing to trace; that still raises.)
+
+    judge_model: run the judge on a different model from the answer (e.g. Sonnet
+    judging Opus), so the two calls don't share one model's blind spots. None
+    means the same model as the answer. The judge's model is in its llm_call row.
     """
+    judge_options = {**llm_options, "model": judge_model} if judge_model else llm_options
     answer, answer_call, judge_call, error = None, None, None, None
     problems: list[CitationProblem] = []
     verdicts: list[Verdict] = []
@@ -268,7 +273,7 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
                                               **llm_options)
         problems = check_citations(answer, pack)
         if not problems and answer.claims:
-            verdicts, judge_call = judge_support(answer, pack, engine=engine, **llm_options)
+            verdicts, judge_call = judge_support(answer, pack, engine=engine, **judge_options)
     except (MalformedOutput, LLMRefusal) as e:
         error = f"{type(e).__name__}: {e}"
         if answer_call is None:
