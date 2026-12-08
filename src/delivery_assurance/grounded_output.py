@@ -3,7 +3,8 @@
 One row says how an output was produced: which question, which retrieval
 settings, which chunks were in the pack (in pack order, so [n] can be resolved
 later), which llm_call rows did the answering and the judging (and through them
-the model, prompt version, prompt hash and cost), and what the checks found.
+the model, prompt version, prompt hash and cost), and what the checks found. A run whose reply failed validation or was refused is
+recorded too, as ERROR, with the paid call it made.
 
 Like llm_call, this is a log: it lives on UsageBase, so rebuild-db never drops it.
 """
@@ -30,10 +31,11 @@ class GroundedOutput(UsageBase):
     prompt_version: Mapped[str] = mapped_column(Text)            # the answer prompt
     answer_call_id: Mapped[int] = mapped_column(ForeignKey("llm_call.id"))
     judge_call_id: Mapped[int | None] = mapped_column(ForeignKey("llm_call.id"))  # NULL: not judged
-    answer: Mapped[dict] = mapped_column(JSONB)                  # {claims, not_covered}
+    answer: Mapped[dict | None] = mapped_column(JSONB)           # {claims, not_covered}; NULL on ERROR
     citation_problems: Mapped[list] = mapped_column(JSONB)
     verdicts: Mapped[list] = mapped_column(JSONB)
-    status: Mapped[str] = mapped_column(Text)                    # OK, FLAGGED or BLOCKED
+    status: Mapped[str] = mapped_column(Text)                    # OK, FLAGGED, BLOCKED or ERROR
+    error: Mapped[str | None] = mapped_column(Text)              # why, when status is ERROR
 
 
 def record_output(conn: Connection, **fields) -> int:

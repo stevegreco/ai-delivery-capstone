@@ -30,7 +30,7 @@ from sqlalchemy import Connection, Engine
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 
-from delivery_assurance.llm import LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
 from delivery_assurance.retrieval import Hit, search
 
 
@@ -220,13 +220,14 @@ def judge_support(answer: GroundedAnswer, pack: EvidencePack,
 @dataclass(frozen=True)
 class Grounded:
     pack: EvidencePack
-    answer: GroundedAnswer
+    answer: GroundedAnswer | None  # None only when the answer call itself failed
     problems: list[CitationProblem]
     verdicts: list[Verdict]
-    status: str          # OK, FLAGGED or BLOCKED
+    status: str          # OK, FLAGGED, BLOCKED or ERROR
     output_id: int       # grounded_output row
     answer_call: LLMResult
     judge_call: LLMResult | None
+    error: str | None    # set only when status is ERROR
 
 
 def status_of(problems: list[CitationProblem], verdicts: list[Verdict]) -> str:
@@ -245,21 +246,37 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
     A BLOCKED answer isn't judged: its citations don't resolve, so there's
     nothing to judge against, and the extra call would be wasted money. An
     answer with no claims (everything not_covered) has nothing to judge either.
+
+    A reply that fails validation, or a refusal, from either call is recorded as
+    ERROR rather than raised: the call was logged and paid for, so its run must
+    be traceable too. (A network error before any reply has no llm_call row and
+    nothing to trace; that still raises.)
     """
-    answer, answer_call = generate_answer(pack, prompt_version=prompt_version,
-                                          instructions=instructions, engine=engine,
-                                          **llm_options)
-    problems = check_citations(answer, pack)
-    verdicts, judge_call = [], None
-    if not problems and answer.claims:
-        verdicts, judge_call = judge_support(answer, pack, engine=engine, **llm_options)
-    status = status_of(problems, verdicts)
+    answer, answer_call, judge_call, error = None, None, None, None
+    problems: list[CitationProblem] = []
+    verdicts: list[Verdict] = []
+    try:
+        answer, answer_call = generate_answer(pack, prompt_version=prompt_version,
+                                              instructions=instructions, engine=engine,
+                                              **llm_options)
+        problems = check_citations(answer, pack)
+        if not problems and answer.claims:
+            verdicts, judge_call = judge_support(answer, pack, engine=engine, **llm_options)
+    except (MalformedOutput, LLMRefusal) as e:
+        error = f"{type(e).__name__}: {e}"
+        if answer_call is None:
+            answer_call = e.result
+        else:
+            judge_call = e.result
+    status = "ERROR" if error else status_of(problems, verdicts)
     with (engine or get_engine()).begin() as conn:
         output_id = record_output(
             conn, question=pack.question, retrieval_method=pack.method, k=pack.k,
             include_archived=pack.include_archived, chunk_ids=pack.chunk_ids,
             prompt_version=prompt_version, answer_call_id=answer_call.call_id,
             judge_call_id=judge_call.call_id if judge_call else None,
-            answer=answer.model_dump(), citation_problems=[asdict(p) for p in problems],
-            verdicts=[v.model_dump() for v in verdicts], status=status)
-    return Grounded(pack, answer, problems, verdicts, status, output_id, answer_call, judge_call)
+            answer=answer.model_dump() if answer else None,
+            citation_problems=[asdict(p) for p in problems],
+            verdicts=[v.model_dump() for v in verdicts], status=status, error=error)
+    return Grounded(pack, answer, problems, verdicts, status, output_id, answer_call,
+                    judge_call, error)

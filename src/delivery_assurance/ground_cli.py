@@ -42,14 +42,17 @@ def show(title: str, g: Grounded) -> None:
     print(f"Q: {g.pack.question}")
     print(f"Pack: {', '.join(f'[{n}] {c}' for n, c in enumerate(g.pack.chunk_ids, 1))}")
     verdict = {v.claim: v for v in g.verdicts}
-    for i, c in enumerate(g.answer.claims, start=1):
+    claims = g.answer.claims if g.answer else []
+    for i, c in enumerate(claims, start=1):
         cites = ", ".join(f"[{n}]" for n in c.cites) or "no citation"
         v = verdict.get(i)
         print(f"  {i}. {c.text}  ({cites})" + (f"  -> {v.verdict}: {v.reason}" if v else ""))
     for p in g.problems:
         print(f"  ! claim {p.claim}: {p.problem}, {p.detail}")
-    for line in g.answer.not_covered:
+    for line in (g.answer.not_covered if g.answer else []):
         print(f"  not covered: {line}")
+    if g.error:
+        print(f"  ! {g.error}")
     cost = sum((r.cost_usd or 0) for r in (g.answer_call, g.judge_call) if r)
     print(f"STATUS {g.status}   grounded_output #{g.output_id}   "
           f"prompt {g.answer_call.prompt_version}   model {g.answer_call.model}   ${cost:.4f}")

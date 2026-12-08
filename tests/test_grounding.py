@@ -158,3 +158,22 @@ def test_nothing_covered_needs_no_judge(cleanup):
     client, sent = fake_client({"claims": [], "not_covered": ["crypto refund limits"]})
     g = ground(PACK, client=client)
     assert g.status == "OK" and len(sent) == 1
+
+
+def test_malformed_answer_is_recorded_as_error(cleanup):
+    client, sent = fake_client({"claims": "not a list"})
+    g = ground(PACK, client=client)
+    assert g.status == "ERROR" and g.answer is None and len(sent) == 1
+    row = stored(g.output_id)
+    assert row.answer is None and row.answer_call_id == g.answer_call.call_id
+    assert row.error.startswith("MalformedOutput")
+
+
+def test_malformed_judge_keeps_the_answer_and_both_calls(cleanup):
+    client, _ = fake_client(
+        {"claims": [{"text": "A timeout is not a failure.", "cites": [1]}], "not_covered": []},
+        {"verdicts": "garbled"})
+    g = ground(PACK, client=client)
+    assert g.status == "ERROR" and g.answer is not None
+    row = stored(g.output_id)
+    assert row.judge_call_id == g.judge_call.call_id and row.answer["claims"]
