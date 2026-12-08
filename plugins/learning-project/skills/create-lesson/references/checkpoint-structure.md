@@ -6,6 +6,8 @@ A checkpoint lesson summarizes **built issues** (one per roadmap checkpoint), so
 - Checkpoint lessons: `learn/checkpoints/NN-slug.html`
 - One index for both: `learn/lessons/index.html` (Checkpoints section first, then Concepts)
 
+There is also one **system overview**, `learn/checkpoints/00-system-overview.html`. It holds the architecture diagram, the principles, the stack, built vs planned, the end-to-end scenario and the defense-question tracker. It's the source for the final presentation. Whenever a checkpoint page changes, update the overview too: turn the issue's dashed box solid, and update its status row, its scenario and defense-tracker rows, any headline number, and the date in the kicker.
+
 Write or update a checkpoint lesson when an issue in its range is finished. Pull the facts from the issue's walkthrough, its eval results and its ADRs. Don't summarize from memory. Every number has to come from a recorded run.
 
 ## Sections, in order
