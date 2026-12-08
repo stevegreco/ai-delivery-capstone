@@ -152,7 +152,10 @@ def check_citations(answer: GroundedAnswer, pack: EvidencePack) -> list[Citation
 
 # --- 4. Judge (support check) --------------------------------------------------
 
-JUDGE_VERSION = "grounding-judge@v1"
+# v2 (2026-12-08): passages now carry their full citation, ARCHIVED label included,
+# and one rule says what a claim built on archived text may and may not do.
+# v1 saw only chunk ID + text, so old guidance stated as a current rule passed.
+JUDGE_VERSION = "grounding-judge@v2"
 
 JUDGE_INSTRUCTIONS = """\
 You check whether claims are supported by the source text they cite. You are
@@ -167,6 +170,10 @@ not other claims' passages):
 
 A claim that adds a specific value, actor or rule not present in its passages
 is at most PARTIAL, however plausible it sounds.
+
+A passage marked ARCHIVED is no longer approved. A claim that states archived
+guidance as what applies now is UNSUPPORTED, even if the passage says it word
+for word. It is SUPPORTED only if it says the guidance is old or superseded.
 
 Return one verdict per claim: {claim, verdict, reason}. claim is the claim's
 number; reason is one sentence naming what is or isn't in the passages.
@@ -193,7 +200,7 @@ def judge_input(answer: GroundedAnswer, pack: EvidencePack) -> str:
     what was cited'."""
     parts = []
     for i, claim in enumerate(answer.claims, start=1):
-        passages = "\n".join(f"  [{n}] {pack.hit(n).chunk_id}: {pack.hit(n).body}"
+        passages = "\n".join(f"  [{n}] {pack.hit(n).citation}: {pack.hit(n).body}"
                               for n in claim.cites)
         parts.append(f"Claim {i}: {claim.text}\nCited passages:\n{passages}")
     return "\n\n".join(parts)

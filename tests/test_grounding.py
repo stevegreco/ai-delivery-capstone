@@ -177,3 +177,10 @@ def test_malformed_judge_keeps_the_answer_and_both_calls(cleanup):
     assert g.status == "ERROR" and g.answer is not None
     row = stored(g.output_id)
     assert row.judge_call_id == g.judge_call.call_id and row.answer["claims"]
+
+
+def test_judge_sees_the_archived_label():
+    old = EvidencePack("q", (hit("DOC-98§2", "Retry without reconciliation.", "ARCHIVED", "DOC-01"),),
+                       "hybrid", 5, True)
+    text = judge_input(answer(("Retry without reconciliation.", [1])), old)
+    assert "ARCHIVED, superseded by DOC-01" in text
