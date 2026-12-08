@@ -24,16 +24,14 @@ Scope is focused on the end-to-end scenario (use-case §26): deterministic core 
 
 | Tier | Issues | How it's built |
 |---|---|---|
-| **Core**: the decisions a reviewer will question | W2-03, W2-04, W3-04, W5-01, W5-04, W6-01, W6-02, W8-04 (v1) | Small pieces, each checked before the next |
-| **Supporting**: plumbing and presentation | W3-01, W3-03, W4-01, W4-02, W4-03, W4-04, W5-02, W5-03, W6-03, W7-01, W8-01, W8-03, W8-04 (v2) | Larger pieces, design choices approved together, then a lesson walkthrough |
+| **Core**: the decisions a reviewer will question | W2-03, W2-04, W3-04, W5-01, W5-04, W6-01, W6-02, W7-02, W8-04 (v1) | Small pieces, each checked before the next |
+| **Supporting**: plumbing and presentation | W3-01, W3-03, W4-01, W4-02, W4-03, W4-04, W5-02, W5-03, W6-03, W7-01, W7-03, W8-01, W8-03, W8-04 (v2) | Larger pieces, design choices approved together, then a lesson walkthrough |
 
 Human work: W3-02 labels, journals, ADR decisions, W8-02 defense prep.
 
 **Out of scope:**
 - W4-05 Requirement extraction and reconciliation
 - W5-05 Conflicts between current documents
-- W7-02 Set A adapter (returns, coverage only, if time allows)
-- W7-03 Sets B and C
 
 **Reduced:**
 - W3-02: 15 labeled ACs.
@@ -57,7 +55,9 @@ If time runs short, drop in this order: W8-04 v2, W8-03, W7-01.
 ### Dec 8: final week scope
 The evaluation runner, prompt caching, the reviewer view and all six lessons stay in scope. The two agent and graph issues become stretch goals.
 
-**In scope:** W3-04, W5-01 to W5-04, W6-01 to W6-03, W7-01, W8-01, W8-02, and lessons 04, 05 and 06.
+**In scope:** W3-04, W5-01 to W5-04, W6-01 to W6-03, W7-01, W7-02, W7-03, W8-01, W8-02, and lessons 04, 05 and 06.
+
+**Sets A, B and C are back in scope (Dec 8).** W7-02 (adapter contract and Set A) and W7-03 (Sets B and C) are full issues again, not stretch and not coverage-only. Gap and readiness reports must run on all three sets without editing core logic. They are not on the drop list.
 
 **Stretch:** W8-03 and W8-04 (v1 and v2). W8-04 v1 moves from the core tier to stretch.
 
@@ -72,8 +72,8 @@ The evaluation runner, prompt caching, the reviewer view and all six lessons sta
 | Dec 8 – Dec 9 | W5-01, W6-01, W3-04 (independent of each other) | 04 Grounded generation (part 1) |
 | Dec 10 | W5-02 → W5-04 → W5-03 | 04 (part 2) |
 | Dec 11 | W6-02, W6-03, ADR on model per task | 05 Change impact and readiness |
-| Dec 12 | W7-01, W8-01 | 06 Agents (W8-04 concepts) |
-| Dec 13 | W8-02; then stretch: W8-04 v1, W8-03, W8-04 v2 | |
+| Dec 12 | W7-01, W8-01, W7-02 | 06 Agents (W8-04 concepts) |
+| Dec 13 | W7-03, W8-02; then stretch: W8-04 v1, W8-03, W8-04 v2 | |
 
 | Week | Dates | Theme | You'll be able to explain… |
 |---|---|---|---|
@@ -107,7 +107,7 @@ Generate candidate ACs and test cases grounded in retrieved context, with citati
 Trace requirement changes to the ACs, tests and evidence they affect, and flag stale tests. The rules make the readiness decision and the LLM explains it. Run the evaluation against two or more models.
 
 ### Week 7 (Nov 30 – Dec 6): TokenOps & generalization
-Add caching and context minimization, and measure the savings. Onboard Set A through adapters and mapping config only. Sets B and C are stretch goals.
+Add caching and context minimization, and measure the savings. Onboard Sets A, B and C through adapters and mapping config only.
 
 ### Week 8 (Dec 7 – Dec 13): Reviewer experience & defense
 Build a minimal coverage/readiness view where a reviewer can drill down from any decision to the evidence behind it. Rerun the full evaluation, compare it with the Week 3 baseline, and prepare the final walkthrough.
