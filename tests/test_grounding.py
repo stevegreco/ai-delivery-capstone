@@ -3,10 +3,18 @@
 Fake LLM client only: no network, no key, no cost. A real run is `uv run ground --demo`.
 """
 
+import json
 from datetime import date
+from types import SimpleNamespace
 
+import pytest
+from sqlalchemy import delete
+
+from delivery_assurance.db import get_engine
 from delivery_assurance.grounding import (
-    Claim, EvidencePack, GroundedAnswer, check_citations)
+    JUDGE_VERSION, Claim, EvidencePack, GroundedAnswer, check_citations, judge_input,
+    judge_support)
+from delivery_assurance.llm.usage import LlmCall
 from delivery_assurance.retrieval import Hit
 
 
@@ -58,3 +66,50 @@ def test_citation_outside_the_pack_is_blocked():
 
 def test_all_not_covered_is_a_clean_answer():
     assert check_citations(answer(not_covered=["crypto refunds"]), PACK) == []
+
+
+# --- fake LLM ------------------------------------------------------------------
+
+def fake_client(*replies: dict):
+    """Returns each reply in turn; records every request sent."""
+    sent: list[dict] = []
+    queue = list(replies)
+
+    def create(**kwargs):
+        sent.append(kwargs)
+        return SimpleNamespace(
+            model="claude-opus-5-5", stop_reason="end_turn", stop_details=None,
+            content=[SimpleNamespace(type="text", text=json.dumps(queue.pop(0)))],
+            usage=SimpleNamespace(input_tokens=800, output_tokens=200,
+                                  cache_read_input_tokens=0, cache_creation_input_tokens=0),
+            _request_id="req_test_grounding")
+    return SimpleNamespace(messages=SimpleNamespace(create=create)), sent
+
+
+@pytest.fixture
+def cleanup():
+    """Delete the llm_call rows these tests write."""
+    yield
+    with get_engine().begin() as conn:
+        conn.execute(delete(LlmCall).where(LlmCall.request_id == "req_test_grounding"))
+
+
+def test_judge_sees_only_the_cited_passages():
+    text = judge_input(answer(("Wait for reconciliation.", [2])), PACK)
+    assert "DOC-04§3" in text and "DOC-02§2" not in text
+
+
+def test_judge_verdicts_come_back_in_claim_order(cleanup):
+    client, sent = fake_client({"verdicts": [
+        {"claim": 2, "verdict": "PARTIAL", "reason": "no retry count in the passage"},
+        {"claim": 1, "verdict": "SUPPORTED", "reason": "stated in [1]"}]})
+    verdicts, result = judge_support(answer(("A.", [1]), ("B.", [2])), PACK, client=client)
+    assert [v.verdict for v in verdicts] == ["SUPPORTED", "PARTIAL"]
+    assert result.prompt_version == JUDGE_VERSION
+    assert sent[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_a_skipped_claim_counts_as_unsupported(cleanup):
+    client, _ = fake_client({"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "ok"}]})
+    verdicts, _ = judge_support(answer(("A.", [1]), ("B.", [2])), PACK, client=client)
+    assert verdicts[1].verdict == "UNSUPPORTED"

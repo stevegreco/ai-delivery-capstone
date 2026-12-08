@@ -22,6 +22,7 @@ model can't invent a plausible-looking chunk ID.
 """
 
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import Connection
@@ -153,3 +154,68 @@ def check_citations(answer: GroundedAnswer, pack: EvidencePack) -> list[Citation
                 problems.append(CitationProblem(
                     i, "NOT_IN_PACK", f"[{n}] is not in the pack (1..{len(pack.hits)})"))
     return problems
+
+
+# --- 4. Judge (support check) --------------------------------------------------
+
+JUDGE_VERSION = "grounding-judge@v1"
+
+JUDGE_INSTRUCTIONS = """\
+You check whether claims are supported by the source text they cite. You are
+given numbered claims; under each are the exact source passages it cites.
+
+For each claim decide, using ONLY the cited passages (not general knowledge,
+not other claims' passages):
+- SUPPORTED: the passages state the claim, or it follows directly from them.
+- PARTIAL: part of the claim is stated; another part (a number, a condition,
+  an extra step) is not.
+- UNSUPPORTED: the passages don't state it, or say something different.
+
+A claim that adds a specific value, actor or rule not present in its passages
+is at most PARTIAL, however plausible it sounds.
+
+Return one verdict per claim: {claim, verdict, reason}. claim is the claim's
+number; reason is one sentence naming what is or isn't in the passages.
+"""
+
+Support = Literal["SUPPORTED", "PARTIAL", "UNSUPPORTED"]
+
+
+class Verdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    claim: int
+    verdict: Support
+    reason: str
+
+
+class Judgement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verdicts: list[Verdict]
+
+
+def judge_input(answer: GroundedAnswer, pack: EvidencePack) -> str:
+    """Each claim with only the passages it cites. The judge never sees the rest of
+    the pack, so 'supported somewhere in the pack' can't pass for 'supported by
+    what was cited'."""
+    parts = []
+    for i, claim in enumerate(answer.claims, start=1):
+        passages = "\n".join(f"  [{n}] {pack.hit(n).chunk_id}: {pack.hit(n).body}"
+                              for n in claim.cites)
+        parts.append(f"Claim {i}: {claim.text}\nCited passages:\n{passages}")
+    return "\n\n".join(parts)
+
+
+def judge_support(answer: GroundedAnswer, pack: EvidencePack,
+                  **llm_options) -> tuple[list[Verdict], LLMResult]:
+    """Run only on answers that passed check_citations (every cite resolves).
+    Returns one verdict per claim, in claim order. A claim the judge skipped
+    gets UNSUPPORTED: a missing verdict must not read as a pass."""
+    result = complete(JUDGE_VERSION, JUDGE_INSTRUCTIONS, judge_input(answer, pack),
+                      output_schema=Judgement.model_json_schema(), **llm_options)
+    try:
+        given = {v.claim: v for v in Judgement.model_validate_json(result.text).verdicts}
+    except ValidationError as e:
+        raise MalformedOutput(result, e) from e
+    return [given.get(i) or Verdict(claim=i, verdict="UNSUPPORTED",
+                                    reason="the judge returned no verdict for this claim")
+            for i in range(1, len(answer.claims) + 1)], result
