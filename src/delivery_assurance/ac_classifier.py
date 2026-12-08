@@ -19,11 +19,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-# v3 (2026-12-04) = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break, nothing else.
-# v2 also limited how the requirement may be used; that removed the lever pattern 2
-# depends on ("the requirement asks for clear error outcomes") and scored worse.
-# One change per version, so a score change has one cause. v1 and v2 are in git history.
-PROMPT_VERSION = "ac-classifier@v3"
+# v4 (2026-12-08) = v3 + one sentence: a phrase that only restates the AC's purpose
+# doesn't make it AMBIGUOUS (pattern 4, "sufficient for delivery assurance evidence").
+# v3 = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break. v2 also limited how the
+# requirement may be used; that removed the lever pattern 2 depends on and scored worse.
+# One change per version, so a score change has one cause. Earlier versions: git history.
+PROMPT_VERSION = "ac-classifier@v4"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -32,7 +33,8 @@ one AC can be tested as written. Judge it together with its parent requirement.
 Core test: can a tester observe a pass or fail outcome without guessing what the
 AC means? Functional ACs rarely have metrics; they have observable outcomes (a
 field is present, a duplicate is not created, a code is returned). Performance
-ACs need a threshold to have an observable outcome.
+ACs need a threshold to have an observable outcome. A phrase that only restates
+the AC's purpose, without adding a condition, does not make it AMBIGUOUS.
 
 AMBIGUOUS or INCOMPLETE: decide by what the tester cannot do. If they cannot tell
 what to do or which input to use, the test cannot be set up: INCOMPLETE. If they
