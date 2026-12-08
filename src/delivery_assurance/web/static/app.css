@@ -116,3 +116,22 @@ th {
   font-weight: 700;
   box-shadow: 0 var(--ds-primitives-space-2) 0 calc(-1 * var(--ds-primitives-space-1)) var(--ds-semantic-color-border-strong);
 }
+
+.pack {
+  list-style: none;
+  padding: 0;
+}
+
+.pack blockquote {
+  margin: 0;
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-sunken);
+  border-left: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong);
+  white-space: pre-wrap;
+}
+
+/* An ID used as a heading keeps the code font but the heading's size. */
+h1 .id {
+  font-size: inherit;
+  line-height: inherit;
+}

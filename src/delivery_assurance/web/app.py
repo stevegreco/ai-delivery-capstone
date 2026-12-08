@@ -11,14 +11,17 @@ from collections.abc import Iterator
 from functools import cache
 from itertools import groupby
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.grounding import Grounded, build_pack, ground
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
@@ -61,7 +64,10 @@ def page(request: Request, name: str, **context) -> HTMLResponse:
 
 # Impact or decision -> ds-badge variant. The badge text always names the state,
 # so meaning never rests on color alone (component.badge#not-color-alone).
-BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info"}
+BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info",
+         # grounded-answer status (W5-01) and the judge's per-claim verdict
+         "OK": "success", "FLAGGED": "warning", "ERROR": "danger",
+         "SUPPORTED": "success", "PARTIAL": "warning", "UNSUPPORTED": "danger"}
 
 
 RELEASE_ID = re.compile(r"R\d+\.\d+")
@@ -138,6 +144,43 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         context |= {"runs": items.test_runs(conn, item, PROJECT),
                     "defects": items.test_defects(conn, item, PROJECT)}
     return page(request, "item.html", **context)
+
+
+# --- Ask: grounded answers (W5-01), in two steps so retrieval is visible on its own ---
+
+@app.get("/ask", response_class=HTMLResponse)
+def ask(request: Request, q: str = "", archived: bool = False, conn: Connection = Depends(db)):
+    """Step 1, free: the evidence pack the search finds. No model call.
+
+    A GET, so a search can be bookmarked and reloaded at no cost.
+    """
+    pack = build_pack(conn, q, include_archived=archived) if q.strip() else None
+    return page(request, "ask.html", q=q, archived=archived, pack=pack, grounded=None)
+
+
+@app.post("/ask", response_class=HTMLResponse)
+async def ask_answer(request: Request):
+    """Step 2, paid: answer from the pack, check citations, judge support (1-2 calls).
+
+    A POST, so reloading the page asks before paying again. The form body is parsed
+    by hand (two plain fields) rather than adding python-multipart for Form().
+    """
+    form = parse_qs((await request.body()).decode())
+    q = form.get("q", [""])[0].strip()
+    archived = form.get("archived", [""])[0] == "true"
+    if not q:
+        raise HTTPException(400, "Enter a question.")
+    grounded = await run_in_threadpool(answer_question, q, archived)
+    return page(request, "ask.html", q=q, archived=archived, pack=grounded.pack,
+                grounded=grounded, verdicts={v.claim: v for v in grounded.verdicts},
+                calls=[c for c in (grounded.answer_call, grounded.judge_call) if c])
+
+
+def answer_question(q: str, archived: bool) -> Grounded:
+    """The same flow as `uv run ground`: pack, answer, check, judge, record."""
+    with engine().connect() as conn:
+        pack = build_pack(conn, q, include_archived=archived)
+    return ground(pack, engine=engine())
 
 
 def main() -> None:

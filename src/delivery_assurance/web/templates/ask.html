@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Ask the documents{% endblock %}
+{% block content %}
+<h1>Ask the documents</h1>
+<p class="muted">Two steps, the same flow as <code>uv run ground</code> (W5-01). <strong>Find evidence</strong> runs the hybrid search only: free, no model call. <strong>Answer from this evidence</strong> makes 1–2 paid calls (answer, then judge), usually a few cents, and records the result.</p>
+
+<form method="get" action="/ask" class="stack">
+  <ds-text-area label="Question" name="q" rows="3" required
+    hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
+  <ds-checkbox name="archived" value="true" label="Let archived documents in (history questions only)"
+    {% if archived %}checked{% endif %}></ds-checkbox>
+  <ds-button type="submit" variant="secondary">Find evidence</ds-button>
+</form>
+
+{% if grounded %}
+<h2>Answer <ds-badge variant="{{ badge(grounded.status) }}">{{ grounded.status }}</ds-badge></h2>
+<p class="muted small">OK: every claim cites the pack and the judge found it supported. FLAGGED: the judge found a claim not fully supported. BLOCKED: a citation is missing or not in the pack, so the answer is withheld.</p>
+{% if grounded.answer %}
+<ol class="stack">
+  {% for c in grounded.answer.claims %}
+  {% set v = verdicts.get(loop.index) %}
+  <li>
+    {{ c.text }}
+    {% for n in c.cites %}<ds-link href="#pack-{{ n }}">[{{ n }}]</ds-link> {% else %}<em>(no citation)</em>{% endfor %}
+    {% if v %}<br><ds-badge variant="{{ badge(v.verdict) }}">{{ v.verdict }}</ds-badge> <span class="small muted">{{ v.reason }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% for line in grounded.answer.not_covered %}
+<p><ds-badge variant="info">Not covered</ds-badge> {{ line }}</p>
+{% endfor %}
+{% endif %}
+{% for p in grounded.problems %}
+<p><ds-badge variant="danger">{{ p.problem }}</ds-badge> Claim {{ p.claim }}: {{ p.detail }}</p>
+{% endfor %}
+{% if grounded.error %}<ds-alert variant="danger" label="The model call failed">{{ grounded.error }}</ds-alert>{% endif %}
+
+<h3>Cost and trace</h3>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Call</th><th>Model</th><th>Tokens in / out</th><th>Latency</th><th>Cost</th><th>llm_call</th></tr></thead>
+    <tbody>
+    {% for c in calls %}
+      <tr>
+        <td>{{ "Answer" if loop.first else "Judge" }}</td>
+        <td><code>{{ c.model }}</code></td>
+        <td>{{ c.input_tokens }} / {{ c.output_tokens }}</td>
+        <td>{{ c.latency_ms }} ms</td>
+        <td>{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
+        <td>#{{ c.call_id }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="small muted">Recorded as <code>grounded_output</code> #{{ grounded.output_id }}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>.</p>
+{% endif %}
+
+{% if pack %}
+<h2>Evidence pack <span class="muted small">({{ pack.hits | length }} chunks, {{ pack.method }}{% if pack.include_archived %}, archived allowed{% endif %})</span></h2>
+<p class="muted small">The model may only say what these chunks say, and cites them by number. Code maps each number to its chunk ID, so the model cannot invent one.</p>
+{% if not grounded %}
+<form method="post" action="/ask">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
+  <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
+</form>
+{% endif %}
+<ol class="stack pack">
+  {% for h in pack.hits %}
+  <li id="pack-{{ loop.index }}">
+    <p><strong>[{{ loop.index }}]</strong> <code>{{ h.citation }}</code>
+      {% if h.status != "CURRENT" %}<ds-badge variant="warning">{{ h.status }}</ds-badge>{% endif %}
+      <span class="small muted">score {{ "%.3f" | format(h.score) }}</span></p>
+    <p class="small">{{ h.section_title }}</p>
+    <blockquote class="small">{{ h.body }}</blockquote>
+  </li>
+  {% else %}
+  <li>The search found nothing.</li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endblock %}

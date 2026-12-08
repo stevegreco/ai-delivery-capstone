@@ -58,3 +58,15 @@ def test_every_kind_of_item_renders():
 def test_unknown_item_is_404():
     assert client.get("/items/REQ-999").status_code == 404
     assert client.get("/items/NOPE-1").status_code == 404
+
+
+def test_ask_finds_evidence_without_a_model_call():
+    # Step 1 is retrieval only (free). Step 2, the paid answer, is not exercised here.
+    text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text
+    assert 'id="pack-1"' in text
+    assert "Answer from this evidence" in text
+
+
+def test_ask_answer_needs_a_question():
+    assert client.post("/ask", content="q=", headers={
+        "content-type": "application/x-www-form-urlencoded"}).status_code == 400
