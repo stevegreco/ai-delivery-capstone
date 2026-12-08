@@ -24,6 +24,7 @@ read-diagram = "delivery_assurance.diagram:main"
 index-docs = "delivery_assurance.index_docs:main"
 eval-retrieval = "delivery_assurance.eval_retrieval:main"
 eval-ac-classifier = "delivery_assurance.eval_ac_classifier:main"
+golden-eval = "delivery_assurance.eval_golden:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
