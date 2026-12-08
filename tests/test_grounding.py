@@ -8,12 +8,13 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounding import (
-    JUDGE_VERSION, Claim, EvidencePack, GroundedAnswer, check_citations, judge_input,
-    judge_support)
+    ANSWER_VERSION, JUDGE_VERSION, Claim, EvidencePack, GroundedAnswer, check_citations, ground,
+    judge_input, judge_support)
+from delivery_assurance.grounded_output import GroundedOutput
 from delivery_assurance.llm.usage import LlmCall
 from delivery_assurance.retrieval import Hit
 
@@ -91,6 +92,9 @@ def cleanup():
     """Delete the llm_call rows these tests write."""
     yield
     with get_engine().begin() as conn:
+        calls = conn.execute(select(LlmCall.id).where(
+            LlmCall.request_id == "req_test_grounding")).scalars().all()
+        conn.execute(delete(GroundedOutput).where(GroundedOutput.answer_call_id.in_(calls)))
         conn.execute(delete(LlmCall).where(LlmCall.request_id == "req_test_grounding"))
 
 
@@ -113,3 +117,44 @@ def test_a_skipped_claim_counts_as_unsupported(cleanup):
     client, _ = fake_client({"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "ok"}]})
     verdicts, _ = judge_support(answer(("A.", [1]), ("B.", [2])), PACK, client=client)
     assert verdicts[1].verdict == "UNSUPPORTED"
+
+
+def stored(output_id: int) -> GroundedOutput:
+    with get_engine().connect() as conn:
+        return conn.execute(select(GroundedOutput).where(GroundedOutput.id == output_id)).one()
+
+
+def test_supported_answer_is_ok_and_traceable(cleanup):
+    client, sent = fake_client(
+        {"claims": [{"text": "A timeout is not a failure.", "cites": [1]}], "not_covered": []},
+        {"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "stated in [1]"}]})
+    g = ground(PACK, client=client)
+    assert g.status == "OK" and len(sent) == 2
+    row = stored(g.output_id)
+    assert row.chunk_ids == ["DOC-02§2", "DOC-04§3"]
+    assert row.prompt_version == ANSWER_VERSION
+    assert (row.answer_call_id, row.judge_call_id) == (g.answer_call.call_id, g.judge_call.call_id)
+    assert row.answer["claims"][0]["cites"] == [1]
+
+
+def test_unsupported_claim_is_flagged(cleanup):
+    client, _ = fake_client(
+        {"claims": [{"text": "Retry up to three times.", "cites": [1]}], "not_covered": []},
+        {"verdicts": [{"claim": 1, "verdict": "UNSUPPORTED", "reason": "no retry count"}]})
+    assert ground(PACK, client=client).status == "FLAGGED"
+
+
+def test_blocked_answer_is_recorded_but_not_judged(cleanup):
+    client, sent = fake_client(
+        {"claims": [{"text": "Retry up to three times.", "cites": []}], "not_covered": []})
+    g = ground(PACK, client=client)
+    assert g.status == "BLOCKED" and len(sent) == 1
+    row = stored(g.output_id)
+    assert row.judge_call_id is None
+    assert row.citation_problems[0]["problem"] == "NO_CITATION"
+
+
+def test_nothing_covered_needs_no_judge(cleanup):
+    client, sent = fake_client({"claims": [], "not_covered": ["crypto refund limits"]})
+    g = ground(PACK, client=client)
+    assert g.status == "OK" and len(sent) == 1

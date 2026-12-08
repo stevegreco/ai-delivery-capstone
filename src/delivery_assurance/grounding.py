@@ -21,11 +21,14 @@ The model only ever writes pack numbers. Code maps a number to a chunk ID, so th
 model can't invent a plausible-looking chunk ID.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Engine
+
+from delivery_assurance.db import get_engine
+from delivery_assurance.grounded_output import record_output
 
 from delivery_assurance.llm import LLMResult, complete
 from delivery_assurance.retrieval import Hit, search
@@ -219,3 +222,53 @@ def judge_support(answer: GroundedAnswer, pack: EvidencePack,
     return [given.get(i) or Verdict(claim=i, verdict="UNSUPPORTED",
                                     reason="the judge returned no verdict for this claim")
             for i in range(1, len(answer.claims) + 1)], result
+
+
+# --- 5. Whole flow + record ----------------------------------------------------
+
+@dataclass(frozen=True)
+class Grounded:
+    pack: EvidencePack
+    answer: GroundedAnswer
+    problems: list[CitationProblem]
+    verdicts: list[Verdict]
+    status: str          # OK, FLAGGED or BLOCKED
+    output_id: int       # grounded_output row
+    answer_call: LLMResult
+    judge_call: LLMResult | None
+
+
+def status_of(problems: list[CitationProblem], verdicts: list[Verdict]) -> str:
+    if problems:
+        return "BLOCKED"
+    if any(v.verdict != "SUPPORTED" for v in verdicts):
+        return "FLAGGED"
+    return "OK"
+
+
+def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
+           instructions: str = ANSWER_INSTRUCTIONS, engine: Engine | None = None,
+           **llm_options) -> Grounded:
+    """Answer from the pack, check it, judge it if the check passed, record it.
+
+    A BLOCKED answer isn't judged: its citations don't resolve, so there's
+    nothing to judge against, and the extra call would be wasted money. An
+    answer with no claims (everything not_covered) has nothing to judge either.
+    """
+    answer, answer_call = generate_answer(pack, prompt_version=prompt_version,
+                                          instructions=instructions, engine=engine,
+                                          **llm_options)
+    problems = check_citations(answer, pack)
+    verdicts, judge_call = [], None
+    if not problems and answer.claims:
+        verdicts, judge_call = judge_support(answer, pack, engine=engine, **llm_options)
+    status = status_of(problems, verdicts)
+    with (engine or get_engine()).begin() as conn:
+        output_id = record_output(
+            conn, question=pack.question, retrieval_method=pack.method, k=pack.k,
+            include_archived=pack.include_archived, chunk_ids=pack.chunk_ids,
+            prompt_version=prompt_version, answer_call_id=answer_call.call_id,
+            judge_call_id=judge_call.call_id if judge_call else None,
+            answer=answer.model_dump(), citation_problems=[asdict(p) for p in problems],
+            verdicts=[v.model_dump() for v in verdicts], status=status)
+    return Grounded(pack, answer, problems, verdicts, status, output_id, answer_call, judge_call)
