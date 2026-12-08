@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>System Overview</title>
+<meta name="claude:search" content="A living system overview for a delivery-assurance copilot: one architecture diagram with a data lane and a document lane, the six design principles, the stack, what is built and planned, the end-to-end change scenario, and a tracker of final-defense questions. One reading column in a teal and amber lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 8 after W5-02</div>
+  <h1>Facts come from SQL; words come from a model that has to cite them</h1>
+  <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
+  <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
+</header>
+
+<section id="picture">
+  <h2>The picture</h2>
+  <p>Two lanes feed one database. Structured delivery data (CSVs) becomes the core model, and plain SQL answers coverage and readiness from it. Documents (PDFs) become searchable chunks, and the model writes only what a retrieved passage supports. Anything the model makes is stored as a draft and doesn't enter the core until a human approves it.</p>
+  <figure class="scroll">
+    <svg viewBox="0 0 760 450" role="img" aria-label="System diagram: a data lane from CSVs to readiness answers, a document lane from PDFs to drafts, planned pieces below, and the LLM adapter and golden runner along the bottom">
+      <defs><marker id="a0" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans, sans-serif" fill="currentColor">
+        <text x="10" y="30" font-size="12" font-weight="600" opacity=".7">DATA LANE · deterministic, no LLM</text>
+        <text x="10" y="170" font-size="12" font-weight="600" opacity=".7">DOCUMENT LANE · retrieval and grounded generation</text>
+        <text x="10" y="300" font-size="12" font-weight="600" opacity=".7">PLANNED · W5-03 to W8-01</text>
+        <g fill="none" stroke="currentColor" stroke-opacity=".5">
+          <rect x="10" y="40" width="135" height="60" rx="6"/><rect x="160" y="40" width="135" height="60" rx="6"/>
+          <rect x="460" y="40" width="135" height="60" rx="6"/><rect x="610" y="40" width="140" height="60" rx="6"/>
+          <rect x="10" y="180" width="135" height="60" rx="6"/><rect x="160" y="180" width="135" height="60" rx="6"/><rect x="310" y="180" width="135" height="60" rx="6"/>
+        </g>
+        <rect x="310" y="40" width="135" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/>
+        <rect x="460" y="180" width="135" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/>
+        <rect x="610" y="180" width="140" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
+        <g fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4">
+          <rect x="10" y="310" width="135" height="56" rx="6"/><rect x="160" y="310" width="135" height="56" rx="6"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6"/>
+        </g>
+        <rect x="610" y="310" width="140" height="56" rx="6" fill="none" stroke="#b7791f" stroke-width="2" stroke-dasharray="5 4"/>
+        <g font-size="13" font-weight="600">
+          <text x="20" y="64">Reference CSVs</text><text x="170" y="64">Stage + check</text><text x="320" y="64">Core model</text><text x="470" y="64">Traceability +</text><text x="620" y="64">Coverage and</text>
+          <text x="20" y="204">8 PDFs</text><text x="170" y="204">Extract + chunk</text><text x="320" y="204">Hybrid search</text><text x="470" y="204">Grounded output</text><text x="620" y="204">Drafts</text>
+          <text x="20" y="332">Change impact</text><text x="170" y="332">Test generation</text><text x="320" y="332">Readiness story</text><text x="470" y="332">Reviewer view</text><text x="620" y="332">Human review gate</text>
+        </g>
+        <g font-size="11.5" opacity=".78">
+          <text x="20" y="84">11 files, read-only</text><text x="170" y="84">bad rows → dq_issue</text><text x="320" y="84">Postgres, provenance</text><text x="470" y="80">readiness SQL</text><text x="470" y="94">one file per rule</text><text x="620" y="80">readiness decisions,</text><text x="620" y="94">reasons, row IDs</text>
+          <text x="20" y="224">7 current + 1 archived</text><text x="170" y="224">52 chunks, cited</text><text x="320" y="224">CURRENT only</text><text x="470" y="220">pack → cite → check</text><text x="470" y="234">→ judge (→ classify)</text><text x="620" y="220">ac_candidate,</text><text x="620" y="234">status DRAFT</text>
+          <text x="20" y="352">W6-01, stale tests</text><text x="170" y="352">W5-03, linked to ACs</text><text x="320" y="352">W6-02, cited</text><text x="470" y="352">W8-01, 2 clicks</text><text x="620" y="352">W5-04, approve/reject</text>
+        </g>
+        <g stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none">
+          <path d="M146 70h11" marker-end="url(#a0)"/><path d="M296 70h11" marker-end="url(#a0)"/><path d="M446 70h11" marker-end="url(#a0)"/><path d="M596 70h11" marker-end="url(#a0)"/>
+          <path d="M146 210h11" marker-end="url(#a0)"/><path d="M296 210h11" marker-end="url(#a0)"/><path d="M446 210h11" marker-end="url(#a0)"/><path d="M596 210h11" marker-end="url(#a0)"/>
+          <path d="M680 241v66" marker-end="url(#a0)"/>
+          <path d="M400 101 L510 177" stroke-dasharray="3 3" marker-end="url(#a0)"/>
+          <path d="M750 338 h6 V20 H377 V37" stroke="#b7791f" stroke-dasharray="5 4" marker-end="url(#a0)"/>
+        </g>
+        <text x="440" y="140" text-anchor="end" font-size="11.5" opacity=".78">requirement + AC text</text>
+        <text x="748" y="14" text-anchor="end" font-size="11.5" fill="#b7791f">approved rows enter the core (AI_APPROVED)</text>
+        <rect x="10" y="390" width="285" height="44" rx="6" fill="#0f6f6a" fill-opacity=".12" stroke="#0f6f6a" stroke-opacity=".5"/>
+        <rect x="310" y="390" width="440" height="44" rx="6" fill="#0f6f6a" fill-opacity=".12" stroke="#0f6f6a" stroke-opacity=".5"/>
+        <text x="20" y="410" font-size="13" font-weight="600">Golden runner</text><text x="20" y="426" font-size="11.5" opacity=".8">30 scenarios scored against the real system</text>
+        <text x="320" y="410" font-size="13" font-weight="600">LLM adapter: complete() / decide()</text><text x="320" y="426" font-size="11.5" opacity=".8">only module that imports a provider SDK · every call logged in llm_call with cost</text>
+      </g>
+    </svg>
+    <figcaption>Solid boxes are built. Dashed boxes are planned, with their issue. Teal marks the two places decisions are made: SQL over the core model, and the checked generation step. Amber marks where AI output waits for a human.</figcaption>
+  </figure>
+</section>
+
+<section id="principles">
+  <h2>Six principles every part follows</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Principle</th><th>What it means</th><th>Where it's enforced</th></tr></thead>
+    <tbody>
+      <tr><td><b>Deterministic first</b></td><td>Never use an LLM for anything a query can answer. Coverage, gaps and readiness are SQL.</td><td><code>sql/</code>, <code>sql/readiness/</code>; Checkpoint 01</td></tr>
+      <tr><td><b>Cite or say unsupported</b></td><td>Every model statement carries pack numbers that code maps to chunk IDs. Gaps go to <code>not_covered</code> or a placeholder.</td><td><code>check_citations</code>, <code>check_numbers</code>, the judge; Checkpoint 04</td></tr>
+      <tr><td><b>Current documents only</b></td><td>Archived text is filtered out before ranking. It comes in only on request, labelled "superseded by".</td><td><code>retrieval.py</code>; Checkpoint 03, ADR 0004</td></tr>
+      <tr><td><b>Nothing AI-made is active unapproved</b></td><td>Generated rows are DRAFT in their own table. Only the review gate promotes them, as AI_APPROVED with approver and time.</td><td><code>ac_candidate</code>; origin CHECKs in ADR 0002; W5-04</td></tr>
+      <tr><td><b>Provider isolation</b></td><td>Only the adapter imports a provider SDK. Everything else uses the project's own types.</td><td><code>llm/</code>; an import test; ADR 0003</td></tr>
+      <tr><td><b>Every run is traceable</b></td><td>Source rows keep provenance. Every model call is logged with prompt version, hash and cost. Every output links its pack and its calls.</td><td><code>source_payload</code>, <code>llm_call</code>, <code>grounded_output</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="stack">
+  <h2>Stack at a glance</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Layer</th><th>Choice</th><th>Why, in one line</th><th>Record</th></tr></thead>
+    <tbody>
+      <tr><td>Language</td><td>Python 3.13, uv</td><td>The strongest ecosystem for LLM SDKs, PDFs, embeddings and evaluation</td><td>ADR 0001</td></tr>
+      <tr><td>Store</td><td>Postgres 16 (Docker Compose, port 5433) + pgvector + full-text search</td><td>Constraints always enforced; keyword and vector search in one store</td><td>ADR 0001</td></tr>
+      <tr><td>Data access</td><td>SQLAlchemy 2.0 for plumbing; hand-written SQL for decisions</td><td>Decision logic stays readable line by line</td><td>ADR 0001</td></tr>
+      <tr><td>Model</td><td>Claude (Opus by default) behind <code>complete()</code>; OpenAI Decisions tried behind <code>decide()</code></td><td>One platform in depth; swapping means a new adapter</td><td>ADR 0003</td></tr>
+      <tr><td>Output validation</td><td>Structured outputs + pydantic</td><td>A malformed reply is rejected and recorded, never repaired</td><td>Checkpoint 02</td></tr>
+      <tr><td>PDFs</td><td><code>pdfplumber</code>; Claude image input for the one diagram</td><td>Positions, fonts and tables in one MIT library</td><td>Checkpoint 03</td></tr>
+      <tr><td>Embeddings</td><td><code>fastembed</code> + BGE-small, local</td><td>Free, no key, repeatable</td><td>ADR 0004</td></tr>
+      <tr><td>Evaluation</td><td>Golden runner, hand labels, recall@k</td><td>Answer keys a human wrote, scored against the real system</td><td>ADR 0006 (draft)</td></tr>
+      <tr><td>API / UI</td><td>FastAPI <span class="open">planned W8-01</span></td><td>Added when the reviewer view first needs HTTP</td><td>ADR 0001</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="status">
+  <h2>Built and planned</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Stage</th><th>Issues</th><th>State</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Deterministic core</td><td>W2-01 to W2-04</td><td>Built</td><td><a href="https://claude.ai/artifact/KwASBQyRQj7J1Rcezdpqu6">Checkpoint 01</a></td></tr>
+      <tr><td>LLM calls and evaluation</td><td>W3-01 to W3-04</td><td>Built</td><td><a href="https://claude.ai/artifact/FHNCwDhZnKKNtcFVBA15ZP">Checkpoint 02</a></td></tr>
+      <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
+      <tr><td>Grounded generation</td><td>W5-01, W5-02</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
+      <tr class="bad"><td>Review gate, test generation</td><td>W5-04, W5-03</td><td>Next</td><td>Checkpoint 04</td></tr>
+      <tr class="bad"><td>Change impact, readiness story, model comparison</td><td>W6-01 to W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
+      <tr class="bad"><td>Prompt caching; reviewer view; final evaluation</td><td>W7-01, W8-01, W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
+      <tr><td>Out of scope</td><td>Requirement extraction, document conflicts, Sets A/B/C adapters</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="story">
+  <h2>The end-to-end story (use case §26)</h2>
+  <p>The demo scenario: refunds go from "within 30 days" to "14 days standard, 30 days premium". Each step and the part that handles it:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Step</th><th>Handled by</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Detect the changed business rule</td><td><code>requirement_change</code> + Doc 07 via retrieval (W6-01)</td><td>Planned</td></tr>
+      <tr><td>2</td><td>Find related user stories</td><td><code>user_story</code> table (loaded) + a query</td><td>Data loaded</td></tr>
+      <tr><td>3</td><td>Find related acceptance criteria</td><td><code>requirement_chain</code></td><td>Built</td></tr>
+      <tr><td>4</td><td>Find tests that assume a single 30-day rule</td><td><code>requirement_chain</code> for links; text match planned (W6-01)</td><td>Partly</td></tr>
+      <tr><td>5</td><td>Mark those tests potentially stale</td><td>Staleness rule (W6-01)</td><td>Planned</td></tr>
+      <tr><td>6</td><td>Recommend new boundary cases</td><td>Test generation (W5-03) from approved ACs</td><td>Planned</td></tr>
+      <tr><td>7</td><td>Find affected API tests</td><td><code>api_endpoint</code> + OpenAPI samples (W5-03)</td><td>Planned</td></tr>
+      <tr><td>8</td><td>Check whether the release scope includes it</td><td><code>release_scope</code></td><td>Built</td></tr>
+      <tr><td>9</td><td>Reassess coverage</td><td><code>requirement_gaps</code>, <code>ac_gaps</code>, readiness rules</td><td>Built</td></tr>
+      <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Readiness story with citations (W6-02); reviewer view (W8-01)</td><td>Planned</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="defense">
+  <h2>Defense tracker (use case §1P)</h2>
+  <p>The 15 questions the final defense asks, and where each is answered today.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Question</th><th>Answered in</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>What is your canonical delivery-assurance model?</td><td>ADR 0002; Checkpoint 01</td><td>Ready</td></tr>
+      <tr><td>2</td><td>How do you map new project artifacts into it?</td><td>ADR 0002's worked example for Set A's "Issue Key"</td><td>In principle only</td></tr>
+      <tr><td>3</td><td>How do you tell requirement, story, feature, card and AC apart?</td><td>ADR 0002 (core vs supporting tables)</td><td>Partly</td></tr>
+      <tr><td>4</td><td>How do you preserve source provenance?</td><td>Checkpoint 01 (<code>source_payload</code>); Checkpoint 04 (<code>grounded_output</code>)</td><td>Ready</td></tr>
+      <tr><td>5</td><td>How do you handle current vs archived documents?</td><td>Checkpoint 03; ADR 0004</td><td>Ready</td></tr>
+      <tr><td>6</td><td>How do you represent traceability?</td><td>Checkpoint 01 (<code>trace_link</code>, the SQL queries)</td><td>Ready</td></tr>
+      <tr><td>7</td><td>How do you decide whether a test is stale?</td><td>W6-01</td><td>Planned</td></tr>
+      <tr><td>8</td><td>How do you combine functional, API, security and NFR evidence?</td><td>Readiness rules v0 (Checkpoint 01); W6-02</td><td>Partly</td></tr>
+      <tr><td>9</td><td>How do you stop AI-generated tests silently redefining business intent?</td><td>Checkpoint 04 (citations, number check, placeholders, DRAFT); W5-04 gate</td><td>Partly</td></tr>
+      <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td>Out of scope since Nov 24. The answer is the adapter design in ADR 0002, untested</td><td>Not built</td></tr>
+      <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>As above</td><td>Not built</td></tr>
+      <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01)</td><td>Partly</td></tr>
+      <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; final re-run in W8-02</td><td>Partly</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="numbers">
+  <h2>Headline numbers</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Number</th><th class="num">Value</th><th>Caveat</th></tr></thead>
+    <tbody>
+      <tr><td>Reference data</td><td class="num">135 reqs · 421 ACs</td><td>The 421 ACs are 31 distinct texts from 5 templates</td></tr>
+      <tr><td>Indexed chunks</td><td class="num">52</td><td>After cutting 179 copies of boilerplate</td></tr>
+      <tr><td>Retrieval recall@5, hybrid</td><td class="num">0.95</td><td>10 golden questions</td></tr>
+      <tr><td>AC classifier vs your labels</td><td class="num">42/45</td><td>Tuned on those 15 ACs: a fit, not a rate</td></tr>
+      <tr><td>Golden scenarios passing</td><td class="num">15/20</td><td>10 not scored yet; 5 fails are a known goldens-vs-Doc 05 disagreement</td></tr>
+      <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
+      <tr><td>Automated tests</td><td class="num">144</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="limits">
+  <h2>Honest limits to say out loud</h2>
+  <ul>
+    <li><b>The corpus is thin and templated.</b> Several answers stop at "the documents don't say", and that's the correct output (Checkpoint 04's document gaps).</li>
+    <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 generation targets. Tuning on them means the numbers describe fit.</li>
+    <li><b>The judge has no answer key of its own,</b> and a different judge model judges differently.</li>
+    <li><b>One source project.</b> The adapter design for other formats is on paper only.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>How this page stays current</h2>
+  <p>When a checkpoint finishes, update this page together with the checkpoint lesson: the diagram (dashed box to solid), Built and planned, the §26 row, the §1P row, and any new headline number. Change the date in the kicker.</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a></span>
+  <span><a href="https://claude.ai/artifact/KwASBQyRQj7J1Rcezdpqu6">Checkpoint 01 →</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
