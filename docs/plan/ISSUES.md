@@ -237,14 +237,16 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
 > **Scope change (Nov 24):** out of scope. Returns as coverage-only if time allows.
+> **Scope change (Dec 8):** back in scope in full: coverage and readiness on Set A.
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
 - **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
 - **Check yourself:** What was hardest to map, and why? Did your Week 2 model hold up?
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
-`week-7` `build` `stretch`
+`week-7` `build`
 > **Scope change (Nov 24):** out of scope.
+> **Scope change (Dec 8):** back in scope in full, no longer stretch.
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets.
