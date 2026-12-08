@@ -129,3 +129,27 @@ def generate_answer(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
         return GroundedAnswer.model_validate_json(result.text), result
     except ValidationError as e:
         raise MalformedOutput(result, e) from e
+
+
+# --- 3. Check (deterministic) --------------------------------------------------
+
+@dataclass(frozen=True)
+class CitationProblem:
+    """A claim that fails the deterministic check. Any of these BLOCKS the answer."""
+    claim: int     # 1-based position in answer.claims
+    problem: str   # NO_CITATION or NOT_IN_PACK
+    detail: str
+
+
+def check_citations(answer: GroundedAnswer, pack: EvidencePack) -> list[CitationProblem]:
+    """Necessary, not sufficient: a citation that exists isn't proof the cited
+    text supports the claim. That's the judge's job (step 4)."""
+    problems = []
+    for i, claim in enumerate(answer.claims, start=1):
+        if not claim.cites:
+            problems.append(CitationProblem(i, "NO_CITATION", "claim cites nothing"))
+        for n in claim.cites:
+            if not pack.has(n):
+                problems.append(CitationProblem(
+                    i, "NOT_IN_PACK", f"[{n}] is not in the pack (1..{len(pack.hits)})"))
+    return problems
