@@ -130,3 +130,10 @@ def test_diff_shows_only_the_changed_field():
     assert "+then: p95 is at most 800 ms" in diff
     assert not any(line.startswith(("-given", "+given")) for line in diff.splitlines())
     assert gwt_diff(P95, dict(P95)) is None
+
+
+def test_rebuild_restores_approved_acs(conn):
+    from delivery_assurance.rebuild import rebuild
+    _, ac = approve(conn, candidate(conn), ME)
+    rebuild(conn)                         # drops and reloads core, same transaction
+    assert ac_row(conn, ac)["origin"] == "AI_APPROVED"
