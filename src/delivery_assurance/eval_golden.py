@@ -1,0 +1,155 @@
+"""Golden-scenario runner (W3-04): `uv run golden-eval`.
+
+Runs all 30 golden scenarios, scores each one and writes
+  eval/results/golden-scorecard.md          (read this)
+  eval/baselines/golden-<label>.json        (with --baseline <label>: a saved point to compare against)
+
+Scoring (ADR 0006):
+  - decision state: exact match with expected_decision_state, after the fixed mapping in
+    golden_scorers.py (D2, D3);
+  - requirement IDs: precision and recall, only where the golden lists IDs (D2);
+  - document IDs: recall, retrieval scenarios only; reported, not part of PASS.
+  PASS = state matches and, where scored, the requirement IDs match exactly.
+
+AMBIGUITY scenarios call Claude (6 calls, about $0.08 on Opus 5.5). --skip-llm marks
+them SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABEL.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from delivery_assurance.ac_classifier import PROMPT_VERSION
+from delivery_assurance.db import get_engine
+from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
+from delivery_assurance.golden_scorers import Options, scorer_for
+
+OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
+BASELINES = ROOT / "eval" / "baselines"
+EST_COST_PER_AC = Decimal("0.014")   # measured in W3-03: 15 ACs ~ $0.21 on Opus 5.5
+KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
+                          "Readiness v0 follows Doc 05 §4: S3/S4 are INFO and closed defects don't "
+                          "count. Left failing on purpose (D4)."}
+
+
+def precision_recall(got: frozenset[str], expected: frozenset[str]) -> tuple[float, float]:
+    hit = len(got & expected)
+    return (hit / len(got) if got else 1.0), hit / len(expected)
+
+
+def score(s: Scenario, a: Answer | None, error: str = "") -> dict:
+    row = {"scenario": s.id, "category": s.category, "expected": s.expected_state,
+           "got": None, "status": "NOT_IMPLEMENTED", "req_precision": None, "req_recall": None,
+           "doc_recall": None, "detail": error, "reference": "", "cost_usd": 0.0}
+    if error:
+        return {**row, "status": "ERROR"}
+    if a is None:
+        return row
+    row.update(got=a.state, detail=a.detail, reference=a.reference, cost_usd=float(a.cost_usd))
+    if a.state == "SKIPPED":
+        return {**row, "status": "SKIPPED"}
+    ids_ok = True
+    if s.expected_requirements and a.requirements is not None:
+        p, r = precision_recall(a.requirements, s.expected_requirements)
+        row.update(req_precision=p, req_recall=r)
+        ids_ok = p == 1 and r == 1
+    if s.expected_documents and a.documents is not None:
+        row["doc_recall"] = precision_recall(a.documents, s.expected_documents)[1]
+    row["status"] = "PASS" if a.state == s.expected_state and ids_ok else "FAIL"
+    return row
+
+
+def run(opts: Options) -> list[dict]:
+    rows = []
+    with get_engine().connect() as conn:
+        for s in load_scenarios():
+            scorer = scorer_for(s)
+            try:
+                rows.append(score(s, scorer(conn, s, opts) if scorer else None))
+            except Exception as e:  # one broken scorer must not hide the other 29 results
+                conn.rollback()
+                rows.append(score(s, None, error=f"{type(e).__name__}: {e}"[:200]))
+    return rows
+
+
+def mean(values: list[float | None]) -> str:
+    vals = [v for v in values if v is not None]
+    return f"{sum(vals) / len(vals):.2f} (n={len(vals)})" if vals else "—"
+
+
+def summary(rows: list[dict]) -> dict:
+    scored = [r for r in rows if r["status"] in ("PASS", "FAIL")]
+    return {"total": len(rows), **Counter(r["status"] for r in rows),
+            "state_accuracy": sum(r["got"] == r["expected"] for r in scored) / len(scored) if scored else None,
+            "req_precision": mean([r["req_precision"] for r in rows]),
+            "req_recall": mean([r["req_recall"] for r in rows]),
+            "doc_recall": mean([r["doc_recall"] for r in rows]),
+            "cost_usd": round(sum(r["cost_usd"] for r in rows), 4)}
+
+
+def render(rows: list[dict], meta: dict) -> str:
+    s = summary(rows)
+    acc = f"{s['state_accuracy']:.0%}" if s["state_accuracy"] is not None else "—"
+    lines = ["# Golden-scenario scorecard (W3-04)", "",
+             f"Run: commit `{meta['commit']}`, classifier `{meta['prompt_version']}` on "
+             f"`{meta['model']}`{' (LLM skipped)' if meta['skip_llm'] else ''}. "
+             "Scoring rules: [ADR 0006](../../docs/adr/0006-golden-scoring.md).", "",
+             "| | |", "|---|---|",
+             *[f"| {k} | {s.get(k, 0)} |" for k in ("PASS", "FAIL", "ERROR", "SKIPPED", "NOT_IMPLEMENTED")],
+             f"| Decision-state accuracy (scored only) | {acc} |",
+             f"| Requirement-ID precision / recall | {s['req_precision']} / {s['req_recall']} |",
+             f"| Document recall (retrieval) | {s['doc_recall']} |",
+             f"| LLM cost | ${s['cost_usd']:.4f} |", "", "## By category", "",
+             "| Category | Pass | Fail | Other |", "|---|---|---|---|"]
+    for cat in dict.fromkeys(r["category"] for r in rows):
+        c = Counter(r["status"] for r in rows if r["category"] == cat)
+        other = ", ".join(f"{k} {v}" for k, v in c.items() if k not in ("PASS", "FAIL"))
+        lines.append(f"| {cat} | {c['PASS']} | {c['FAIL']} | {other} |")
+    lines += ["", "## Scenarios", "", "| ID | Category | Status | Expected | Got | Req P/R | Evidence |",
+              "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        pr = f"{r['req_precision']:.2f}/{r['req_recall']:.2f}" if r["req_recall"] is not None else ""
+        ev = (r["detail"] + (f" · ref: {r['reference']}" if r["reference"] else "")).replace("|", "\\|")
+        lines.append(f"| {r['scenario']} | {r['category']} | {r['status']} | {r['expected']} "
+                     f"| {r['got'] or ''} | {pr} | {ev} |")
+    lines += ["", "## Known disagreements", ""] + [f"- **{k}:** {v}" for k, v in KNOWN.items()]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--skip-llm", action="store_true", help="AMBIGUITY -> SKIPPED, no cost")
+    parser.add_argument("--model", help="Claude model for the AC classifier")
+    parser.add_argument("--effort", help="Claude effort")
+    parser.add_argument("--baseline", metavar="LABEL", help="also save eval/baselines/golden-LABEL.json")
+    args = parser.parse_args()
+    load_dotenv()
+    model = args.model or os.environ.get("LLM_MODEL", "claude-opus-5-5")
+    llm_options = {k: v for k, v in (("model", args.model), ("effort", args.effort)) if v}
+    if not args.skip_llm:
+        n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
+        print(f"Calling Claude ({model}) for {n} AMBIGUITY scenarios, "
+              f"estimated ${n * EST_COST_PER_AC:.2f}. Use --skip-llm for a free run.")
+    rows = run(Options(skip_llm=args.skip_llm, llm_options=llm_options))
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+                            text=True, cwd=ROOT).stdout.strip()
+    meta = {"commit": commit, "prompt_version": PROMPT_VERSION, "model": model,
+            "skip_llm": args.skip_llm}
+    OUT_MD.write_text(render(rows, meta))
+    print(f"Wrote {OUT_MD.relative_to(ROOT)}")
+    if args.baseline:
+        BASELINES.mkdir(exist_ok=True)
+        path = BASELINES / f"golden-{args.baseline}.json"
+        path.write_text(json.dumps({"meta": meta, "summary": summary(rows), "scenarios": rows},
+                                   indent=2) + "\n")
+        print(f"Wrote {path.relative_to(ROOT)}")
+    s = summary(rows)
+    print(f"PASS {s.get('PASS', 0)}  FAIL {s.get('FAIL', 0)}  ERROR {s.get('ERROR', 0)}  "
+          f"SKIPPED {s.get('SKIPPED', 0)}  NOT_IMPLEMENTED {s.get('NOT_IMPLEMENTED', 0)}  "
+          f"cost ${s['cost_usd']:.4f}")
