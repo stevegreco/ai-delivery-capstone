@@ -28,7 +28,7 @@ Four facts about the goldens shaped the scoring:
 | D6 | LLM cost | AMBIGUITY calls Claude live, about $0.06–0.08 per run on Opus 5.5, and the estimate is printed first. `--skip-llm` makes the run free |
 | D7 | Outputs | `uv run golden-eval` writes `eval/results/golden-scorecard.md`. `--baseline LABEL` also saves `eval/baselines/golden-LABEL.json` |
 
-**G-003 follows ADR 0004.** The scorer runs the default search, where archived documents are filtered out before ranking, and expects only current sources. It then runs the search again with archived documents allowed and checks that every archived hit is labelled with its superseding document. An earlier draft of D2 would have ranked everything together and looked at where DOC-98 landed. That would have tested a path ADR 0004 rejected: DOC-98 ranks first when it competes on similarity.
+**G-003 follows ADR 0004** (Steve confirmed this on 2026-12-08). The scorer runs the default search, where archived documents are filtered out before ranking, and expects only current sources. It then runs the search again with archived documents allowed and checks that every archived hit is labelled with its superseding document. An earlier draft of D2 would have ranked everything together and looked at where DOC-98 landed. That would have tested a path ADR 0004 rejected: DOC-98 ranks first when it competes on similarity.
 
 ## Consequences
 
