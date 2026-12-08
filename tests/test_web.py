@@ -35,3 +35,26 @@ def test_readiness_links_blocked_reason_to_its_defect():
 
 def test_unknown_release_is_404():
     assert client.get("/releases/R99.99").status_code == 404
+
+
+def test_coverage_page_shows_priorities_and_gaps():
+    text = client.get("/releases/R26.10/coverage").text
+    assert "Coverage by priority" in text
+    assert 'href="/items/REQ-005"' in text  # release-blocking P1 with no active test
+
+
+def test_defect_page_traces_up_to_requirement():
+    text = client.get("/items/DEF-0010").text
+    assert 'href="/items/TC-0014"' in text
+    assert 'href="/items/REQ-009"' in text
+    assert "defects.csv" in text  # the record cites its source row
+
+
+def test_every_kind_of_item_renders():
+    for item in ("REQ-009", "AC-0009", "TC-0014", "EX-00001", "TR-00001"):
+        assert client.get(f"/items/{item}").status_code == 200, item
+
+
+def test_unknown_item_is_404():
+    assert client.get("/items/REQ-999").status_code == 404
+    assert client.get("/items/NOPE-1").status_code == 404

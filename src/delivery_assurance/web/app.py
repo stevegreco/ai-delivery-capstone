@@ -20,7 +20,10 @@ from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.readiness import Readiness, assess
-from delivery_assurance.traceability import run_sql
+from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_evidence,
+                                             requirement_gaps, run_sql, test_hygiene,
+                                             trace_upstream)
+from delivery_assurance.web import items
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
@@ -103,6 +106,38 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
                  for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
     return page(request, "readiness.html", result=result, rule_counts=rule_counts,
                 by_impact=by_impact, tab="readiness")
+
+
+@app.get("/releases/{release}/coverage", response_class=HTMLResponse)
+def release_coverage(request: Request, release: str, conn: Connection = Depends(db)):
+    """Coverage by priority, then the requirement and AC gaps behind the numbers."""
+    result = release_or_404(conn, release)
+    acs = ac_gaps(conn, release, PROJECT)
+    return page(request, "coverage.html", result=result, tab="coverage",
+                by_priority=run_sql(conn, "coverage_by_priority", release=release, project=PROJECT),
+                req_gaps=requirement_gaps(conn, release, PROJECT),
+                ac_gap_rows=[a for a in acs if a["category"] == "GAP"],
+                drafts=[a for a in acs if a["category"] == "NOT_READY"],
+                hygiene=test_hygiene(conn, PROJECT))
+
+
+@app.get("/items/{item}", response_class=HTMLResponse)
+def item_page(request: Request, item: str, conn: Connection = Depends(db)):
+    """One requirement, AC, test, defect, run or trace link: its record and its trace."""
+    rec = items.record(conn, item, PROJECT)
+    if rec is None:
+        raise HTTPException(404, f"unknown item {item}")
+    kind = rec["kind"]
+    context = {"item": item, "rec": rec, "related": items.related(conn, item, kind)}
+    if kind == "REQ":
+        context |= {"chain": requirement_chain(conn, item, PROJECT),
+                    "evidence": requirement_evidence(conn, item, PROJECT)}
+    if kind in ("TC", "DEF"):
+        context["upstream"] = trace_upstream(conn, item, PROJECT)
+    if kind == "TC":
+        context |= {"runs": items.test_runs(conn, item, PROJECT),
+                    "defects": items.test_defects(conn, item, PROJECT)}
+    return page(request, "item.html", **context)
 
 
 def main() -> None:
