@@ -53,3 +53,99 @@ def test_number_must_be_in_the_passage_that_candidate_cites():
 def test_placeholder_instead_of_a_number_passes():
     assert check_numbers(draft(("the page loads within <max load time in ms>", [2])),
                          PACK, TARGET) == []
+
+
+# --- whole flow, fake LLM -------------------------------------------------------
+
+import json  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+import pytest  # noqa: E402
+from sqlalchemy import delete, select  # noqa: E402
+
+from delivery_assurance.ac_candidate import AcCandidate  # noqa: E402
+from delivery_assurance.ac_generation import run_one  # noqa: E402
+from delivery_assurance.db import get_engine  # noqa: E402
+from delivery_assurance.grounded_output import GroundedOutput  # noqa: E402
+from delivery_assurance.llm.usage import LlmCall  # noqa: E402
+
+REQUEST_ID = "req_test_ac_generation"
+
+
+def fake_client(*replies: dict):
+    sent: list[dict] = []
+    queue = list(replies)
+
+    def create(**kwargs):
+        sent.append(kwargs)
+        return SimpleNamespace(
+            model="claude-opus-5-5", stop_reason="end_turn", stop_details=None,
+            content=[SimpleNamespace(type="text", text=json.dumps(queue.pop(0)))],
+            usage=SimpleNamespace(input_tokens=800, output_tokens=200,
+                                  cache_read_input_tokens=0, cache_creation_input_tokens=0),
+            _request_id=REQUEST_ID)
+    return SimpleNamespace(messages=SimpleNamespace(create=create)), sent
+
+
+@pytest.fixture
+def cleanup():
+    yield
+    with get_engine().begin() as conn:
+        calls = conn.execute(select(LlmCall.id).where(LlmCall.request_id == REQUEST_ID)).scalars().all()
+        outputs = conn.execute(select(GroundedOutput.id).where(
+            GroundedOutput.answer_call_id.in_(calls))).scalars().all()
+        conn.execute(delete(AcCandidate).where(AcCandidate.grounded_output_id.in_(outputs)))
+        conn.execute(delete(GroundedOutput).where(GroundedOutput.id.in_(outputs)))
+        conn.execute(delete(LlmCall).where(LlmCall.request_id == REQUEST_ID))
+
+
+def cand(then: str, cites: list[int]) -> dict:
+    return {"given": "a cart", "when": "the user applies a promotion", "then": then, "cites": cites}
+
+
+TESTABLE = {"label": "TESTABLE", "reasons": ["800 ms is a threshold"],
+            "suggested_rewrite": "", "confidence": "high"}
+
+
+def rows(output_id: int) -> list:
+    with get_engine().connect() as conn:
+        return conn.execute(select(AcCandidate).where(AcCandidate.grounded_output_id == output_id)
+                            .order_by(AcCandidate.position)).all()
+
+
+def test_good_and_invented_candidates_are_stored_as_drafts(cleanup):
+    client, sent = fake_client(
+        {"candidates": [cand("the p95 latency is at most 800 ms", [1]),
+                        cand("the response arrives within 2 seconds", [1])],
+         "open_questions": ["What is the usability criterion?"]},
+        {"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "800 ms in [1]"}]},
+        TESTABLE)
+    run = run_one(TARGET, PACK, client=client)
+    # generate + judge + one classifier call: the blocked candidate is neither judged nor rated
+    assert len(sent) == 3 and run.output_id
+    ok, blocked = rows(run.output_id)
+    assert (ok.check_status, ok.classifier_label, ok.status) == ("OK", "TESTABLE", "DRAFT")
+    assert ok.cited_chunk_ids == ["DOC-06-T1"] and ok.verdict["claim"] == 1
+    assert (blocked.check_status, blocked.classifier_label) == ("BLOCKED", None)
+    assert blocked.problems[0]["problem"] == "UNSOURCED_NUMBER"
+
+
+def test_verdict_is_renumbered_to_the_candidate_position(cleanup):
+    client, _ = fake_client(
+        {"candidates": [cand("it is done", []), cand("controls have accessible names", [2])],
+         "open_questions": []},
+        {"verdicts": [{"claim": 1, "verdict": "PARTIAL", "reason": "promotion not in [2]"}]},
+        TESTABLE)
+    run = run_one(TARGET, PACK, client=client)
+    blocked, flagged = rows(run.output_id)
+    assert blocked.problems[0]["problem"] == "NO_CITATION"
+    assert (flagged.check_status, flagged.verdict["claim"]) == ("FLAGGED", 2)
+
+
+def test_malformed_generation_is_recorded_as_error(cleanup):
+    client, sent = fake_client({"candidates": "garbled"})
+    run = run_one(TARGET, PACK, client=client)
+    assert run.draft is None and len(sent) == 1 and rows(run.output_id) == []
+    with get_engine().connect() as conn:
+        row = conn.execute(select(GroundedOutput).where(GroundedOutput.id == run.output_id)).one()
+    assert row.status == "ERROR" and row.error.startswith("MalformedOutput")

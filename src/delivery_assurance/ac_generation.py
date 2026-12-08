@@ -14,13 +14,18 @@ Retrieval plus generation, built on W5-01's grounding (decisions D1-D7, 2026-12-
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Engine, text
 
-from delivery_assurance.grounding import CitationProblem, EvidencePack
-from delivery_assurance.llm import LLMResult, MalformedOutput, complete
+from delivery_assurance.ac_candidate import record_candidate
+from delivery_assurance.ac_classifier import ACQuality, classify_ac
+from delivery_assurance.db import get_engine
+from delivery_assurance.grounded_output import record_output
+from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
+                                          Verdict, check_citations, judge_support)
+from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
 
 
 # --- The AC being rewritten ----------------------------------------------------
@@ -164,3 +169,129 @@ def check_numbers(draft: ACDraft, pack: EvidencePack, target: Target) -> list[Ci
             problems.append(CitationProblem(
                 i, "UNSOURCED_NUMBER", f"{number} is not in the cited text, requirement or AC"))
     return problems
+
+
+# --- The whole flow for one AC -------------------------------------------------
+
+@dataclass
+class Rated:
+    """One candidate after every check."""
+    candidate: Candidate
+    problems: list[CitationProblem]
+    verdict: Verdict | None = None
+    quality: ACQuality | None = None
+    classifier_call: LLMResult | None = None
+    classifier_error: str | None = None
+    row_id: int | None = None
+
+    @property
+    def check_status(self) -> str:
+        if self.problems:
+            return "BLOCKED"
+        if self.verdict is None or self.verdict.verdict != "SUPPORTED":
+            return "FLAGGED"   # unsupported, partial, or the judge never answered
+        return "OK"
+
+
+@dataclass
+class Generation:
+    target: Target
+    pack: EvidencePack
+    draft: ACDraft | None              # None when the generate call failed
+    rated: list[Rated] = field(default_factory=list)
+    calls: list[LLMResult] = field(default_factory=list)
+    output_id: int | None = None
+    error: str | None = None
+
+    @property
+    def cost(self) -> float:
+        return float(sum((c.cost_usd or 0) for c in self.calls))
+
+
+def as_answer(candidates: list[Candidate], open_questions: list[str]) -> GroundedAnswer:
+    """A draft in W5-01's shape, so its citation check and judge apply unchanged:
+    each candidate is one claim, the open questions are what the pack didn't cover."""
+    return GroundedAnswer(claims=[Claim(text=c.text, cites=c.cites) for c in candidates],
+                          not_covered=open_questions)
+
+
+def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
+            judge_model: str | None = None, **llm_options) -> Generation:
+    """Generate, check, judge, classify, record (D4, D5).
+
+    1. generate         1 call
+    2. citation check   W5-01's, deterministic: a missing or unknown cite BLOCKS
+    3. number check     deterministic: a number with no source BLOCKS
+    4. judge            1 call, only on candidates that passed 2-3: not SUPPORTED FLAGS
+    5. classify         1 call per unblocked candidate: the W3 classifier's label
+    6. record           one grounded_output row for the run, one ac_candidate row
+                        (status DRAFT) per candidate
+
+    A refused or malformed reply is recorded, not raised, like W5-01: the call was
+    paid for, so the run must be traceable. A blocked candidate is still stored,
+    with its problems, so a reviewer can see what was rejected and why.
+    """
+    engine = engine or get_engine()
+    run = Generation(target, pack, None)
+    judge_call = None
+    try:
+        run.draft, generate_call = generate_candidates(target, pack, engine=engine, **llm_options)
+        run.calls.append(generate_call)
+    except (MalformedOutput, LLMRefusal) as e:
+        run.calls.append(e.result)
+        run.error = f"{type(e).__name__}: {e}"
+
+    if run.draft:
+        answer = as_answer(run.draft.candidates, run.draft.open_questions)
+        problems = check_citations(answer, pack) + check_numbers(run.draft, pack, target)
+        run.rated = [Rated(c, [p for p in problems if p.claim == i])
+                     for i, c in enumerate(run.draft.candidates, start=1)]
+        clean = [r for r in run.rated if not r.problems]
+        if clean:
+            judge_options = {**llm_options, "model": judge_model} if judge_model else llm_options
+            try:
+                verdicts, judge_call = judge_support(as_answer([r.candidate for r in clean], []),
+                                                     pack, engine=engine, **judge_options)
+                for r, v in zip(clean, verdicts):   # renumber: claim = candidate position
+                    r.verdict = v.model_copy(update={"claim": run.rated.index(r) + 1})
+            except (MalformedOutput, LLMRefusal) as e:
+                judge_call = e.result     # candidates stay unjudged, so FLAGGED
+                run.error = f"judge {type(e).__name__}: {e}"
+            run.calls.append(judge_call)
+        for r in clean:
+            try:
+                r.quality, r.classifier_call = classify_ac(r.candidate.text,
+                                                           target.requirement_block,
+                                                           engine=engine, **llm_options)
+            except (MalformedOutput, LLMRefusal) as e:
+                r.classifier_call, r.classifier_error = e.result, f"{type(e).__name__}: {e}"
+            run.calls.append(r.classifier_call)
+
+    statuses = [r.check_status for r in run.rated]
+    run_status = ("ERROR" if run.draft is None else
+                  "BLOCKED" if "BLOCKED" in statuses else
+                  "FLAGGED" if "FLAGGED" in statuses else "OK")
+    with engine.begin() as conn:
+        run.output_id = record_output(
+            conn, question=target.query, retrieval_method=pack.method, k=pack.k,
+            include_archived=pack.include_archived, chunk_ids=pack.chunk_ids,
+            prompt_version=PROMPT_VERSION, answer_call_id=run.calls[0].call_id,
+            judge_call_id=judge_call.call_id if judge_call else None,
+            answer=run.draft.model_dump() if run.draft else None,
+            citation_problems=[asdict(p) for r in run.rated for p in r.problems],
+            verdicts=[r.verdict.model_dump() for r in run.rated if r.verdict],
+            status=run_status, error=run.error)
+        for i, r in enumerate(run.rated, start=1):
+            c = r.candidate
+            r.row_id = record_candidate(
+                conn, grounded_output_id=run.output_id, project=target.project,
+                requirement=target.requirement, source_ac=target.ac, position=i,
+                given=c.given, when=c.when, then=c.then,
+                cited_chunk_ids=[pack.hit(n).chunk_id for n in c.cites if pack.has(n)],
+                check_status=r.check_status, problems=[asdict(p) for p in r.problems],
+                verdict=r.verdict.model_dump() if r.verdict else None,
+                classifier_label=r.quality.label if r.quality else None,
+                classifier_reasons=(r.quality.reasons if r.quality else
+                                    [r.classifier_error] if r.classifier_error else None),
+                classifier_call_id=r.classifier_call.call_id if r.classifier_call else None)
+    return run
