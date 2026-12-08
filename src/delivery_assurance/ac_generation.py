@@ -13,12 +13,13 @@ Retrieval plus generation, built on W5-01's grounding (decisions D1-D7, 2026-12-
   - checks, judge and the W3 classifier run afterwards (D4, see run_one below).
 """
 
+import re
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Connection, text
 
-from delivery_assurance.grounding import EvidencePack
+from delivery_assurance.grounding import CitationProblem, EvidencePack
 from delivery_assurance.llm import LLMResult, MalformedOutput, complete
 
 
@@ -134,3 +135,32 @@ def generate_candidates(target: Target, pack: EvidencePack,
         return ACDraft.model_validate_json(result.text), result
     except ValidationError as e:
         raise MalformedOutput(result, e) from e
+
+
+# --- Check: no number without a source (deterministic) -------------------------
+
+# A number is where an invented business rule shows first: "retries 3 times",
+# "within 2 seconds", "p95 <= 300 ms". The prompt forbids inventing them; this
+# check doesn't trust the prompt. Every number in a candidate must appear in the
+# text it cites, or in the requirement or the AC it rewrites. A number inside a
+# <placeholder> is ignored: the placeholder is the honest "we don't know yet".
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
+PLACEHOLDER = re.compile(r"<[^<>]*>")
+
+
+def numbers_in(s: str) -> set[str]:
+    return set(NUMBER.findall(PLACEHOLDER.sub(" ", s)))
+
+
+def check_numbers(draft: ACDraft, pack: EvidencePack, target: Target) -> list[CitationProblem]:
+    """BLOCKS a candidate that states a number no cited passage (or the requirement
+    or the source AC) contains. Exact digit match: "800" is sourced by "<= 800 ms",
+    "0.8" is not. Same shape as W5-01's citation problems, so they list together."""
+    known = numbers_in(target.ac_text) | numbers_in(target.requirement_block)
+    problems = []
+    for i, c in enumerate(draft.candidates, start=1):
+        sourced = known.union(*(numbers_in(pack.hit(n).body) for n in c.cites if pack.has(n)))
+        for number in sorted(numbers_in(c.text) - sourced):
+            problems.append(CitationProblem(
+                i, "UNSOURCED_NUMBER", f"{number} is not in the cited text, requirement or AC"))
+    return problems
