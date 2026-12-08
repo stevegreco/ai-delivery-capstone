@@ -28,6 +28,23 @@ Functional ACs rarely have metrics. They have observable outcomes: a field is pr
 a duplicate is not created, a code is returned. Performance ACs need a threshold to have
 an observable outcome. Both kinds are judged by the same test.
 
+### Outcomes and qualifiers
+
+Judge each outcome the AC names, not the AC as a whole:
+
+- **Every outcome that matters must be observable.** One observable check does not make
+  the AC `TESTABLE` if another outcome it names cannot be observed (pattern 2: "no
+  duplicate" is observable, "handles the failure" is not, so `AMBIGUOUS`).
+- **A qualifier that sets a required property of an outcome is part of that outcome**, and
+  must be observable too: a "stable" result code, an "actionable" message, a "fast"
+  response (patterns 3 and 5, `AMBIGUOUS`).
+- **A phrase that only says why the listed items exist adds no outcome** and does not
+  change the label: "sufficient for delivery assurance evidence" (pattern 4, `TESTABLE`).
+
+To tell the last two apart, ask: could a tester fail the AC on that phrase alone? A
+result code that changes between calls fails "stable". Once the five attributes are
+present, nothing is left to fail "sufficient for delivery assurance evidence" on.
+
 ## Labels
 
 | Label | Meaning |
@@ -85,6 +102,10 @@ was used *only* to interpret terms. That contradicted pattern 2's reason, which 
 requirement to decide which outcomes matter, and putting it in the prompt (`ac-classifier@v2`)
 turned pattern 2 to `TESTABLE`. The Context section now names both uses. Drafted by Claude
 at the labeler's request.
+
+**Third revision (2026-12-08).** No labels changed. The outcomes-and-qualifiers rule
+states as one general rule what the borderline cases for patterns 2 to 5 already applied
+case by case. Claude drafted it at the labeler's request, and the labeler approved it.
 
 ## Columns
 
