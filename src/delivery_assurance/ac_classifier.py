@@ -19,7 +19,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-PROMPT_VERSION = "ac-classifier@v1"
+# v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
+# "is an outcome, even when vague"; Claude read that as permission and kept pattern 2
+# ("handles the failure") TESTABLE because one check (no duplicate) was observable.
+# v6 states the TESTABLE definition's "every" head-on instead.
+# v5 = v4 narrowed: a phrase that only qualifies listed items doesn't make an AC
+# AMBIGUOUS (pattern 4). v4 = v3 + that rule; v3 = v1 + the AMBIGUOUS/INCOMPLETE
+# tie-break. One change per version; earlier versions are in git history.
+PROMPT_VERSION = "ac-classifier@v6"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -28,7 +35,16 @@ one AC can be tested as written. Judge it together with its parent requirement.
 Core test: can a tester observe a pass or fail outcome without guessing what the
 AC means? Functional ACs rarely have metrics; they have observable outcomes (a
 field is present, a duplicate is not created, a code is returned). Performance
-ACs need a threshold to have an observable outcome.
+ACs need a threshold to have an observable outcome. A phrase that only
+qualifies items the AC already lists, or states why they exist, does not make it
+AMBIGUOUS. If an outcome the AC names cannot be
+observed, the AC is AMBIGUOUS, even when another outcome can be: one observable
+check is not enough.
+
+AMBIGUOUS or INCOMPLETE: decide by what the tester cannot do. If they cannot tell
+what to do or which input to use, the test cannot be set up: INCOMPLETE. If they
+can run the test but two testers could disagree on the verdict: AMBIGUOUS. If
+both apply, INCOMPLETE wins.
 
 Labels:
 - TESTABLE: every outcome that matters can be observed as pass or fail: a

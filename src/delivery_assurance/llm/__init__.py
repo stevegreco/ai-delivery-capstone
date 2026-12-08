@@ -3,9 +3,13 @@
     from delivery_assurance.llm import complete
     result = complete("ac-classifier@v1", instructions, ac_text)
 
+    from delivery_assurance.llm import decide
+    decision = decide("ac-label-decisions@v1", question, ac_text, {"TESTABLE": "...", ...})
+
 What callers see is the project's own types below. Which provider answers is
-an adapter detail: today that is Claude (claude.py), the only module allowed
-to import `anthropic` (tests/test_llm.py enforces it).
+an adapter detail. complete() is Claude (claude.py, the only module allowed to
+import `anthropic`); decide() is the OpenAI Decisions API (openai_decisions.py,
+the only module allowed to import `openai`). tests/test_llm.py enforces both.
 """
 
 from dataclasses import dataclass
@@ -48,6 +52,32 @@ class LLMRefusal(RuntimeError):
         self.category = category
 
 
-from delivery_assurance.llm.claude import complete  # noqa: E402  (needs the types above)
+@dataclass(frozen=True)
+class LLMDecision:
+    """One pick from a fixed set of labels, with how sure the model was.
 
-__all__ = ["Attachment", "LLMResult", "LLMRefusal", "complete"]
+    No text comes back: a decision call returns a label, not an explanation.
+    probabilities: every label -> its probability (sums to ~1). A flat spread
+    (0.55 / 0.45) marks a borderline case; that is the point of this call type.
+    refused: the model declined this question; choice and confidence are None.
+    """
+    choice: str | None
+    confidence: float | None
+    probabilities: dict[str, float]
+    refused: bool
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    latency_ms: int
+    cost_usd: Decimal | None
+    prompt_version: str
+    prompt_hash: str
+    call_id: int
+
+
+from delivery_assurance.llm.claude import complete  # noqa: E402  (needs the types above)
+from delivery_assurance.llm.openai_decisions import decide  # noqa: E402
+
+__all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "complete", "decide"]

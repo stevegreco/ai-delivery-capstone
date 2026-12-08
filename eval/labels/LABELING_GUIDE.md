@@ -12,7 +12,11 @@ not 15. Repeated rows let W3-03 check whether the model labels identical text th
 
 ## Context
 
-Each AC was judged together with its parent requirement, not on its own text alone.
+Each AC was judged together with its parent requirement. The requirement is used to
+interpret the AC's terms (which area, which actor, which kind of error). It is not used
+to judge whether the AC fits the requirement: an AC that tests the wrong thing can still
+be testable. Relevance is a coverage question, handled when requirements without a
+fitting AC are found (W5-02).
 
 ## Core test
 
@@ -30,15 +34,28 @@ an observable outcome. Both kinds are judged by the same test.
 | `AMBIGUOUS` | The AC names an outcome, but a key term is a placeholder or has no threshold, so two testers could reach different verdicts. |
 | `INCOMPLETE` | The AC names no outcome to observe at all, or leaves out something a test cannot run without (which input, which actor, which error). |
 
+### AMBIGUOUS or INCOMPLETE?
+
+The two overlap when an AC has placeholders. Decide by what the tester cannot do:
+
+- Cannot tell what to do or which input to use → `INCOMPLETE` (the test cannot be set up).
+- Can run the test, but two testers could disagree on the verdict → `AMBIGUOUS`.
+
+If both apply, `INCOMPLETE` wins: a test that cannot be set up never reaches a verdict.
+
 ## Borderline cases
 
-- **Pattern 2** (transient error, no duplicate transaction) is `TESTABLE` but marked `unsure`:
-  "handles the failure" is vague, while the core outcome (no duplicate) is observable.
+- **Pattern 1** ("when the user performs the scenario") is `INCOMPLETE`: no action and no
+  input are named, so by the tie-break rule a tester cannot set up the test, even though
+  "a correlation identifier is recorded" is observable.
+- **Pattern 2** (transient error, no duplicate transaction) is `AMBIGUOUS`: "handles the
+  failure" is an outcome that matters but isn't defined. Only "no duplicate" is observable,
+  and `TESTABLE` requires every outcome that matters to be observable.
 - **Patterns 3 and 5** name an outcome without defining it ("stable", "actionable", "fast",
   "user friendly"), so both are `AMBIGUOUS`.
-- **Pattern 4** lists concrete attributes, so it is `TESTABLE` even though it ends with a vague
-  phrase ("sufficient for delivery assurance evidence") that adds nothing to test.
-- No pattern in the set is `INCOMPLETE`, so W3-03 cannot measure agreement on that label.
+- **Pattern 4** lists concrete attributes, so it is `TESTABLE` even though it ends with a
+  vague phrase that adds no separate outcome. None of its three parent requirements asks
+  for audit events; per the Context section, that does not change the label.
 
 ## Revision history
 
@@ -48,6 +65,18 @@ functional ACs should be judged by observable outcomes, changed the definitions,
 patterns 1 and 4. The reasons on the revised rows were drafted by Claude and approved by the
 labeler. Because the classifier in W3-03 is also Claude, agreement on patterns 1 and 4 is not
 independent evidence of model quality.
+
+**Second revision (2026-12-04, commit `1b2714b`).** After the side-by-side Claude and
+OpenAI Decisions run, Claude reviewed the labels against these definitions. The labeler
+agreed and relabeled pattern 1 `AMBIGUOUS` → `INCOMPLETE` and pattern 2 `TESTABLE` →
+`AMBIGUOUS`, then added the tie-break rule and the Context clarification. Two things a
+reader should know:
+
+- The relabel happened **after** seeing model outputs. It was decided from the definitions,
+  not from which model scored better, but it is not a blind labeling.
+- Claude drafted the tie-break rule, the Context wording and the pattern 4 reason, and the
+  labeler approved them. Agreement on patterns 1, 2 and 4 is therefore not independent
+  evidence of model quality.
 
 ## Columns
 
