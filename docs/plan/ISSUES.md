@@ -198,6 +198,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W6-01 · Change impact and stale test detection
 `week-6` `build`
+> **Scope change (Dec 8):** `requirement_changes.csv` is the source of truth for impact. Doc 07 sections are cited through retrieval next to the CSV evidence.
 - **Learn:** How a change propagates through a dependency graph, and staleness defined by versions and dates (§14–§15).
 - **Do:** For each change in `requirement_changes.csv` (and Doc 07), find the impacted ACs, tests, runs and defects, and classify each as regenerate, revalidate or no action. Flag tests whose last passing run predates their requirement's current version.
 - **Done when:** The CHANGE_IMPACT scenario passes, and you have an impact list and a stale-test list, both with evidence IDs.
@@ -205,6 +206,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W6-02 · Readiness explanation layer
 `week-6` `build`
+> **Scope change (Dec 8):** the summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs.
 - **Learn:** Rules make the decision and the LLM explains it, which keeps it safe and auditable.
 - **Do:** Feed the readiness result (v0 rules plus W6-01 findings) to the LLM to produce a cited summary for a release manager. The LLM may not change the decision.
 - **Done when:** The RELEASE and DELIVERY_READINESS scenarios pass, and every sentence in the summary cites evidence.
@@ -214,6 +216,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 `week-6` `eval`
 > **Scope change (Nov 24):** compare Claude models (Opus, Sonnet, Haiku) and effort levels on a subset of scenario categories. Runs use the Batches API, with the cost stated before each run.
 > **Candidate (Dec 3):** add a non-generative decision API (OpenAI's Decisions API) as a second provider for the W3-03 AC classifier, scored on the same 15 labels against Claude and the vague-word rule. It returns calibrated label probabilities but no reasons or rewrite, and it would exercise ADR 0003's adapter seam with a real second provider. Needs an OpenAI account and key, and approval for the SDK.
+> **Scope change (Dec 8):** the comparison runs the W3-04 runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. The W3-03 classifier results (rule, Claude prompt versions, Decisions API) feed the same ADR.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the full evaluation on at least two models, perhaps one large and one small. Produce a per-category comparison table.
 - **Done when:** An ADR records which model handles which task, and why.
@@ -268,6 +271,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build` `stretch`
 > **Scope change (Nov 24):** kept, focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API with an approval gate driven by the contract's risk levels. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
+> **Scope change (Dec 8):** both v1 and v2 are stretch goals, built after W8-02. v1 moves from the core tier to stretch.
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
 - **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.

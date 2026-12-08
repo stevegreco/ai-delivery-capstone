@@ -54,6 +54,27 @@ Human work: W3-02 labels, journals, ADR decisions, W8-02 defense prep.
 
 If time runs short, drop in this order: W8-04 v2, W8-03, W7-01.
 
+### Dec 8: final week scope
+The evaluation runner, prompt caching, the reviewer view and all six lessons stay in scope. The two agent and graph issues become stretch goals.
+
+**In scope:** W3-04, W5-01 to W5-04, W6-01 to W6-03, W7-01, W8-01, W8-02, and lessons 04, 05 and 06.
+
+**Stretch:** W8-03 and W8-04 (v1 and v2). W8-04 v1 moves from the core tier to stretch.
+
+**Week 6 details:**
+- W6-01 and W6-02 cite Doc 07 sections through retrieval, next to the CSV evidence.
+- W6-03 compares Haiku, Sonnet and Opus by running the W3-04 runner over its scenario categories, using the Batches API with the cost stated before each run. The W3-03 classifier comparison (rule, Claude prompt versions, and a second provider) feeds the same ADR.
+
+**Schedule**
+
+| Dates | Issues | Lesson |
+|---|---|---|
+| Dec 8 – Dec 9 | W5-01, W6-01, W3-04 (independent of each other) | 04 Grounded generation (part 1) |
+| Dec 10 | W5-02 → W5-04 → W5-03 | 04 (part 2) |
+| Dec 11 | W6-02, W6-03, ADR on model per task | 05 Change impact and readiness |
+| Dec 12 | W7-01, W8-01 | 06 Agents (W8-04 concepts) |
+| Dec 13 | W8-02; then stretch: W8-04 v1, W8-03, W8-04 v2 | |
+
 | Week | Dates | Theme | You'll be able to explain… |
 |---|---|---|---|
 | 1 | Oct 19 – Oct 25 | Orientation & domain | What "delivery assurance" means, and how requirements, ACs, tests, runs and defects relate |
