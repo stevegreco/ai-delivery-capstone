@@ -19,13 +19,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, complete
 
-# v5 (2026-12-08) = v4 with its one added rule narrowed. v4's "a phrase that only
-# restates the AC's purpose doesn't make it AMBIGUOUS" fixed pattern 4 but was also
-# applied to "handles the failure" (pattern 2). v5 limits it to phrases that qualify
-# items the AC already lists, and says a phrase describing system behaviour is an outcome.
-# v3 = v1 + the guide's AMBIGUOUS/INCOMPLETE tie-break. One change per version;
-# earlier versions are in git history.
-PROMPT_VERSION = "ac-classifier@v5"
+# v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
+# "is an outcome, even when vague"; Claude read that as permission and kept pattern 2
+# ("handles the failure") TESTABLE because one check (no duplicate) was observable.
+# v6 states the TESTABLE definition's "every" head-on instead.
+# v5 = v4 narrowed: a phrase that only qualifies listed items doesn't make an AC
+# AMBIGUOUS (pattern 4). v4 = v3 + that rule; v3 = v1 + the AMBIGUOUS/INCOMPLETE
+# tie-break. One change per version; earlier versions are in git history.
+PROMPT_VERSION = "ac-classifier@v6"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -36,8 +37,9 @@ AC means? Functional ACs rarely have metrics; they have observable outcomes (a
 field is present, a duplicate is not created, a code is returned). Performance
 ACs need a threshold to have an observable outcome. A phrase that only
 qualifies items the AC already lists, or states why they exist, does not make it
-AMBIGUOUS. A phrase that describes what the system does ("handles", "processes",
-"responds") is an outcome, even when vague.
+AMBIGUOUS. If an outcome the AC names cannot be
+observed, the AC is AMBIGUOUS, even when another outcome can be: one observable
+check is not enough.
 
 AMBIGUOUS or INCOMPLETE: decide by what the tester cannot do. If they cannot tell
 what to do or which input to use, the test cannot be set up: INCOMPLETE. If they
