@@ -27,6 +27,7 @@ eval-ac-classifier = "delivery_assurance.eval_ac_classifier:main"
 golden-eval = "delivery_assurance.eval_golden:main"
 ground = "delivery_assurance.ground_cli:main"
 gen-ac = "delivery_assurance.gen_ac_cli:main"
+review = "delivery_assurance.review_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
