@@ -111,7 +111,10 @@ def build_target_pack(conn: Connection, target: Target, k: int = 6,
 
 # --- Generation ----------------------------------------------------------------
 
-PROMPT_VERSION = "ac-generation@v1"
+# v2 (2026-12-08): one rule added, keep the topic. In v1, "fast and user friendly"
+# became candidates about duplicate submits and timeout messages, because that is
+# what the pack happened to cover: grounded, but no longer testing the AC.
+PROMPT_VERSION = "ac-generation@v2"
 
 INSTRUCTIONS = """\
 You help a delivery team replace an acceptance criterion (AC) that is not
@@ -121,6 +124,13 @@ evidence pack of numbered standards passages [1], [2], ...
 Write one to three candidate ACs in Given/When/Then form. Each must let a tester
 observe pass or fail without guessing. Keep the existing AC's intent; make it
 observable, do not change what it is about.
+
+Stay on the existing AC's topic. Every candidate must test the quality or
+behaviour the existing AC names (e.g. speed, usability, error handling, audit
+content). Do not switch to another behaviour because the pack happens to cover
+it. If the pack does not support a candidate on the AC's topic, still write one,
+with placeholders for what is missing, and say what is missing in
+open_questions.
 
 Rules:
 - Use only facts stated in the requirement, the existing AC, or the pack. Do not
