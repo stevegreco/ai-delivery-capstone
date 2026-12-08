@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 01: Deterministic Core</title>
+<meta name="claude:search" content="Checkpoint lesson for a delivery-assurance project: the deterministic core that answers coverage and release-readiness questions from data with SQL. Lists what was built, the decisions with alternatives, results against a manual baseline, gotchas with evidence, and architect review questions. One reading column in a teal and amber lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 01 · W2-01 to W2-04</div>
+  <h1>The deterministic core answers delivery questions from data alone</h1>
+  <p class="lede">What a requirement is, which tests cover it, what ran, what's broken, and whether a release can ship, all without AI. After reading this you can defend why every later AI feature feeds this core or explains it, and never replaces it.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <h3>One internal model (W2-01, ADR 0002)</h3>
+  <p>Each source project has its own shape (CSVs, Jira exports, Kanban boards). Core logic runs on one normalized model, and adapters translate each source into it at the boundary.</p>
+  <ul>
+    <li>Every row has an internal <code>id</code> plus <code>(project_id, external_id)</code>. Reports show only the external ID (<code>REQ-013</code>), because that's what people recognize.</li>
+    <li><code>trace_link</code> is a real table with foreign keys to requirement, AC (optional) and test, so coverage is a join, not string matching.</li>
+    <li><b>Provenance</b> on every loaded row: source file, row number and the original row as read (<code>source_payload</code>).</li>
+    <li><b>Origin</b> on ACs, tests and links: <code>HUMAN</code>, <code>AI_SUGGESTED</code> or <code>AI_APPROVED</code>, plus model and prompt version for AI rows, enforced by CHECK constraints.</li>
+  </ul>
+  <h3>Load, validate, promote (W2-02)</h3>
+  <p><code>uv run rebuild-db</code> runs three stages in one transaction:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Stage</th><th>Module</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Staging</td><td><code>staging.py</code></td><td>Copies each CSV unchanged into all-text staging tables, fingerprinted by SHA-256</td></tr>
+      <tr><td>Checks</td><td><code>checks.py</code></td><td>One SQL query per rule (duplicate IDs, missing fields, bad enums, dangling references). Problems go to <code>dq_issue</code></td></tr>
+      <tr><td>Promote</td><td><code>promote.py</code></td><td>Copies only clean rows whose parents made it, parents first</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every staging row ends up in core or in <code>dq_issue</code>, so nothing disappears silently. Running it twice gives the same result.</p>
+  <h3>Traceability (W2-03)</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Query (<code>sql/</code>)</th><th>Answers</th></tr></thead>
+    <tbody>
+      <tr><td><code>requirement_chain</code></td><td>Requirement → AC → link → test, with every status</td></tr>
+      <tr><td><code>requirement_evidence</code></td><td>Runs and defects per linked test</td></tr>
+      <tr><td><code>trace_upstream</code></td><td>From a test or defect back up to its requirement and releases</td></tr>
+      <tr><td><code>requirement_gaps</code></td><td>In-scope requirements with no active test, per release</td></tr>
+      <tr><td><code>ac_gaps</code></td><td>Approved ACs with no active test; drafts listed apart</td></tr>
+      <tr><td><code>test_hygiene</code></td><td>Orphan tests, and non-active tests that still have active links</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Readiness rules v0 (W2-04)</h3>
+  <p><code>uv run readiness R26.10</code> returns a decision, its reasons and the row IDs behind each reason. Each rule is one SQL file in <code>sql/readiness/</code>, and Python only picks the worst impact.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Rule</th><th>Impact</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Open S1 defect on an in-scope requirement</td><td>BLOCKED</td><td>Doc 05 §4</td></tr>
+      <tr><td>Open S2 defect (no risk-acceptance data exists)</td><td>BLOCKED</td><td>Doc 05 §4</td></tr>
+      <tr><td>Release-blocking or P0 requirement with no active test</td><td>BLOCKED</td><td>Doc 05 §2, §4</td></tr>
+      <tr><td>Other P1 with no active test</td><td>REVIEW_REQUIRED</td><td>Doc 05 §4</td></tr>
+      <tr><td>P0/P1 test whose latest run in this release isn't PASS</td><td>REVIEW_REQUIRED</td><td>Doc 05 §4</td></tr>
+      <tr><td>Open S3/S4 defect</td><td>INFO (listed only)</td><td></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Recorded in <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0001-stack.md">ADR 0001</a> (stack) and <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0002-delivery-model.md">ADR 0002</a> (delivery model).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Where decision logic lives</td><td>Hand-written SQL in <code>.sql</code> files</td><td>ORM queries in Python</td><td>The rules read like the policy, and a reviewer can run them directly</td></tr>
+      <tr><td>How joins treat missing links</td><td><code>LEFT JOIN</code></td><td>Inner <code>JOIN</code></td><td>An inner join drops ACs with no test, which hides exactly the gaps the report exists to find</td></tr>
+      <tr><td>What "covered" means (D1)</td><td>At least one ACTIVE test on an ACTIVE link</td><td>Any linked test</td><td>A test in review isn't verified coverage (Doc 05 §2)</td></tr>
+      <tr><td>Which ACs are gaps (D4)</td><td>Only APPROVED ACs; drafts listed as not ready</td><td>All ACs</td><td>A draft isn't agreed yet, so a missing test isn't a coverage failure</td></tr>
+      <tr><td>Decision states (R1)</td><td>BLOCKED / REVIEW_REQUIRED / READY</td><td>GO / CONDITIONAL / NO-GO</td><td>Matches the golden vocabulary and Doc 05's wording</td></tr>
+      <tr><td>Open S2, no waiver data (R2)</td><td>BLOCKED</td><td>REVIEW_REQUIRED</td><td>Doc 05: S2 blocks unless a risk acceptance exists; assuming one would invent a waiver</td></tr>
+      <tr><td>Which defects count (R4)</td><td>Any defect on a requirement in the release's scope</td><td>Only defects logged in that release</td><td>Risk follows the requirement</td></tr>
+      <tr><td>Which run counts (R5)</td><td>Latest run in this release</td><td>Latest run anywhere</td><td>A pass in another release isn't evidence for this one</td></tr>
+      <tr><td>How rules are built (R6)</td><td>One SQL file per rule, shared output shape</td><td>One large query</td><td>Each rule maps to one policy sentence and is reviewed alone</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>All three reference releases come out BLOCKED. Checked against your manual baseline (W1-03):</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Scenario</th><th>Hand answer</th><th>System</th><th>Difference</th></tr></thead>
+    <tbody>
+      <tr class="bad"><td>G-002 release-blocking gaps</td><td>REQ-065, REQ-117</td><td>8 requirements</td><td>You counted any linked test; the system counts only ACTIVE tests. Six requirements have tests that are all NEEDS_REVIEW</td></tr>
+      <tr><td>G-011 REQ-013</td><td>No coverage, 2 draft ACs</td><td>Same; both ACs NOT_READY</td><td>None</td></tr>
+      <tr><td>G-007 open S1</td><td>NO-GO; none in R27.01</td><td>DEF-0010 blocks R26.10; R27.01 has no open S1</td><td>The system checks every release, not one</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <ul>
+    <li>Model and constraints: <code>models.py</code></li>
+    <li>Rebuild: <code>rebuild.py</code> → <code>staging.py</code>, <code>checks.py</code>, <code>promote.py</code></li>
+    <li>Traceability: <code>sql/*.sql</code>, <code>traceability.py</code>, <code>report.py</code> (<code>uv run coverage-report</code>)</li>
+    <li>Readiness: <code>sql/readiness/*.sql</code>, <code>readiness.py</code></li>
+    <li>Tests: <code>tests/test_traceability.py</code>, <code>test_report.py</code>, <code>test_readiness.py</code>, <code>test_rebuild.py</code></li>
+    <li>Manual baseline: <code>docs/notes/manual-baseline.md</code>; data profile: <code>docs/notes/data-profile.md</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha">
+    <h3>"Has tests" is not "covered"</h3>
+    <p>Your manual answer for G-002 listed 2 requirements; the system lists 8. The other 6 have linked tests, but every one is NEEDS_REVIEW.</p>
+    <p class="ev">Evidence: G-002 in the manual baseline vs <code>requirement_gaps</code>; Doc 05 §2.</p>
+    <p class="now"><b>Now:</b> coverage means an ACTIVE test on an ACTIVE link. The golden runner scores G-002 on state only and shows your answer as a reference, because the golden lists no IDs.</p>
+  </div>
+  <div class="gotcha">
+    <h3>An inner join hides the gaps you're looking for</h3>
+    <p>Joining requirement → AC → link → test with <code>JOIN</code> silently drops every AC that has no test, so the gap report comes back clean.</p>
+    <p class="ev">Evidence: the D-decisions in W2-03; <code>ac_gaps.sql</code> uses <code>LEFT JOIN</code> and counts with <code>FILTER</code>.</p>
+    <p class="now"><b>Now:</b> every coverage query starts from the thing that must be covered and left-joins what covers it.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Defects are logged in one release but belong to another</h3>
+    <p>DEF-0040 and DEF-0085 were logged in R26.11 but sit on requirements scoped to R26.10.</p>
+    <p class="ev">Evidence: decision R4; <code>defects.csv</code> vs <code>release_scope.csv</code>.</p>
+    <p class="now"><b>Now:</b> a defect counts against every release whose scope includes its requirement.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Some drafts already have tests</h3>
+    <p>A DRAFT AC isn't agreed yet, yet some (e.g. AC-0002) already have active tests behind them.</p>
+    <p class="ev">Evidence: <code>ac_gaps.sql</code> lists drafts as NOT_READY with their active test count.</p>
+    <p class="now"><b>Now:</b> drafts are never counted as gaps, but their tests are shown so nobody deletes useful work.</p>
+  </div>
+  <div class="gotcha">
+    <h3><code>rebuild-db</code> erases everything in the core schema</h3>
+    <p>Rebuild drops and recreates every table in <code>models.Base</code>. That's what makes it repeatable, and it's also what later forced every log table (<code>llm_call</code>, <code>grounded_output</code>, <code>ac_candidate</code>) onto a separate base.</p>
+    <p class="ev">Evidence: <code>test_usage_log_is_not_dropped_by_rebuild</code>; ADR 0002 vs W5-02's D5.</p>
+    <p class="now"><b>Now:</b> loaded data lives in core and is disposable; anything the system <i>produces</i> lives on <code>UsageBase</code>.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The database isn't on 5432</h3>
+    <p>Another project's Postgres already holds port 5432 on this machine. This project's container listens on <b>5433</b>, set in <code>.env</code>.</p>
+    <p class="ev">Evidence: <code>docker ps</code> shows both containers.</p>
+    <p class="now"><b>Now:</b> if a command connects but finds no tables, check the port before anything else.</p>
+  </div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Why must the readiness decision stay deterministic even after an LLM is added? What would break if Claude made the call instead of explaining it?</li>
+    <li>REQ-005 has two linked tests but still counts as a gap. Defend that to a product owner who says "but it has tests."</li>
+    <li>A requirement can be covered while some of its approved ACs have no test (REQ-003). Which number do you show a release manager, and why not one coverage percentage?</li>
+    <li>R4 counts a defect by its requirement's scope, not where it was logged. Give one case where that's right and one where it could mislead.</li>
+    <li>The rebuild puts every rejected row in <code>dq_issue</code> instead of dropping it. What would go wrong in readiness if bad rows were silently skipped?</li>
+  </ol>
+  <p class="lede">Journal prompt: your G-002 answer differed from the system's. Which definition of coverage would you defend in a release meeting, and what did the difference teach you about reading data by hand?</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span>Concepts: <a href="https://claude.ai/artifact/EGQxz9CFjmVCkabVDH9BAn">Tables and joins</a> · <a href="https://claude.ai/artifact/Ha4y2qQeppV1sc8GPxJg5Z">Transactions and checks</a></span>
+  <span><a href="https://claude.ai/artifact/FHNCwDhZnKKNtcFVBA15ZP">Next: Checkpoint 02 →</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

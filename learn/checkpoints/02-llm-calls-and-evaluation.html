@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 02: LLM Calls and Evaluation</title>
+<meta name="claude:search" content="Checkpoint lesson on calling a language model through one logged adapter, an acceptance-criteria classifier checked against hand labels, and a golden-scenario evaluation runner. Lists decisions, results, gotchas with evidence and architect review questions. One reading column in a teal and amber lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 02 · W3-01 to W3-04</div>
+  <h1>Every model call is logged, and every model answer is graded against a key you wrote</h1>
+  <p class="lede">One door to the model, one receipt per call, a classifier whose output is checked before use, and a runner that scores the system against the 30 golden scenarios. After reading this you can defend why the project trusts a model's answer only as far as an answer key you wrote supports it.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <h3>The LLM client and usage log (W3-01, ADR 0003)</h3>
+  <p><code>complete(prompt_version, instructions, user_input)</code> builds the request, times it, prices it and writes one <code>llm_call</code> row, then returns the project's own <code>LLMResult</code>. Only <code>llm/claude.py</code> imports <code>anthropic</code>, and a test parses every module's imports to enforce that. The row records the model, effort, prompt version, a hash of the instructions, four token counts, latency, cost, stop reason and request ID.</p>
+  <h3>Hand labels (W3-02)</h3>
+  <p>15 ACs, labelled by you as TESTABLE, AMBIGUOUS or INCOMPLETE: 3 per text pattern, with the reasons in <code>eval/labels/LABELING_GUIDE.md</code>. This is the answer key, and it stays your judgement.</p>
+  <h3>The AC classifier (W3-03)</h3>
+  <p><code>classify_ac()</code> asks Claude for a fixed form: label, 1–3 reasons, a rewrite, a confidence. The JSON Schema goes to the API as a structured output, and pydantic validates the reply. A reply that doesn't fit raises <code>MalformedOutput</code> and is never repaired. A vague-word rule (<code>ac_rule.py</code>) is the free baseline, and the OpenAI Decisions API (<code>decide()</code>) was tried as a second classifier behind the same seam.</p>
+  <h3>The golden runner (W3-04, ADR 0006)</h3>
+  <p><code>uv run golden-eval</code> loads the 30 golden scenarios, picks a scorer per scenario or category, runs the <i>real</i> capability, maps its output to the golden vocabulary with a fixed table, and compares. A scenario passes only if its state matches and the requirement IDs it lists match exactly. A scorer that throws marks only its own scenario ERROR.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>See <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0003-llm-provider.md">ADR 0003</a> (provider and seam) and <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0006-golden-scoring.md">ADR 0006</a> (golden scoring, draft).</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Provider</td><td>Claude behind an adapter</td><td>SDK everywhere; LangChain / LiteLLM</td><td>One platform in depth, with no vendor types leaking into core logic</td></tr>
+      <tr><td>Isolation</td><td>A test fails if another module imports a provider SDK</td><td>Review convention</td><td>A rule nobody checks erodes</td></tr>
+      <tr><td>Log lifetime</td><td><code>llm_call</code> on its own base, never dropped</td><td>Part of the core schema</td><td>Cost history must outlive data reloads</td></tr>
+      <tr><td>Prompt identity</td><td>Version name plus a hash of the instructions</td><td>Version only</td><td>The hash catches a prompt edited without a version bump</td></tr>
+      <tr><td>Classifier output</td><td>Schema-constrained JSON, validated, never repaired</td><td>Free text parsed by regex</td><td>A broken answer is rejected and visible instead of guessed at</td></tr>
+      <tr><td>Classifier provider</td><td>Claude <code>ac-classifier@v6</code></td><td>OpenAI Decisions</td><td>Decisions never flipped but topped out at 24/45, and its misses came with no reasons to fix them by</td></tr>
+      <tr><td>Golden scoring</td><td>Exact state, exact listed IDs, fixed mapping table</td><td>An LLM judging whether answers "mean" the same</td><td>A grader that is itself a model would need its own evaluation</td></tr>
+      <tr><td>DEFECT_IMPACT disagreement (D4)</td><td>Score honestly: 5 FAIL</td><td>Change the rule to match the goldens</td><td>The goldens and Doc 05 disagree; that's your call, not the scorer's <span class="open">open</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Run</th><th class="num">Result</th><th>What it doesn't show</th></tr></thead>
+    <tbody>
+      <tr><td>Classifier v6 vs your labels (3 repeats)</td><td class="num">42/45</td><td>v6 was tuned on these 15 ACs: it's a fit, not a rate</td></tr>
+      <tr><td>Vague-word rule</td><td class="num">27/45</td><td>It can never say INCOMPLETE</td></tr>
+      <tr><td>Decisions API, best version</td><td class="num">24/45</td><td>v6 Decisions fell to 12/45</td></tr>
+      <tr><td>ACs flipping on identical input, v1 → v6</td><td class="num">3 → 2 of 15</td><td>Still not zero; W5-02 rates each draft once</td></tr>
+      <tr><td>Golden runner, baseline <code>golden-w3-04</code></td><td class="num">15 / 20 pass</td><td>10 scenarios have no scorer yet; 5 fails are the D4 disagreement</td></tr>
+      <tr><td>Requirement-ID precision / recall</td><td class="num">1.00 / 1.00</td><td>Only 11 scenarios list IDs</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <ul>
+    <li>Seam and types: <code>llm/__init__.py</code>; Claude adapter: <code>llm/claude.py</code>; Decisions adapter: <code>llm/openai_decisions.py</code>; log: <code>llm/usage.py</code></li>
+    <li>Classifier: <code>ac_classifier.py</code> (version history in its header), <code>ac_decision.py</code>, <code>ac_rule.py</code>; eval: <code>eval_ac_classifier.py</code> (<code>--repeat</code>, <code>--rescore</code>)</li>
+    <li>Golden runner: <code>golden.py</code>, <code>golden_scorers.py</code>, <code>eval_golden.py</code></li>
+    <li>Results: <code>eval/results/ac-classifier.md</code>, <code>eval/results/golden-scorecard.md</code>, <code>eval/baselines/golden-w3-04.json</code></li>
+    <li>Full stories: <a href="https://claude.ai/artifact/AYsptEmQnPeY8j26SNJWgv">classifier tuning walkthrough</a> · <a href="https://claude.ai/artifact/CdGKigriMsT13wjdhxpjzY">golden runner walkthrough</a></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha">
+    <h3>There is no temperature to set to zero</h3>
+    <p>Current Claude models think adaptively and don't accept <code>temperature</code>. The lever is <code>effort</code>, and thinking tokens are billed as output.</p>
+    <p class="ev">Evidence: <code>test_a_call_writes_one_log_row</code> asserts no temperature is sent.</p>
+    <p class="now"><b>Now:</b> repeatability comes from tighter prompts and <code>--repeat N</code>, not from a sampling setting.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The same AC text got different labels</h3>
+    <p>In v1, 3 of 15 ACs changed label with the input unchanged. Two identical texts under different requirements couldn't tell noise from context, but repeats could.</p>
+    <p class="ev">Evidence: <code>--repeat 3</code> stability split in <code>eval/results/ac-classifier.md</code>.</p>
+    <p class="now"><b>Now:</b> every eval runs with repeats. Tighter rules cut flips to 1–2, which a majority vote of 3 would not have done for the cost.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Your labels moved the result more than either model did</h3>
+    <p>Re-scoring the same outputs against your revised labels swung Decisions 36 / Claude 32 to Claude 38 / Decisions 21, with no new API calls. The labels changed after you'd seen model outputs, and Claude drafted part of the guide's wording.</p>
+    <p class="ev">Evidence: <code>--rescore</code>; the guide's revision history.</p>
+    <p class="now"><b>Now:</b> label changes are dated and explained in the guide. Agreement on the relabelled patterns isn't independent evidence.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Two prompt changes at once hid which one hurt</h3>
+    <p>v2 added a Context rule <i>and</i> a tie-break, and agreement fell from 38 to 29. The Context rule removed the lever pattern 2 depended on.</p>
+    <p class="ev">Evidence: v2 → v3 (v1 plus the tie-break only) recovered to 35.</p>
+    <p class="now"><b>Now:</b> one change per prompt version, recorded in the module header.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Six versions tuned on 15 ACs means the eval set became training data</h3>
+    <p>42/45 describes fit to these 15 ACs. The dataset's 421 ACs come from 5 templates, so there was no fresh set to test on. The golden AMBIGUITY 6/6 uses the same template the classifier was tuned on.</p>
+    <p class="ev">Evidence: classifier walkthrough; golden scorecard.</p>
+    <p class="now"><b>Now:</b> W5-02's generated ACs are the first held-out data (Checkpoint 04).</p>
+  </div>
+  <div class="gotcha">
+    <h3>Structured outputs accept only part of JSON Schema</h3>
+    <p>List-length limits (<code>minItems</code>, <code>maxItems</code>) aren't accepted, so a schema straight from pydantic can be rejected.</p>
+    <p class="ev">Evidence: <code>output_schema()</code> in <code>ac_classifier.py</code> and <code>ac_generation.py</code> strips them.</p>
+    <p class="now"><b>Now:</b> limits go out of the schema and are enforced by pydantic on the way back.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The goldens and Doc 05 disagree</h3>
+    <p>G-022 to G-026 expect REVIEW_REQUIRED for S3/S4 defects, including closed ones. Doc 05 §4 says S3/S4 are informational and only open defects count.</p>
+    <p class="ev">Evidence: 5 FAIL in <code>golden-w3-04</code>, with IDs correct (1.00).</p>
+    <p class="now"><b>Now:</b> kept failing on purpose until you decide which side changes. <span class="open">open</span></p>
+  </div>
+  <div class="gotcha">
+    <h3>A matching state can hide a different answer</h3>
+    <p>G-002 passes because a gap was found, but the system's 8 requirements and your 2 are different answers. The golden lists no IDs, so the runner can't tell them apart.</p>
+    <p class="ev">Evidence: golden scorecard, G-002 reference column.</p>
+    <p class="now"><b>Now:</b> a pass says the state matched, nothing more.</p>
+  </div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Why log a prompt version <i>and</i> a hash of the instructions? Describe a bug only the hash would catch.</li>
+    <li>A reviewer says "you've locked yourself to Anthropic." What would a swap actually take, and what stays unchanged?</li>
+    <li>Decisions was perfectly repeatable and Claude wasn't. Why did you still pick Claude, and what evidence would change that?</li>
+    <li>v6 scores 93% on the eval it was tuned on. What number would you quote to a stakeholder, and how would you get it?</li>
+    <li>Why map states with a fixed table instead of letting an LLM judge whether an answer "means" CLARIFICATION_REQUIRED?</li>
+    <li>Your labels changed after seeing model outputs. How do you stop an answer key drifting toward the model it measures?</li>
+  </ol>
+  <p class="lede">Journal prompt: which result in this checkpoint do you trust least, and what would you need to see before quoting it?</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/KwASBQyRQj7J1Rcezdpqu6">← Checkpoint 01</a></span>
+  <span>Concepts: <a href="https://claude.ai/artifact/32gtVMunCeSAgXFdPt5BDS">The LLM call</a> · <a href="https://claude.ai/artifact/42VPUGTd4hf7XH7XJCdW6o">Evaluation</a> · <a href="https://claude.ai/artifact/CdDUJPwRV85ZrX1MpwxWav">Classifying with a schema</a></span>
+  <span><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03 →</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
