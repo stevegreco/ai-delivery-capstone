@@ -13,10 +13,12 @@ not 15. Repeated rows let W3-03 check whether the model labels identical text th
 ## Context
 
 Each AC was judged together with its parent requirement. The requirement is used to
-interpret the AC's terms (which area, which actor, which kind of error). It is not used
-to judge whether the AC fits the requirement: an AC that tests the wrong thing can still
-be testable. Relevance is a coverage question, handled when requirements without a
-fitting AC are found (W5-02).
+interpret the AC's terms (which area, which actor, which kind of error) and to decide
+which outcomes matter (pattern 2: the requirement asks for clear error outcomes, so
+"handles the failure" is an outcome that matters). An AC is not marked down for testing
+something other than its requirement: an AC that tests the wrong thing can still be
+testable. Relevance is a coverage question, handled when requirements without a fitting
+AC are found (W5-02).
 
 ## Core test
 
@@ -77,6 +79,12 @@ reader should know:
 - Claude drafted the tie-break rule, the Context wording and the pattern 4 reason, and the
   labeler approved them. Agreement on patterns 1, 2 and 4 is therefore not independent
   evidence of model quality.
+
+**Context fix (2026-12-08).** The second revision's Context wording said the requirement
+was used *only* to interpret terms. That contradicted pattern 2's reason, which uses the
+requirement to decide which outcomes matter, and putting it in the prompt (`ac-classifier@v2`)
+turned pattern 2 to `TESTABLE`. The Context section now names both uses. Drafted by Claude
+at the labeler's request.
 
 ## Columns
 
