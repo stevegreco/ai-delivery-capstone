@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Checkpoint 04: Grounded Generation</title>
-<meta name="claude:search" content="Checkpoint lesson on grounded answers and generated acceptance criteria: a numbered evidence pack, cited output, checks that block, a judge that flags, and a provenance record. Includes a pipeline diagram, demo results, gotchas with evidence and architect review questions. One reading column in a teal and amber lesson-series style.">
+<meta name="claude:search" content="Checkpoint lesson on grounded answers, generated acceptance criteria and the human review gate: a numbered evidence pack, cited output, checks that block, a judge that flags, a provenance record, and an approval audit trail. Includes a pipeline diagram, demo results, gotchas with evidence and architect review questions. One reading column in a teal and amber lesson-series style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
@@ -71,9 +71,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 04 · W5-01, W5-02 (W5-03, W5-04 to follow)</div>
+  <div class="kicker">Checkpoint 04 · W5-01, W5-02, W5-04 (W5-03 to follow)</div>
   <h1>The model only says what a cited passage supports, and code checks that before anyone sees it</h1>
-  <p class="lede">Grounded answers (W5-01) and generated acceptance criteria (W5-02) share one pipeline: a numbered evidence pack, cited output, deterministic checks that block, a judge that flags, and a provenance record. After reading this you can answer the reviewer's question: how do you stop the model inventing business rules?</p>
+  <p class="lede">Grounded answers (W5-01) and generated acceptance criteria (W5-02) share one pipeline: a numbered evidence pack, cited output, deterministic checks that block, a judge that flags, and a provenance record. Then a human review gate (W5-04) decides what enters the traceability graph. After reading this you can answer the reviewer's question: how do you stop the model inventing business rules?</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
 </header>
 
@@ -104,6 +104,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p><code>build_pack()</code> numbers the search hits [1]..[k], leaving archived text out unless asked. <code>generate_answer()</code> returns claims, one sentence each, each with <code>cites</code>, plus <code>not_covered</code> for what the pack lacks. <code>check_citations()</code> blocks a claim with no citation or one outside 1..k. <code>judge_support()</code> sees each claim with only its cited passages and returns SUPPORTED, PARTIAL or UNSUPPORTED. <code>ground()</code> writes a <code>grounded_output</code> row: chunk IDs in pack order, the prompt version, both <code>llm_call</code> ids, the problems, the verdicts and the status (OK, FLAGGED, BLOCKED or ERROR). Command: <code>uv run ground</code>.</p>
   <h3>Generated acceptance criteria (W5-02)</h3>
   <p>For an AC that isn't testable as written, <code>build_target_pack()</code> searches with the requirement title and AC text. It then adds one search per quality the AC names (fast → "response time and latency performance targets"). The model writes 1–3 Given/When/Then candidates that cite pack numbers. Any value nobody stated becomes a <code>&lt;placeholder&gt;</code> and an open question. W5-01's checks and judge run unchanged, plus a new <b>number check</b>: every number must appear in the text the candidate cites. The W3 classifier then rates each candidate that wasn't blocked. Each candidate is stored in <code>ac_candidate</code> with status <b>DRAFT</b>. Command: <code>uv run gen-ac --demo</code>.</p>
+  <h3>Human review gate (W5-04)</h3>
+  <p><code>uv run review</code> lists the DRAFT candidates from each AC's latest run. <code>show</code> displays a candidate's text, citations, check, judge verdict, classifier label and the model's open questions. <code>approve</code>, <code>edit</code> and <code>reject</code> each write one append-only <code>review_decision</code> row: reviewer, timestamp, before and after text, a unified diff, a note, and the requirement version the reviewer saw. Approving inserts the text into <code>acceptance_criterion</code> as <b>AI_APPROVED</b> (<code>AC-0044-G1</code>), next to the AC it rewrites, in the same transaction. An edit re-runs the free citation and number checks. <code>rebuild-db</code> puts approved rows back after every reload. The database enforces the gate: an AI row in core without a <code>review_decision_id</code> is refused (CHECK <code>ai_has_review</code>).</p>
 </section>
 
 <section id="decisions">
@@ -117,7 +119,13 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Gaps in the pack</td><td>Answer what's covered; list the rest in <code>not_covered</code></td><td>Refuse the whole question</td><td>A partial, honest answer beats none</td></tr>
       <tr><td>Archived documents</td><td>Out unless <code>include_archived</code>; labelled when in</td><td>Always in, down-ranked</td><td>Same reasoning as Checkpoint 03</td></tr>
       <tr><td>Invented values (W5-02)</td><td>Placeholders plus open questions; number check BLOCKS</td><td>Trust the prompt</td><td>The prompt asks; code verifies</td></tr>
-      <tr><td>Where drafts live (W5-02 D5)</td><td><code>ac_candidate</code> on <code>UsageBase</code>, DRAFT</td><td>AI_SUGGESTED rows in <code>acceptance_criterion</code></td><td>Loaded rows need a source file and row; rebuild-db would wipe drafts. <span class="open">ADR 0002 note open</span></td></tr>
+      <tr><td>Where drafts live (W5-02 D5)</td><td><code>ac_candidate</code> on <code>UsageBase</code>, DRAFT</td><td>AI_SUGGESTED rows in <code>acceptance_criterion</code></td><td>Loaded rows need a source file and row; rebuild-db would wipe drafts. ADR 0002 amendment (draft)</td></tr>
+      <tr><td>Approval record (W5-04 D1)</td><td>Append-only <code>review_decision</code> on <code>UsageBase</code></td><td>Status columns on <code>ac_candidate</code></td><td>Keeps every action, not just the last; survives rebuilds</td></tr>
+      <tr><td>Into the graph (D2)</td><td>Insert as <code>AI_APPROVED</code>; rebuild replays approvals; CHECK requires a decision ID</td><td>UNION drafts into coverage queries</td><td>Core stays the one coverage path; the database, not the CLI, holds the rule</td></tr>
+      <tr><td>Original AC (D3)</td><td>New AC alongside, original kept</td><td>Supersede the original</td><td>The original's tests and trace links stay valid</td></tr>
+      <tr><td>What needs a note (D4)</td><td>BLOCKED never approvable; note unless OK + TESTABLE + unedited <i>and no open questions</i>; reject needs a reason</td><td>Approve anything</td><td>The reviewer has to state why they overrule a check</td></tr>
+      <tr><td>Edits (D5)</td><td>Re-run citation and number checks, free</td><td>Trust human edits</td><td>A reviewer can type an unsourced number too</td></tr>
+      <tr><td>Stale approvals (D8)</td><td>Store requirement version; <code>review stale</code> lists changes</td><td>Ignore</td><td>What to do about them is W6-01's decision</td></tr>
       <tr><td>Judge model</td><td>Same model as the answer by default; <code>--judge-model</code> available</td><td>Cheaper judge by default</td><td>Sonnet judged differently, and there's no judge eval set to choose by <span class="open">open</span></td></tr>
     </tbody>
   </table></div>
@@ -144,6 +152,21 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>5/9 is a demo result, not a measured rate, and roughly the ceiling for this corpus. The 4 ACs that fail need facts no document holds: a refund latency target, the promotion eligibility rule, the audit attributes, the result codes. The "Document gaps" section of <code>eval/results/ac-generation.md</code> lists each one with its evidence.</p>
+  <h3>W5-04 demo: rolled back, no LLM calls</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Action</th><th>Candidate</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr class="bad"><td>approve, no note</td><td>78, p95 ≤ 800 ms (OK, TESTABLE, 4 open questions)</td><td>refused</td></tr>
+      <tr><td>approve with note</td><td>78</td><td>AC-0044-G1 in core</td></tr>
+      <tr class="bad"><td>approve, no note</td><td>79 (FLAGGED)</td><td>refused</td></tr>
+      <tr class="bad"><td>edit adding "within 2 seconds"</td><td>79</td><td>BLOCKED: UNSOURCED_NUMBER 2</td></tr>
+      <tr><td>edit, then approve with note</td><td>79</td><td>AC-0044-G2 in core</td></tr>
+      <tr class="bad"><td>approve</td><td>87 (BLOCKED)</td><td>refused; then rejected with reason</td></tr>
+      <tr><td><code>rebuild-db</code></td><td>n/a</td><td>both ACs restored with their decision IDs</td></tr>
+      <tr><td>REQ-014 2.3 → 2.4</td><td>n/a</td><td><code>review stale</code>: 2 approvals</td></tr>
+    </tbody>
+  </table></div>
+  <p>The demo ran in one transaction that was rolled back, so no approvals exist yet. Approving is the reviewer's judgment, and the audit trail would be false if an agent wrote it under your name. Full output: <code>eval/results/review-gate.md</code>.</p>
 </section>
 
 <section id="code">
@@ -151,7 +174,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ul>
     <li>W5-01: <code>grounding.py</code> (pack, answer, check, judge, <code>ground</code>), <code>grounded_output.py</code>, <code>ground_cli.py</code>; tests <code>test_grounding.py</code></li>
     <li>W5-02: <code>ac_generation.py</code> (<code>QUALITY_QUERIES</code>, <code>build_target_pack</code>, prompt v2, <code>check_numbers</code>, <code>run_one</code>), <code>ac_candidate.py</code>, <code>gen_ac_cli.py</code>; tests <code>test_ac_generation.py</code></li>
-    <li>Results: <code>eval/results/ac-generation.md</code> (run output and document gaps)</li>
+    <li>W5-04: <code>review.py</code> (state, re-check, approve/edit/reject), <code>review_decision.py</code>, <code>review_graph.py</code> (<code>materialize</code>, used by approve and rebuild-db), <code>review_cli.py</code>; CHECKs in <code>models.py</code> <code>ai_origin_checks()</code>; tests <code>test_review.py</code></li>
+    <li>Results: <code>eval/results/ac-generation.md</code> (run output and document gaps), <code>eval/results/review-gate.md</code></li>
     <li>Full stories: <a href="https://claude.ai/artifact/NkSyukHjSRvG8N8fJGfMDT">W5-01 walkthrough</a> · <a href="https://claude.ai/artifact/NRVBFEwhwBvy1hDaUYWvzs">W5-02 walkthrough</a></li>
   </ul>
 </section>
@@ -198,7 +222,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>A candidate can pass every check and still be out of date</h3>
     <p>AC-0044's "p95 ≤ 800 ms" candidate was OK and TESTABLE, but one of its cited passages says "CR-027 p95 target tightened". The model raised it as an open question.</p>
     <p class="ev">Evidence: grounded_output #112; DOC-07-T1.</p>
-    <p class="now"><b>Now:</b> W5-04's review gate shows open questions beside each candidate. W6-01's change impact should reach this AC.</p>
+    <p class="now"><b>Now:</b> <code>review show</code> lists the open questions, but the gate still let candidate 78 through without a note (see the next gotcha). W6-01's change impact should reach this AC.</p>
   </div>
   <div class="gotcha">
     <h3>The judge doesn't see the requirement</h3>
@@ -206,17 +230,35 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: W5-02 judge reasons for AC-0042 and AC-0052.</p>
     <p class="now"><b>Now:</b> read FLAGGED as "needs a look", not "wrong".</p>
   </div>
+  <div class="gotcha">
+    <h3>The gate approves what passed the checks, open questions and all</h3>
+    <p>In the first version of the gate, candidate 78 (p95 ≤ 800 ms) was OK and TESTABLE, so it went through without a note, even though its own open question asked whether CR-027 replaced 800 ms. The note rule looked only at the checks.</p>
+    <p class="ev">Evidence: first W5-04 demo, candidate 78; <code>review show 78</code>.</p>
+    <p class="now"><b>Now:</b> open questions also require a note. On this corpus every run leaves some, so all 26 current candidates need one. The no-note path exists but never fires here.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A stale check that watches the wrong field</h3>
+    <p><code>review stale</code> compares <code>requirement.version</code>. CR-027 lives in <code>requirement_changes</code> and doesn't bump the version, so an approval built on the old target never shows as stale.</p>
+    <p class="ev">Evidence: demo; stale appeared only after the version was edited by hand.</p>
+    <p class="now"><b>Now:</b> W6-01's change impact is where approvals meet change requests.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Approving an AC makes coverage look worse</h3>
+    <p>A new approved AC has no tests, so <code>ac_gaps</code> reports it as a GAP straight away. That's correct, but a release dashboard can turn red the moment someone approves good work.</p>
+    <p class="ev">Evidence: demo, <code>ac_gaps</code> for REQ-014 lists AC-0044-G1 and -G2 with 0 tests.</p>
+    <p class="now"><b>Now:</b> W5-03 generates tests from approved ACs and closes these gaps.</p>
+  </div>
 </section>
 
 <section id="questions">
   <h2>Architect questions</h2>
   <ol>
     <li>An answer was BLOCKED without the judge ever running. Why is that the right order, and what would you lose by judging first?</li>
-    <li>The judge sees only the passages a claim cites, not the whole pack. What failure does that prevent?</li>
-    <li>Why is the number check code rather than another rule in the prompt or the judge? What can it never catch?</li>
+        <li>Why is the number check code rather than another rule in the prompt or the judge? What can it never catch?</li>
     <li>The AC-0044 candidate passed every automated check yet may cite a superseded target. Which layer should have caught it, and should that layer block or flag?</li>
     <li>Six months from now a reviewer questions one candidate. Which rows and columns let you rebuild what the model saw and which prompt it ran under?</li>
-    <li>v2 changed retrieval and the prompt together and doubled the pass count. How would you show which change did the work?</li>
+    <li>Why is "no AI row without an approval" a database CHECK and not just a rule in the review CLI? What would get past the CLI alone?</li>
+    <li>A requirement changes after one of its generated ACs was approved. What should happen to the approval, and which part of the system decides?</li>
   </ol>
   <p class="lede">Journal prompt: say the difference between BLOCKED and FLAGGED in your own words, then pick the one gotcha above that would worry you most in production.</p>
 </section>

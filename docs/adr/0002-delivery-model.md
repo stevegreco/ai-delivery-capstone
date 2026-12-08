@@ -143,3 +143,20 @@ The model doesn't decide yet how epic-level scope and criticality apply to an ep
 - How epic-level scope applies to child stories (W7-02).
 - Exact `CHECK` value lists for each status column (W2-02, from the data profile).
 - Migrations (when the first schema change needs to keep existing data).
+
+## Amendment, 2026-12-08: generated rows and the review gate (W5-02, W5-04)
+
+*Draft for Steve's review. Records decisions W5-02 D5 and W5-04 D1–D3, made in their sessions.*
+
+The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables. Two facts ruled that out: a loaded row needs a source file and row, and `rebuild-db` drops and reloads core, which would wipe every suggestion. So:
+
+- **Suggestions live outside core.** Generated ACs are `ac_candidate` rows (status `DRAFT`) on the `UsageBase` metadata, next to `llm_call` and `grounded_output`, which `rebuild-db` never drops.
+- **Every reviewer action is a `review_decision` row** (append-only, also on `UsageBase`): reviewer, timestamp, the text before and after, a unified diff, a note, the result of the deterministic re-check, and the requirement version the reviewer saw.
+- **Approval puts the row in core as `AI_APPROVED`**, next to the AC it rewrites (`AC-0044-G1`), with `review_decision_id` naming its approval. `rebuild-db` re-inserts every approved row from `review_decision` after promotion, so approvals survive reloads.
+- **Provenance is one of two kinds.** On `acceptance_criterion`, `test_case` and `trace_link`, `source_file_id`, `source_row` and `source_payload` are now nullable, under two CHECKs:
+  - `human_has_source`: `origin = 'HUMAN'` rows have all three;
+  - `ai_has_review`: any other row is `AI_APPROVED` with a `review_decision_id`. `AI_SUGGESTED` can no longer be stored in core.
+
+`review_decision_id` isn't a foreign key, because `review_decision` sits in a different metadata that is never dropped. The only writer inserts it from a JOIN on that table, and tests check that a row without one is refused.
+
+**Consequences.** An approved AC has no tests until W5-03, so `ac_gaps` reports it as a GAP. That's accurate, but it changes coverage numbers once real approvals exist. Approvals are tied to a requirement version, and the `review stale` command lists those whose version has changed. What happens to them is for W6-01 to decide.
