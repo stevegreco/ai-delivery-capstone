@@ -36,7 +36,15 @@ def test_quality_words_add_searches_in_the_standards_vocabulary():
 
 
 def test_numbers_inside_placeholders_are_ignored():
-    assert numbers_in("p95 within <max 2 retries> and 800 ms") == {"95", "800"}
+    assert numbers_in("p95 within <max 2 retries> and 800 ms",
+                      strip_placeholders=True) == {"95", "800"}
+
+
+def test_comparison_signs_in_source_text_are_not_placeholders():
+    # The real DOC-06-T1 shape: "<= 800 ms ... >= 99.9%" must keep 800 and 500.
+    body = "Target: <= 800 ms; Target: <= 500 ms; Target: >= 99.9% events"
+    assert {"800", "500", "99.9"} <= numbers_in(body)
+    assert {"800", "500"} <= numbers_in(body, strip_placeholders=True)
 
 
 def test_number_from_the_cited_passage_passes():

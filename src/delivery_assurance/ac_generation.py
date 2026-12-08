@@ -206,11 +206,15 @@ def generate_candidates(target: Target, pack: EvidencePack,
 # text it cites, or in the requirement or the AC it rewrites. A number inside a
 # <placeholder> is ignored: the placeholder is the honest "we don't know yet".
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
-PLACEHOLDER = re.compile(r"<[^<>]*>")
+# A placeholder starts with a letter: <max retries>. Without that, "<= 800 ms ...
+# >= 99.9%" in a source table read as one placeholder and hid 800 and 500 (bug
+# found in the first v2 run). Placeholders are stripped from candidates only;
+# source text is taken as written.
+PLACEHOLDER = re.compile(r"<[A-Za-z][^<>]*>")
 
 
-def numbers_in(s: str) -> set[str]:
-    return set(NUMBER.findall(PLACEHOLDER.sub(" ", s)))
+def numbers_in(s: str, *, strip_placeholders: bool = False) -> set[str]:
+    return set(NUMBER.findall(PLACEHOLDER.sub(" ", s) if strip_placeholders else s))
 
 
 def check_numbers(draft: ACDraft, pack: EvidencePack, target: Target) -> list[CitationProblem]:
@@ -221,7 +225,7 @@ def check_numbers(draft: ACDraft, pack: EvidencePack, target: Target) -> list[Ci
     problems = []
     for i, c in enumerate(draft.candidates, start=1):
         sourced = known.union(*(numbers_in(pack.hit(n).body) for n in c.cites if pack.has(n)))
-        for number in sorted(numbers_in(c.text) - sourced):
+        for number in sorted(numbers_in(c.text, strip_placeholders=True) - sourced):
             problems.append(CitationProblem(
                 i, "UNSOURCED_NUMBER", f"{number} is not in the cited text, requirement or AC"))
     return problems
