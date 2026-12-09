@@ -160,3 +160,14 @@ The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables
 `review_decision_id` isn't a foreign key, because `review_decision` sits in a different metadata that is never dropped. The only writer inserts it from a JOIN on that table, and tests check that a row without one is refused.
 
 **Consequences.** An approved AC has no tests until W5-03, so `ac_gaps` reports it as a GAP. That's accurate, but it changes coverage numbers once real approvals exist. Approvals are tied to a requirement version, and the `review stale` command lists those whose version has changed. What happens to them is for W6-01 to decide.
+
+## Amendment, 2026-12-09: generated tests (W5-03)
+
+*Draft for Steve's review. Records W5-03 decisions D6 and D7.*
+
+- **Generated tests follow the same path as generated ACs.** They are `test_candidate` rows outside core until a reviewer approves them.
+- **One audit trail.** `review_decision` gains `test_candidate_id` next to `candidate_id`, and a CHECK requires exactly one of them. The table can't be dropped and rebuilt, because it is the only record of what people decided. So it is the first table upgraded in place, by `ensure_review_tables`.
+- **Approval creates two rows in one statement:** an `ACTIVE` `test_case` (`TC-G0001`) and its `ACTIVE` `trace_link` (`TR-G0001`) from the AC it verifies. `rebuild-db` restores both, after the ACs.
+- **A placeholder in the expected result blocks approval.** An `ACTIVE` test closes a coverage gap, so a test nobody can pass or fail must not become one. A placeholder in the setup or steps needs a note.
+
+**Consequence.** An approved test counts as coverage before it has ever run. That follows this ADR's definition of an active test, and whether it passed is readiness's question.

@@ -37,3 +37,17 @@ Four facts about the goldens shaped the scoring:
 - **AMBIGUITY passes 6/6, but all 6 ACs are the same "fast" template.** The real held-out test for the classifier is still W5-02's generated ACs.
 - **Exact-match PASS is strict.** Any extra or missing requirement ID fails the scenario. That's intended for ID lists that come from SQL. Generated content (W5, W6-02) will need a different scorer, which gets its own decision.
 - W6-03 reuses this runner across models, so the scorer interface (scenario in, `Answer` out) has to stay model-agnostic.
+
+## Amendment, 2026-12-09: scoring generated tests (W5-03)
+
+*Draft for Steve's review. Records W5-03 decision D8.*
+
+G-005 and G-009 list in prose what the generated tests should cover. Generated wording never matches that exactly, so D3's "no LLM matching" can't hold for them.
+
+- **The generator sees only the golden's request**, never its expected answer.
+- **Code splits the expected answer into items.** One LLM call names the test that covers each item, or none.
+- **Code decides.** The state is `TEST_DRAFT` only if every item has a test that exists and wasn't `BLOCKED`, and every test is tied to an `APPROVED` AC. Otherwise it is `TEST_DRAFT_INCOMPLETE`, which fails.
+- **The goldens name no requirement,** so we chose the ACs: AC-0091 for G-005, and AC-0191, AC-0193 and AC-0194 for G-009.
+- **Tests made for scoring are stored as `EVAL`**, so they never enter the review queue. `--reuse-tests` scores stored tests without generating new ones.
+
+**Consequences.** These two results can change between runs, unlike the SQL scenarios. The matcher has no labelled set behind it, so Steve checks its first run by hand. A test with a placeholder in its expected result can count here and still be refused at review: the golden asks whether the right tests were drafted, and the review gate asks whether they can be run.
