@@ -58,9 +58,11 @@ def test_staging_counts_match_profile(conn):
 
 
 def test_every_staging_row_is_in_core_or_rejected(conn):
+    # Loaded rows only: an approved AI row (W5-04) has no source file, so no staging row.
     for core, staging, _ in STEPS:
         n_staging, n_core, n_rejected = conn.execute(text(f"""
-            SELECT (SELECT count(*) FROM staging."{staging}"), (SELECT count(*) FROM {core}),
+            SELECT (SELECT count(*) FROM staging."{staging}"),
+                   (SELECT count(*) FROM {core} WHERE source_file_id IS NOT NULL),
                    (SELECT count(DISTINCT source_row) FROM dq_issue
                     WHERE table_name = '{staging}' AND severity = 'ERROR')""")).one()
         assert n_staging == n_core + n_rejected, core

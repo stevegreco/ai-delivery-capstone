@@ -1,5 +1,7 @@
 """W2-03: traceability queries, checked against the reference data."""
 
+from sqlalchemy import text
+
 from delivery_assurance.db import get_engine
 from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
                                              requirement_gaps, trace_upstream, ac_gaps,
@@ -99,7 +101,11 @@ def ac_rows() -> dict[str, dict]:
 
 def test_ac_gaps_split_approved_from_draft():
     # D4: 276 APPROVED ACs, 192 with no active test; all 145 DRAFT ACs are NOT_READY.
-    categories = [r["category"] for r in ac_rows().values()]
+    # Loaded ACs only: each approved AI AC (W5-04) adds a GAP until it has a test.
+    with get_engine().connect() as conn:
+        loaded = set(conn.execute(text(
+            "SELECT external_id FROM acceptance_criterion WHERE origin = 'HUMAN'")).scalars())
+    categories = [r["category"] for ac, r in ac_rows().items() if ac in loaded]
     assert (categories.count("GAP"), categories.count("NOT_READY")) == (192, 145)
 
 
