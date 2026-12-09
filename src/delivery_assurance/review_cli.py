@@ -19,9 +19,9 @@ import textwrap
 from sqlalchemy import Connection, text
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm.usage import UsageBase
 from delivery_assurance.review import (ReviewError, approve, criterion_text, default_reviewer,
                                        edit, load_state, reject)
+from delivery_assurance.review_decision import ensure_review_tables
 
 WRAP = 100
 
@@ -180,7 +180,7 @@ def main() -> None:
         if args.cmd in ("approve", "edit", "reject"):
             args.reviewer = args.reviewer or default_reviewer()
         with get_engine().begin() as conn:   # one transaction: refused means nothing written
-            UsageBase.metadata.create_all(conn, checkfirst=True)
+            ensure_review_tables(conn)
             commands[args.cmd](conn, args)
     except ReviewError as e:
         sys.exit(f"refused: {e}")

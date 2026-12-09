@@ -13,7 +13,7 @@ AC without tests, which is true.
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance.llm.usage import UsageBase
+from delivery_assurance.review_decision import ensure_review_tables
 
 # Reads only from review_decision and the tables it leads to, so every row it
 # writes names its decision (the ai_has_review CHECK enforces that too).
@@ -43,7 +43,7 @@ MATERIALIZE = """
 
 def materialize(conn: Connection, decision_id: int | None = None) -> int:
     """Insert approved ACs not yet in core (one decision, or all). Returns rows added."""
-    UsageBase.metadata.create_all(conn, checkfirst=True)
+    ensure_review_tables(conn)
     return conn.execute(text(MATERIALIZE), {"decision_id": decision_id}).rowcount
 
 
