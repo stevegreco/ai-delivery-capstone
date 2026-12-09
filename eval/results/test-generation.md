@@ -1,5 +1,38 @@
 # Test generation results (W5-03)
 
+## v2, 2026-12-09
+
+Same commands and ACs as v1, with `test-generation@v2`. Cost: $0.6526 + $0.0924 = **$0.75**.
+
+Two rules were added: undocumented details stay out of the expected result, and each condition of a rule is also tested broken.
+
+| | v1 | v2 |
+|---|---|---|
+| Tests | 26 | 26 |
+| Checks | 23 OK, 3 FLAGGED | 25 OK, 1 FLAGGED |
+| **Approvable as written (with a note)** | 6 | **14** |
+| ACs with at least one approvable test | 4 of 6 | 6 of 6 |
+| Refused at review: placeholder in the expected result | 20 | 12 |
+| G-005 | FAIL | **PASS** |
+| G-009 | PASS | **FAIL** |
+
+### Goldens
+
+| Golden | Result | Expected item → test |
+|---|---|---|
+| G-005 | PASS | same-key replay → T75; changed payload with same key → T78; timeout/reconciliation → T77; no-duplicate business outcome → T76 |
+| G-009 | FAIL | successful step-up → T80; missing step-up → T85; **expired/revoked session → missing**; insufficient privilege → T87; audit evidence → T84 |
+
+Steve's hand check of these nine matches: **not done yet**.
+
+### What this shows
+
+- **G-005's pass isn't blind.** The second rule was written after seeing G-005 fail.
+- **T78 counts for G-005 but can't be approved.** Its whole expected result is a placeholder, because no document says what a reused key with a different intent should do.
+- **G-009 changed without a rule aimed at it.** No v2 test mentions an expired or revoked session, although DOC-03 §5 was in all three packs. One run per version can't tell a side effect of v2 from ordinary variation between runs. v1's pass was also thin: T57 covered an expired token, not a revoked session.
+- **"OK" is a weak label for an empty oracle.** T70, T71, T78 and T83 have only a placeholder as their expected result, and the judge marked them SUPPORTED because they claim nothing. The review gate stops them.
+- **No test was BLOCKED**, as in v1.
+
 ## v1, 2026-12-09
 
 `uv run gen-tests --demo` (`test-generation@v1`, judge `test-oracle-judge@v1`, Opus 5.5), then `uv run golden-eval --reuse-tests`. Cost: $0.6696 + $0.0948 = **$0.76**.
@@ -29,6 +62,441 @@ The matcher has no labelled set behind it. Steve's hand check of these nine matc
 - **"OK" doesn't mean approvable.** The judge ignores placeholders, because they claim nothing. The review gate refuses them in an expected result, because nobody could pass or fail the test. 18 of the 23 OK tests are stopped there.
 - **Most missing values are response codes, result codes and messages.** The spec lists codes without saying when each applies, and no document gives the result codes or message texts.
 - **No test was BLOCKED.** This run doesn't show the deterministic checks catching anything. Only the unit tests do.
+
+## Full output, v2
+
+```
+6 AC(s), 2 calls each, estimated $0.72
+
+=== AC-0043-G1 on REQ-014 (Apply promotion eligibility - scenario 14)
+  Given a dependent service times out while processing a promotion eligibility request so the outcome is uncertain, when the user resubmits the same request, then the existing outcome is shown where known, no duplicate order or payment is created, the user is not told the transaction failed, and retry is offered only after status reconciliation completes.
+  pack: AC-0043-G1, DOC-04§3, DOC-01§3, DOC-02§2, DOC-02§3, DOC-06§3, DOC-04-T1, DOC-02§4, DOC-01-T1, DOC-03§5, API-001, API-002
+
+  T67 FAILURE_RECOVERY: Resubmitting the same request after a dependency timeout shows the existing outcome and creates no duplicate order or payment   [FLAGGED]
+     setup:    The user is authenticated. A promotion eligibility request is ready for submission. The tester can make <dependent service> time out while the request is processed.
+     step 1:   Configure <dependent service> to time out on the next call
+     step 2:   Submit the promotion eligibility request with header Idempotency-Key set to <idempotency key value>
+     step 3:   Confirm the dependent service timed out and the outcome is uncertain
+     step 4:   Submit the same request again with the same Idempotency-Key and the same business intent
+     step 5:   Check what the user is shown
+     step 6:   Count the orders and payment authorizations recorded for this request
+     expected: The existing outcome is shown where it is known. The existing transaction is returned rather than a new one. Exactly one order and at most one payment authorization exist for the request, with no duplicate order or payment created. No partially visible order exists.
+     value:    Idempotency header = Idempotency-Key [STATED]
+     value:    Idempotency key value = <idempotency key value> [PLACEHOLDER]
+     value:    Dependent service that times out = <dependent service> [PLACEHOLDER]
+     cites:    AC-0043-G1, DOC-01§3, DOC-02§2, DOC-06§3, DOC-04-T1, API-002
+     judge:    PARTIAL: The passages support showing the existing outcome where known, returning the existing transaction for the same key and intent, no duplicate order or payment, and no partially visible order, but nothing states that exactly one order must exist when the outcome is uncertain.
+
+  T68 FAILURE_RECOVERY: User is not told the transaction failed while the outcome is uncertain after a timeout   [OK]
+     setup:    The user is authenticated. The tester can make <dependent service> time out during a promotion eligibility request.
+     step 1:   Configure <dependent service> to time out on the next call
+     step 2:   Submit the promotion eligibility request with header Idempotency-Key set to <idempotency key value>
+     step 3:   Read the message shown to the user before status reconciliation completes
+     step 4:   Resubmit the same request and read the message shown again
+     expected: Neither message tells or implies to the user that the transaction or payment failed while status reconciliation is still in progress.
+     value:    Idempotency header = Idempotency-Key [STATED]
+     value:    Idempotency key value = <idempotency key value> [PLACEHOLDER]
+     value:    Dependent service that times out = <dependent service> [PLACEHOLDER]
+     cites:    AC-0043-G1, DOC-04§3, DOC-04-T1, API-002
+     judge:    SUPPORTED: AC-0043-G1, DOC-04§3 and DOC-04-T1 state that the user must not be told or led to think the transaction or payment failed until reconciliation completes.
+
+  T69 FAILURE_RECOVERY: Retry is offered only after status reconciliation completes   [OK]
+     setup:    The user is authenticated. A promotion eligibility request has hit a timeout in <dependent service>, so its outcome is uncertain. The tester can observe when status reconciliation completes.
+     step 1:   Before status reconciliation completes, check whether the user is offered a retry
+     step 2:   Let status reconciliation complete
+     step 3:   Check again whether the user is offered a retry
+     expected: No retry is offered before status reconciliation completes. A retry is offered only after reconciliation completes. No second authorization attempt is allowed before the final payment state is reconciled.
+     value:    Dependent service that times out = <dependent service> [PLACEHOLDER]
+     cites:    AC-0043-G1, DOC-04§3, DOC-02§2, DOC-04-T1
+     judge:    SUPPORTED: AC-0043-G1 and DOC-04-T1 say retry is offered only after status reconciliation completes, and DOC-02§2 says final payment state must be reconciled before a second authorization attempt.
+
+  T70 NEGATIVE: Resubmission with the same idempotency key but a different business intent after a timeout   [OK]
+     setup:    The user is authenticated. A promotion eligibility request sent with Idempotency-Key <idempotency key value> has hit a timeout in <dependent service>, so its outcome is uncertain.
+     step 1:   Change the business intent of the request to <different business intent>
+     step 2:   Submit the changed request with the same Idempotency-Key
+     step 3:   Check what the user is shown
+     step 4:   Count the orders and payment authorizations recorded
+     expected: <documented outcome for same key with different business intent>
+     value:    Idempotency header = Idempotency-Key [STATED]
+     value:    Idempotency key value = <idempotency key value> [PLACEHOLDER]
+     value:    Changed business intent = <different business intent> [PLACEHOLDER]
+     value:    Dependent service that times out = <dependent service> [PLACEHOLDER]
+     cites:    AC-0043-G1, DOC-02§2, API-002
+     judge:    SUPPORTED: The expected result is only a placeholder, so it asserts nothing that the passages need to support.
+
+  T71 NEGATIVE: Resubmission with the same business intent but a different idempotency key after a timeout   [OK]
+     setup:    The user is authenticated. A promotion eligibility request sent with Idempotency-Key <idempotency key value> has hit a timeout in <dependent service>, so its outcome is uncertain.
+     step 1:   Submit the same business request with Idempotency-Key set to <second idempotency key value>
+     step 2:   Check what the user is shown
+     step 3:   Count the orders and payment authorizations recorded
+     expected: <documented outcome for same business intent with different idempotency key>
+     value:    Idempotency header = Idempotency-Key [STATED]
+     value:    Idempotency key value = <idempotency key value> [PLACEHOLDER]
+     value:    Second idempotency key value = <second idempotency key value> [PLACEHOLDER]
+     value:    Dependent service that times out = <dependent service> [PLACEHOLDER]
+     cites:    AC-0043-G1, DOC-02§2, API-002
+     judge:    SUPPORTED: The expected result is only a placeholder, so it asserts nothing that the passages need to support.
+  open question: Which endpoint processes the promotion eligibility request? The pack lists only cart validation and checkout submission. These tests assume checkout submission.
+  open question: Which dependent service can time out during promotion eligibility processing, and how should testers simulate the timeout (for example, the timeout duration)?
+  open question: Which response code is returned for the timed-out request and for the resubmission (201, 409, 503 or another)?
+  open question: What should happen when the same Idempotency-Key is reused with a different business intent?
+  open question: What should happen when the same business intent is resubmitted with a different Idempotency-Key?
+  open question: How can a tester observe when status reconciliation has completed, and how long can it take?
+  open question: What exact message or UI state should the user see while the outcome is uncertain?
+  open question: What is the bound on retries after reconciliation completes?
+  grounded_output #348   $0.1129
+
+=== AC-0066-G1 on REQ-021 (Prevent duplicate charge - scenario 1)
+  Given the payment service is under a load test with a representative traffic mix and realistic payloads, when payment status requests are measured at the service, excluding client network time, then the 95th percentile latency of payment status responses is 500 ms or less, and the result is reported as a percentile, not an average alone.
+  pack: AC-0066-G1, DOC-06-T1, DOC-06§2, DOC-04-T1, DOC-02§2, DOC-07-T1, DOC-03-T1, DOC-01-T1, DOC-03§5, API-003, API-004, SAMPLE-payment_authorization_request, SAMPLE-payment_authorization_response
+
+  T72 POSITIVE: Payment status p95 latency is 500 ms or less under a representative load test   [OK]
+     setup:    Payment service deployed in the performance test environment. Existing payments are available to query, such as the sample payment ID. A load profile is defined with a representative traffic mix and realistic payloads at <target load level> for <test duration>. Latency is captured at the service, excluding client network time.
+     step 1:   Start the load test with the representative traffic mix and realistic payloads at the target load level
+     step 2:   As part of the mix, send payment status requests to get payment state for existing payment IDs
+     step 3:   Run the load for the defined test duration
+     step 4:   Collect payment status response latencies measured at the service, excluding client network time
+     step 5:   Calculate the 95th percentile latency of the payment status responses
+     step 6:   Compare the 95th percentile with the 500 ms target
+     expected: The 95th percentile latency of payment status responses, measured at the service and excluding client network time, is 500 ms or less.
+     value:    p95 latency target = 500 ms [STATED]
+     value:    payment ID queried = PAY-331104 [SAMPLE]
+     value:    load level = <target load level> [PLACEHOLDER]
+     value:    test duration = <test duration> [PLACEHOLDER]
+     value:    traffic mix composition = <representative traffic mix> [PLACEHOLDER]
+     cites:    AC-0066-G1, DOC-06-T1, DOC-06§2, API-004, SAMPLE-payment_authorization_response
+     judge:    SUPPORTED: AC-0066-G1 and the DOC-06 NFR table both state that payment status p95 latency, measured at the service and excluding client network time, must be 500 ms or less.
+
+  T73 BOUNDARY: Measured p95 of 501 ms fails the payment status latency criterion   [OK]
+     setup:    Performance results evaluation for payment status latency is set up with the 500 ms p95 target. A load test result set for payment status responses is available, measured at the service and excluding client network time.
+     step 1:   Evaluate a payment status result set whose 95th percentile latency is 500 ms against the target
+     step 2:   Evaluate a payment status result set whose 95th percentile latency is 501 ms against the target
+     expected: The result with a 95th percentile of 500 ms meets the criterion. The result with a 95th percentile of 501 ms does not meet the criterion.
+     value:    p95 at limit = 500 ms [STATED]
+     value:    p95 one step past limit = 501 ms [DERIVED]
+     cites:    AC-0066-G1, DOC-06-T1
+     judge:    SUPPORTED: The target is stated as '500 ms or less' (<= 500 ms), so 500 ms meets it and 501 ms, one step past the limit, does not.
+
+  T74 NEGATIVE: Payment status latency result reported only as an average is not accepted   [OK]
+     setup:    A completed payment status load test run exists, measured at the service and excluding client network time.
+     step 1:   Produce a latency report for payment status responses that contains only the average latency
+     step 2:   Submit the report for evaluation against the acceptance criterion
+     step 3:   Produce a latency report for the same run that contains the 95th percentile latency
+     step 4:   Submit that report for evaluation
+     expected: The average-only report is not accepted as evidence for the criterion. The report that states the 95th percentile latency is accepted for evaluation against the 500 ms target.
+     value:    required percentile = 95th percentile [STATED]
+     value:    p95 latency target = 500 ms [STATED]
+     cites:    AC-0066-G1, DOC-06§2
+     judge:    SUPPORTED: AC-0066-G1 requires the result to be reported as a percentile, not an average alone, and DOC-06 §2 says averages alone are not sufficient for release gates.
+  open question: What load level (requests per second or concurrent users) and test duration should the payment status load test use?
+  open question: What is the composition of the representative traffic mix, for example the share of payment status requests versus authorization and checkout traffic?
+  open question: Which HTTP status should payment status requests return during the load test (for example 200 for existing payments)? Should error responses such as 404 be included in or excluded from the p95 calculation?
+  open question: Is 500 ms still the current payment status p95 target after change CR-027 tightened the p95 target, or has it changed?
+  open question: What minimum sample size or number of payment status requests is needed for the p95 result to be valid?
+  open question: REQ-021 describes preserving auditable evidence to prevent duplicate charges, but this AC covers payment status latency. Is this AC linked to the correct requirement?
+  grounded_output #349   $0.0817
+
+=== AC-0091 on REQ-030 (Authorize payment transaction - scenario 10)
+  When a dependent service returns a transient error, the capability handles the failure without creating a duplicate business transaction.
+  request: Generate tests for duplicate payment authorization protection.
+  pack: AC-0091, DOC-02§2, DOC-05§5, DOC-04-T1, DOC-01-T1, DOC-07-T1, DOC-02-T1, DOC-02§4, DOC-01§4, DOC-02§1, DOC-06§3, DOC-04§3, DOC-03§5, API-003, API-004, SAMPLE-payment_authorization_request, SAMPLE-payment_authorization_response
+
+  T75 POSITIVE: Repeated authorization with the same idempotency key and same intent returns the existing transaction   [OK]
+     setup:    Test client holds a valid OAuth2/JWT token. No payment exists yet for the order in the sample request.
+     step 1:   Submit the sample authorization request with its idempotency key in the Idempotency-Key header
+     step 2:   Record the transaction returned
+     step 3:   Submit the identical request again with the same Idempotency-Key header
+     step 4:   Record the transaction returned
+     step 5:   Check the payment records and processor charges for the order
+     expected: The second submission returns the existing transaction from the first submission rather than creating a new one, and only one charge exists for the order.
+     value:    Idempotency-Key = idem-ORD-874123-01 [SAMPLE]
+     value:    orderId = ORD-874123 [SAMPLE]
+     value:    amount = 149.9 [SAMPLE]
+     value:    currency = USD [SAMPLE]
+     value:    paymentMethodToken = tok_test_8821 [SAMPLE]
+     value:    customerId = CUS-10483 [SAMPLE]
+     cites:    AC-0091, DOC-02§2, DOC-04-T1, API-003, SAMPLE-payment_authorization_request
+     judge:    SUPPORTED: DOC-02§2 states repeated submissions with the same key and same business intent return the existing transaction rather than creating a second charge.
+
+  T76 FAILURE_RECOVERY: Retry after a gateway timeout with the same idempotency key does not create a second charge   [OK]
+     setup:    Test client holds a valid OAuth2/JWT token. The downstream payment gateway can be made to time out using <method to simulate gateway timeout> while still authorizing the payment on its side.
+     step 1:   Configure the downstream gateway to authorize the payment but time out before responding
+     step 2:   Submit the sample authorization request with its idempotency key in the Idempotency-Key header
+     step 3:   Restore normal gateway responses
+     step 4:   Submit the identical request again with the same Idempotency-Key header
+     step 5:   Check the payment records and processor charges for the order
+     expected: The retry returns the existing transaction rather than creating a second one, and only one charge exists for the order at the processor.
+     value:    Idempotency-Key = idem-ORD-874123-01 [SAMPLE]
+     value:    orderId = ORD-874123 [SAMPLE]
+     value:    amount = 149.9 [SAMPLE]
+     value:    currency = USD [SAMPLE]
+     value:    timeout simulation method = <method to simulate gateway timeout> [PLACEHOLDER]
+     cites:    AC-0091, DOC-02§2, DOC-02§1, DOC-06§3, API-003, SAMPLE-payment_authorization_request
+     judge:    SUPPORTED: DOC-02§2 says same-key same-intent repeats return the existing transaction without a second charge, and AC-0091/DOC-06§3 say transient failures and retries must not create duplicate transactions.
+
+  T77 FAILURE_RECOVERY: New authorization attempt after a gateway timeout is not allowed before payment state is reconciled   [OK]
+     setup:    Test client holds a valid OAuth2/JWT token. The downstream gateway can be made to time out using <method to simulate gateway timeout> after authorizing the payment on its side.
+     step 1:   Configure the downstream gateway to authorize the payment but time out before responding
+     step 2:   Submit the sample authorization request with its idempotency key in the Idempotency-Key header
+     step 3:   Before reconciliation completes, submit a second authorization request for the same order, amount and payment method with a different Idempotency-Key header
+     step 4:   Check the payment records and processor charges for the order
+     expected: The platform reconciles the final state of the first authorization before allowing the second attempt; no second charge is created for the order. Response to the second attempt: <documented outcome for a new authorization attempt while state is unreconciled>.
+     value:    first Idempotency-Key = idem-ORD-874123-01 [SAMPLE]
+     value:    second Idempotency-Key = <different idempotency key> [PLACEHOLDER]
+     value:    orderId = ORD-874123 [SAMPLE]
+     value:    amount = 149.9 [SAMPLE]
+     value:    timeout simulation method = <method to simulate gateway timeout> [PLACEHOLDER]
+     value:    second attempt outcome = <documented outcome for a new authorization attempt while state is unreconciled> [PLACEHOLDER]
+     cites:    AC-0091, DOC-02§2, DOC-06§3, API-003, SAMPLE-payment_authorization_request
+     judge:    SUPPORTED: DOC-02§2 requires reconciling final payment state before allowing a second authorization attempt, and AC-0091 forbids duplicate transactions on transient errors; the response is a placeholder.
+
+  T78 NEGATIVE: Same idempotency key with a different business intent   [OK]
+     setup:    Test client holds a valid OAuth2/JWT token. The sample authorization request has already been submitted and a transaction exists for its idempotency key.
+     step 1:   Submit an authorization request with the same Idempotency-Key header as the existing transaction but with the amount changed to <different amount>
+     step 2:   Check the payment records and processor charges for the order
+     expected: <documented outcome when the same idempotency key is reused with a different business intent>
+     value:    Idempotency-Key = idem-ORD-874123-01 [SAMPLE]
+     value:    original amount = 149.9 [SAMPLE]
+     value:    changed amount = <different amount> [PLACEHOLDER]
+     value:    expected outcome = <documented outcome when the same idempotency key is reused with a different business intent> [PLACEHOLDER]
+     cites:    AC-0091, DOC-02§2, API-003, SAMPLE-payment_authorization_request
+     judge:    SUPPORTED: The expected result is entirely a placeholder and so claims nothing to be checked against the passages.
+
+  T79 FAILURE_RECOVERY: Dependency timeout message does not tell the user payment failed   [OK]
+     setup:    User is on the checkout payment step. The downstream gateway can be made to time out using <method to simulate gateway timeout>.
+     step 1:   Configure the downstream gateway to time out on authorization
+     step 2:   Submit the payment from the checkout interface
+     step 3:   Read the message shown to the user
+     expected: The message does not state or imply that the payment definitely failed, and it guides a retry only after status reconciliation.
+     value:    timeout simulation method = <method to simulate gateway timeout> [PLACEHOLDER]
+     cites:    AC-0091, DOC-04-T1, DOC-04§3
+     judge:    SUPPORTED: DOC-04§3 and DOC-04-T1 state the interface must not imply the transaction failed on dependency timeout and should guide retry only after status reconciliation.
+  open question: Which response code does the authorize endpoint return when a repeated request with the same idempotency key and same intent returns the existing transaction (e.g. 200 or 409)?
+  open question: Which response code and body does the authorize endpoint return when the downstream gateway times out (e.g. 202 or 503)?
+  open question: What fields define 'same business intent' for idempotency (amount, currency, order, payment method, customer)?
+  open question: What must happen when the same idempotency key is reused with a different business intent?
+  open question: What must happen when a new authorization attempt with a different idempotency key is submitted for the same order while the earlier attempt's state is still unreconciled or already authorized?
+  open question: How should testers simulate a downstream gateway timeout in the test environment?
+  open question: What is the maximum number of retries allowed against the dependency, and over what interval?
+  open question: What telemetry must a dependency timeout produce so the test can assert it?
+  grounded_output #350   $0.1309
+
+=== AC-0191 on REQ-062 (Require step-up verification - scenario 7)
+  Given valid preconditions for identity, when the user performs the scenario, then the requested business outcome is completed and a correlation identifier is recorded.
+  request: What tests are needed when admin actions require step-up authentication?
+  pack: AC-0191, DOC-03-T1, DOC-03§3, DOC-07-T1, DOC-05-T1, DOC-02-T1, DOC-05§2, DOC-01§2, DOC-01-T1, DOC-01§3, DOC-03§5, DOC-05§5, API-007, API-008
+
+  T80 POSITIVE: Privileged admin action completes after successful step-up and records a correlation identifier   [OK]
+     setup:    An admin user with a valid session and privileges for <privileged admin action> exists; step-up credentials <step-up credential> are available for that user.
+     step 1:   Call the step-up authentication endpoint as the admin user with <step-up credential>
+     step 2:   Confirm the step-up succeeds
+     step 3:   Perform <privileged admin action> in the same session
+     step 4:   Check the result of the admin action and the recorded correlation identifier
+     expected: Step-up succeeds before the action is executed, the privileged admin action is completed, and a correlation identifier is recorded for it. (HTTP 200 from API-008)
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    step-up credential = <step-up credential> [PLACEHOLDER]
+     cites:    AC-0191, DOC-03-T1, DOC-03§3, API-008
+     judge:    SUPPORTED: DOC-03 §3 and DOC-03-T1 require a successful step-up before the privileged action, and AC-0191 states that the outcome is completed with a correlation identifier recorded; 200 is the plain success of the operation.
+
+  T81 SECURITY: Privileged admin action is not executed when step-up has not been performed   [OK]
+     setup:    An admin user with a valid session and privileges for <privileged admin action> exists; no step-up authentication has been performed in the session.
+     step 1:   Sign in as the admin user without performing step-up authentication
+     step 2:   Attempt <privileged admin action>
+     step 3:   Check whether the action was executed
+     expected: The privileged admin action is not executed; the system responds with <response when step-up is missing>.
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    response when step-up is missing = <response when step-up is missing> [PLACEHOLDER]
+     cites:    AC-0191, DOC-03-T1, DOC-03§3, DOC-07-T1
+     judge:    SUPPORTED: DOC-03-T1 requires step-up authentication for privileged admin actions, and DOC-03 §3 says this applies before the action is executed, so the action is not executed without step-up; the response is a placeholder.
+
+  T82 NEGATIVE: Privileged admin action is not executed after a failed step-up attempt   [OK]
+     setup:    An admin user with a valid session and privileges for <privileged admin action> exists.
+     step 1:   Call the step-up authentication endpoint as the admin user with <invalid step-up credential>
+     step 2:   Confirm the step-up does not succeed
+     step 3:   Attempt <privileged admin action>
+     step 4:   Check whether the action was executed
+     expected: The step-up does not succeed and the privileged admin action is not executed.
+     value:    invalid step-up credential = <invalid step-up credential> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     cites:    AC-0191, DOC-03-T1, DOC-03§3, DOC-07-T1, API-008
+     judge:    SUPPORTED: DOC-03-T1 and DOC-03 §3 require a successful step-up before the privileged action executes, so after a failed step-up the action is not executed.
+
+  T83 SECURITY: User without admin privilege cannot perform the privileged action even after step-up   [OK]
+     setup:    A user without privileges for <privileged admin action> has a valid session and valid step-up credentials <step-up credential>.
+     step 1:   Call the step-up authentication endpoint as the non-privileged user with <step-up credential>
+     step 2:   Attempt <privileged admin action>
+     step 3:   Check whether the action was executed and what response was returned
+     expected: <outcome for insufficient privilege after step-up>
+     value:    step-up credential = <step-up credential> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    outcome for insufficient privilege after step-up = <outcome for insufficient privilege after step-up> [PLACEHOLDER]
+     cites:    AC-0191, DOC-03-T1, DOC-07-T1, DOC-03§5, API-008
+     judge:    SUPPORTED: The expected result is entirely a placeholder and so claims nothing to check against the passages.
+
+  T84 SECURITY: Audit evidence for step-up admin action contains actor, timestamp, decision and correlation identifier   [OK]
+     setup:    An admin user has completed step-up authentication and performed <privileged admin action>; tester has access to <audit record location>.
+     step 1:   Perform step-up authentication as the admin user
+     step 2:   Perform <privileged admin action>
+     step 3:   Note the correlation identifier recorded for the action
+     step 4:   Retrieve the audit evidence for the action from <audit record location>
+     expected: The audit evidence for the scenario includes the actor, a timestamp, the decision and the business correlation identifier matching the one recorded for the action. (HTTP 200 from API-008)
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    audit record location = <audit record location> [PLACEHOLDER]
+     cites:    AC-0191, DOC-03-T1, DOC-01-T1, API-008
+     judge:    SUPPORTED: REQ-062 requires auditable evidence including actor, timestamp, decision and business correlation identifiers, and AC-0191 says a correlation identifier is recorded; 200 is the plain success of retrieving the evidence.
+  open question: Which administrative actions are privileged and require step-up, and through which endpoint or screen are they performed?
+  open question: What step-up credential or method is used with the step-up endpoint, and what request fields does it take?
+  open question: When does the step-up endpoint return 400, 401 and 423 respectively?
+  open question: What response (status code, message) is returned when a privileged admin action is attempted without step-up?
+  open question: What is the outcome when a user without admin privilege completes step-up and attempts the privileged action?
+  open question: How long does a successful step-up remain valid, and can it be reused for more than one admin action?
+  open question: Are denied attempts (missing or failed step-up, insufficient privilege) also recorded as audit evidence with a decision, and with which fields?
+  open question: Where is the audit evidence and correlation identifier stored and how can a tester retrieve it?
+  open question: Is there a limit on failed step-up attempts before lockout, and what is it?
+  grounded_output #351   $0.1154
+
+=== AC-0193 on REQ-062 (Require step-up verification - scenario 7)
+  The user receives a stable result code and an actionable message for a rejected or failed request.
+  request: What tests are needed when admin actions require step-up authentication?
+  pack: AC-0193, DOC-03-T1, DOC-03§3, DOC-07-T1, DOC-05-T1, DOC-02-T1, DOC-05§2, DOC-04-T1, DOC-01§3, DOC-02§4, DOC-04§2, DOC-03§5, DOC-05§5, DOC-01-T1, API-007, API-008
+
+  T85 SECURITY: Privileged admin action without completed step-up is rejected before execution with a stable result code and actionable message   [OK]
+     setup:    An authenticated admin user with a valid access token who has not completed step-up authentication in the current session. A privileged admin action <privileged admin action> is available.
+     step 1:   Sign in as the admin user without performing step-up authentication
+     step 2:   Attempt the privileged admin action <privileged admin action>
+     step 3:   Record the result code and message shown to the user
+     step 4:   Check whether the action's effect was applied
+     step 5:   Repeat the same attempt a second time and record the result code
+     expected: The action is rejected and its effect is not applied. The user receives the result code <step-up required result code> and an actionable message telling them how to proceed. The same result code is returned on both attempts.
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    result code for missing step-up = <step-up required result code> [PLACEHOLDER]
+     cites:    AC-0193, DOC-03-T1, DOC-03§3, DOC-02§4
+     judge:    SUPPORTED: DOC-03§3 says step-up is required before the protected action executes, AC-0193 requires a stable result code and actionable message for rejected requests, and DOC-02§4 requires stable error mappings.
+
+  T86 NEGATIVE: Failed step-up authentication returns a stable result code and actionable message and does not unlock the admin action   [OK]
+     setup:    An authenticated admin user with a valid access token. Invalid step-up credentials <invalid step-up credential> are prepared.
+     step 1:   Send a step-up authentication request with the invalid step-up credentials
+     step 2:   Record the result code and message returned to the user
+     step 3:   Send the same failed step-up request a second time and record the result code
+     step 4:   Attempt the privileged admin action <privileged admin action>
+     expected: Both step-up requests are rejected with the same result code <step-up failure result code> and an actionable message. The privileged admin action is not executed afterwards.
+     value:    invalid step-up credential = <invalid step-up credential> [PLACEHOLDER]
+     value:    result code for failed step-up = <step-up failure result code> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     cites:    AC-0193, DOC-03§3, DOC-02§4, API-008
+     judge:    SUPPORTED: AC-0193 and DOC-02§4 give a stable result code and actionable message for failed requests, and DOC-03§3 requires step-up before the protected action, so a failed step-up does not unlock it.
+
+  T87 SECURITY: User without admin privilege attempting a privileged admin action is rejected with a stable result code and actionable message   [OK]
+     setup:    An authenticated user who lacks the privilege <required admin privilege> for the privileged admin action.
+     step 1:   Sign in as the user without the required admin privilege
+     step 2:   Attempt the privileged admin action <privileged admin action>
+     step 3:   Record the result code and message shown to the user
+     step 4:   Check whether the action's effect was applied
+     expected: The action is rejected and not applied. The user receives the result code <insufficient privilege result code> and an actionable message.
+     value:    required admin privilege = <required admin privilege> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    result code for insufficient privilege = <insufficient privilege result code> [PLACEHOLDER]
+     cites:    AC-0193, DOC-03§3, DOC-03§5
+     judge:    SUPPORTED: DOC-03§5 names insufficient privilege as a negative (rejection) case, and AC-0193 requires a stable result code and actionable message for rejected requests.
+
+  T88 SECURITY: Rejected step-up attempt is recorded as auditable evidence with actor, timestamp, decision and correlation identifiers   [OK]
+     setup:    An authenticated admin user with a valid access token. Access to the audit evidence store <audit evidence location>.
+     step 1:   Send a step-up authentication request with invalid step-up credentials <invalid step-up credential>
+     step 2:   Record the time of the request and the business correlation identifier returned or used
+     step 3:   Open the audit evidence store
+     step 4:   Find the audit record for the rejected step-up attempt
+     expected: An audit record exists for the rejected step-up attempt that contains the actor, a timestamp, the decision (rejected), and the business correlation identifiers matching the request.
+     value:    invalid step-up credential = <invalid step-up credential> [PLACEHOLDER]
+     value:    audit evidence location = <audit evidence location> [PLACEHOLDER]
+     cites:    AC-0193, DOC-01-T1, API-008
+     judge:    SUPPORTED: REQ-062 (step-up verification) requires auditable evidence including actor, timestamp, decision and business correlation identifiers, which covers a rejected step-up decision.
+  open question: Which privileged admin actions require step-up authentication?
+  open question: What result code and message text are returned when a privileged admin action is attempted without a completed step-up?
+  open question: What result code is returned when step-up authentication fails, and which HTTP status (200, 400, 401, 423) does the step-up endpoint return for invalid credentials and for lockout?
+  open question: What result code is returned when a user lacking admin privilege attempts a privileged admin action, and which privilege or role is required?
+  open question: After how many failed step-up attempts, if any, is the user locked out, and what message is shown then?
+  open question: How long does a successful step-up remain valid before a new step-up is required for further admin actions?
+  open question: Where is the audit evidence stored and which business correlation identifiers must appear in the audit record?
+  open question: What request fields does the step-up endpoint accept, and what counts as an invalid step-up credential?
+  grounded_output #352   $0.0982
+
+=== AC-0194 on REQ-062 (Require step-up verification - scenario 7)
+  The audit event contains requirement, release, actor, decision, and timestamp attributes sufficient for delivery assurance evidence.
+  request: What tests are needed when admin actions require step-up authentication?
+  pack: AC-0194, DOC-03-T1, DOC-03§3, DOC-07-T1, DOC-05-T1, DOC-02-T1, DOC-05§2, DOC-01-F1, DOC-05-F1, DOC-01§3.3, DOC-01-T1, DOC-02§5, DOC-03§5, DOC-05§5, API-007, API-008
+
+  T89 POSITIVE: Successful step-up before a privileged admin action produces a complete audit event   [OK]
+     setup:    An admin user account <admin user> with valid credentials exists. A privileged admin action <privileged admin action> is configured to require step-up authentication. The system under test is deployed as release <release identifier>.
+     step 1:   Sign in as the admin user
+     step 2:   Call the step-up authentication endpoint with the admin user's valid step-up credentials <valid step-up credentials>
+     step 3:   Perform the privileged admin action
+     step 4:   Retrieve the audit event recorded for the step-up and the admin action
+     expected: Step-up succeeds before the admin action runs, and the admin action is executed. The audit event contains requirement, release, actor, decision and timestamp attributes; the actor matches the admin user, the release matches the deployed release, and the event carries business correlation identifiers linking it to the admin action. (HTTP 200 from API-008)
+     value:    audit attributes = requirement, release, actor, decision, and timestamp [STATED]
+     value:    admin user = <admin user> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    release identifier = <release identifier> [PLACEHOLDER]
+     value:    valid step-up credentials = <valid step-up credentials> [PLACEHOLDER]
+     cites:    AC-0194, DOC-03-T1, DOC-03§3, API-008
+     judge:    SUPPORTED: DOC-03 states step-up must succeed before the protected action, AC-0194/REQ-062 require requirement, release, actor, decision, timestamp and business correlation identifiers, and 200 is the plain success of the step-up call.
+
+  T90 SECURITY: Failed step-up blocks the admin action and is audited with all required attributes   [OK]
+     setup:    An admin user account <admin user> exists. A privileged admin action <privileged admin action> requires step-up authentication. The system is deployed as release <release identifier>.
+     step 1:   Sign in as the admin user
+     step 2:   Call the step-up authentication endpoint with invalid step-up credentials <invalid step-up credentials>
+     step 3:   Attempt the privileged admin action
+     step 4:   Retrieve the audit event recorded for the step-up attempt
+     expected: The privileged admin action is not executed. The audit event contains requirement, release, actor, decision and timestamp attributes, with the actor matching the admin user and the decision recorded as <denied decision value>.
+     value:    audit attributes = requirement, release, actor, decision, and timestamp [STATED]
+     value:    admin user = <admin user> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    release identifier = <release identifier> [PLACEHOLDER]
+     value:    invalid step-up credentials = <invalid step-up credentials> [PLACEHOLDER]
+     value:    denied decision value = <denied decision value> [PLACEHOLDER]
+     cites:    AC-0194, DOC-03§3, DOC-07-T1, DOC-03§5, API-008
+     judge:    SUPPORTED: DOC-03 §3 says step-up applies before the protected action executes, so a failed step-up blocks it, and AC-0194 requires the audit event to carry requirement, release, actor, decision and timestamp; the decision value is a placeholder.
+
+  T91 SECURITY: Privileged admin action attempted without step-up is not executed and is audited   [OK]
+     setup:    An admin user account <admin user> is signed in without having completed step-up. A privileged admin action <privileged admin action> requires step-up authentication. The system is deployed as release <release identifier>.
+     step 1:   Sign in as the admin user without performing step-up
+     step 2:   Attempt the privileged admin action
+     step 3:   Retrieve the audit event recorded for the attempt
+     expected: The privileged admin action is not executed. An audit event is recorded containing requirement, release, actor, decision and timestamp attributes, with the actor matching the admin user and the decision recorded as <denied decision value>.
+     value:    audit attributes = requirement, release, actor, decision, and timestamp [STATED]
+     value:    admin user = <admin user> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    release identifier = <release identifier> [PLACEHOLDER]
+     value:    denied decision value = <denied decision value> [PLACEHOLDER]
+     cites:    AC-0194, DOC-03-T1, DOC-03§3, DOC-07-T1
+     judge:    SUPPORTED: DOC-03 §3 requires step-up before the privileged action executes, and REQ-062/AC-0194 require auditable evidence with requirement, release, actor, decision and timestamp attributes; the decision value is a placeholder.
+
+  T92 SECURITY: User without admin privilege completing step-up cannot perform admin action and is audited   [OK]
+     setup:    A non-admin user account <non-admin user> with valid credentials exists. A privileged admin action <privileged admin action> requires step-up authentication. The system is deployed as release <release identifier>.
+     step 1:   Sign in as the non-admin user
+     step 2:   Call the step-up authentication endpoint with the user's valid step-up credentials <valid step-up credentials>
+     step 3:   Attempt the privileged admin action
+     step 4:   Retrieve the audit event recorded for the attempt
+     expected: <expected outcome for insufficient privilege after step-up>. Any audit event recorded contains requirement, release, actor, decision and timestamp attributes, with the actor matching the non-admin user.
+     value:    audit attributes = requirement, release, actor, decision, and timestamp [STATED]
+     value:    non-admin user = <non-admin user> [PLACEHOLDER]
+     value:    privileged admin action = <privileged admin action> [PLACEHOLDER]
+     value:    release identifier = <release identifier> [PLACEHOLDER]
+     value:    valid step-up credentials = <valid step-up credentials> [PLACEHOLDER]
+     value:    insufficient privilege outcome = <expected outcome for insufficient privilege after step-up> [PLACEHOLDER]
+     cites:    AC-0194, DOC-07-T1, DOC-03§5, API-008
+     judge:    SUPPORTED: The main outcome is a placeholder, and AC-0194/REQ-062 support that the audit event contains requirement, release, actor, decision and timestamp attributes identifying the actor.
+  open question: Which admin actions are privileged and require step-up authentication, and which endpoint performs them?
+  open question: What request fields and credentials does the step-up endpoint expect, and when does it return 400, 401 or 423?
+  open question: What decision values are recorded in the audit event for allowed and denied step-up or admin action attempts?
+  open question: Is an audit event recorded when a privileged admin action is attempted without step-up, and what does it contain?
+  open question: What should happen when a user without admin privilege completes step-up and attempts a privileged admin action?
+  open question: Which business correlation identifiers must the audit event carry for scenario 7, and how is the requirement attribute populated (e.g. requirement ID)?
+  open question: Where can testers retrieve audit events for verification?
+  open question: How long does a successful step-up remain valid before the admin action must be performed?
+  grounded_output #353   $0.1135
+
+6 ACs, 26 tests | checks {'FLAGGED': 1, 'OK': 25} | types {'FAILURE_RECOVERY': 6, 'NEGATIVE': 6, 'POSITIVE': 4, 'BOUNDARY': 1, 'SECURITY': 9} | total $0.6526
+```
 
 ## Full output, v1
 
