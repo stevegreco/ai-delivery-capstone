@@ -30,7 +30,14 @@ from delivery_assurance.test_candidate import record_test
 from delivery_assurance.test_checks import check_test
 
 MAX_TESTS = 5
-PROMPT_VERSION = "test-generation@v1"
+# v2 (2026-12-09), two rules added after the v1 run:
+#   - undocumented details stay out of the expected result. In v1, 20 of 26 tests had a
+#     placeholder there, often a status code tacked on to a documented outcome, so the
+#     review gate had to refuse them (D7);
+#   - test each condition of a rule being broken. v1 asked what "same key, different
+#     intent" should do but wrote no test for it. This rule came from seeing G-005 fail,
+#     so G-005 is no longer a blind check of the prompt.
+PROMPT_VERSION = "test-generation@v2"
 
 INSTRUCTIONS = """\
 You design test cases for a software delivery team. You get one approved
@@ -56,9 +63,16 @@ Rules:
 - Never invent a limit, count, time, error code, field, role or business rule.
   When the test needs something the pack does not state, write a placeholder in
   angle brackets, e.g. <max retries>, and ask for it in open_questions.
-- The expected result is the oracle. State only outcomes the cited items support.
-  If an important outcome is not documented, put a placeholder in the expected
-  result rather than a guess.
+- The expected result is the oracle: it must let a tester decide pass or fail.
+  State only outcomes the cited items support. When a documented outcome already
+  decides pass or fail, stop there: do not add a status code, result code, message
+  text, state name or other detail the pack does not give. Ask for that detail in
+  open_questions instead. Use a placeholder in the expected result only when the
+  main outcome itself is not documented.
+- When a rule holds under several conditions together ("same X and same Y"), also
+  consider a test for each condition being broken while the others hold. If the
+  pack does not say what happens then, still write the test, with a placeholder as
+  its expected result, and ask in open_questions.
 - The API spec lists response codes without saying when each is returned. Set
   expected_status only when another pack item, or the meaning of the endpoint's
   success, makes it clear. Otherwise leave it null and ask in open_questions.
