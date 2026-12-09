@@ -1,15 +1,14 @@
 """W2-03: traceability queries, checked against the reference data."""
 
-from sqlalchemy import text
+from conftest import loaded_only
 
-from delivery_assurance.db import get_engine
 from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
                                              requirement_gaps, trace_upstream, ac_gaps,
                                              test_hygiene)
 
 
 def chain(requirement: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = requirement_chain(conn, requirement)
     return [(r["ac"], r["ac_status"], r["test"], r["test_status"]) for r in rows]
 
@@ -34,7 +33,7 @@ def test_unknown_requirement_returns_nothing():
 
 
 def evidence(requirement: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = requirement_evidence(conn, requirement)
     return [(r["test"], r["run_count"], r["latest_outcome"], r["defects"]) for r in rows]
 
@@ -53,7 +52,7 @@ def test_evidence_is_empty_when_no_test_is_linked():
 
 
 def upstream(item: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = trace_upstream(conn, item)
     return [(r["test"], r["ac"], r["requirement"], r["priority"], r["releases"]) for r in rows]
 
@@ -72,7 +71,7 @@ def test_unknown_item_returns_nothing():
 
 
 def gaps(release: str | None = None) -> list[dict]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         return requirement_gaps(conn, release)
 
 
@@ -95,17 +94,13 @@ def test_release_filter():
 
 
 def ac_rows() -> dict[str, dict]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         return {r["ac"]: r for r in ac_gaps(conn)}
 
 
 def test_ac_gaps_split_approved_from_draft():
     # D4: 276 APPROVED ACs, 192 with no active test; all 145 DRAFT ACs are NOT_READY.
-    # Loaded ACs only: each approved AI AC (W5-04) adds a GAP until it has a test.
-    with get_engine().connect() as conn:
-        loaded = set(conn.execute(text(
-            "SELECT external_id FROM acceptance_criterion WHERE origin = 'HUMAN'")).scalars())
-    categories = [r["category"] for ac, r in ac_rows().items() if ac in loaded]
+    categories = [r["category"] for r in ac_rows().values()]
     assert (categories.count("GAP"), categories.count("NOT_READY")) == (192, 145)
 
 
@@ -116,7 +111,7 @@ def test_draft_ac_with_a_test_is_not_ready_not_a_gap():
 
 
 def test_hygiene_finds_the_48_needs_review_tests_and_no_orphans():
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = test_hygiene(conn)
     issues = [r["issue"] for r in rows]
     assert issues.count("ORPHAN") == 0  # every reference test has an ACTIVE link
