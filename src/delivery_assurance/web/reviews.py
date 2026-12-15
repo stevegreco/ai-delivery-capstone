@@ -7,7 +7,6 @@ Process: docs/review-process.md, part A.
 """
 
 from dataclasses import dataclass
-from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -20,12 +19,11 @@ from delivery_assurance.review_queue import ac_rows, decisions, item_ref, parse_
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_evidence import resolve
-from delivery_assurance.web.core import db, page, read_form, writer
+from delivery_assurance.web.core import (db, page, read_form, remember_reviewer,
+                                         remembered_reviewer, reviewer_in, writer)
 
 router = APIRouter(prefix="/review")
 
-REVIEWER_COOKIE = "reviewer"
-A_YEAR = 365 * 24 * 60 * 60
 CHECKS = ("OK", "FLAGGED", "BLOCKED", "EDITED")
 
 
@@ -152,7 +150,7 @@ def record(request: Request, ref: str, form: dict, begin, conn: Connection, act)
     """Run one action in one transaction. Refused: the same page, with the reason and what was
     typed, and nothing written. Done: redirect, so reloading can't send the form twice."""
     load_draft(conn, ref)     # an unknown draft is a 404, not a refusal
-    reviewer = " ".join(form.get("reviewer", "").split())
+    reviewer = reviewer_in(form)
     try:
         if not reviewer:
             raise ReviewError("enter your name, so the decision is on record as yours")
@@ -167,9 +165,7 @@ def record(request: Request, ref: str, form: dict, begin, conn: Connection, act)
         refused = str(e).replace(" (--note)", "")      # a command-line option; the page has a field
         response = draft_page(request, conn, load_draft(conn, ref), refused=refused, form=form)
         response.status_code = 409
-    if reviewer:
-        response.set_cookie(REVIEWER_COOKIE, quote(reviewer), max_age=A_YEAR, httponly=True,
-                            samesite="strict")
+    remember_reviewer(response, reviewer)
     return response
 
 
@@ -205,4 +201,4 @@ def draft_page(request: Request, conn: Connection, d: Draft, recorded: int | Non
                 editing=request.url.path.endswith("/edit"),   # which form to refill after a refusal
                 # Only the newest decision can be the one just recorded; ignore an old link.
                 done=history[0] if history and history[0]["id"] == recorded else None,
-                reviewer=form.get("reviewer") or unquote(request.cookies.get(REVIEWER_COOKIE, "")))
+                reviewer=form.get("reviewer") or remembered_reviewer(request))

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% macro test_text(t) %}
+<p><strong>{{ t.title }}</strong> <span class="muted small">{{ t.test_type }}, for {{ t.source_ac }}</span></p>
+<dl class="gwt">
+  <dt>Setup</dt><dd>{{ t.preconditions }}</dd>
+  <dt>Steps</dt><dd><ol>{% for s in t.steps %}<li>{{ s }}</li>{% endfor %}</ol></dd>
+  <dt>Expected</dt><dd>{{ t.expected_result }}{% if t.expected_status %} <span class="muted small">HTTP {{ t.expected_status }}</span>{% endif %}</dd>
+</dl>
+{% endmacro %}
+{% macro test_link(id) %}<ds-link href="#T{{ id }}"><span class="id">T{{ id }}</span></ds-link>{% endmacro %}
+{% block title %}{{ run.golden }} matches{% endblock %}
+{% block content %}
+{% set total = run.items | length %}
+<p class="small"><ds-link href="/review/golden">Golden matches</ds-link> / {{ run.golden }}</p>
+<h1><span class="id">{{ run.golden }}</span></h1>
+<p>{{ scenario.request }}</p>
+<p class="muted small">Expected: {{ scenario.expected_analysis }} Scored {{ run.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC.</p>
+
+{% set was = result(run, run.original) %}{% set now = result(run, run.corrected) %}
+<ul class="inline-list score">
+  <li><span class="muted">From the LLM's matches:</span> <ds-badge variant="{{ badge(was) }}">{{ was }}</ds-badge></li>
+  <li><span class="muted">After checking {{ run.checked }} of {{ total }}:</span> {% if run.checked %}<ds-badge variant="{{ badge(now) }}">{{ now }}</ds-badge>{% else %}not checked yet{% endif %}</li>
+</ul>
+<p class="muted small">PASS needs a covering test for every item{% if not run.all_linked %}, and an approved AC behind every test, which this run doesn't have{% endif %}. Unchecked items keep the LLM's match.</p>
+
+<h2>Ask for each item</h2>
+<ol>
+  <li>Does the test create the situation, and not just mention it?</li>
+  <li>Could it pass for another reason?</li>
+  <li>Does it cover the whole item? "Expired/revoked" is two cases.</li>
+  <li>Is it clear what is checked? A placeholder is allowed here, but say so in your reason.</li>
+  <li>If you don't accept the match, does another test cover the item?</li>
+  <li>If the LLM found no test, is it really missing? Look through <ds-link href="#tests">all {{ tests | length }} tests</ds-link>.</li>
+</ol>
+
+{% for i in run.items %}
+{% set n = i.match.item_no %}{% set matched = i.match.test_candidate_id %}{% set mine = refused_item == n %}
+<section id="item-{{ n }}" class="item">
+<h2>{{ n }}. {{ i.match.item }}</h2>
+<div class="review">
+  <div>
+    <p>{% if matched %}The LLM matched {{ test_link(matched) }}.{% else %}The LLM found no test for this.{% endif %}
+      {% if i.match.reason %}<span class="muted">"{{ i.match.reason }}"</span>{% endif %}</p>
+    {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
+    {% for v in i.verdicts %}
+    {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
+    <p><ds-badge variant="{{ badge(v.verdict) }}">{{ v.verdict }}</ds-badge>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}
+      by <strong>{{ v.reviewer }}</strong> <span class="muted small">{{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
+    <p>{{ v.reason }}</p>
+    {% endfor %}
+  </div>
+  <div class="decide">
+    {% if mine %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
+    <details{% if mine or not i.verdicts %} open{% endif %}>
+      <summary>{{ "Change the verdict" if i.verdicts else "Your verdict" }}</summary>
+      <form method="post" action="/review/golden/{{ run.call_id }}/{{ n }}#item-{{ n }}" class="stack">
+        <input type="hidden" name="seen" value="{{ seen(i) }}">
+        <ds-radio-group label="Verdict" name="verdict" required value="{{ form.get("verdict", "") if mine else "" }}">
+          <option value="AGREE">{{ "Agree: the test covers it" if matched else "Agree: it's missing" }}</option>
+          <option value="REASSIGN">Reassign: another test covers it</option>
+          {% if matched %}<option value="DISPUTE">Dispute: no test covers it</option>{% endif %}
+        </ds-radio-group>
+        <ds-select label="Reassign to" name="test" value="{{ form.get("test", "none") if mine else "none" }}" hint="Only when you reassign.">
+          <option value="none">No test chosen</option>
+          {% for t in tests.values() if t.id != matched %}<option value="T{{ t.id }}">T{{ t.id }} {{ t.title }}</option>{% endfor %}
+        </ds-select>
+        <ds-text-area label="Reason" name="reason" rows="3" required value="{{ form.get("reason", "") if mine else "" }}"></ds-text-area>
+        <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"></ds-text-field>
+        <ds-button type="submit" variant="primary">Record the verdict</ds-button>
+      </form>
+    </details>
+  </div>
+</div>
+</section>
+{% endfor %}
+
+<h2 id="tests">All tests in this run</h2>
+<p class="muted small">The LLM chose from these. Blocked tests were never offered to it.</p>
+{% for t in tests.values() %}
+<section id="T{{ t.id }}" class="item"><h3><span class="id">T{{ t.id }}</span></h3>{{ test_text(t) }}</section>
+{% endfor %}
+{% endblock %}

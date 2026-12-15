@@ -12,6 +12,7 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.web.app import app
 from delivery_assurance.review_queue import decisions
 from delivery_assurance.web.core import db, writer
+from test_golden_match import scored
 from test_review import candidate
 from test_review_tests import generated
 
@@ -144,3 +145,31 @@ def test_history_lists_every_decision_with_its_note(client, conn):
     page = client.get("/review/history").text
     assert page.index("duplicate of AC-0044") < page.index("Replay is safe")
     assert f'href="/review/T{test}"' in page and "Ana Ruiz" in page
+
+
+def judge(client, call, item, seen=0, reviewer="Ana Ruiz", **fields):
+    return client.post(f"/review/golden/{call}/{item}", data={"seen": seen, "reviewer": reviewer, **fields})
+
+
+def test_golden_run_shows_both_results_and_records_a_verdict(client, conn):
+    call, tests = scored(conn)
+    assert f'href="/review/golden/{call}"' in client.get("/review/golden").text
+    assert "not checked yet" in client.get(f"/review/golden/{call}").text
+    done = judge(client, call, 2, verdict="DISPUTE", reason="never times out", test="none")
+    assert done.status_code == 303
+    page = client.get(f"/review/golden/{call}").text
+    assert "After checking 1 of 2" in page and "never times out" in page and ">FAIL<" in page
+    moved = judge(client, call, 1, verdict="REASSIGN", reason="clearer", test=f"T{tests[2]}")
+    assert moved.status_code == 303
+
+
+def test_golden_refusals_show_why_and_keep_the_reason(client, conn):
+    call, _ = scored(conn)
+    no_test = judge(client, call, 1, verdict="REASSIGN", reason="another one fits", test="none")
+    assert no_test.status_code == 409
+    assert "Choose the test" in no_test.text and "another one fits" in no_test.text
+    judge(client, call, 1, verdict="AGREE", reason="yes")
+    late = judge(client, call, 1, verdict="DISPUTE", reason="no")
+    assert late.status_code == 409 and "after you opened the page" in late.text
+    assert client.get("/review/golden/999999").status_code == 404
+    assert judge(client, call, 9, verdict="AGREE", reason="x").status_code == 404

@@ -5,9 +5,9 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from functools import cache
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote, unquote
 
-from fastapi import Request
+from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
@@ -44,6 +44,24 @@ async def read_form(request: Request) -> dict[str, str]:
     return {name: values[0].replace("\r\n", "\n") for name, values in form.items()}
 
 
+REVIEWER_COOKIE = "reviewer"
+
+
+def reviewer_in(form: dict) -> str:
+    """The name typed on a decision form (D1). A claim, not a login."""
+    return " ".join(form.get("reviewer", "").split())
+
+
+def remember_reviewer(response: Response, name: str) -> None:
+    if name:
+        response.set_cookie(REVIEWER_COOKIE, quote(name), max_age=365 * 24 * 60 * 60,
+                            httponly=True, samesite="strict")
+
+
+def remembered_reviewer(request: Request) -> str:
+    return unquote(request.cookies.get(REVIEWER_COOKIE, ""))
+
+
 def from_this_app(request: Request) -> bool:
     """W8-05, D5: a browser says which site a POST comes from. Only the app's own pages may
     record a decision or spend money; another site open in the same browser may not."""
@@ -64,7 +82,10 @@ BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", 
          "SUPPORTED": "success", "PARTIAL": "warning", "UNSUPPORTED": "danger",
          # review decisions (W8-05)
          "APPROVE": "success", "APPROVED": "success", "REJECT": "danger", "REJECTED": "danger",
-         "EDIT": "info", "EDITED": "info"}
+         "EDIT": "info", "EDITED": "info",
+         # golden results and verdicts
+         "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "info",
+         "DISPUTE": "warning"}
 
 
 RELEASE_ID = re.compile(r"R\d+\.\d+")
