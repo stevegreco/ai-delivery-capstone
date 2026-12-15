@@ -113,7 +113,7 @@
   {% if s.status == "DRAFT" %}
   <h2>Decide</h2>
   {% if d.blockers %}
-  <ds-alert variant="warning" label="Can't be approved as it stands">{{ d.blockers | join("; ") }}. Edit it until it passes, or reject it.</ds-alert>
+  <ds-alert variant="warning" label="Can't be approved as it stands">{{ (d.blockers | join("; "))[0] | upper }}{{ (d.blockers | join("; "))[1:] }}. Edit it until it passes, or reject it.</ds-alert>
   {% endif %}
   <form method="post" action="/review/{{ d.ref }}/decide" class="stack">
     <input type="hidden" name="seen" value="{{ seen }}">

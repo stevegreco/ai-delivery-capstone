@@ -3,7 +3,7 @@
 {% block title %}Review drafts{% endblock %}
 {% block content %}
 <h1>Drafts waiting for review</h1>
-<p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it.</p>
+<p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it. See the <ds-link href="/review/history">decision history</ds-link>.</p>
 
 <form method="get" action="/review" class="filters">
   <ds-select label="Type" name="type" value="{{ chosen.type }}">
@@ -25,7 +25,7 @@
 <p class="muted small">Showing {{ drafts | length }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Draft</th><th>Type</th><th>From</th><th>Check</th><th>To approve, needs</th></tr></thead>
+    <thead><tr><th>Draft</th><th>Type</th><th>From</th><th>Check</th><th>Needs</th></tr></thead>
     <tbody>
     {% for d in drafts %}
       <tr>

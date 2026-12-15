@@ -86,6 +86,13 @@ def queue(request: Request, type: str = "all", check: str = "all", ac: str = "al
                 chosen={"type": type, "check": check, "ac": ac})
 
 
+@router.get("/history", response_class=HTMLResponse)
+def history(request: Request, conn: Connection = Depends(db)):
+    """Every decision on every draft, newest first. The table is append-only."""
+    ensure_review_tables(conn)
+    return page(request, "review_history.html", rows=decisions(conn))
+
+
 @router.get("/{ref}", response_class=HTMLResponse)
 def draft(request: Request, ref: str, recorded: int | None = None,
           conn: Connection = Depends(db)):

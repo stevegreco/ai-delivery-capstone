@@ -169,6 +169,20 @@ details summary {
   margin-block: var(--ds-primitives-space-6);
 }
 
+main > ds-alert {
+  display: block;
+  margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
+}
+
+.filters ds-select {
+  flex: 1 1 10rem;
+  width: auto;
+}
+
+.reasons .id {
+  white-space: nowrap;
+}
+
 .gwt {
   display: grid;
   grid-template-columns: max-content 1fr;

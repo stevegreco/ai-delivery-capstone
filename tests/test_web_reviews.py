@@ -135,3 +135,12 @@ def test_another_site_cannot_approve(client, conn):
     response = client.post(f"/review/T{test}/decide", headers={"origin": "https://evil.example"},
                            data={"seen": 0, "reviewer": "x", "action": "approve"})
     assert response.status_code == 403 and not decisions(conn, ("test", test))
+
+
+def test_history_lists_every_decision_with_its_note(client, conn):
+    test, ac = generated(conn), candidate(conn)
+    post(client, f"T{test}", "edit", title="Replay is safe")
+    post(client, ac, action="reject", note="duplicate of AC-0044")
+    page = client.get("/review/history").text
+    assert page.index("duplicate of AC-0044") < page.index("Replay is safe")
+    assert f'href="/review/T{test}"' in page and "Ana Ruiz" in page
