@@ -35,3 +35,23 @@
   </table>
 </div>
 {%- endmacro %}
+
+{# Review decisions, newest first. with_item: name the draft too (the history page). #}
+{% macro decision_list(rows, with_item=false) -%}
+{% if rows %}
+<ol class="stack decisions">
+  {% for d in rows %}
+  {% set ref = "T%d" | format(d.test_candidate_id) if d.test_candidate_id else d.candidate_id %}
+  <li>
+    <p><ds-badge variant="{{ badge(d.action) }}">{{ d.action }}</ds-badge>
+      {% if with_item %}<ds-link href="/review/{{ ref }}"><span class="id">{{ ref }}</span></ds-link>{% endif %}
+      {% if d.external_id %}→ {{ id_link(d.external_id) }}{% endif %}
+      by <strong>{{ d.reviewer }}</strong>
+      <span class="muted small">{{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC · check {{ d.check_status }} · {{ d.requirement }} v{{ d.requirement_version }} · #{{ d.id }}</span></p>
+    {% if d.note %}<p>{{ d.note }}</p>{% endif %}
+    {% if d.diff %}<pre class="diff small">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}<p>None yet.</p>{% endif %}
+{%- endmacro %}

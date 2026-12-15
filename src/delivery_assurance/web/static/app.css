@@ -129,12 +129,63 @@ th[scope="row"] {
   padding: 0;
 }
 
-.pack blockquote {
+blockquote {
   margin: 0;
   padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
   background: var(--ds-semantic-color-background-sunken);
   border-left: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong);
   white-space: pre-wrap;
+}
+
+/* Review pages (W8-05): the draft and its evidence on the left, the decision on the right. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: var(--ds-primitives-space-8);
+  align-items: start;
+}
+
+.review > div > h2:first-child, .decide > h2:first-child {
+  margin-top: 0;
+}
+
+.decide {
+  padding: var(--ds-primitives-space-6);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--ds-primitives-space-4);
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.gwt {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+}
+
+.gwt dt {
+  font-weight: 700;
+}
+
+.gwt dd {
+  margin: 0;
+}
+
+.decisions {
+  list-style: none;
+  padding: 0;
+}
+
+.diff {
+  font-family: var(--ds-semantic-typography-code-md-font-family);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* An ID used as a heading keeps the code font but the heading's size. */
@@ -162,6 +213,10 @@ h1:has(> ds-badge), h2:has(> ds-badge) {
 
   main {
     padding: var(--ds-primitives-space-6) var(--ds-primitives-space-4);
+  }
+
+  .review {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .reasons thead {

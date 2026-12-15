@@ -26,6 +26,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.review import (ReviewError, approve, criterion_text, default_reviewer,
                                        edit, load_state, reject)
 from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_queue import ac_rows, decisions, parse_item, test_rows
 from delivery_assurance.review_tests import approve_test, edit_test, load_test, reject_test
 
 WRAP = 100
@@ -39,10 +40,10 @@ def wrap(s: str, indent: str = "    ") -> str:
 
 def item_id(s: str) -> tuple[str, int]:
     """'78' -> ('ac', 78); 'T12' -> ('test', 12)."""
-    kind, digits = ("test", s[1:]) if s[:1] in "Tt" else ("ac", s)
-    if not digits.isdigit():
-        raise argparse.ArgumentTypeError(f"{s!r}: use 78 for an AC candidate, T12 for a test")
-    return kind, int(digits)
+    try:
+        return parse_item(s)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
 
 
 def name(item: tuple[str, int]) -> str:
@@ -57,48 +58,23 @@ def cmd_list(conn: Connection, args) -> None:
 
 
 def list_tests(conn: Connection, args) -> None:
-    rows = conn.execute(text("""
-        WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
-                        FROM test_candidate WHERE status <> 'EVAL' GROUP BY project, source_ac)
-        SELECT c.id, c.source_ac, c.test_type
-        FROM test_candidate c
-        JOIN latest l ON l.project = c.project AND l.source_ac = c.source_ac
-        WHERE (:all_runs OR c.grounded_output_id = l.run) AND c.status <> 'EVAL'
-          AND (:status = 'ALL' OR c.status = :status)
-          AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
-        ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
-        {"all_runs": args.all_runs, "status": args.status, "ac": args.ac}).all()
+    rows = test_rows(conn, args.status, args.ac, args.all_runs)
     print(f"\n{'id':>5}  {'verifies':<11} {'type':<16} {'check':<8} {'status':<9} {'approve?':<9} title")
     for r in rows:
-        s = load_test(conn, r.id)
+        s = load_test(conn, r['id'])
         can = "-" if s.status != "DRAFT" else "no" if s.blockers() else "note" if s.note_reasons() else "yes"
-        print(f"{'T' + str(r.id):>5}{'*' if s.edited else ' '} {r.source_ac:<11} {r.test_type:<16} "
+        print(f"{'T' + str(r['id']):>5}{'*' if s.edited else ' '} {r['source_ac']:<11} {r['test_type']:<16} "
               f"{s.check_status:<8} {s.status:<9} {can:<9} {s.current['title'][:60]}")
     print(f"\n{len(rows)} test(s); * = edited. approve?: note = needs --note, no = edit or reject.")
 
 
 def list_acs(conn: Connection, args) -> None:
-    rows = conn.execute(text("""
-        WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
-                        FROM ac_candidate GROUP BY project, source_ac)
-        SELECT c.id, c.source_ac, c.requirement, c.position, c.check_status,
-               coalesce(c.classifier_label, '-') AS label, c.status, c.then,
-               jsonb_array_length(coalesce(g.answer->'open_questions', '[]')) AS questions,
-               EXISTS (SELECT 1 FROM review_decision d WHERE d.candidate_id = c.id
-                       AND d.action = 'EDIT') AS edited
-        FROM ac_candidate c
-        JOIN grounded_output g ON g.id = c.grounded_output_id
-        JOIN latest l ON l.project = c.project AND l.source_ac = c.source_ac
-        WHERE (:all_runs OR c.grounded_output_id = l.run)
-          AND (:status = 'ALL' OR c.status = :status)
-          AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
-        ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
-        {"all_runs": args.all_runs, "status": args.status, "ac": args.ac}).all()
+    rows = ac_rows(conn, args.status, args.ac, args.all_runs)
     print(f"{'id':>4}  {'AC':<8} {'req':<8} # {'check':<8} {'classifier':<11} {'status':<9} {'Q':>2} then")
     for r in rows:
-        mark = "*" if r.edited else " "
-        print(f"{r.id:>4}{mark} {r.source_ac:<8} {r.requirement:<8} {r.position} "
-              f"{r.check_status:<8} {r.label:<11} {r.status:<9} {r.questions:>2} {r.then[:56]}")
+        mark = "*" if r['edited'] else " "
+        print(f"{r['id']:>4}{mark} {r['source_ac']:<8} {r['requirement']:<8} {r['position']} "
+              f"{r['check_status']:<8} {r['label']:<11} {r['status']:<9} {r['questions']:>2} {r['then'][:56]}")
     print(f"\n{len(rows)} candidate(s); * = edited; Q = open questions from its run. "
           "Approvable without a note: check OK, classifier TESTABLE, unedited, Q = 0.")
 
@@ -180,14 +156,7 @@ def show_ac(conn: Connection, candidate_id: int) -> None:
 
 
 def history(conn: Connection, item: tuple[str, int] | None) -> None:
-    kind, id_ = item or (None, None)
-    rows = conn.execute(text("""
-        SELECT id, decided_at, action, reviewer, check_status, note, diff, external_id,
-               requirement, requirement_version, candidate_id, test_candidate_id
-        FROM review_decision
-        WHERE CAST(:id AS integer) IS NULL
-           OR (:kind = 'ac' AND candidate_id = :id) OR (:kind = 'test' AND test_candidate_id = :id)
-        ORDER BY id DESC"""), {"id": id_, "kind": kind}).mappings().all()
+    rows = decisions(conn, item)
     print("\nDecisions:" if rows else "\nNo decisions yet.")
     for d in rows:
         made = f" -> {d['external_id']}" if d["external_id"] else ""

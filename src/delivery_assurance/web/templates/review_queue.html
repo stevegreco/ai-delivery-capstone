@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "macros.html" import id_link %}
+{% block title %}Review drafts{% endblock %}
+{% block content %}
+<h1>Drafts waiting for review</h1>
+<p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it.</p>
+
+<form method="get" action="/review" class="filters">
+  <ds-select label="Type" name="type" value="{{ chosen.type }}">
+    <option value="all">All types</option>
+    <option value="ac">Acceptance criteria</option>
+    <option value="test">Tests</option>
+  </ds-select>
+  <ds-select label="Check result" name="check" value="{{ chosen.check }}">
+    <option value="all">All results</option>
+    {% for c in checks %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+  </ds-select>
+  <ds-select label="Source AC" name="ac" value="{{ chosen.ac }}">
+    <option value="all">All ACs</option>
+    {% for a in acs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+  </ds-select>
+  <ds-button type="submit" variant="secondary">Filter</ds-button>
+</form>
+
+<p class="muted small">Showing {{ drafts | length }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th>Draft</th><th>Type</th><th>From</th><th>Check</th><th>To approve, needs</th></tr></thead>
+    <tbody>
+    {% for d in drafts %}
+      <tr>
+        <td><ds-link href="/review/{{ d.ref }}"><span class="id">{{ d.ref }}</span></ds-link> {{ d.title }}</td>
+        <td data-label="Type">{{ d.type }}</td>
+        <td data-label="From">{{ id_link(d.state.source_ac) }}</td>
+        <td data-label="Check"><ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></td>
+        <td data-label="Needs">{{ d.needs }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
