@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ result.release }}{% endblock %}
+{% block content %}
+<p class="small"><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
+<h1>{{ result.release }} <ds-badge variant="{{ badge(result.decision) }}">{{ result.decision }}</ds-badge></h1>
+
+{# Readiness and Coverage are separate addresses, so they are links, not ds-tabs
+   (component.tabs: "Move between separate pages ... Use Link instead"). #}
+<nav class="subnav" aria-label="Release views">
+  <ds-link variant="standalone" href="/releases/{{ result.release }}"
+    {% if tab == 'readiness' %}aria-current="page"{% endif %}>Readiness</ds-link>
+  <ds-link variant="standalone" href="/releases/{{ result.release }}/coverage"
+    {% if tab == 'coverage' %}aria-current="page"{% endif %}>Coverage</ds-link>
+</nav>
+
+{% block release_content %}{% endblock %}
+{% endblock %}

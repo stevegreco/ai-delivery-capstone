@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import table, id_link %}
+{% set kinds = {"REQ": "Requirement", "AC": "Acceptance criterion", "TC": "Test case",
+                "DEF": "Defect", "EX": "Test run", "TR": "Trace link"} %}
+{% block title %}{{ item }}{% endblock %}
+{% block content %}
+<p class="small"><ds-link href="/">Releases</ds-link> / {{ kinds[rec.kind] }}</p>
+<h1><span class="id">{{ item }}</span></h1>
+{% if rec.fields.title or rec.fields.summary or rec.fields.criterion %}
+<p>{{ rec.fields.title or rec.fields.summary or rec.fields.criterion }}</p>
+{% endif %}
+
+{% if related %}
+<ul class="inline-list">
+  {% for r in related %}<li><span class="muted">{{ r.label }}:</span> {{ id_link(r.item) }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+{% if rec.kind == "REQ" %}
+<h2>Coverage path</h2>
+<p class="muted small">Requirement → AC → trace link → test. Statuses are shown as stored; the rules decide what counts.</p>
+{{ table(chain, [("ac", "AC"), ("ac_status", "AC status"), ("link", "Link"), ("link_status", "Link status"),
+                 ("test", "Test"), ("test_status", "Test status")],
+         link_cols=("ac", "link", "test"), empty="No ACs or links.") }}
+
+<h2>Evidence</h2>
+{{ table(evidence, [("test", "Test"), ("test_status", "Status"), ("run_count", "Runs"),
+                    ("latest_outcome", "Latest outcome"), ("latest_release", "Latest release"),
+                    ("latest_run_at", "Latest run"), ("defects", "Defects")],
+         link_cols=("test", "latest_release"), empty="No linked tests.") }}
+{% endif %}
+
+{% if rec.kind == "AC" %}
+<h2>Linked tests</h2>
+<p class="muted small">Only an ACTIVE test on an ACTIVE link counts as coverage.</p>
+{{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
+         link_cols=("test", "link"), empty="No test is linked to this AC.") }}
+{% endif %}
+
+{% if rec.kind == "TC" %}
+<h2>Runs</h2>
+{{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),
+                ("executed_at", "Executed"), ("environment", "Environment"), ("build_id", "Build")],
+         link_cols=("run", "release"), empty="Never run.") }}
+
+<h2>Defects</h2>
+{{ table(defects, [("defect", "Defect"), ("severity", "Severity"), ("status", "Status"), ("summary", "Summary")],
+         link_cols=("defect",), empty="No defects raised against this test.") }}
+{% endif %}
+
+{% if upstream is defined %}
+<h2>What it affects</h2>
+<p class="muted small">Up the trace to the requirement(s) and their releases. A test with no link reaches no requirement: that is an orphan.</p>
+{{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "AC"),
+                    ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
+         link_cols=("test", "link", "ac", "requirement")) }}
+{% endif %}
+
+<h2>Record</h2>
+<div class="table-wrap">
+  <table>
+    <tbody>
+    {% for k, v in rec.fields.items() %}
+      <tr><th scope="row">{{ k }}</th><td>{{ v }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if rec.source_file %}
+<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ rec.fields.source_row }}</p>
+{% endif %}
+{% endblock %}

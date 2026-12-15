@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 9 after W5-03</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 15 after W8-01</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -81,7 +81,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h2>The picture</h2>
   <p>Two lanes feed one database. Structured delivery data (CSVs) becomes the core model, and plain SQL answers coverage and readiness from it. Documents (PDFs) become searchable chunks, and the model writes only what a retrieved passage supports. Anything the model makes is stored as a draft and doesn't enter the core until a human approves it.</p>
   <figure class="scroll">
-    <svg viewBox="0 0 760 450" role="img" aria-label="System diagram: a data lane from CSVs to readiness answers, a document lane from PDFs to drafts, then test generation and the human review gate (built) among planned pieces, and the LLM adapter and golden runner along the bottom">
+    <svg viewBox="0 0 760 450" role="img" aria-label="System diagram: a data lane from CSVs to readiness answers, a document lane from PDFs to drafts, then test generation, the reviewer view and the human review gate (built) among planned pieces, and the LLM adapter and golden runner along the bottom">
       <defs><marker id="a0" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
       <g font-family="IBM Plex Sans, sans-serif" fill="currentColor">
         <text x="10" y="30" font-size="12" font-weight="600" opacity=".7">DATA LANE · deterministic, no LLM</text>
@@ -96,7 +96,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
         <rect x="460" y="180" width="135" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/>
         <rect x="610" y="180" width="140" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4">
-          <rect x="10" y="310" width="135" height="56" rx="6"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6"/>
+          <rect x="10" y="310" width="135" height="56" rx="6"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/>
         </g>
         <rect x="610" y="310" width="140" height="56" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g font-size="13" font-weight="600">
@@ -156,7 +156,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>PDFs</td><td><code>pdfplumber</code>; Claude image input for the one diagram</td><td>Positions, fonts and tables in one MIT library</td><td>Checkpoint 03</td></tr>
       <tr><td>Embeddings</td><td><code>fastembed</code> + BGE-small, local</td><td>Free, no key, repeatable</td><td>ADR 0004</td></tr>
       <tr><td>Evaluation</td><td>Golden runner, hand labels, recall@k</td><td>Answer keys a human wrote, scored against the real system</td><td>ADR 0006 (draft)</td></tr>
-      <tr><td>API / UI</td><td>FastAPI <span class="open">planned W8-01</span></td><td>Added when the reviewer view first needs HTTP</td><td>ADR 0001</td></tr>
+      <tr><td>UI</td><td>FastAPI, Jinja templates, <code>@taproot-ds</code> web components</td><td>Pages show what existing functions return; no JavaScript framework or build step</td><td>ADR 0008</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -171,7 +171,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
       <tr class="bad"><td>Change impact, readiness story, model comparison</td><td>W6-01 to W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
-      <tr class="bad"><td>Prompt caching; reviewer view; final evaluation</td><td>W7-01, W8-01, W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
+      <tr><td>Reviewer view</td><td>W8-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
+      <tr class="bad"><td>Prompt caching; review workspace; final evaluation</td><td>W7-01, W8-05, W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
       <tr><td>Out of scope</td><td>Requirement extraction, document conflicts, Sets A/B/C adapters</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
     </tbody>
   </table></div>
@@ -192,7 +193,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>7</td><td>Find affected API tests</td><td>Endpoints are evidence for new tests (W5-03); finding affected existing tests is still to build</td><td>Partly</td></tr>
       <tr><td>8</td><td>Check whether the release scope includes it</td><td><code>release_scope</code></td><td>Built</td></tr>
       <tr><td>9</td><td>Reassess coverage</td><td><code>requirement_gaps</code>, <code>ac_gaps</code>, readiness rules</td><td>Built</td></tr>
-      <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Readiness story with citations (W6-02); reviewer view (W8-01)</td><td>Planned</td></tr>
+      <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Reviewer view links each reason to its evidence (W8-01); written story with citations planned (W6-02)</td><td>Partly</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -232,7 +233,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>8 not scored yet; 5 fails are a known goldens-vs-Doc 05 disagreement, the sixth is G-009 (no expired-session test)</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
-      <tr><td>Automated tests</td><td class="num">183</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Automated tests</td><td class="num">196</td><td>LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>

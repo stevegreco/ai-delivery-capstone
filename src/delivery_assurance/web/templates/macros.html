@@ -1,0 +1,37 @@
+{# Shared bits: an ID as a link, and a table of rows where ID-looking cells become links. #}
+
+{% macro id_link(i) -%}
+  {%- if i -%}<ds-link href="{{ href_for(i) }}"><span class="id">{{ i }}</span></ds-link>{%- else -%}-{%- endif -%}
+{%- endmacro %}
+
+{% macro ids(items) -%}
+  <ul class="inline-list">
+  {%- for i in items %}<li>{{ id_link(i) }}</li>{% endfor -%}
+  </ul>
+{%- endmacro %}
+
+{# columns: list of (key, header). link_cols: keys whose values are IDs. #}
+{% macro table(rows, columns, link_cols=(), empty="None.") -%}
+<div class="table-wrap">
+  <table>
+    <thead><tr>{% for key, header in columns %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+      {% for key, header in columns %}
+        {% set v = row[key] %}
+        <td>
+        {%- if key in link_cols -%}{{ id_link(v) }}
+        {%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no
+        {%- elif v is none -%}-
+        {%- else -%}{{ v }}{%- endif -%}
+        </td>
+      {% endfor %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ columns | length }}">{{ empty }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}

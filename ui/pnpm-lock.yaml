@@ -1,0 +1,32 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@taproot-ds/tokens':
+        specifier: ^0.3.0
+        version: 0.3.0
+      '@taproot-ds/web-components':
+        specifier: ^0.3.0
+        version: 0.3.0
+
+packages:
+
+  '@taproot-ds/tokens@0.3.0':
+    resolution: {integrity: sha512-2bY3pnTrTB4zNKdT30Xktqpwz6JDIapSRChXyfjS+6nav4/l2L+475NXxhKnIVRKLi64FvOVsRzuta1TRWZ9sA==}
+
+  '@taproot-ds/web-components@0.3.0':
+    resolution: {integrity: sha512-18946jTWYsDz40a4SJLV03WuUXHOoXQYEmCDdrH+qixWUC5asuWkX+zR5ZYuAHZ+XZgrmaAouClCn0+Xntr0MA==}
+
+snapshots:
+
+  '@taproot-ds/tokens@0.3.0': {}
+
+  '@taproot-ds/web-components@0.3.0':
+    dependencies:
+      '@taproot-ds/tokens': 0.3.0
