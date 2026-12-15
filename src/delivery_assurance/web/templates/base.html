@@ -3,26 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Reviewer view{% endblock %} · Delivery assurance</title>
+  <title>{% block title %}Reviewer view{% endblock %} · Assurance Copilot</title>
+  {# Not deferred: it must set the theme before anything is drawn. #}
+  <script src="{{ app_file("theme.js") }}"></script>
   {# Fonts first, then tokens, then the optional page defaults (taproot setup, web). #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/tokens/dist/css/tokens.css">
-  <link rel="stylesheet" href="/static/tokens/dist/css/base.css">
-  <link rel="stylesheet" href="/static/app/app.css?v={{ css_version() }}">
+  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/tokens.css">
+  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/base.css">
+  <link rel="stylesheet" href="{{ app_file("app.css") }}">
   {# Registers every ds-* element. Plain ES modules, no bundler. #}
-  <script type="module" src="/static/wc/src/index.js"></script>
+  <script defer src="{{ app_file("release.js") }}"></script>
+  <script type="module" src="{{ taproot_url("web-components") }}/src/index.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="site-name" href="/">Delivery assurance</a>
-    <nav aria-label="Main">
-      <ds-link variant="standalone" href="/">Releases</ds-link>
-      <ds-link variant="standalone" href="/review">Review drafts</ds-link>
-      <ds-link variant="standalone" href="/review/golden">Golden matches</ds-link>
-      <ds-link variant="standalone" href="/ask">Ask the documents</ds-link>
+  {% set path = request.url.path %}
+  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith("/review")
+                else "ask" if path.startswith("/ask") else "runs" if path.startswith("/runs") else "readiness" %}
+  {% set view = "/coverage" if tab == "coverage" else "" %}
+  {% set readiness = "/releases/" ~ site.release if site and site.release else "/" %}
+  <header class="sidebar">
+    <a class="site-name" href="/">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+      <span><strong>Assurance Copilot</strong><small>Reference project</small></span>
+    </a>
+    {% if site %}
+    <ds-select id="release" label="Release" value="{{ "/releases/" ~ site.release ~ view if site.release else "/" }}">
+      <option value="/">All releases</option>
+      {% for r in site.releases | sort(reverse=true) %}<option value="/releases/{{ r }}{{ view }}">{{ r }}</option>{% endfor %}
+    </ds-select>
+    {% endif %}
+    <nav class="site-nav" aria-label="Main">
+      {% for key, href, name in [("readiness", readiness, "Readiness"), ("review", "/review", "Review queue"),
+                                 ("golden", "/review/golden", "Golden matches"), ("ask", "/ask", "Ask the documents"),
+                                 ("runs", "/runs", "Runs and cost")] %}
+      <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}{% if key == "review" and site and site.waiting %} <ds-badge variant="warning">{{ site.waiting }}</ds-badge>{% endif %}</a>
+      {% endfor %}
     </nav>
+    <ds-select id="theme" label="Theme" value="system">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </ds-select>
   </header>
   <main>
     {% block content %}{% endblock %}

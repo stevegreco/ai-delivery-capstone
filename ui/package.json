@@ -3,7 +3,7 @@
   "private": true,
   "description": "Static assets for the reviewer view (ADR 0008): @taproot-ds components and tokens, served by FastAPI, no bundler.",
   "dependencies": {
-    "@taproot-ds/tokens": "^0.3.0",
-    "@taproot-ds/web-components": "^0.3.0"
+    "@taproot-ds/tokens": "^0.4.0",
+    "@taproot-ds/web-components": "^0.3.1"
   }
 }

@@ -1,6 +1,7 @@
 """W8-05: the review pages. Every test runs in one transaction that is rolled back, so no
 draft or decision made here persists. No LLM calls."""
 
+import re
 from contextlib import contextmanager
 from functools import partial
 
@@ -47,9 +48,9 @@ def test_queue_lists_both_kinds_and_says_what_each_needs(client, conn):
     page = client.get("/review").text
     assert f'href="/review/T{test}"' in page and f'href="/review/{ac}"' in page
     only_flagged_tests = client.get("/review?type=test&check=FLAGGED&ac=AC-0092").text
-    assert f'href="/review/T{test}"' in only_flagged_tests
-    assert f'href="/review/{ac}"' not in only_flagged_tests
-    assert "A note" in only_flagged_tests
+    assert f'href="/review/T{test}?type=test' in only_flagged_tests      # the filters go along
+    assert f'href="/review/{ac}' not in only_flagged_tests
+    assert "add a note" in only_flagged_tests
 
 
 def test_golden_scoring_drafts_stay_out_of_the_queue(client, conn):
@@ -84,6 +85,43 @@ def test_approving_records_the_reviewer_and_creates_the_test(client, conn):
     assert made["external_id"] in client.get(response.headers["location"]).text
     assert client.get(f"/items/{made['external_id']}").status_code == 200
     assert 'value="Ana Ruiz"' in client.get(f"/review/{candidate(conn)}").text   # remembered
+
+
+def test_a_decision_opens_the_next_draft_and_the_queue_after_the_last(client, conn):
+    only = "type=test&ac=AC-0092"
+    generated(conn), generated(conn)                # an older run: replaced by the one below
+    test = generated(conn)
+    ac = candidate(conn)
+    queue = client.get("/review").text
+    order = re.findall(r'href="/review/(T?\d+)">Read', queue)
+    here = order.index(f"T{test}")
+    following = (order[here + 1:] + order[:here])[0]
+    page = client.get(f"/review/T{test}").text
+    assert f"<strong>{here + 1} of {len(order)}</strong>" in page
+    assert f'href="/review/{following}">Skip' in page
+
+    # Under filters, only drafts that match come next, and this is the only one that does.
+    page = client.get(f"/review/T{test}?{only}").text
+    assert "<strong>1 of 1</strong>" in page and "Skip to" not in page
+    last = client.post(f"/review/T{test}/decide?{only}",
+                       data={"seen": 0, "reviewer": "Ana Ruiz", "action": "reject", "note": "dup"})
+    assert last.headers["location"].startswith(f"/review?{only}&recorded=")
+    page = client.get(last.headers["location"]).text
+    assert f"Recorded for T{test}" in page and "last one matching" in page
+
+    order.remove(f"T{test}")
+    here = order.index(str(ac))
+    following = (order[here + 1:] + order[:here])[0]
+    response = post(client, ac, action="reject", note="dup")
+    assert response.headers["location"].startswith(f"/review/{following}?recorded=")
+    assert f"Recorded for {ac}" in client.get(response.headers["location"]).text
+
+
+def test_an_edit_stays_on_its_draft(client, conn):
+    test = generated(conn)
+    saved = post(client, f"T{test}", "edit", title="Replay is safe")
+    assert saved.headers["location"].startswith(f"/review/T{test}?recorded=")
+    assert "still needs a decision" in client.get(saved.headers["location"]).text
 
 
 def test_an_ac_draft_can_be_rejected_with_a_reason(client, conn):

@@ -34,7 +34,7 @@ To use the app, run `uv run serve` and open http://localhost:8000.
    | Edit, then approve | The idea is right and the wording isn't | `uv run review edit T72 --expected "..."` |
    | Reject | Wrong topic, duplicate, or the documents can't support it | `uv run review reject T72 --note "..."` |
 
-   In the app, choose the decision on the right of the draft and enter your name. **Edit the text** is under the draft. If a decision is refused, the page says why and keeps what you typed.
+   In the app, choose the decision on the right of the draft and enter your name. **Edit the text** is under the draft. If a decision is refused, the page says why and keeps what you typed. Once it is recorded, the next waiting draft opens, within the filters you chose in the queue. **Skip to the next draft** leaves one undecided; it comes up again at the end.
 
 5. **Write the note for the next reader:** what you checked, and what would make you look again.
 

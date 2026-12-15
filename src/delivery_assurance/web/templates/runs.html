@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Runs and cost{% endblock %}
+{% macro num(n) %}{{ "{:,}".format(n or 0) }}{% endmacro %}
+{% macro usd(n, digits=4) %}{{ "-" if n is none else ("$%." ~ digits ~ "f") | format(n) }}{% endmacro %}
+{% macro secs(ms) %}{{ "-" if ms is none else "%.1f s" | format(ms / 1000) }}{% endmacro %}
+{% block content %}
+<h1>Runs and cost</h1>
+<p class="muted">Every model call is logged in <code>llm_call</code> with its prompt version, tokens, cost and latency. Opening this page calls no model.</p>
+
+<dl class="stats">
+  <div><dt>Spend so far</dt><dd class="value">{{ usd(total.cost_usd, 2) }}</dd><dd class="small muted">{% if total.unpriced %}{{ total.unpriced }} calls have no known price{% else %}every call has a price{% endif %}</dd></div>
+  <div><dt>Model calls</dt><dd class="value">{{ num(total.calls) }}</dd><dd class="small muted">all projects and releases</dd></div>
+  <div><dt>Median latency</dt><dd class="value">{{ secs(total.latency_ms) }}</dd><dd class="small muted">per call</dd></div>
+  <div><dt>Input read from cache</dt><dd class="value">{{ "%.0f%%" | format(100 * total.cached / total.tokens_in if total.tokens_in else 0) }}</dd><dd class="small muted">of {{ num(total.tokens_in) }} tokens</dd></div>
+</dl>
+
+<h2>By prompt and model</h2>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th scope="col">Prompt</th><th scope="col">Model</th><th scope="col">Calls</th><th scope="col">Tokens in / out</th><th scope="col">Median latency</th><th scope="col">Cost</th></tr></thead>
+    <tbody>
+    {% for r in by_prompt %}
+      <tr>
+        <td><span class="id">{{ r.prompt_version }}</span></td>
+        <td data-label="Model">{{ r.model }}</td>
+        <td data-label="Calls">{{ num(r.calls) }}</td>
+        <td data-label="Tokens in / out">{{ num(r.tokens_in) }} / {{ num(r.tokens_out) }}</td>
+        <td data-label="Median latency">{{ secs(r.latency_ms) }}</td>
+        <td data-label="Cost">{{ usd(r.cost_usd) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">No model call is logged yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Recent model calls</h2>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th scope="col">Call</th><th scope="col">Prompt</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Cached</th><th scope="col">Latency</th><th scope="col">Cost</th><th scope="col">Ended</th></tr></thead>
+    <tbody>
+    {% for c in calls %}
+      <tr>
+        <td><span class="id">#{{ c.id }}</span><br><span class="small muted">{{ c.called_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></td>
+        <td data-label="Prompt"><span class="id">{{ c.prompt_version }}</span></td>
+        <td data-label="Model">{{ c.model }}</td>
+        <td data-label="Tokens in / out">{{ num(c.tokens_in) }} / {{ num(c.tokens_out) }}</td>
+        <td data-label="Cached">{{ num(c.cached) }}</td>
+        <td data-label="Latency">{{ secs(c.latency_ms) }}</td>
+        <td data-label="Cost">{{ usd(c.cost_usd) }}</td>
+        <td data-label="Ended">{{ c.stop_reason or "-" }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8">No model call is logged yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

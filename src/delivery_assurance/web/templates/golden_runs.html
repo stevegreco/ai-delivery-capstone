@@ -5,7 +5,7 @@
 <p class="muted">A golden scenario lists what a good set of tests should cover. An LLM matches each item to a generated test, and code turns the matches into PASS or FAIL. If a match is wrong, so is the score, so a person checks them here.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Run</th><th>Scored</th><th>From the LLM's matches</th><th>Checked</th><th>After checking</th></tr></thead>
+    <thead><tr><th scope="col">Run</th><th scope="col">Scored</th><th scope="col">From the LLM's matches</th><th scope="col">Checked</th><th scope="col">After checking</th></tr></thead>
     <tbody>
     {% for r in runs %}
       <tr>

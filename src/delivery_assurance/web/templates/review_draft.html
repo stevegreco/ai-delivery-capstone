@@ -1,23 +1,32 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link, decision_list %}
+{% from "macros.html" import id_link, decision_list, recorded %}
 {% set noun = "test" if d.kind == "test" else "acceptance criterion" %}
 {% block title %}Draft {{ d.ref }}{% endblock %}
 {% block content %}
-<p class="small"><ds-link href="/review">Drafts</ds-link> / {{ d.ref }}</p>
+<div class="place small">
+  <p><ds-link href="{{ filters.url("/review") }}">Drafts</ds-link> / {{ d.ref }}</p>
+  <ul class="inline-list">
+    {% if place.position %}<li><strong>{{ place.position }} of {{ place.total }}</strong> {{ "waiting" if filters.url("") == "" else "matching your filters" }}</li>{% endif %}
+    {% if place.previous and place.position %}<li><ds-link href="{{ filters.url("/review/" ~ place.previous) }}">Previous draft</ds-link></li>{% endif %}
+    {% if place.next %}<li><ds-link href="{{ filters.url("/review/" ~ place.next) }}">{{ "Skip to the next draft" if s.status == "DRAFT" else "Next waiting draft" }}</ds-link></li>{% endif %}
+  </ul>
+</div>
+<p class="eyebrow by-model">Written by a model, {{ "waiting for a person" if s.status == "DRAFT" else "decided by a person" }}</p>
 <h1><span class="id">{{ d.ref }}</span> <ds-badge variant="{{ badge(s.check_status) }}">{{ s.check_status }}</ds-badge>{% if s.status != "DRAFT" %} <ds-badge variant="{{ badge(s.status) }}">{{ s.status }}</ds-badge>{% endif %}</h1>
 <p class="muted">Generated {{ noun }} for {{ id_link(s.requirement) }}{% if s.edited %}, edited by a reviewer{% endif %}</p>
 {% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
-{% if done %}
-<ds-alert variant="{{ "warning" if done.action == "EDIT" and d.blockers else "success" }}" label="Recorded" announce="polite">
-  {%- if done.action == "APPROVE" %}Approved. It's now in the project as {{ done.external_id }}.
-  {%- elif done.action == "REJECT" %}Rejected. It won't enter the project.
-  {%- elif d.blockers %}Your edit is saved, but the draft can't be approved yet: {{ d.blockers | join("; ") }}.
+{% if done and done.ref != d.ref %}{{ recorded(done, "This is the next draft.") }}
+{% elif done and done.action == "EDIT" %}
+<ds-alert variant="{{ "warning" if d.blockers else "success" }}" label="Recorded" announce="polite">
+  {%- if d.blockers %}Your edit is saved, but the draft can't be approved yet: {{ d.blockers | join("; ") }}.
   {%- else %}Your edit is saved and passes the code checks. It still needs a decision.{% endif -%}
 </ds-alert>
+{% elif done %}{{ recorded(done) }}
 {% endif %}
 
 <div class="review">
 <div>
+  <section class="panel">
   <h2>{{ "What it verifies" if d.kind == "test" else "What it rewrites" }}</h2>
   <p>{{ id_link(s.source_ac) }} {% if source %}<span class="muted small">{{ source.status }}</span></p>
   <blockquote>{{ source.criterion }}</blockquote>
@@ -35,7 +44,7 @@
   {% if s.test_values %}
   <h3>Where its values come from</h3>
   <div class="table-wrap"><table>
-    <thead><tr><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
+    <thead><tr><th scope="col">Value</th><th scope="col">Origin</th><th scope="col">Source</th></tr></thead>
     <tbody>{% for v in s.test_values %}
       <tr><td>{{ v.name }} = {{ v.value }}</td><td>{{ v.source }}</td>
         <td>{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "-" }}{% endif %}</td></tr>
@@ -54,7 +63,7 @@
   <details{% if editing %} open{% endif %}>
     <summary>Edit the text</summary>
     <p class="muted small">Saving runs the code checks again. It doesn't approve the draft.</p>
-    <form method="post" action="/review/{{ d.ref }}/edit" class="stack">
+    <form method="post" action="{{ filters.url("/review/" ~ d.ref ~ "/edit") }}" class="stack">
       <input type="hidden" name="seen" value="{{ seen }}">
       {% if d.kind == "test" %}
       <ds-text-field label="Title" name="title" required value="{{ form.get("title", s.current.title) }}"></ds-text-field>
@@ -74,6 +83,9 @@
   </details>
   {% endif %}
 
+  </section>
+
+  <section class="panel">
   <h2>Cited sources</h2>
   <ol class="stack pack">
     {% for c in cited %}
@@ -82,6 +94,9 @@
     {% else %}<li>It cites nothing.</li>{% endfor %}
   </ol>
 
+  </section>
+
+  <section class="panel">
   <h2>What the checks said</h2>
   <ul class="stack">
     {% for p in s.problems %}<li><ds-badge variant="danger">{{ p.problem }}</ds-badge> {{ p.detail }}</li>
@@ -91,8 +106,12 @@
     {% if s.edited %}<li>The LLM checks read the original text, not the edit.</li>{% endif %}
   </ul>
 
+  </section>
+
+  <section class="panel">
   <h2>Decisions so far</h2>
   {{ decision_list(history) }}
+  </section>
 </div>
 
 <aside class="decide">
@@ -116,7 +135,7 @@
   {% if d.blockers %}
   <ds-alert variant="warning" label="Can't be approved as it stands">{{ (d.blockers | join("; "))[0] | upper }}{{ (d.blockers | join("; "))[1:] }}. Edit it until it passes, or reject it.</ds-alert>
   {% endif %}
-  <form method="post" action="/review/{{ d.ref }}/decide" class="stack">
+  <form method="post" action="{{ filters.url("/review/" ~ d.ref ~ "/decide") }}" class="stack">
     <input type="hidden" name="seen" value="{{ seen }}">
     <ds-radio-group label="Decision" name="action" required value="{{ form.get("action", "") }}">
       {% if not d.blockers %}<option value="approve">Approve: add it to the project</option>{% endif %}
@@ -129,10 +148,11 @@
     <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
       hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>
     <ds-button type="submit" variant="primary">Record the decision</ds-button>
+    <p class="muted small">{{ "Then the next waiting draft opens." if place.next else "This is the last one. Then the queue opens." }}</p>
   </form>
   {% else %}
   <h2>Decided</h2>
-  <p>This draft is {{ s.status }}, and that is final. <ds-link href="/review">Back to the queue</ds-link></p>
+  <p>This draft is {{ s.status }}, and that is final. <ds-link href="{{ filters.url("/review") }}">Back to the queue</ds-link></p>
   {% endif %}
 </aside>
 </div>

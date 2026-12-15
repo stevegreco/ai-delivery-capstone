@@ -2,21 +2,28 @@
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
-<p class="muted">Readiness comes from the deterministic rules in <code>readiness.py</code> (Doc 05 §4). Open a release to see every reason and the evidence behind it.</p>
+<p class="muted">Fixed rules decide whether each release is ready, never a model. Open one to see every reason and the evidence behind it.</p>
 
 <ul class="cards">
   {% for r in releases %}
   <li>
     <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
-      <p><ds-badge variant="{{ badge(r.decision) }}">{{ r.decision }}</ds-badge></p>
-      <p class="small">
-        {{ r.counts.get('BLOCKED', 0) }} blocking ·
-        {{ r.counts.get('REVIEW_REQUIRED', 0) }} for review ·
-        {{ r.counts.get('INFO', 0) }} info
+      <ds-badge variant="{{ badge(r.decision) }}">{{ r.decision }}</ds-badge>
+      <p>
+        {{ r.counts.get('BLOCKED', 0) }} blocking,
+        {{ r.counts.get('REVIEW_REQUIRED', 0) }} for review,
+        {{ r.counts.get('INFO', 0) }} for information
       </p>
-      <p class="small muted">{{ r.in_scope }} requirements in scope, {{ r.release_blocking }} release-blocking</p>
+      <p class="small">{{ r.in_scope }} requirements in scope, {{ r.release_blocking }} release-blocking</p>
     </ds-card>
   </li>
   {% endfor %}
+</ul>
+
+<h2>Waiting for a person</h2>
+<p class="muted">Models write drafts and match tests. Nothing they write counts until someone checks it.</p>
+<ul class="cards">
+  <li><ds-card label="Review queue" href="/review"><p>{{ site.waiting }} generated criteria and tests to approve, edit or reject</p></ds-card></li>
+  <li><ds-card label="Golden matches" href="/review/golden"><p>{% if unchecked %}{{ unchecked }} test matches to check{% else %}Every test match has been checked{% endif %}</p></ds-card></li>
 </ul>
 {% endblock %}

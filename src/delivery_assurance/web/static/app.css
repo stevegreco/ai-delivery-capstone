@@ -1,38 +1,48 @@
-/* Page layout and tables for the reviewer view (ADR 0008).
+/* Page layout for the reviewer app (ADR 0008).
  * The ds-* components style themselves; base.css sets the font, colors and headings.
- * This file only adds layout between components and the plain <table> style
- * (taproot has no web Table yet). Every value is a token. */
+ * This file adds only what taproot leaves to the product: the header, navigation, panels,
+ * the plain <table> style (taproot has no web Table yet) and the space between components.
+ * Colors, type, space and radius are all taproot tokens. */
+
+/* --- Base ------------------------------------------------------------------ */
 
 body {
   margin: 0;
 }
 
-.site-header {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-primitives-space-8);
-  padding: var(--ds-primitives-space-4) var(--ds-primitives-space-8);
-  background: var(--ds-semantic-color-background-surface);
-  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-}
-
-.site-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
-  white-space: nowrap;
-}
-
-.site-name {
-  color: var(--ds-semantic-color-foreground-default);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 main {
-  max-width: 72rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ds-primitives-layout-xwide);
   margin: 0 auto;
-  padding: var(--ds-primitives-space-8);
+  padding: var(--ds-primitives-space-8) var(--ds-primitives-space-6) var(--ds-primitives-space-16);
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+h1 {
+  margin-block: 0 var(--ds-primitives-space-2);
+}
+
+h2 {
+  margin-block: var(--ds-primitives-space-8) var(--ds-primitives-space-2);
+}
+
+h3 {
+  margin-block: var(--ds-primitives-space-5) var(--ds-primitives-space-1);
+}
+
+p {
+  max-width: var(--ds-primitives-layout-prose);
+  margin-block: var(--ds-primitives-space-2);
+}
+
+a:focus-visible, summary:focus-visible {
+  outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
+  outline-offset: var(--ds-semantic-focus-offset);
+  border-radius: var(--ds-semantic-radius-compact);
 }
 
 .muted {
@@ -55,179 +65,84 @@ code, .id {
   letter-spacing: var(--ds-semantic-typography-code-md-letter-spacing);
 }
 
-/* Plain table, styled with tokens. */
-.table-wrap {
-  overflow-x: auto;
-  margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-8);
+code {
+  overflow-wrap: anywhere;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
+.id {
+  white-space: nowrap;
 }
 
-th, td {
-  text-align: left;
-  vertical-align: top;
-  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-3);
-  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+/* An ID used as a heading keeps the code font but the heading's size. */
+h1 .id, h2 .id, h3 .id {
+  font-size: inherit;
+  line-height: inherit;
 }
 
-th {
+/* Says who made what is below it: a rule, a model or a person. */
+.eyebrow {
+  margin: 0 0 var(--ds-primitives-space-2);
   color: var(--ds-semantic-color-foreground-muted);
-  font-weight: 600;
-  border-bottom-color: var(--ds-semantic-color-border-strong);
+  font-family: var(--ds-semantic-typography-eyebrow-font-family);
+  font-size: var(--ds-semantic-typography-eyebrow-font-size);
+  font-weight: var(--ds-semantic-typography-eyebrow-font-weight);
+  line-height: var(--ds-semantic-typography-eyebrow-line-height);
+  letter-spacing: var(--ds-semantic-typography-eyebrow-letter-spacing);
+  text-transform: uppercase;
 }
 
-/* Row headers (record tables) share their row's line. */
-th[scope="row"] {
-  border-bottom-color: var(--ds-semantic-color-border-subtle);
+/* Who made it: the same three marks as the legend. The words say it; the mark repeats it. */
+.by-rule::before, .by-model::before, .by-person::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: var(--ds-primitives-space-2);
+  border-radius: var(--ds-semantic-radius-compact);
+  background: var(--ds-semantic-color-foreground-brand-default);
 }
 
-/* A row of summary cards. */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: var(--ds-primitives-space-6);
-  margin-block: var(--ds-primitives-space-6);
+.by-model::before {
+  background: var(--ds-semantic-color-border-status-info-default);
+}
+
+.by-person::before {
+  background: var(--ds-semantic-color-border-status-warning-default);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+  margin: 0 0 var(--ds-primitives-space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.danger {
+  color: var(--ds-semantic-color-foreground-status-danger-default);
+}
+
+.warning {
+  color: var(--ds-semantic-color-foreground-status-warning-default);
 }
 
 .stack > * + * {
   margin-top: var(--ds-primitives-space-4);
 }
 
-.inline-list {
+.inline-list, .badges {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-  padding: 0;
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.cards {
-  list-style: none;
-  padding: 0;
-}
-
-.subnav {
-  display: flex;
-  gap: var(--ds-primitives-space-6);
-  padding-bottom: var(--ds-primitives-space-2);
-  margin-bottom: var(--ds-primitives-space-6);
-  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-}
-
-/* The current view is marked by weight and an underline bar, not color alone. */
-.subnav [aria-current="page"] {
-  font-weight: 700;
-  padding-bottom: var(--ds-primitives-space-2);
-  margin-bottom: calc(-1 * var(--ds-primitives-space-2));
-  border-bottom: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong);
-}
-
-.pack {
-  list-style: none;
-  padding: 0;
-}
-
-blockquote {
-  margin: 0;
-  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
-  background: var(--ds-semantic-color-background-sunken);
-  border-left: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong);
-  white-space: pre-wrap;
-}
-
-/* Review pages (W8-05): the draft and its evidence on the left, the decision on the right. */
-.review {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
-  gap: var(--ds-primitives-space-8);
-  align-items: start;
-}
-
-.review > div > h2:first-child, .decide > h2:first-child {
-  margin-top: 0;
-}
-
-.decide {
-  padding: var(--ds-primitives-space-6);
-  background: var(--ds-semantic-color-background-surface);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-}
-
-details summary {
-  cursor: pointer;
-  font-weight: 700;
-  margin-block: var(--ds-primitives-space-4);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--ds-primitives-space-4);
-  margin-block: var(--ds-primitives-space-6);
-}
-
-main > ds-alert {
-  display: block;
-  margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
-}
-
-.item {
-  padding-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
-  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-}
-
-.gwt ol {
-  margin: 0;
-  padding-left: var(--ds-primitives-space-6);
-}
-
-.score {
-  margin-block: var(--ds-primitives-space-4);
-}
-
-.filters ds-select {
-  flex: 1 1 10rem;
-  width: auto;
-}
-
-.reasons .id {
-  white-space: nowrap;
-}
-
-.gwt {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-}
-
-.gwt dt {
-  font-weight: 700;
-}
-
-.gwt dd {
-  margin: 0;
-}
-
-.decisions {
-  list-style: none;
-  padding: 0;
-}
-
-.diff {
-  font-family: var(--ds-semantic-typography-code-md-font-family);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* An ID used as a heading keeps the code font but the heading's size. */
-h1 .id {
-  font-size: inherit;
-  line-height: inherit;
+.badges {
+  gap: var(--ds-primitives-space-2);
 }
 
 /* A status badge beside a heading is centered on it. */
@@ -238,21 +153,569 @@ h1:has(> ds-badge), h2:has(> ds-badge) {
   gap: var(--ds-primitives-space-3);
 }
 
-/* Phones: the evidence links are the point of the reasons table, so each reason
- * stacks into a block instead of scrolling them off the side. */
-@media (max-width: 40rem) {
-  .site-header {
-    flex-wrap: wrap;
-    gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
-    padding-inline: var(--ds-primitives-space-4);
+main > ds-alert {
+  display: block;
+  margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
+}
+
+/* --- Sidebar and navigation ------------------------------------------------ */
+
+body:has(> .sidebar) {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-primitives-space-5);
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--ds-primitives-space-5) var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-surface);
+  border-inline-end: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+/* Not in the mockups: the theme is set once, so it sits out of the way at the bottom. */
+#theme {
+  margin-top: auto;
+}
+
+.site-name {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-primitives-space-3);
+  color: var(--ds-semantic-color-foreground-default);
+  text-decoration: none;
+}
+
+.site-name svg {
+  flex: none;
+  color: var(--ds-semantic-color-foreground-brand-default);
+}
+
+.site-name strong, .site-name small {
+  display: block;
+}
+
+.site-name small {
+  color: var(--ds-semantic-color-foreground-muted);
+}
+
+.site-nav, .subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-1);
+}
+
+/* Navigation uses plain links: ds-link does not pass aria-current to the link inside it. */
+.site-nav {
+  flex-direction: column;
+}
+
+.site-nav a {
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2);
+}
+
+.site-nav a, .subnav a {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--ds-primitives-space-3);
+  color: var(--ds-semantic-color-foreground-default);
+  font-family: var(--ds-semantic-typography-label-md-font-family);
+  font-size: var(--ds-semantic-typography-label-md-font-size);
+  font-weight: var(--ds-semantic-typography-label-md-font-weight);
+  line-height: var(--ds-semantic-typography-label-md-line-height);
+  letter-spacing: var(--ds-semantic-typography-label-md-letter-spacing);
+  text-decoration: none;
+}
+
+.site-nav a {
+  border-radius: var(--ds-semantic-radius-control);
+}
+
+/* The current page is a tinted pill in heavier text, so color isn't the only sign. */
+.site-nav a[aria-current] {
+  background: var(--ds-semantic-color-background-brand-muted);
+  font-weight: var(--ds-primitives-weight-bold);
+}
+
+.subnav {
+  margin-block: var(--ds-primitives-space-6);
+  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.subnav a {
+  margin-bottom: calc(-1 * var(--ds-semantic-border-width));
+  border-bottom: var(--ds-semantic-indicator-width) solid transparent;
+}
+
+.subnav a[aria-current] {
+  border-bottom-color: var(--ds-semantic-color-foreground-brand-default);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .site-nav a:not([aria-current]):hover, .subnav a:not([aria-current]):hover {
+    background: var(--ds-semantic-color-background-action-tertiary-hover);
+  }
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-2);
+  margin-bottom: var(--ds-primitives-space-4);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-4);
+}
+
+.page-head > div {
+  flex: 1 1 20rem;
+}
+
+/* Above a draft: the way back on the left, its place in the queue on the right. */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  margin-bottom: var(--ds-primitives-space-4);
+}
+
+.place p {
+  margin: 0;
+}
+
+.waiting {
+  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  color: var(--ds-semantic-color-foreground-status-warning-default);
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
+  border-radius: var(--ds-semantic-radius-control);
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+/* An ID set apart from the text around it. */
+.chip {
+  padding: var(--ds-primitives-space-1) var(--ds-primitives-space-2);
+  background: var(--ds-semantic-color-background-muted);
+  border-radius: var(--ds-semantic-radius-compact);
+  font-size: var(--ds-semantic-typography-code-md-font-size);
+}
+
+/* --- Panels, stats, cards -------------------------------------------------- */
+
+.panel, .decide {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ds-primitives-space-6);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-surface);
+}
+
+.panel > :first-child, .decide > :first-child {
+  margin-top: 0;
+}
+
+.panel > :last-child, .decide > :last-child {
+  margin-bottom: 0;
+}
+
+.panel + .panel {
+  margin-top: var(--ds-primitives-space-6);
+}
+
+/* The answer on the left, its context on the right. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: var(--ds-primitives-space-6);
+}
+
+.lead > .panel {
+  margin-top: 0;
+}
+
+.badges + h1 {
+  margin-top: var(--ds-primitives-space-3);
+}
+
+/* The verdict, then the counts behind it. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--ds-primitives-space-5);
+}
+
+.hero .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.sunken {
+  background: var(--ds-semantic-color-background-sunken);
+}
+
+.panel pre {
+  overflow-x: auto;
+  margin-block: var(--ds-primitives-space-3);
+  font-family: var(--ds-semantic-typography-code-sm-font-family);
+  font-size: var(--ds-semantic-typography-code-sm-font-size);
+  white-space: pre-wrap;
+}
+
+.panel pre:focus-visible {
+  outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
+  outline-offset: var(--ds-semantic-focus-offset);
+}
+
+/* The verdict takes the color of its badge; the word itself carries the meaning. */
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  margin-bottom: var(--ds-primitives-space-3);
+}
+
+.verdict h1 {
+  margin: 0;
+}
+
+.verdict strong {
+  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  color: var(--ds-semantic-color-foreground-default);
+  background: var(--ds-semantic-color-background-muted);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
+  border-radius: var(--ds-semantic-radius-control);
+  font-size: var(--ds-primitives-text-xl);
+  font-weight: var(--ds-primitives-weight-bold);
+  line-height: var(--ds-primitives-leading-tight);
+}
+
+.verdict .danger {
+  color: var(--ds-semantic-color-foreground-status-danger-default);
+  background: var(--ds-semantic-color-background-status-danger-default);
+  border-color: var(--ds-semantic-color-border-status-danger-default);
+}
+
+.verdict .warning {
+  color: var(--ds-semantic-color-foreground-status-warning-default);
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border-color: var(--ds-semantic-color-border-status-warning-default);
+}
+
+.verdict .success {
+  color: var(--ds-semantic-color-foreground-status-success-default);
+  background: var(--ds-semantic-color-background-status-success-default);
+  border-color: var(--ds-semantic-color-border-status-success-default);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--ds-primitives-space-4);
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ds-primitives-space-4) var(--ds-primitives-space-5);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-surface);
+}
+
+.stats dt, .stats dd {
+  margin: 0;
+}
+
+.stats dt {
+  color: var(--ds-semantic-color-foreground-muted);
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+}
+
+.stats .value {
+  font-size: var(--ds-primitives-text-2xl);
+  font-weight: var(--ds-primitives-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ds-primitives-leading-snug);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--ds-primitives-space-6);
+  margin-block: var(--ds-primitives-space-6);
+  padding: 0;
+  list-style: none;
+}
+
+ds-card > p {
+  margin-block: var(--ds-primitives-space-1) 0;
+}
+
+/* Labels beside values, for one record. */
+.facts, .gwt {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  margin-block: var(--ds-primitives-space-3);
+}
+
+.facts dt {
+  color: var(--ds-semantic-color-foreground-muted);
+}
+
+.gwt dt {
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+.facts dd, .gwt dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gwt ol {
+  margin: 0;
+  padding-left: var(--ds-primitives-space-6);
+}
+
+/* --- Tables ---------------------------------------------------------------- */
+
+.table-wrap {
+  overflow-x: auto;
+  margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-8);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--ds-semantic-color-foreground-muted);
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+thead th {
+  background: var(--ds-semantic-color-background-sunken);
+  font-family: var(--ds-semantic-typography-eyebrow-font-family);
+  font-size: var(--ds-semantic-typography-eyebrow-font-size);
+  letter-spacing: var(--ds-semantic-typography-eyebrow-letter-spacing);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+tbody:last-child > tr:last-child > * {
+  border-bottom: 0;
+}
+
+tr:target {
+  background: var(--ds-semantic-color-background-brand-muted);
+}
+
+/* --- Quotes, details, filters ---------------------------------------------- */
+
+.pack, .decisions {
+  padding: 0;
+  list-style: none;
+}
+
+blockquote {
+  margin: 0;
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-sunken);
+  border-radius: var(--ds-semantic-radius-control);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+details summary {
+  cursor: pointer;
+  margin-block: var(--ds-primitives-space-4);
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+details summary h2 {
+  display: inline;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--ds-primitives-space-4);
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.filters ds-select {
+  flex: 1 1 10rem;
+  width: auto;
+}
+
+.diff {
+  font-family: var(--ds-semantic-typography-code-md-font-family);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* --- Review pages: the draft and its evidence, then the decision ------------ */
+
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+  gap: var(--ds-primitives-space-6);
+  align-items: start;
+  margin-top: var(--ds-primitives-space-6);
+}
+
+.item {
+  margin-top: var(--ds-primitives-space-5);
+  padding: var(--ds-primitives-space-6);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-surface);
+}
+
+.item > :first-child {
+  margin-top: 0;
+}
+
+.item .review {
+  margin-top: 0;
+}
+
+.item .decide {
+  background: var(--ds-semantic-color-background-default);
+}
+
+/* The queue: one panel per draft. */
+.draft h3 {
+  margin: 0;
+}
+
+.draft-head, .draft-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+}
+
+.draft-foot {
+  margin-top: var(--ds-primitives-space-4);
+}
+
+.draft + .draft {
+  margin-top: var(--ds-primitives-space-4);
+}
+
+.draft p {
+  max-width: none;
+}
+
+.questions {
+  margin-block: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  padding-inline: var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
+  border-radius: var(--ds-semantic-radius-control);
+}
+
+.questions summary {
+  margin-block: var(--ds-primitives-space-3);
+}
+
+.score {
+  margin-block: var(--ds-primitives-space-4);
+}
+
+/* --- Narrow screens -------------------------------------------------------- */
+
+@media (max-width: 72rem) {
+  .hero, .lead, .review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The sidebar moves above the page: name and theme, then the release, then the links in rows. */
+@media (max-width: 56rem) {
+  body:has(> .sidebar) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
+  .sidebar {
+    position: static;
+    flex-flow: row wrap;
+    align-items: end;
+    gap: var(--ds-primitives-space-3);
+    height: auto;
+    border-inline-end: 0;
+    border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  }
+
+  .site-name, .site-nav {
+    flex: 1 1 100%;
+  }
+
+  .site-nav {
+    flex-flow: row wrap;
+    order: 1;
+  }
+
+  .sidebar ds-select {
+    flex: 1 1 8rem;
+    width: auto;
+    margin-top: 0;
+  }
+}
+
+/* Phones: the evidence links are the point of these tables, so each row stacks into a
+ * block instead of scrolling them off the side. */
+@media (max-width: 40rem) {
   main {
     padding: var(--ds-primitives-space-6) var(--ds-primitives-space-4);
   }
 
-  .review {
-    grid-template-columns: minmax(0, 1fr);
+  .panel, .decide, .item {
+    padding: var(--ds-primitives-space-4);
+  }
+
+  .stats, .hero .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ds-primitives-space-3);
   }
 
   .reasons thead {
@@ -264,8 +727,12 @@ h1:has(> ds-badge), h2:has(> ds-badge) {
   }
 
   .reasons tr {
-    padding-block: var(--ds-primitives-space-3);
+    padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
     border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  }
+
+  .reasons tbody:last-child > tr:last-child {
+    border-bottom: 0;
   }
 
   .reasons td {

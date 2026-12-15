@@ -1,44 +1,70 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link %}
-{% block title %}Review drafts{% endblock %}
+{% from "macros.html" import id_link, recorded %}
+{% block title %}Review queue{% endblock %}
 {% block content %}
-<h1>Drafts waiting for review</h1>
-<p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it. See the <ds-link href="/review/history">decision history</ds-link>.</p>
+<div class="page-head">
+  <div>
+    <h1>Review queue</h1>
+    <p class="muted">A model wrote everything here, from each AC's latest run. None of it counts until a person approves it. Rejected drafts stay in the <ds-link href="/review/history">decision history</ds-link>.</p>
+  </div>
+  <p class="waiting">{{ total }} waiting on you</p>
+</div>
+
+{% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one matching your filters." if not shown else "") }}{% endif %}
 
 <form method="get" action="/review" class="filters">
-  <ds-select label="Type" name="type" value="{{ chosen.type }}">
+  <ds-select label="Type" name="type" value="{{ filters.type }}">
     <option value="all">All types</option>
     <option value="ac">Acceptance criteria</option>
     <option value="test">Tests</option>
   </ds-select>
-  <ds-select label="Check result" name="check" value="{{ chosen.check }}">
+  <ds-select label="Check result" name="check" value="{{ filters.check }}">
     <option value="all">All results</option>
     {% for c in checks %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
   </ds-select>
-  <ds-select label="Source AC" name="ac" value="{{ chosen.ac }}">
+  <ds-select label="Source AC" name="ac" value="{{ filters.ac }}">
     <option value="all">All ACs</option>
     {% for a in acs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
   </ds-select>
   <ds-button type="submit" variant="secondary">Filter</ds-button>
 </form>
 
-<p class="muted small">Showing {{ drafts | length }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th>Draft</th><th>Type</th><th>From</th><th>Check</th><th>Needs</th></tr></thead>
-    <tbody>
-    {% for d in drafts %}
-      <tr>
-        <td><ds-link href="/review/{{ d.ref }}"><span class="id">{{ d.ref }}</span></ds-link> {{ d.title }}</td>
-        <td data-label="Type">{{ d.type }}</td>
-        <td data-label="From">{{ id_link(d.state.source_ac) }}</td>
-        <td data-label="Check"><ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></td>
-        <td data-label="Needs">{{ d.needs }}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+<p class="muted small">Showing {{ shown }} of {{ total }}. Of all {{ total }}, {{ needs["Nothing"] }} need only a decision, {{ needs["A note"] }} need a note to approve, and {{ needs["Edit or reject"] }} can't be approved as written. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
+{% for ac, drafts in by_ac.items() %}
+<section class="group">
+  <h2>From {{ id_link(ac) }} <span class="muted small">{{ drafts | length }} draft{{ "s" if drafts | length > 1 }}</span></h2>
+  {% set questions = drafts | map(attribute="state.open_questions") | sum(start=[]) | unique | list %}
+  {% if questions %}
+  <details class="questions">
+    <summary>{{ questions | length }} open question{{ "s" if questions | length > 1 }} from generation</summary>
+    <ul>{% for q in questions %}<li>{{ q }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  {% for d in drafts %}
+  <article class="panel draft">
+    <div class="draft-head">
+      <ul class="badges">
+        <li><h3 class="chip"><span class="id">{{ d.ref }}</span></h3></li>
+        <li><ds-badge variant="info">{{ "Acceptance criterion" if d.kind == "ac" else "Test case" }}</ds-badge></li>
+        {% if d.kind == "test" %}<li class="small muted">{{ d.type }}</li>{% endif %}
+        <li class="small muted">for {{ id_link(d.state.requirement) }}</li>
+      </ul>
+      <ds-badge variant="warning">DRAFT</ds-badge>
+    </div>
+    <p>{{ d.title }}</p>
+    {% if d.kind == "test" %}<p class="small"><strong>Expected:</strong> {{ d.state.current.expected_result }}</p>{% endif %}
+    <div class="draft-foot">
+      <ul class="inline-list small">
+        <li><strong>Source:</strong> {{ d.cited[:2] | join("; ") or "none cited" }}{% if d.cited | length > 2 %} +{{ d.cited | length - 2 }}{% endif %}</li>
+        <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></li>
+        <li>To approve: <strong>{{ {"Nothing": "just decide", "A note": "add a note"}.get(d.needs, d.needs | lower) }}</strong></li>
+      </ul>
+      <ds-link href="{{ filters.url("/review/" ~ d.ref) }}">Read and decide on {{ d.ref }}</ds-link>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<p class="panel">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</p>
+{% endfor %}
 {% endblock %}

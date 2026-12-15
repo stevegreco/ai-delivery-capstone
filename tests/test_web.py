@@ -2,7 +2,9 @@
 
 from fastapi.testclient import TestClient
 
-from delivery_assurance.web.app import app
+from delivery_assurance.readiness import assess
+from delivery_assurance.web.app import RULES, app
+from delivery_assurance.web.core import engine, taproot_url
 
 client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
 
@@ -14,8 +16,10 @@ def test_home_renders():
 
 
 def test_design_system_assets_are_served():
-    assert client.get("/static/tokens/dist/css/tokens.css").status_code == 200
-    assert client.get("/static/wc/src/index.js").status_code == 200
+    home = client.get("/").text
+    for path in (f"{taproot_url('tokens')}/dist/css/tokens.css",
+                 f"{taproot_url('web-components')}/src/index.js"):
+        assert path in home and client.get(path).status_code == 200
     assert client.get("/static/app/app.css").status_code == 200
 
 
@@ -88,3 +92,71 @@ def test_another_site_cannot_post_or_reach_the_app_by_another_name():
     for headers in ({"origin": "https://evil.example"}, {"origin": "null"}, {}):
         assert client.post("/ask", data={"q": "x"}, headers=headers).status_code == 403
     assert client.get("/", headers={"host": "evil.example"}).status_code == 400
+
+
+def browser() -> TestClient:
+    """A new browser: no release opened yet."""
+    return TestClient(app, base_url="http://localhost")
+
+
+def test_navigation_marks_where_you_are():
+    new = browser()
+    assert '<a href="/" aria-current="page">Readiness</a>' in new.get("/").text
+    assert '<a href="/" aria-current="true">Readiness</a>' in new.get("/items/REQ-009").text
+    golden = new.get("/review/golden").text
+    assert '<a href="/review/golden" aria-current="page">' in golden
+    assert '<a href="/review">' in golden
+
+
+def test_the_release_you_opened_stays_chosen():
+    new = browser()
+    coverage = new.get("/releases/R26.11/coverage").text
+    assert 'label="Release" value="/releases/R26.11/coverage"' in coverage
+    assert '<option value="/releases/R27.01/coverage">R27.01</option>' in coverage
+    runs = new.get("/runs").text
+    assert 'label="Release" value="/releases/R26.11"' in runs
+    assert '<a href="/releases/R26.11">Readiness</a>' in runs
+    new.get("/")                                   # all releases
+    assert 'label="Release" value="/"' in new.get("/runs").text
+    # Not a release: ignored.
+    assert "R99.99" not in browser().get("/runs", headers={"cookie": "release=R99.99"}).text
+
+
+def test_item_page_leads_with_the_release_you_came_from():
+    # Nothing chosen yet: the worst reason in any release.
+    assert "R26.10 · BLOCKED" in browser().get("/items/DEF-0010").text
+    new = browser()
+    new.get("/releases/R27.01")
+    crumbs = new.get("/items/REQ-117").text
+    assert "R27.01 · BLOCKED" in crumbs and "The query behind UNCOVERED_BLOCKING" in crumbs
+
+
+def test_requirement_trace_names_the_latest_run_and_its_evidence():
+    text = browser().get("/items/REQ-009").text
+    assert 'href="/items/EX-' in text and "evidence://EX-" in text
+
+
+def test_runs_page_shows_the_call_log():
+    text = browser().get("/runs").text
+    assert "Spend so far" in text and "Recent model calls" in text
+    assert '<a href="/runs" aria-current="page">' in text
+
+
+def test_item_page_links_back_to_the_release_it_blocks():
+    for item in ("DEF-0010", "REQ-009"):
+        assert 'href="/releases/R26.10#BLOCKED-OPEN_S1_DEFECT"' in client.get(f"/items/{item}").text
+
+
+def test_every_rule_is_listed_with_its_own_impact():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            for reason in assess(conn, release).reasons:
+                assert RULES[reason["rule"]].impact == reason["impact"]
+    text = client.get("/releases/R27.01").text     # no S1 defect is open there, so that rule passed
+    s1 = text[text.index("OPEN_S1_DEFECT"):]
+    assert ">PASS<" in s1[:s1.index("</tr>")]
+
+
+def test_the_theme_is_set_before_the_page_is_drawn():
+    text = client.get("/").text
+    assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')

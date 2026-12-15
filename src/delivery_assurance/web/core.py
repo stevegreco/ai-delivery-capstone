@@ -1,5 +1,6 @@
 """What every page module shares: the database, the templates and their display helpers."""
 
+import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
@@ -13,9 +14,13 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.traceability import run_sql
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
+TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -68,8 +73,30 @@ def from_this_app(request: Request) -> bool:
     return request.headers.get("origin") == f"{request.url.scheme}://{request.headers.get('host')}"
 
 
-def page(request: Request, name: str, **context) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, context)
+RELEASE_COOKIE = "release"
+
+
+def chosen_release(request: Request) -> str:
+    """The release opened last, or "" for all of them. Only for navigation: never trust it as an ID."""
+    return request.cookies.get(RELEASE_COOKIE, "")
+
+
+def page(request: Request, name: str, conn: Connection, *, release: str | None = None,
+         **context) -> HTMLResponse:
+    """Render a page. The connection is for the sidebar: the releases and the drafts waiting.
+
+    A page about one release (or, with "", about all of them) says so with `release`, and the
+    sidebar keeps that choice on the pages that aren't about a release.
+    """
+    ensure_review_tables(conn)
+    releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
+    chosen = chosen_release(request) if release is None else release
+    site = {"releases": releases, "release": chosen if chosen in releases else "",
+            "waiting": len(ac_rows(conn)) + len(test_rows(conn))}
+    response = templates.TemplateResponse(request, name, {"site": site, **context})
+    if release is not None:
+        response.set_cookie(RELEASE_COOKIE, release, httponly=True, samesite="lax")
+    return response
 
 
 # --- Template helpers: how IDs and impacts look. Display only, no decisions. ---
@@ -98,10 +125,21 @@ def href_for(item: str) -> str:
     return f"/items/{item}"
 
 
-def css_version() -> int:
-    """Changes when app.css does, so a browser never shows new pages with an old stylesheet."""
-    return int((HERE / "static" / "app.css").stat().st_mtime)
+def app_file(name: str) -> str:
+    """A file in static/, with a version that changes when it does, so a browser never shows
+    new pages with an old stylesheet or script."""
+    return f"/static/app/{name}?v={int((HERE / 'static' / name).stat().st_mtime)}"
+
+
+@cache
+def taproot_url(package: str) -> str:
+    """Where one design system package is served. The version is in the path, so after an
+    upgrade a browser can't go on using the old files it kept."""
+    if not TAPROOT.exists():
+        raise RuntimeError("Design system packages missing: run `pnpm install` in ui/.")
+    version = json.loads((TAPROOT / package / "package.json").read_text())["version"]
+    return f"/static/{package}/{version}"
 
 
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
-                             css_version=css_version)
+                             app_file=app_file, taproot_url=taproot_url)
