@@ -163,7 +163,7 @@ The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables
 
 ## Amendment, 2026-12-09: generated tests (W5-03)
 
-*Draft for Steve's review. Records W5-03 decisions D6 and D7.*
+*Approved by Steve, 2026-12-15. Records W5-03 decisions D6 and D7.*
 
 - **Generated tests follow the same path as generated ACs.** They are `test_candidate` rows outside core until a reviewer approves them.
 - **One audit trail.** `review_decision` gains `test_candidate_id` next to `candidate_id`, and a CHECK requires exactly one of them. The table can't be dropped and rebuilt, because it is the only record of what people decided. So it is the first table upgraded in place, by `ensure_review_tables`.

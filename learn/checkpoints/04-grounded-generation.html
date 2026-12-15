@@ -130,8 +130,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Stale approvals (D8)</td><td>Store requirement version; <code>review stale</code> lists changes</td><td>Ignore</td><td>What to do about them is W6-01's decision</td></tr>
       <tr><td>Which ACs get tests (W5-03 D1)</td><td>APPROVED only</td><td>Any AC</td><td>A test built on an unapproved rule would assume the rule is right</td></tr>
       <tr><td>Where values come from (W5-03 D4)</td><td>An origin label on every value, verified by code</td><td>Trust the model's values</td><td>Answers "which values came from the spec, and which did the model guess?"</td></tr>
-      <tr><td>Placeholders at approval (W5-03 D7)</td><td>Refused in the expected result; a note if in setup or steps</td><td>Allow with a note everywhere</td><td>Without an expected result, nobody can pass or fail the test. ADR 0002 amendment (draft)</td></tr>
-      <tr><td>Scoring G-005 and G-009 (W5-03 D8)</td><td>An LLM matches expected items to tests; code decides PASS</td><td>An LLM grades the whole set</td><td>The verdict stays a rule you can read. ADR 0006 amendment (draft)</td></tr>
+      <tr><td>Placeholders at approval (W5-03 D7)</td><td>Refused in the expected result; a note if in setup or steps</td><td>Allow with a note everywhere</td><td>Without an expected result, nobody can pass or fail the test. ADR 0002 amendment</td></tr>
+      <tr><td>Scoring G-005 and G-009 (W5-03 D8)</td><td>An LLM matches expected items to tests; code decides PASS</td><td>An LLM grades the whole set</td><td>The verdict stays a rule you can read. ADR 0006 amendment</td></tr>
       <tr><td>Judge model</td><td>Same model as the answer by default; <code>--judge-model</code> available</td><td>Cheaper judge by default</td><td>Sonnet judged differently, and there's no judge eval set to choose by <span class="open">open</span></td></tr>
     </tbody>
   </table></div>

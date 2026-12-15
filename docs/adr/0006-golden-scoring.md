@@ -40,7 +40,7 @@ Four facts about the goldens shaped the scoring:
 
 ## Amendment, 2026-12-09: scoring generated tests (W5-03)
 
-*Draft for Steve's review. Records W5-03 decision D8.*
+*Approved by Steve, 2026-12-15. Records W5-03 decision D8.*
 
 G-005 and G-009 list in prose what the generated tests should cover. Generated wording never matches that exactly, so D3's "no LLM matching" can't hold for them.
 
