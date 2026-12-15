@@ -10,13 +10,16 @@ There are two review tasks:
 | When | After `gen-ac` or `gen-tests` | After `golden-eval`, when a prompt, model or test set changed |
 | Who | Someone who knows the requirement | Someone who didn't write or tune the prompt |
 | If skipped | The draft never enters the graph | The score may be wrong, and nobody knows |
-| Recorded in | `review_decision` (append-only) | `eval/results/test-generation.md`, by hand |
-| Tool today | `uv run review` | None |
+| Recorded in | `review_decision` (append-only) | `golden_verdict` (append-only) |
+| In the app | **Review drafts** | **Golden matches** |
+| In the terminal | `uv run review` | None |
+
+To use the app, run `uv run serve` and open http://localhost:8000.
 
 ## A. Review a draft
 
-1. **Pick one:** `uv run review list`. The `approve?` column says `note` (needs a note) or `no` (edit or reject).
-2. **Read it:** `uv run review show T72`. Read the AC it verifies first, then the test, then the open questions.
+1. **Pick one:** open **Review drafts**. The Needs column says "A note" or "Edit or reject". (Terminal: `uv run review list`.)
+2. **Read it:** open the draft. (Terminal: `uv run review show T72`.) Read the AC it verifies first, then the test, then the open questions.
 3. **Ask, in this order:**
    1. Does it test what the AC says, and not a neighbouring topic?
    2. Could two testers disagree on pass or fail? If so, edit or reject.
@@ -25,11 +28,13 @@ There are two review tasks:
    5. Does an open question change the answer? If so, ask the requirement owner before approving.
 4. **Decide:**
 
-   | Decision | When | Command |
+   | Decision | When | In the terminal |
    |---|---|---|
    | Approve | Yes to 1 and 3, no to the rest | `uv run review approve T72 --note "..."` |
    | Edit, then approve | The idea is right and the wording isn't | `uv run review edit T72 --expected "..."` |
    | Reject | Wrong topic, duplicate, or the documents can't support it | `uv run review reject T72 --note "..."` |
+
+   In the app, choose the decision on the right of the draft and enter your name. **Edit the text** is under the draft. If a decision is refused, the page says why and keeps what you typed.
 
 5. **Write the note for the next reader:** what you checked, and what would make you look again.
 
@@ -38,6 +43,8 @@ The code already enforces part of this: BLOCKED drafts and tests with a placehol
 ## B. Check a golden match
 
 An LLM matches each item in the golden's expected answer to a generated test, and code turns the matches into PASS or FAIL. A wrong match gives a wrong score.
+
+Open **Golden matches** and pick a run. `golden-eval` adds one for each golden it scores.
 
 For each item, read the matched test in full and ask:
 
@@ -48,7 +55,7 @@ For each item, read the matched test in full and ask:
 5. **If you dispute it, does another test cover the item?** Reassign it, or mark it missing.
 6. **If the matcher said missing, is it?** Search the whole set yourself.
 
-Record one verdict per item: **agree**, **reassign to T..** or **dispute**, with a one-line reason, who decided and when. Then work out PASS or FAIL again from the corrected matches. Keep the original score next to it.
+Record one verdict per item: **agree**, **reassign** to another test, or **dispute**, with a one-line reason and your name. The app works out PASS or FAIL again and shows it beside the original, which never changes. If you change your mind, record a new verdict: the newest counts and the earlier ones stay visible.
 
 ### Worked example (2026-12-15)
 
@@ -56,13 +63,9 @@ T87 was matched to "insufficient privilege". Its user lacks the privilege, but a
 
 **Who did this one:** Claude, at Steve's request. Claude also wrote the prompts and Claude models generated and matched the tests, so this isn't an independent check. In real use a person should do it.
 
-## What a review screen needs
+## What the record proves
 
-Planned as [W8-05](plan/ISSUES.md#w8-05--review-workspace), not built yet. Nobody should need a terminal to do either task.
-
-- **Queue:** drafts waiting, filtered by AC, type and check result, with what each one needs before approval.
-- **Draft page:** the AC, the draft, its cited passages and the open questions side by side. The five questions from part A sit next to Approve, Edit and Reject. A refusal shows its reason.
-- **Golden page:** each expected item beside its matched test in full, with agree, reassign or dispute, and the score recalculated.
-- **History:** who decided what, when, and the note.
-
-Part A can reuse the functions behind the CLI (`review.py`, `review_tests.py`), so the rules stay in one place. Part B needs somewhere to store verdicts, which doesn't exist yet. Both need a decision on how the screen knows who the reviewer is; the CLI uses the git user name.
+- **The reviewer's name is typed, not verified.** The app has no sign-in and runs on one machine. The name says who claimed the decision.
+- **An approval says a person accepted this exact text, on this version of the requirement.** It doesn't say the text is right, and nothing checks what the note says.
+- **The page can't approve what the command line would refuse.** Both call the same functions (`review.py`, `review_tests.py`), and the rules live there.
+- **You decide on what you read.** If someone else records a decision while your page is open, yours is refused until you read the draft again.

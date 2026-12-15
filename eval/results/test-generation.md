@@ -25,7 +25,7 @@ Two rules were added: undocumented details stay out of the expected result, and 
 
 ### Match check, 2026-12-15
 
-Done by Claude at Steve's request, following [docs/review-process.md](../../docs/review-process.md). It isn't independent: Claude models also generated and matched these tests. The scorecard keeps the original matches.
+Done by Claude at Steve's request, following [docs/review-process.md](../../docs/review-process.md). It isn't independent: Claude models also generated and matched these tests. The scorecard keeps the original matches. Since W8-05 the matches and these verdicts are also in the database, on the app's Golden matches page.
 
 | Golden | Item | Matched | Verdict | Why |
 |---|---|---|---|---|

@@ -171,3 +171,12 @@ The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables
 - **A placeholder in the expected result blocks approval.** An `ACTIVE` test closes a coverage gap, so a test nobody can pass or fail must not become one. A placeholder in the setup or steps needs a note.
 
 **Consequence.** An approved test counts as coverage before it has ever run. That follows this ADR's definition of an active test, and whether it passed is readiness's question.
+
+## Amendment, 2026-12-15: golden matches and verdicts (W8-05)
+
+*Approved by Steve, 2026-12-15. Records W8-05 decisions D2 and D6.*
+
+- **`golden_match` stores what the LLM said:** one row per expected item per scoring run, with the matched test and the LLM's reason. `golden-eval` writes it, and nothing changes it afterwards.
+- **`golden_verdict` stores what a person said about one match:** agree, reassign or dispute, with a reason and a name. It is append-only, and the newest verdict counts.
+- **Both sit on `UsageBase`**, next to `review_decision`, so `rebuild-db` never drops them.
+- **The matches from 2026-12-09 and the verdicts from 2026-12-15 were loaded once** by `eval/backfill/golden_matches_2026_12_09.py`. Those matches have no LLM reason, because it wasn't kept.

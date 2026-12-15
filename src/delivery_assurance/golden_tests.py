@@ -10,6 +10,9 @@ it exactly, so this is the one golden scorer that uses an LLM to compare:
   4. decide     code: TEST_DRAFT only if every item has a test that exists and wasn't
                 BLOCKED, and every test is tied to an approved AC
 
+Each run's matches are saved (golden_match.py), so a person can check them: an LLM's match
+is a claim, not a fact.
+
 --reuse-tests scores the latest stored tests for the same request instead of step 1.
 """
 
@@ -19,8 +22,10 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import Connection, text
 
+from delivery_assurance.db import get_engine
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import Answer, Scenario
+from delivery_assurance.golden_match import decide, save_matches
 from delivery_assurance.llm import LLMResult, MalformedOutput, complete
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
 from delivery_assurance.test_generation import PROMPT_VERSION, run_tests
@@ -62,8 +67,8 @@ def expected_items(analysis: str) -> list[str]:
 
 
 def match_items(items: list[str], tests: list[dict], **llm_options) -> tuple[dict[int, Match], LLMResult]:
-    """Item number -> its match. A match naming an unknown test is dropped, so it reads
-    as missing: the scorer never gives credit for a test that doesn't exist."""
+    """Item number -> its match. One naming an unknown test becomes test=None, so it reads as
+    missing: the scorer never gives credit for a test that doesn't exist."""
     listed = "\n\n".join(
         f"{t['ref']} [{t['test_type']}] {t['title']}\nSetup: {t['preconditions']}\n"
         f"Steps: {' / '.join(t['steps'])}\nExpected: {t['expected_result']}" for t in tests)
@@ -75,7 +80,8 @@ def match_items(items: list[str], tests: list[dict], **llm_options) -> tuple[dic
     except ValidationError as e:
         raise MalformedOutput(result, e) from e
     refs = {t["ref"] for t in tests}
-    return {m.item: m for m in matches if m.test in refs}, result
+    return {m.item: m if m.test in refs else m.model_copy(update={"test": None})
+            for m in matches}, result
 
 
 def stored_run(conn: Connection, ac: str, request: str) -> int | None:
@@ -84,6 +90,15 @@ def stored_run(conn: Connection, ac: str, request: str) -> int | None:
         SELECT max(g.id) FROM grounded_output g JOIN test_candidate t ON t.grounded_output_id = g.id
         WHERE t.source_ac = :ac AND g.prompt_version = :v AND starts_with(g.question, :q)"""),
         {"ac": ac, "v": PROMPT_VERSION, "q": f"{request} | "}).scalar()
+
+
+def store(golden: str, call_id: int, found: list[tuple[str, Match]], tests: list[dict],
+          linked: bool) -> None:
+    """In its own transaction: the runner's connection only reads."""
+    with get_engine().begin() as conn:
+        save_matches(conn, golden, call_id,
+                     [(item, int(m.test[1:]) if m.test else None, m.reason) for item, m in found],
+                     [int(t["ref"][1:]) for t in tests], linked)
 
 
 def test_generation(conn: Connection, s: Scenario, opts) -> Answer:
@@ -118,16 +133,17 @@ def test_generation(conn: Connection, s: Scenario, opts) -> Answer:
     except MalformedOutput as e:
         return Answer("MALFORMED", detail=str(e)[:200], cost_usd=cost + (e.result.cost_usd or 0))
     linked = all(t["ac_status"] == "APPROVED" for t in usable)
-    covered = all(n in matches for n in range(1, len(items) + 1))
-    found = "; ".join(f"{item} → {matches[n].test if n in matches else 'MISSING'}"
-                      for n, item in enumerate(items, start=1))
+    none = Match(item=0, test=None, reason="The matcher returned nothing for this item.")
+    found = [(item, matches.get(n, none)) for n, item in enumerate(items, start=1)]
+    store(s.id, call.call_id, found, usable, linked)
     detail = (f"{len(usable)} usable of {len(rows)} tests "
-              f"({', '.join(sorted({t['test_type'] for t in usable}))}); {found}"
+              f"({', '.join(sorted({t['test_type'] for t in usable}))}); "
+              + "; ".join(f"{item} → {m.test or 'MISSING'}" for item, m in found)
               + ("" if linked else "; NOT ALL LINKED TO AN APPROVED AC")
               + "".join(f"; {e}" for e in errors))
     docs = frozenset(m.group(0) for t in usable for i in t["cited_ids"]
                      if (m := re.match(r"DOC-\d+", i)))
-    return Answer("TEST_DRAFT" if covered and linked else "TEST_DRAFT_INCOMPLETE", documents=docs,
+    return Answer(decide([m.test for _, m in found], linked), documents=docs,
                   detail=detail, cost_usd=cost + (call.cost_usd or 0))
 
 

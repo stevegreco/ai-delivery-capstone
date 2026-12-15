@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 15 after W8-01</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 15 after W8-05</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -107,7 +107,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
         <g font-size="11.5" opacity=".78">
           <text x="20" y="84">11 files, read-only</text><text x="170" y="84">bad rows → dq_issue</text><text x="320" y="84">Postgres, provenance</text><text x="470" y="80">readiness SQL</text><text x="470" y="94">one file per rule</text><text x="620" y="80">readiness decisions,</text><text x="620" y="94">reasons, row IDs</text>
           <text x="20" y="224">7 current + 1 archived</text><text x="170" y="224">52 chunks, cited</text><text x="320" y="224">CURRENT only</text><text x="470" y="220">pack → cite → check</text><text x="470" y="234">→ judge (→ classify)</text><text x="620" y="220">ac_candidate,</text><text x="620" y="234">test_candidate</text>
-          <text x="20" y="352">W6-01, stale tests</text><text x="170" y="352">W5-03, linked to ACs</text><text x="320" y="352">W6-02, cited</text><text x="470" y="352">W8-01, 2 clicks</text><text x="620" y="352">W5-04, approve/reject</text>
+          <text x="20" y="352">W6-01, stale tests</text><text x="170" y="352">W5-03, linked to ACs</text><text x="320" y="352">W6-02, cited</text><text x="470" y="352">W8-01, 2 clicks</text><text x="620" y="352">W5-04 and W8-05</text>
         </g>
         <g stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none">
           <path d="M146 70h11" marker-end="url(#a0)"/><path d="M296 70h11" marker-end="url(#a0)"/><path d="M446 70h11" marker-end="url(#a0)"/><path d="M596 70h11" marker-end="url(#a0)"/>
@@ -171,8 +171,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
       <tr class="bad"><td>Change impact, readiness story, model comparison</td><td>W6-01 to W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
-      <tr><td>Reviewer view</td><td>W8-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
-      <tr class="bad"><td>Prompt caching; review workspace; final evaluation</td><td>W7-01, W8-05, W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
+      <tr><td>Reviewer view and review workspace</td><td>W8-01, W8-05</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
+      <tr class="bad"><td>Prompt caching; final evaluation</td><td>W7-01, W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
       <tr><td>Out of scope</td><td>Requirement extraction, document conflicts, Sets A/B/C adapters</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
     </tbody>
   </table></div>
@@ -233,7 +233,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>8 not scored yet; 5 fails are a known goldens-vs-Doc 05 disagreement, the sixth is G-009 (no expired-session test)</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
-      <tr><td>Automated tests</td><td class="num">196</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Automated tests</td><td class="num">220</td><td>LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>

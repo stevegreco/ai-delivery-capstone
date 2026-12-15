@@ -1,0 +1,204 @@
+"""Review pages (W8-05): the queue of AI drafts, and one draft with what it rests on,
+next to approve, reject and edit.
+
+The pages decide nothing. What may be approved, and what needs a note, comes from
+review.py and review_tests.py, the same code `uv run review` uses.
+Process: docs/review-process.md, part A.
+"""
+
+from dataclasses import dataclass
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import Connection, text
+
+from delivery_assurance.review import (FIELDS, ReviewError, State, approve, criterion_text, edit,
+                                       load_state, reject)
+from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_queue import ac_rows, decisions, item_ref, parse_item, test_rows
+from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
+                                             load_test, reject_test)
+from delivery_assurance.test_evidence import resolve
+from delivery_assurance.web.core import (db, page, read_form, remember_reviewer,
+                                         remembered_reviewer, reviewer_in, writer)
+
+router = APIRouter(prefix="/review")
+
+CHECKS = ("OK", "FLAGGED", "BLOCKED", "EDITED")
+
+
+@dataclass
+class Draft:
+    """One AC or test draft, in the shape both pages need."""
+    kind: str                 # "ac" or "test"
+    state: State | TestState
+
+    @property
+    def ref(self) -> str:
+        return item_ref(self.kind, self.state.id)
+
+    @property
+    def title(self) -> str:
+        return self.state.current["title"] if self.kind == "test" else criterion_text(self.state.current)
+
+    @property
+    def type(self) -> str:
+        return self.state.current["test_type"] if self.kind == "test" else "AC"
+
+    @property
+    def blockers(self) -> list[str]:
+        """Why it can't be approved as it stands."""
+        if self.kind == "test":
+            return self.state.blockers()
+        if self.state.check_status == "BLOCKED":
+            return ["BLOCKED (" + ", ".join(p["problem"] for p in self.state.problems) + ")"]
+        return []
+
+    @property
+    def needs(self) -> str:
+        """What stands between this draft and approval, in two or three words."""
+        if self.blockers:
+            return "Edit or reject"
+        return "A note" if self.state.note_reasons() else "Nothing"
+
+
+def load_draft(conn: Connection, ref: str) -> Draft:
+    try:
+        kind, id_ = parse_item(ref)
+        return Draft(kind, load_test(conn, id_) if kind == "test" else load_state(conn, id_))
+    except (ValueError, ReviewError) as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.get("", response_class=HTMLResponse)
+def queue(request: Request, type: str = "all", check: str = "all", ac: str = "all",
+          conn: Connection = Depends(db)):
+    """Drafts waiting for a decision, from each AC's latest generation run."""
+    ensure_review_tables(conn)
+    drafts = [Draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn)]
+    drafts += [Draft("test", load_test(conn, r["id"])) for r in test_rows(conn)]
+    shown = [d for d in drafts if type in ("all", d.kind) and check in ("all", d.state.check_status)
+             and ac in ("all", d.state.source_ac)]
+    return page(request, "review_queue.html", drafts=shown, total=len(drafts), checks=CHECKS,
+                acs=sorted({d.state.source_ac for d in drafts}),
+                chosen={"type": type, "check": check, "ac": ac})
+
+
+@router.get("/history", response_class=HTMLResponse)
+def history(request: Request, conn: Connection = Depends(db)):
+    """Every decision on every draft, newest first. The table is append-only."""
+    ensure_review_tables(conn)
+    return page(request, "review_history.html", rows=decisions(conn))
+
+
+@router.get("/{ref}", response_class=HTMLResponse)
+def draft(request: Request, ref: str, recorded: int | None = None,
+          conn: Connection = Depends(db)):
+    """One draft beside the AC, the passages it cites, its checks and its open questions."""
+    return draft_page(request, conn, load_draft(conn, ref), recorded=recorded)
+
+
+# --- Recording a decision ----------------------------------------------------------
+
+@router.post("/{ref}/decide", response_class=HTMLResponse)
+def decide(request: Request, ref: str, form: dict = Depends(read_form), begin=Depends(writer),
+           conn: Connection = Depends(db)):
+    """Approve or reject, through the same functions as the command line."""
+    def act(tx: Connection, d: Draft, reviewer: str) -> int:
+        if form.get("action") == "approve":
+            return (approve_test if d.kind == "test" else approve)(tx, d.state.id, reviewer, note(form))[0]
+        if form.get("action") == "reject":
+            return (reject_test if d.kind == "test" else reject)(tx, d.state.id, reviewer, note(form))
+        raise ReviewError("choose approve or reject")
+    return record(request, ref, form, begin, conn, act)
+
+
+@router.post("/{ref}/edit", response_class=HTMLResponse)
+def edit_text(request: Request, ref: str, form: dict = Depends(read_form), begin=Depends(writer),
+              conn: Connection = Depends(db)):
+    """Save new text. The free checks run again; the draft still needs a decision."""
+    def act(tx: Connection, d: Draft, reviewer: str) -> int:
+        changes = changed_fields(d, form)
+        return (edit_test if d.kind == "test" else edit)(tx, d.state.id, reviewer, note(form), **changes)[0]
+    return record(request, ref, form, begin, conn, act)
+
+
+def note(form: dict) -> str | None:
+    return form.get("note", "").strip() or None
+
+
+def changed_fields(d: Draft, form: dict) -> dict:
+    """Only what the reviewer really changed, so stray spaces don't count as an edit."""
+    changes = {}
+    for field in EDITABLE if d.kind == "test" else FIELDS:
+        if field not in form:
+            continue
+        old, new = d.state.current[field], form[field].strip()
+        if field == "steps":
+            new = [" ".join(s.split()) for s in new.splitlines() if s.strip()]
+            old_clean = [" ".join(s.split()) for s in old]
+        else:
+            old_clean = old.strip()
+        if not new:
+            raise ReviewError(f"{field.replace('_', ' ')} can't be empty")
+        if new != old_clean:
+            changes[field] = new
+    return changes
+
+
+def record(request: Request, ref: str, form: dict, begin, conn: Connection, act) -> HTMLResponse:
+    """Run one action in one transaction. Refused: the same page, with the reason and what was
+    typed, and nothing written. Done: redirect, so reloading can't send the form twice."""
+    load_draft(conn, ref)     # an unknown draft is a 404, not a refusal
+    reviewer = reviewer_in(form)
+    try:
+        if not reviewer:
+            raise ReviewError("enter your name, so the decision is on record as yours")
+        with begin() as tx:
+            lock(tx, ref)
+            if form.get("seen") != last_decision(tx, ref):
+                raise ReviewError("someone recorded a decision on this draft after you opened it. "
+                                  "Read it again before deciding")
+            decision = act(tx, load_draft(tx, ref), reviewer)
+        response = RedirectResponse(f"/review/{ref}?recorded={decision}", status_code=303)
+    except ReviewError as e:
+        refused = str(e).replace(" (--note)", "")      # a command-line option; the page has a field
+        response = draft_page(request, conn, load_draft(conn, ref), refused=refused, form=form)
+        response.status_code = 409
+    remember_reviewer(response, reviewer)
+    return response
+
+
+def lock(conn: Connection, ref: str) -> None:
+    """Two people deciding at once: the second waits, then sees the first one's decision."""
+    kind, id_ = parse_item(ref)
+    table = "test_candidate" if kind == "test" else "ac_candidate"
+    conn.execute(text(f"SELECT 1 FROM {table} WHERE id = :id FOR UPDATE"), {"id": id_})
+
+
+def last_decision(conn: Connection, ref: str) -> str:
+    """What the reviewer had seen when the page was drawn: the newest decision's ID, or 0."""
+    rows = decisions(conn, parse_item(ref))
+    return str(rows[0]["id"] if rows else 0)
+
+
+def draft_page(request: Request, conn: Connection, d: Draft, recorded: int | None = None,
+               refused: str | None = None, form: dict | None = None) -> HTMLResponse:
+    s, form = d.state, form or {}
+    history = decisions(conn, (d.kind, s.id))
+    source = conn.execute(text("""
+        SELECT a.criterion, a.status FROM acceptance_criterion a
+        JOIN requirement r ON r.id = a.requirement_id JOIN project p ON p.id = r.project_id
+        WHERE a.external_id = :ac AND p.key = :project"""),
+        {"ac": s.source_ac, "project": s.project}).mappings().one_or_none()
+    cited = s.cited_ids if d.kind == "test" else s.cited_chunk_ids
+    made = {"verdict": s.verdict, "reasons": []} if d.kind == "test" else dict(conn.execute(text(
+        "SELECT verdict, classifier_reasons AS reasons FROM ac_candidate WHERE id = :id"),
+        {"id": s.id}).mappings().one())
+    return page(request, "review_draft.html", d=d, s=s, source=source, made=made, cited=cited,
+                passages=resolve(conn, s.project, cited),
+                history=history, seen=history[0]["id"] if history else 0, refused=refused, form=form,
+                editing=request.url.path.endswith("/edit"),   # which form to refill after a refusal
+                # Only the newest decision can be the one just recorded; ignore an old link.
+                done=history[0] if history and history[0]["id"] == recorded else None,
+                reviewer=form.get("reviewer") or remembered_reviewer(request))

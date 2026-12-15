@@ -36,3 +36,13 @@ W8-01 asks for a view where a reviewer goes from "BLOCKED" to the exact defect o
 - The design system has no web implementation of `component.table` yet, so tables are plain `<table>` elements styled with tokens.
 - Any page that triggers an LLM call makes one call per click and shows model, tokens and cost, never a loop.
 - The repo now has a second `package.json` (beside `site/`), used only to supply static assets.
+
+## Amendment, 2026-12-15: the app records decisions (W8-05)
+
+*Approved by Steve, 2026-12-15. Records W8-05 decisions D1, D4 and D5.*
+
+The app started as a viewer. It now records reviews of AC drafts, test drafts and golden matches.
+
+- **The UI still decides nothing.** Approve, edit and reject call the functions behind `uv run review`, and the golden rules live in `golden_match.py`.
+- **The reviewer types a name,** and the browser remembers it. There is no sign-in, so the name is a claim and the page says so. Real accounts would be needed before more than one machine used it.
+- **Only the app's own pages can post.** A POST whose `Origin` isn't the app is refused, and the app answers only to `localhost` and `127.0.0.1`. This also protects the paid answer button.

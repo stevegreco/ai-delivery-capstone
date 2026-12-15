@@ -1,0 +1,78 @@
+"""What waits for review, and what was decided (W8-05). Read-only.
+
+The command line (review_cli.py) and the web pages (web/reviews.py) both list from here,
+so they always show the same drafts. The rules about what may be approved stay in
+review.py and review_tests.py.
+
+By default only each AC's latest generation run is listed: an older run was replaced.
+Tests stored as EVAL (golden scoring) never need a review and are left out.
+"""
+
+import re
+from collections.abc import Sequence
+
+from sqlalchemy import Connection, RowMapping, text
+
+ITEM = re.compile(r"([Tt]?)(\d{1,9})")
+
+
+def parse_item(s: str) -> tuple[str, int]:
+    """'78' -> ('ac', 78); 'T12' -> ('test', 12)."""
+    m = ITEM.fullmatch(s)
+    if not m:
+        raise ValueError(f"{s!r}: use 78 for an AC candidate, T12 for a test")
+    return ("test" if m[1] else "ac"), int(m[2])
+
+
+def item_ref(kind: str, id_: int) -> str:
+    return f"T{id_}" if kind == "test" else str(id_)
+
+
+def test_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
+              all_runs: bool = False) -> Sequence[RowMapping]:
+    return conn.execute(text("""
+        WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
+                        FROM test_candidate WHERE status <> 'EVAL' GROUP BY project, source_ac)
+        SELECT c.id, c.source_ac, c.test_type
+        FROM test_candidate c
+        JOIN latest l ON l.project = c.project AND l.source_ac = c.source_ac
+        WHERE (:all_runs OR c.grounded_output_id = l.run) AND c.status <> 'EVAL'
+          AND (:status = 'ALL' OR c.status = :status)
+          AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
+        ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
+        {"all_runs": all_runs, "status": status, "ac": ac}).mappings().all()
+
+
+test_rows.__test__ = False  # not a pytest test, despite the name
+
+
+def ac_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
+            all_runs: bool = False) -> Sequence[RowMapping]:
+    return conn.execute(text("""
+        WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
+                        FROM ac_candidate GROUP BY project, source_ac)
+        SELECT c.id, c.source_ac, c.requirement, c.position, c.check_status,
+               coalesce(c.classifier_label, '-') AS label, c.status, c.then,
+               jsonb_array_length(coalesce(g.answer->'open_questions', '[]')) AS questions,
+               EXISTS (SELECT 1 FROM review_decision d WHERE d.candidate_id = c.id
+                       AND d.action = 'EDIT') AS edited
+        FROM ac_candidate c
+        JOIN grounded_output g ON g.id = c.grounded_output_id
+        JOIN latest l ON l.project = c.project AND l.source_ac = c.source_ac
+        WHERE (:all_runs OR c.grounded_output_id = l.run)
+          AND (:status = 'ALL' OR c.status = :status)
+          AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
+        ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
+        {"all_runs": all_runs, "status": status, "ac": ac}).mappings().all()
+
+
+def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence[RowMapping]:
+    """Every decision, newest first; or only those on one item."""
+    kind, id_ = item or (None, None)
+    return conn.execute(text("""
+        SELECT id, decided_at, action, reviewer, check_status, note, diff, external_id,
+               requirement, requirement_version, candidate_id, test_candidate_id
+        FROM review_decision
+        WHERE CAST(:id AS integer) IS NULL
+           OR (:kind = 'ac' AND candidate_id = :id) OR (:kind = 'test' AND test_candidate_id = :id)
+        ORDER BY id DESC"""), {"id": id_, "kind": kind}).mappings().all()
