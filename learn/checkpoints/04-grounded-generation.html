@@ -181,7 +181,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>OK / FLAGGED / BLOCKED</td><td class="num">23 / 3 / 0</td><td class="num">25 / 1 / 0</td></tr>
       <tr><td><b>Approvable as written, with a note</b></td><td class="num">6</td><td class="num"><b>14</b></td></tr>
       <tr><td>G-005 (payment retry tests)</td><td class="num">FAIL</td><td class="num">PASS</td></tr>
-      <tr><td>G-009 (step-up security tests)</td><td class="num">PASS</td><td class="num">FAIL</td></tr>
+      <tr><td>G-009 (step-up security tests)</td><td class="num">PASS (disputed)</td><td class="num">FAIL</td></tr>
       <tr><td>Cost, with golden scoring</td><td class="num">$0.76</td><td class="num">$0.75</td></tr>
     </tbody>
   </table></div>
@@ -277,7 +277,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="gotcha">
     <h3>One prompt change fixed a golden, and another one broke</h3>
     <p>v2 made G-005 pass. In the same run G-009 lost its expired-session test, although no new rule was aimed at it and DOC-03 §5 was in all three packs.</p>
-    <p class="ev">Evidence: G-005 FAIL → PASS and G-009 PASS → FAIL, one run per version.</p>
+    <p class="ev">Evidence: G-005 FAIL → PASS and G-009 PASS → FAIL, one run per version. A later check found v1's G-009 pass too generous (see the last gotcha).</p>
     <p class="now"><b>Now:</b> with one run each, a side effect of v2 and ordinary variation look the same. Telling them apart needs repeat runs. <span class="open">open</span></p>
   </div>
   <div class="gotcha">
@@ -289,8 +289,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="gotcha">
     <h3>A lenient match can hide a missing case</h3>
     <p>In v1 the matcher accepted T57, an expired access token, for "expired/revoked session". Nothing in it tested a revoked session.</p>
-    <p class="ev">Evidence: v1 scorecard, G-009.</p>
-    <p class="now"><b>Now:</b> code decides PASS, but an LLM does the matching and has no labelled set. Your hand check of both runs is still to do. <span class="open">open</span></p>
+    <p>v2 had another. T87, matched to "insufficient privilege", uses someone who also skipped step-up, so it could pass with no privilege check at all. T83 is the right match.</p>
+    <p class="ev">Evidence: the Dec 15 match check in <code>eval/results/test-generation.md</code>. Two of 18 matches were wrong; no v2 result changed.</p>
+    <p class="now"><b>Now:</b> code decides PASS, but an LLM does the matching and has no labelled set. <code>docs/review-process.md</code> says how to check it. Claude did this first check, so it isn't independent, and there's no screen for it yet. <span class="open">open</span></p>
   </div>
 </section>
 

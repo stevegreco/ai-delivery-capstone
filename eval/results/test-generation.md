@@ -14,7 +14,7 @@ Two rules were added: undocumented details stay out of the expected result, and 
 | ACs with at least one approvable test | 4 of 6 | 6 of 6 |
 | Refused at review: placeholder in the expected result | 20 | 12 |
 | G-005 | FAIL | **PASS** |
-| G-009 | PASS | **FAIL** |
+| G-009 | PASS (disputed, see the match check) | **FAIL** |
 
 ### Goldens
 
@@ -23,13 +23,31 @@ Two rules were added: undocumented details stay out of the expected result, and 
 | G-005 | PASS | same-key replay → T75; changed payload with same key → T78; timeout/reconciliation → T77; no-duplicate business outcome → T76 |
 | G-009 | FAIL | successful step-up → T80; missing step-up → T85; **expired/revoked session → missing**; insufficient privilege → T87; audit evidence → T84 |
 
-Steve's hand check of these nine matches: **not done yet**.
+### Match check, 2026-12-15
+
+Done by Claude at Steve's request, following [docs/review-process.md](../../docs/review-process.md). It isn't independent: Claude models also generated and matched these tests. The scorecard keeps the original matches.
+
+| Golden | Item | Matched | Verdict | Why |
+|---|---|---|---|---|
+| G-005 | same-key replay | T75 | agree | Sends the identical request twice and checks for one transaction and one charge |
+| G-005 | changed payload with same key | T78 | agree, weak | Creates the situation, but the expected result is only a placeholder. ADR 0006 allows that |
+| G-005 | timeout/reconciliation | T77 | agree | Forces the timeout and tries again before reconciliation. No step observes reconciliation finishing, as v1's T46 did |
+| G-005 | no-duplicate business outcome | T76 | agree | One charge at the processor after a timeout and retry |
+| G-009 | successful step-up | T80 | agree | Step-up, then the action, then its result |
+| G-009 | missing step-up | T85 | agree | Action attempted without step-up; checks it had no effect |
+| G-009 | expired/revoked session | none | agree | No v2 test for G-009 uses an expired or revoked session or token |
+| G-009 | insufficient privilege | T87 | **reassign to T83** | T87's user also skips step-up, so the test could pass with no privilege check at all. T83 completes step-up first, though its expected result is a placeholder |
+| G-009 | audit evidence | T84 | agree | Retrieves the evidence and checks the required fields |
+
+**Result after the check:** unchanged. G-005 passes, and G-009 fails on the missing session case.
+
+The v1 matches were checked too. Eight of the nine hold, counting G-005's missing item. **One is disputed:** T57 for "expired/revoked session" covers an expired access token and nothing revoked, so v1's G-009 should read FAIL.
 
 ### What this shows
 
 - **G-005's pass isn't blind.** The second rule was written after seeing G-005 fail.
 - **T78 counts for G-005 but can't be approved.** Its whole expected result is a placeholder, because no document says what a reused key with a different intent should do.
-- **G-009 changed without a rule aimed at it.** No v2 test mentions an expired or revoked session, although DOC-03 §5 was in all three packs. One run per version can't tell a side effect of v2 from ordinary variation between runs. v1's pass was also thin: T57 covered an expired token, not a revoked session.
+- **G-009 was never fully covered.** v1 tested an expired token (T57) but nothing revoked. v2 tests neither, although DOC-03 §5 was in all three packs. So v2 lost half an item, not a full pass. One run per version can't tell whether v2 caused that or it is ordinary variation.
 - **"OK" is a weak label for an empty oracle.** T70, T71, T78 and T83 have only a placeholder as their expected result, and the judge marked them SUPPORTED because they claim nothing. The review gate stops them.
 - **No test was BLOCKED**, as in v1.
 
@@ -54,7 +72,7 @@ Steve's hand check of these nine matches: **not done yet**.
 | G-005 | **FAIL** | same-key replay → T45; **changed payload with same key → missing**; timeout/reconciliation → T46; no-duplicate business outcome → T45 |
 | G-009 | PASS | successful step-up → T50; missing step-up → T55; expired/revoked session → T57; insufficient privilege → T59; audit evidence → T60 |
 
-The matcher has no labelled set behind it. Steve's hand check of these nine matches: **not done yet**.
+The matcher has no labelled set behind it. The 2026-12-15 match check disputes T57 (see v2 above), so G-009 should read FAIL.
 
 ### What this shows
 
