@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounding import Grounded, build_pack, ground
@@ -80,7 +81,20 @@ def href_for(item: str) -> str:
     return f"/items/{item}"
 
 
-templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for)
+def css_version() -> int:
+    """Changes when app.css does, so a browser never shows new pages with an old stylesheet."""
+    return int((HERE / "static" / "app.css").stat().st_mtime)
+
+
+templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
+                             css_version=css_version)
+
+
+@app.exception_handler(StarletteHTTPException)
+def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
+    """Errors as a page with a way back, instead of raw JSON. The status code is kept."""
+    return templates.TemplateResponse(request, "error.html", {"error": exc},
+                                      status_code=exc.status_code, headers=exc.headers)
 
 
 # --- Pages ----------------------------------------------------------------------
@@ -138,6 +152,11 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if kind == "REQ":
         context |= {"chain": requirement_chain(conn, item, PROJECT),
                     "evidence": requirement_evidence(conn, item, PROJECT)}
+    if kind == "AC":
+        # The requirement's coverage path, cut down to this AC; an untested AC has one empty row.
+        context["tests"] = [row for parent in context["related"]
+                            for row in requirement_chain(conn, parent["item"], PROJECT)
+                            if row["ac"] == item and row["test"]]
     if kind in ("TC", "DEF"):
         context["upstream"] = trace_upstream(conn, item, PROJECT)
     if kind == "TC":

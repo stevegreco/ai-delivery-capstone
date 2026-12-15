@@ -30,6 +30,13 @@
          link_cols=("test", "latest_release"), empty="No linked tests.") }}
 {% endif %}
 
+{% if rec.kind == "AC" %}
+<h2>Linked tests</h2>
+<p class="muted small">Only an ACTIVE test on an ACTIVE link counts as coverage.</p>
+{{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
+         link_cols=("test", "link"), empty="No test is linked to this AC.") }}
+{% endif %}
+
 {% if rec.kind == "TC" %}
 <h2>Runs</h2>
 {{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),

@@ -60,6 +60,18 @@ def test_unknown_item_is_404():
     assert client.get("/items/NOPE-1").status_code == 404
 
 
+def test_errors_are_pages_with_a_way_back():
+    response = client.get("/items/NOPE-1")
+    assert response.headers["content-type"].startswith("text/html")
+    assert "unknown item NOPE-1" in response.text
+    assert "Back to releases" in response.text
+
+
+def test_ac_page_links_its_tests():
+    assert 'href="/items/TC-0014"' in client.get("/items/AC-0028").text
+    assert "No test is linked to this AC." in client.get("/items/AC-0043").text
+
+
 def test_ask_finds_evidence_without_a_model_call():
     # Step 1 is retrieval only (free). Step 2, the paid answer, is not exercised here.
     text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text

@@ -24,16 +24,16 @@
 {% for impact, reasons in by_impact.items() %}
 <h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2>
 <div class="table-wrap">
-  <table>
+  <table class="reasons">
     <thead><tr><th>Rule</th><th>Requirement</th><th>Priority</th><th>Detail</th><th>Evidence</th></tr></thead>
     <tbody>
     {% for r in reasons %}
       <tr{% if loop.first or reasons[loop.index0 - 1].rule != r.rule %} id="{{ impact }}-{{ r.rule }}"{% endif %}>
         <td><span class="id">{{ r.rule }}</span></td>
-        <td>{{ id_link(r.requirement) }}</td>
-        <td>{{ r.priority or '-' }}</td>
+        <td data-label="Requirement">{{ id_link(r.requirement) }}</td>
+        <td data-label="Priority">{{ r.priority or '-' }}</td>
         <td>{{ r.detail }}</td>
-        <td>{{ ids(r.evidence) if r.evidence else '-' }}</td>
+        <td data-label="Evidence">{{ ids(r.evidence) if r.evidence else '-' }}</td>
       </tr>
     {% endfor %}
     </tbody>

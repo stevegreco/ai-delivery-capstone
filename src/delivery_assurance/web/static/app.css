@@ -77,6 +77,11 @@ th {
   border-bottom-color: var(--ds-semantic-color-border-strong);
 }
 
+/* Row headers (record tables) share their row's line. */
+th[scope="row"] {
+  border-bottom-color: var(--ds-semantic-color-border-subtle);
+}
+
 /* A row of summary cards. */
 .cards {
   display: grid;
@@ -114,7 +119,9 @@ th {
 /* The current view is marked by weight and an underline bar, not color alone. */
 .subnav [aria-current="page"] {
   font-weight: 700;
-  box-shadow: 0 var(--ds-primitives-space-2) 0 calc(-1 * var(--ds-primitives-space-1)) var(--ds-semantic-color-border-strong);
+  padding-bottom: var(--ds-primitives-space-2);
+  margin-bottom: calc(-1 * var(--ds-primitives-space-2));
+  border-bottom: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong);
 }
 
 .pack {
@@ -134,4 +141,55 @@ th {
 h1 .id {
   font-size: inherit;
   line-height: inherit;
+}
+
+/* A status badge beside a heading is centered on it. */
+h1:has(> ds-badge), h2:has(> ds-badge) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-3);
+}
+
+/* Phones: the evidence links are the point of the reasons table, so each reason
+ * stacks into a block instead of scrolling them off the side. */
+@media (max-width: 40rem) {
+  .site-header {
+    flex-wrap: wrap;
+    gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
+    padding-inline: var(--ds-primitives-space-4);
+  }
+
+  main {
+    padding: var(--ds-primitives-space-6) var(--ds-primitives-space-4);
+  }
+
+  .reasons thead {
+    display: none;
+  }
+
+  .reasons, .reasons tbody, .reasons tr, .reasons td {
+    display: block;
+  }
+
+  .reasons tr {
+    padding-block: var(--ds-primitives-space-3);
+    border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  }
+
+  .reasons td {
+    padding: var(--ds-primitives-space-1) 0;
+    border: 0;
+  }
+
+  .reasons td[data-label] {
+    display: flex;
+    gap: var(--ds-primitives-space-3);
+  }
+
+  .reasons td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 7rem;
+    color: var(--ds-semantic-color-foreground-muted);
+  }
 }
