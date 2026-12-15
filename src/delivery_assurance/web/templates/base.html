@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Reviewer view{% endblock %} · Assurance Copilot</title>
+  {# Not deferred: it must set the theme before anything is drawn. #}
+  <script src="{{ app_file("theme.js") }}"></script>
   {# Fonts first, then tokens, then the optional page defaults (taproot setup, web). #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/tokens.css">
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/base.css">
-  <link rel="stylesheet" href="/static/app/app.css?v={{ css_version() }}">
+  <link rel="stylesheet" href="{{ app_file("app.css") }}">
   {# Registers every ds-* element. Plain ES modules, no bundler. #}
   <script type="module" src="{{ taproot_url("web-components") }}/src/index.js"></script>
 </head>
@@ -24,11 +26,26 @@
       <span><strong>Assurance Copilot</strong><small>Reference project</small></span>
     </a>
     <nav class="site-nav" aria-label="Main">
-      {% for key, href, name in [("releases", "/", "Releases"), ("review", "/review", "Review drafts"),
+      {% for key, href, name in [("releases", "/", "Releases"), ("review", "/review", "Review queue" ~ (" · %d" | format(site.waiting) if site else "")),
                                  ("golden", "/review/golden", "Golden matches"), ("ask", "/ask", "Ask the documents")] %}
       <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}</a>
       {% endfor %}
     </nav>
+    <div class="site-tools">
+      {% if site %}
+      <nav class="releases" aria-label="Release">
+        <span aria-hidden="true">Release</span>
+        {% for r in site.releases %}
+        <a href="/releases/{{ r }}{{ "/coverage" if tab == "coverage" }}"{% if result and result.release == r %} aria-current="true"{% endif %}>{{ r }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      <ds-select id="theme" label="Theme" value="system">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </ds-select>
+    </div>
   </div></header>
   <main>
     {% block content %}{% endblock %}

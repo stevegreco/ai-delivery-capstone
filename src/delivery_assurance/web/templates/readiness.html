@@ -2,20 +2,19 @@
 {% from "macros.html" import ids, id_link %}
 {% block release_content %}
 
-<h2>Rules that fired</h2>
+<h2>Rule results</h2>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Impact</th><th>What it found</th><th>Rule</th><th>Reasons</th></tr></thead>
+    <thead><tr><th>What it checks</th><th>Result</th><th>Rows</th><th>Evidence</th></tr></thead>
     <tbody>
-    {% for (impact, rule), n in rule_counts.items() %}
+    {% for r in rules %}
       <tr>
-        <td><ds-badge variant="{{ badge(impact) }}">{{ impact }}</ds-badge></td>
-        <td>{{ rule_text.get(rule, "") }}</td>
-        <td data-label="Rule"><span class="id">{{ rule }}</span></td>
-        <td data-label="Reasons"><ds-link href="#{{ impact }}-{{ rule }}">See {{ n }}</ds-link></td>
+        <td>{{ r.rule.check }}<br><span class="id muted">{{ r.name }}</span></td>
+        {% set outcome = r.rule.impact if r.rows else "PASS" %}
+        <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ outcome }}</ds-badge></td>
+        <td data-label="Rows"><span class="id">{{ r.rows[:2] | join(", ") or "0" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
+        <td data-label="Evidence">{% if r.rows %}<ds-link href="#{{ r.rule.impact }}-{{ r.name }}">See the reasons</ds-link>{% else %}-{% endif %}</td>
       </tr>
-    {% else %}
-      <tr><td colspan="4">No reasons: nothing blocks or needs review.</td></tr>
     {% endfor %}
     </tbody>
   </table>

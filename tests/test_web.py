@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from delivery_assurance.readiness import assess
-from delivery_assurance.web.app import RULE_TEXT, app
+from delivery_assurance.web.app import RULES, app
 from delivery_assurance.web.core import engine, taproot_url
 
 client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
@@ -107,7 +107,22 @@ def test_item_page_links_back_to_the_release_it_blocks():
         assert 'href="/releases/R26.10#BLOCKED-OPEN_S1_DEFECT"' in client.get(f"/items/{item}").text
 
 
-def test_every_rule_is_explained_in_words():
+def test_every_rule_is_listed_with_its_own_impact():
     with engine().connect() as conn:
         for release in ("R26.10", "R26.11", "R27.01"):
-            assert {r["rule"] for r in assess(conn, release).reasons} <= set(RULE_TEXT)
+            for reason in assess(conn, release).reasons:
+                assert RULES[reason["rule"]].impact == reason["impact"]
+    text = client.get("/releases/R27.01").text     # no S1 defect is open there, so that rule passed
+    s1 = text[text.index("OPEN_S1_DEFECT"):]
+    assert ">PASS<" in s1[:s1.index("</tr>")]
+
+
+def test_the_theme_is_set_before_the_page_is_drawn():
+    text = client.get("/").text
+    assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
+
+
+def test_header_links_every_release_and_marks_the_open_one():
+    text = client.get("/releases/R26.11/coverage").text
+    assert '<a href="/releases/R26.11/coverage" aria-current="true">R26.11</a>' in text
+    assert '<a href="/releases/R27.01/coverage">R27.01</a>' in text

@@ -23,7 +23,7 @@
 <h2>Waiting for a person</h2>
 <p class="muted">Models write drafts and match tests. Nothing they write counts until someone checks it.</p>
 <ul class="cards">
-  <li><ds-card label="Review drafts" href="/review"><p>{{ drafts }} generated criteria and tests to approve, edit or reject</p></ds-card></li>
+  <li><ds-card label="Review queue" href="/review"><p>{{ site.waiting }} generated criteria and tests to approve, edit or reject</p></ds-card></li>
   <li><ds-card label="Golden matches" href="/review/golden"><p>{% if unchecked %}{{ unchecked }} test matches to check{% else %}Every test match has been checked{% endif %}</p></ds-card></li>
 </ul>
 {% endblock %}

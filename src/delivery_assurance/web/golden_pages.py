@@ -31,7 +31,7 @@ def result(run: Run, state: str) -> str:
 @router.get("", response_class=HTMLResponse)
 def golden_runs(request: Request, conn: Connection = Depends(db)):
     """Every scoring run: the LLM's result, and the result after people checked it."""
-    return page(request, "golden_runs.html", result=result, runs=load_runs(conn))
+    return page(request, "golden_runs.html", conn, result=result, runs=load_runs(conn))
 
 
 @router.get("/{call_id}", response_class=HTMLResponse)
@@ -89,6 +89,6 @@ def run_page(request: Request, conn: Connection, call_id: int, refused: str | No
     tests = {t["id"]: t for t in conn.execute(text(
         "SELECT * FROM test_candidate WHERE id = ANY(:ids) ORDER BY id"),
         {"ids": run.test_ids}).mappings()}
-    return page(request, "golden_run.html", run=run, scenario=scenarios()[run.golden], tests=tests,
+    return page(request, "golden_run.html", conn, run=run, scenario=scenarios()[run.golden], tests=tests,
                 result=result, seen=seen, refused=refused, refused_item=refused_item, form=form,
                 reviewer=form.get("reviewer") or remembered_reviewer(request))

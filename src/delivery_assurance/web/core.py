@@ -14,6 +14,9 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.traceability import run_sql
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
@@ -70,8 +73,12 @@ def from_this_app(request: Request) -> bool:
     return request.headers.get("origin") == f"{request.url.scheme}://{request.headers.get('host')}"
 
 
-def page(request: Request, name: str, **context) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, context)
+def page(request: Request, name: str, conn: Connection, **context) -> HTMLResponse:
+    """Render a page. The connection is for the header: the releases and the drafts waiting."""
+    ensure_review_tables(conn)
+    site = {"releases": [r["release"] for r in run_sql(conn, "releases", project=PROJECT)],
+            "waiting": len(ac_rows(conn)) + len(test_rows(conn))}
+    return templates.TemplateResponse(request, name, {"site": site, **context})
 
 
 # --- Template helpers: how IDs and impacts look. Display only, no decisions. ---
@@ -100,9 +107,10 @@ def href_for(item: str) -> str:
     return f"/items/{item}"
 
 
-def css_version() -> int:
-    """Changes when app.css does, so a browser never shows new pages with an old stylesheet."""
-    return int((HERE / "static" / "app.css").stat().st_mtime)
+def app_file(name: str) -> str:
+    """A file in static/, with a version that changes when it does, so a browser never shows
+    new pages with an old stylesheet or script."""
+    return f"/static/app/{name}?v={int((HERE / 'static' / name).stat().st_mtime)}"
 
 
 @cache
@@ -116,4 +124,4 @@ def taproot_url(package: str) -> str:
 
 
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
-                             css_version=css_version, taproot_url=taproot_url)
+                             app_file=app_file, taproot_url=taproot_url)

@@ -64,7 +64,11 @@ code, .id {
   letter-spacing: var(--ds-semantic-typography-code-md-letter-spacing);
 }
 
-.id, .short {
+code {
+  overflow-wrap: anywhere;
+}
+
+.id {
   white-space: nowrap;
 }
 
@@ -84,6 +88,42 @@ h1 .id, h2 .id, h3 .id {
   line-height: var(--ds-semantic-typography-eyebrow-line-height);
   letter-spacing: var(--ds-semantic-typography-eyebrow-letter-spacing);
   text-transform: uppercase;
+}
+
+/* Who made it: the same three marks as the legend. The words say it; the mark repeats it. */
+.by-rule::before, .by-model::before, .by-person::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: var(--ds-primitives-space-2);
+  border-radius: var(--ds-semantic-radius-compact);
+  background: var(--ds-semantic-color-foreground-brand-default);
+}
+
+.by-model::before {
+  background: var(--ds-semantic-color-border-status-info-default);
+}
+
+.by-person::before {
+  background: var(--ds-semantic-color-border-status-warning-default);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+  margin: 0 0 var(--ds-primitives-space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.danger {
+  color: var(--ds-semantic-color-foreground-status-danger-default);
+}
+
+.warning {
+  color: var(--ds-semantic-color-foreground-status-warning-default);
 }
 
 .stack > * + * {
@@ -214,6 +254,38 @@ main > ds-alert {
   }
 }
 
+.site-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-5);
+}
+
+.site-tools ds-select {
+  width: 7.5rem;
+}
+
+.releases {
+  display: flex;
+  align-items: center;
+  color: var(--ds-semantic-color-foreground-muted);
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+}
+
+.releases a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--ds-primitives-space-2);
+  color: var(--ds-semantic-color-foreground-default);
+  text-underline-offset: 0.15em;
+}
+
+.releases a[aria-current] {
+  font-weight: var(--ds-primitives-weight-bold);
+  text-decoration: none;
+}
+
 .crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -259,6 +331,35 @@ main > ds-alert {
 
 .lead > .panel {
   margin-top: 0;
+}
+
+/* The verdict, then the counts behind it. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--ds-primitives-space-5);
+}
+
+.hero .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.sunken {
+  background: var(--ds-semantic-color-background-sunken);
+}
+
+.panel pre {
+  overflow-x: auto;
+  margin-block: var(--ds-primitives-space-3);
+  font-family: var(--ds-semantic-typography-code-sm-font-family);
+  font-size: var(--ds-semantic-typography-code-sm-font-size);
+  white-space: pre-wrap;
+}
+
+.panel pre:focus-visible {
+  outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
+  outline-offset: var(--ds-semantic-focus-offset);
 }
 
 /* The verdict takes the color of its badge; the word itself carries the meaning. */
@@ -383,6 +484,7 @@ ds-card > p {
 table {
   width: 100%;
   border-collapse: collapse;
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
   font-variant-numeric: tabular-nums;
 }
 
@@ -400,6 +502,11 @@ th {
 }
 
 thead th {
+  background: var(--ds-semantic-color-background-sunken);
+  font-family: var(--ds-semantic-typography-eyebrow-font-family);
+  font-size: var(--ds-semantic-typography-eyebrow-font-size);
+  letter-spacing: var(--ds-semantic-typography-eyebrow-letter-spacing);
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -409,20 +516,6 @@ tbody:last-child > tr:last-child > * {
 
 tr:target {
   background: var(--ds-semantic-color-background-brand-muted);
-}
-
-/* One source AC and the drafts made from it. */
-.group th {
-  color: var(--ds-semantic-color-foreground-default);
-  background: var(--ds-semantic-color-background-sunken);
-}
-
-/* Enough of a draft to recognize it; the whole text is on its own page. */
-.clamp {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 /* --- Quotes, details, filters ---------------------------------------------- */
@@ -481,8 +574,60 @@ details summary h2 {
 }
 
 .item {
-  padding-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
-  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  margin-top: var(--ds-primitives-space-5);
+  padding: var(--ds-primitives-space-6);
+  background: var(--ds-semantic-color-background-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-surface);
+}
+
+.item > :first-child {
+  margin-top: 0;
+}
+
+.item .review {
+  margin-top: 0;
+}
+
+.item .decide {
+  background: var(--ds-semantic-color-background-default);
+}
+
+/* The queue: one panel per draft. */
+.draft h3 {
+  margin: 0;
+}
+
+.draft-head, .draft-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+}
+
+.draft-foot {
+  margin-top: var(--ds-primitives-space-4);
+}
+
+.draft + .draft {
+  margin-top: var(--ds-primitives-space-4);
+}
+
+.draft p {
+  max-width: none;
+}
+
+.questions {
+  margin-block: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
+  padding-inline: var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
+  border-radius: var(--ds-semantic-radius-control);
+}
+
+.questions summary {
+  margin-block: var(--ds-primitives-space-3);
 }
 
 .score {
@@ -490,6 +635,12 @@ details summary h2 {
 }
 
 /* --- Narrow screens -------------------------------------------------------- */
+
+@media (max-width: 70rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 @media (max-width: 56rem) {
   .lead, .review {
@@ -508,11 +659,23 @@ details summary h2 {
     padding-inline: var(--ds-primitives-space-4);
   }
 
-  .panel, .decide {
+  .site-tools {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--ds-primitives-space-2);
+  }
+
+  .site-tools ds-select {
+    width: 7rem;
+  }
+
+  .panel, .decide, .item {
     padding: var(--ds-primitives-space-4);
   }
 
-  .stats {
+  .stats, .hero .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ds-primitives-space-3);
   }
@@ -521,11 +684,11 @@ details summary h2 {
     display: none;
   }
 
-  .reasons, .reasons tbody, .reasons tr, .reasons td, .reasons .group th {
+  .reasons, .reasons tbody, .reasons tr, .reasons td {
     display: block;
   }
 
-  .reasons tr:not(.group) {
+  .reasons tr {
     padding: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
     border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
   }

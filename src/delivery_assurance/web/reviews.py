@@ -48,6 +48,10 @@ class Draft:
         return self.state.current["test_type"] if self.kind == "test" else "AC"
 
     @property
+    def cited(self) -> list[str]:
+        return self.state.cited_ids if self.kind == "test" else self.state.cited_chunk_ids
+
+    @property
     def blockers(self) -> list[str]:
         """Why it can't be approved as it stands."""
         if self.kind == "test":
@@ -83,7 +87,7 @@ def queue(request: Request, type: str = "all", check: str = "all", ac: str = "al
              and ac in ("all", d.state.source_ac)]
     by_ac = {ac: list(group) for ac, group in
              groupby(sorted(shown, key=lambda d: d.state.source_ac), key=lambda d: d.state.source_ac)}
-    return page(request, "review_queue.html", by_ac=by_ac, shown=len(shown), total=len(drafts),
+    return page(request, "review_queue.html", conn, by_ac=by_ac, shown=len(shown), total=len(drafts),
                 needs=Counter(d.needs for d in drafts), checks=CHECKS,
                 acs=sorted({d.state.source_ac for d in drafts}),
                 chosen={"type": type, "check": check, "ac": ac})
@@ -93,7 +97,7 @@ def queue(request: Request, type: str = "all", check: str = "all", ac: str = "al
 def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
-    return page(request, "review_history.html", rows=decisions(conn))
+    return page(request, "review_history.html", conn, rows=decisions(conn))
 
 
 @router.get("/{ref}", response_class=HTMLResponse)
@@ -196,12 +200,11 @@ def draft_page(request: Request, conn: Connection, d: Draft, recorded: int | Non
         JOIN requirement r ON r.id = a.requirement_id JOIN project p ON p.id = r.project_id
         WHERE a.external_id = :ac AND p.key = :project"""),
         {"ac": s.source_ac, "project": s.project}).mappings().one_or_none()
-    cited = s.cited_ids if d.kind == "test" else s.cited_chunk_ids
     made = {"verdict": s.verdict, "reasons": []} if d.kind == "test" else dict(conn.execute(text(
         "SELECT verdict, classifier_reasons AS reasons FROM ac_candidate WHERE id = :id"),
         {"id": s.id}).mappings().one())
-    return page(request, "review_draft.html", d=d, s=s, source=source, made=made, cited=cited,
-                passages=resolve(conn, s.project, cited),
+    return page(request, "review_draft.html", conn, d=d, s=s, source=source, made=made, cited=d.cited,
+                passages=resolve(conn, s.project, d.cited),
                 history=history, seen=history[0]["id"] if history else 0, refused=refused, form=form,
                 editing=request.url.path.endswith("/edit"),   # which form to refill after a refusal
                 # Only the newest decision can be the one just recorded; ignore an old link.

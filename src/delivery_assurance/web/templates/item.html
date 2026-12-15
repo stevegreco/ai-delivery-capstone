@@ -14,6 +14,9 @@
     <h1><span class="id">{{ item }}</span></h1>
     {% if name %}<p>{% if f.description %}<strong>{{ name }}</strong>{% else %}{{ name }}{% endif %}</p>{% endif %}
     {% if f.description %}<p>{{ f.description }}</p>{% endif %}
+    {% for release in reasons | selectattr("impact", "equalto", "BLOCKED") | map(attribute="release") | unique %}
+    <p class="danger"><strong>Blocks {{ release }}.</strong></p>
+    {% endfor %}
     <ul class="badges">
       {% for key in ("priority", "severity", "status", "outcome", "requirement_type", "criterion_type", "test_type", "link_type") if f[key] %}
       <li><ds-badge variant="{{ badge(f[key]) }}">{{ f[key] }}</ds-badge></li>
@@ -53,17 +56,27 @@
 {% endif %}
 
 {% if rec.kind == "REQ" %}
-<h2>Coverage path</h2>
-<p class="muted small">Requirement → AC → trace link → test. Statuses are shown as stored; the rules decide what counts.</p>
-{{ table(chain, [("ac", "AC"), ("ac_status", "AC status"), ("link", "Link"), ("link_status", "Link status"),
-                 ("test", "Test"), ("test_status", "Test status")],
-         link_cols=("ac", "link", "test"), empty="No ACs or links.") }}
-
-<h2>Evidence</h2>
-{{ table(evidence, [("test", "Test"), ("test_status", "Status"), ("run_count", "Runs"),
-                    ("latest_outcome", "Latest outcome"), ("latest_release", "Latest release"),
-                    ("latest_run_at", "Latest run"), ("defects", "Defects")],
-         link_cols=("test", "latest_release"), empty="No linked tests.") }}
+<h2>Trace: criterion, test, latest run, defect</h2>
+<p class="muted small">Statuses are shown as stored; the rules decide what counts. The latest run is from any release.</p>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th>AC</th><th>Test</th><th>Link</th><th>Latest run</th><th>Outcome</th><th>Defects</th></tr></thead>
+    <tbody>
+    {% for t in trace %}
+      <tr>
+        <td data-label="AC">{{ id_link(t.ac) }} <span class="small muted">{{ t.ac_status or "" }}</span></td>
+        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ t.test_status }}</span>{% else %}<ds-badge variant="danger">NO TEST</ds-badge>{% endif %}</td>
+        <td data-label="Link">{{ id_link(t.link) }} <span class="small muted">{{ t.link_status or "" }}</span></td>
+        <td data-label="Latest run">{% if t.latest_run_at %}{{ t.latest_run_at.strftime("%Y-%m-%d") }} in {{ id_link(t.latest_release) }}{% else %}{{ "never run" if t.test else "-" }}{% endif %}</td>
+        <td data-label="Outcome">{% if t.latest_outcome %}<ds-badge variant="{{ badge(t.latest_outcome) }}">{{ t.latest_outcome }}</ds-badge>{% else %}-{% endif %}</td>
+        <td data-label="Defects">{{ t.defects or "-" }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">No ACs or links.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endif %}
 
 {% if rec.kind == "AC" %}
@@ -92,17 +105,20 @@
          link_cols=("test", "link", "ac", "requirement")) }}
 {% endif %}
 
-<details>
-<summary>Every stored field</summary>
-<div class="table-wrap">
-  <table>
-    <tbody>
-    {% for k, v in f.items() %}
-      <tr><th scope="row">{{ k }}</th><td>{{ v }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<div class="{{ "lead" if query }}">
+  {% if query %}
+  <section class="panel sunken">
+    <h2 class="eyebrow by-rule">The query behind {{ reasons[0].rule }}</h2>
+    <pre class="small" tabindex="0" aria-label="SQL query">{{ query.text }}</pre>
+    <p class="small muted"><code>{{ query.file }}</code>. The same data always gives the same answer.</p>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2 class="eyebrow">Every stored field</h2>
+    <dl class="facts small">
+      {% for k, v in f.items() %}<dt>{{ k.replace("_", " ") }}</dt><dd>{{ v }}</dd>{% endfor %}
+    </dl>
+    {% if rec.source_file %}<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
+  </section>
 </div>
-{% if rec.source_file %}<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
-</details>
 {% endblock %}
