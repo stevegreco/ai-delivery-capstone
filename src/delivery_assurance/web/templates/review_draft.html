@@ -4,6 +4,7 @@
 {% block title %}Draft {{ d.ref }}{% endblock %}
 {% block content %}
 <p class="small"><ds-link href="/review">Drafts</ds-link> / {{ d.ref }}</p>
+<p class="eyebrow">Written by a model, {{ "waiting for a person" if s.status == "DRAFT" else "decided by a person" }}</p>
 <h1><span class="id">{{ d.ref }}</span> <ds-badge variant="{{ badge(s.check_status) }}">{{ s.check_status }}</ds-badge>{% if s.status != "DRAFT" %} <ds-badge variant="{{ badge(s.status) }}">{{ s.status }}</ds-badge>{% endif %}</h1>
 <p class="muted">Generated {{ noun }} for {{ id_link(s.requirement) }}{% if s.edited %}, edited by a reviewer{% endif %}</p>
 {% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
@@ -18,6 +19,7 @@
 
 <div class="review">
 <div>
+  <section class="panel">
   <h2>{{ "What it verifies" if d.kind == "test" else "What it rewrites" }}</h2>
   <p>{{ id_link(s.source_ac) }} {% if source %}<span class="muted small">{{ source.status }}</span></p>
   <blockquote>{{ source.criterion }}</blockquote>
@@ -74,6 +76,9 @@
   </details>
   {% endif %}
 
+  </section>
+
+  <section class="panel">
   <h2>Cited sources</h2>
   <ol class="stack pack">
     {% for c in cited %}
@@ -82,6 +87,9 @@
     {% else %}<li>It cites nothing.</li>{% endfor %}
   </ol>
 
+  </section>
+
+  <section class="panel">
   <h2>What the checks said</h2>
   <ul class="stack">
     {% for p in s.problems %}<li><ds-badge variant="danger">{{ p.problem }}</ds-badge> {{ p.detail }}</li>
@@ -91,8 +99,12 @@
     {% if s.edited %}<li>The LLM checks read the original text, not the edit.</li>{% endif %}
   </ul>
 
+  </section>
+
+  <section class="panel">
   <h2>Decisions so far</h2>
   {{ decision_list(history) }}
+  </section>
 </div>
 
 <aside class="decide">

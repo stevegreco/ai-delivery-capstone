@@ -3,27 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Reviewer view{% endblock %} · Delivery assurance</title>
+  <title>{% block title %}Reviewer view{% endblock %} · Assurance Copilot</title>
   {# Fonts first, then tokens, then the optional page defaults (taproot setup, web). #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/tokens/dist/css/tokens.css">
-  <link rel="stylesheet" href="/static/tokens/dist/css/base.css">
+  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/tokens.css">
+  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/base.css">
   <link rel="stylesheet" href="/static/app/app.css?v={{ css_version() }}">
   {# Registers every ds-* element. Plain ES modules, no bundler. #}
-  <script type="module" src="/static/wc/src/index.js"></script>
+  <script type="module" src="{{ taproot_url("web-components") }}/src/index.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="site-name" href="/">Delivery assurance</a>
-    <nav aria-label="Main">
-      <ds-link variant="standalone" href="/">Releases</ds-link>
-      <ds-link variant="standalone" href="/review">Review drafts</ds-link>
-      <ds-link variant="standalone" href="/review/golden">Golden matches</ds-link>
-      <ds-link variant="standalone" href="/ask">Ask the documents</ds-link>
+  {% set path = request.url.path %}
+  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith("/review")
+                else "ask" if path.startswith("/ask") else "releases" %}
+  <header class="site-header"><div>
+    <a class="site-name" href="/">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+      <span><strong>Assurance Copilot</strong><small>Reference project</small></span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      {% for key, href, name in [("releases", "/", "Releases"), ("review", "/review", "Review drafts"),
+                                 ("golden", "/review/golden", "Golden matches"), ("ask", "/ask", "Ask the documents")] %}
+      <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}</a>
+      {% endfor %}
     </nav>
-  </header>
+  </div></header>
   <main>
     {% block content %}{% endblock %}
   </main>

@@ -1,5 +1,6 @@
 """What every page module shares: the database, the templates and their display helpers."""
 
+import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
@@ -16,6 +17,7 @@ from delivery_assurance.db import get_engine
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
+TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -103,5 +105,15 @@ def css_version() -> int:
     return int((HERE / "static" / "app.css").stat().st_mtime)
 
 
+@cache
+def taproot_url(package: str) -> str:
+    """Where one design system package is served. The version is in the path, so after an
+    upgrade a browser can't go on using the old files it kept."""
+    if not TAPROOT.exists():
+        raise RuntimeError("Design system packages missing: run `pnpm install` in ui/.")
+    version = json.loads((TAPROOT / package / "package.json").read_text())["version"]
+    return f"/static/{package}/{version}"
+
+
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
-                             css_version=css_version)
+                             css_version=css_version, taproot_url=taproot_url)

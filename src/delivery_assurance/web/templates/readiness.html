@@ -3,26 +3,28 @@
 {% block release_content %}
 
 <h2>Rules that fired</h2>
-<p class="muted small">The decision is the worst impact among the reasons. INFO reasons are listed but never change it.</p>
 <div class="table-wrap">
-  <table>
-    <thead><tr><th>Impact</th><th>Rule</th><th>Reasons</th></tr></thead>
+  <table class="reasons">
+    <thead><tr><th>Impact</th><th>What it found</th><th>Rule</th><th>Reasons</th></tr></thead>
     <tbody>
     {% for (impact, rule), n in rule_counts.items() %}
       <tr>
         <td><ds-badge variant="{{ badge(impact) }}">{{ impact }}</ds-badge></td>
-        <td><ds-link href="#{{ impact }}-{{ rule }}"><span class="id">{{ rule }}</span></ds-link></td>
-        <td>{{ n }}</td>
+        <td>{{ rule_text.get(rule, "") }}</td>
+        <td data-label="Rule"><span class="id">{{ rule }}</span></td>
+        <td data-label="Reasons"><ds-link href="#{{ impact }}-{{ rule }}">See {{ n }}</ds-link></td>
       </tr>
     {% else %}
-      <tr><td colspan="3">No reasons: nothing blocks or needs review.</td></tr>
+      <tr><td colspan="4">No reasons: nothing blocks or needs review.</td></tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
 
 {% for impact, reasons in by_impact.items() %}
-<h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2>
+{# INFO never changes the decision, so it stays folded; the browser opens it for a link into it. #}
+<details{% if impact != "INFO" %} open{% endif %}>
+<summary><h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2></summary>
 <div class="table-wrap">
   <table class="reasons">
     <thead><tr><th>Rule</th><th>Requirement</th><th>Priority</th><th>Detail</th><th>Evidence</th></tr></thead>
@@ -39,6 +41,7 @@
     </tbody>
   </table>
 </div>
+</details>
 {% endfor %}
 
 <h2>Notes</h2>

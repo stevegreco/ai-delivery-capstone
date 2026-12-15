@@ -4,16 +4,52 @@
                 "DEF": "Defect", "EX": "Test run", "TR": "Trace link"} %}
 {% block title %}{{ item }}{% endblock %}
 {% block content %}
-<p class="small"><ds-link href="/">Releases</ds-link> / {{ kinds[rec.kind] }}</p>
-<h1><span class="id">{{ item }}</span></h1>
-{% if rec.fields.title or rec.fields.summary or rec.fields.criterion %}
-<p>{{ rec.fields.title or rec.fields.summary or rec.fields.criterion }}</p>
-{% endif %}
+{% set f = rec.fields %}
+{% set name = f.title or f.summary or f.criterion %}
+<div class="crumbs small"><p><ds-link href="/">Releases</ds-link> / {{ kinds[rec.kind] }} / {{ item }}</p></div>
 
-{% if related %}
-<ul class="inline-list">
-  {% for r in related %}<li><span class="muted">{{ r.label }}:</span> {{ id_link(r.item) }}</li>{% endfor %}
-</ul>
+<div class="lead">
+  <section class="panel">
+    <p class="eyebrow">{{ kinds[rec.kind] }}</p>
+    <h1><span class="id">{{ item }}</span></h1>
+    {% if name %}<p>{% if f.description %}<strong>{{ name }}</strong>{% else %}{{ name }}{% endif %}</p>{% endif %}
+    {% if f.description %}<p>{{ f.description }}</p>{% endif %}
+    <ul class="badges">
+      {% for key in ("priority", "severity", "status", "outcome", "requirement_type", "criterion_type", "test_type", "link_type") if f[key] %}
+      <li><ds-badge variant="{{ badge(f[key]) }}">{{ f[key] }}</ds-badge></li>
+      {% endfor %}
+    </ul>
+  </section>
+  <aside class="panel">
+    <h2 class="eyebrow">Where it comes from</h2>
+    <dl class="facts small">
+      {% for r in related %}<dt>{{ r.label }}</dt><dd>{{ id_link(r.item) }}</dd>{% endfor %}
+      {% if f.source_section %}<dt>Section</dt><dd>{{ f.source_section }}</dd>{% endif %}
+      {% if f.version %}<dt>Version</dt><dd>{{ f.version }}{% if f.effective_date %}, from {{ f.effective_date }}{% endif %}</dd>{% endif %}
+      {% if f.origin %}<dt>Origin</dt><dd>{{ f.origin }}</dd>{% endif %}
+      {% if rec.source_file %}<dt>File</dt><dd>{{ rec.source_file.split("/")[-1] }}, row {{ f.source_row }}</dd>{% endif %}
+    </dl>
+  </aside>
+</div>
+
+{% if reasons %}
+<h2>Why it matters to a release</h2>
+<p class="muted small">Readiness reasons about this {{ kinds[rec.kind] | lower }}, or that use it as evidence.</p>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th>Release</th><th>Impact</th><th>Rule</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for r in reasons %}
+      <tr>
+        <td><ds-link href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}"><span class="id">{{ r.release }}</span></ds-link></td>
+        <td data-label="Impact"><ds-badge variant="{{ badge(r.impact) }}">{{ r.impact }}</ds-badge></td>
+        <td data-label="Rule"><span class="id">{{ r.rule }}</span></td>
+        <td>{{ r.detail }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endif %}
 
 {% if rec.kind == "REQ" %}
@@ -56,17 +92,17 @@
          link_cols=("test", "link", "ac", "requirement")) }}
 {% endif %}
 
-<h2>Record</h2>
+<details>
+<summary>Every stored field</summary>
 <div class="table-wrap">
   <table>
     <tbody>
-    {% for k, v in rec.fields.items() %}
+    {% for k, v in f.items() %}
       <tr><th scope="row">{{ k }}</th><td>{{ v }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
-{% if rec.source_file %}
-<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ rec.fields.source_row }}</p>
-{% endif %}
+{% if rec.source_file %}<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
+</details>
 {% endblock %}

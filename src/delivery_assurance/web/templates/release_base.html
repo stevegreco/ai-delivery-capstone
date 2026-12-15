@@ -1,16 +1,32 @@
 {% extends "base.html" %}
 {% block title %}{{ result.release }}{% endblock %}
 {% block content %}
-<p class="small"><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
-<h1>{{ result.release }} <ds-badge variant="{{ badge(result.decision) }}">{{ result.decision }}</ds-badge></h1>
+<div class="crumbs small">
+  <p><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
+  <p>Other releases: {% for r in releases if r != result.release %}<ds-link href="/releases/{{ r }}{{ "/coverage" if tab == "coverage" }}">{{ r }}</ds-link>{{ ", " if not loop.last }}{% endfor %}</p>
+</div>
+
+<section class="panel">
+  <p class="eyebrow">Decided by rules, not by a model</p>
+  <div class="verdict">
+    <h1>{{ result.release }}</h1>
+    <strong class="{{ badge(result.decision) }}">{{ result.decision }}</strong>
+  </div>
+  <p>{{ impacts["BLOCKED"] }} blocking reasons, {{ impacts["REVIEW_REQUIRED"] }} that need a review and {{ impacts["INFO"] }} for information. The worst one sets the decision; information never changes it.</p>
+</section>
+
+<dl class="stats">
+  <div><dt>Requirements in scope</dt><dd class="value">{{ scope.in_scope }}</dd><dd class="small muted">{{ scope.release_blocking }} release-blocking</dd></div>
+  <div><dt>Must be tested, but aren't</dt><dd class="value">{{ stats.uncovered }}</dd><dd class="small muted">release-blocking or P0, no active test</dd></div>
+  <div><dt>Open S1 and S2 defects</dt><dd class="value">{{ stats.defects }}</dd><dd class="small muted">on requirements in scope</dd></div>
+  <div><dt>Tests not passing</dt><dd class="value">{{ stats.runs }}</dd><dd class="small muted">P0 and P1, by latest run in this release</dd></div>
+</dl>
 
 {# Readiness and Coverage are separate addresses, so they are links, not ds-tabs
    (component.tabs: "Move between separate pages ... Use Link instead"). #}
 <nav class="subnav" aria-label="Release views">
-  <ds-link variant="standalone" href="/releases/{{ result.release }}"
-    {% if tab == 'readiness' %}aria-current="page"{% endif %}>Readiness</ds-link>
-  <ds-link variant="standalone" href="/releases/{{ result.release }}/coverage"
-    {% if tab == 'coverage' %}aria-current="page"{% endif %}>Coverage</ds-link>
+  <a href="/releases/{{ result.release }}"{% if tab == 'readiness' %} aria-current="page"{% endif %}>Readiness</a>
+  <a href="/releases/{{ result.release }}/coverage"{% if tab == 'coverage' %} aria-current="page"{% endif %}>Coverage</a>
 </nav>
 
 {% block release_content %}{% endblock %}

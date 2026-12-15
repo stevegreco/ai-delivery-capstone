@@ -2,7 +2,9 @@
 
 from fastapi.testclient import TestClient
 
-from delivery_assurance.web.app import app
+from delivery_assurance.readiness import assess
+from delivery_assurance.web.app import RULE_TEXT, app
+from delivery_assurance.web.core import engine, taproot_url
 
 client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
 
@@ -14,8 +16,10 @@ def test_home_renders():
 
 
 def test_design_system_assets_are_served():
-    assert client.get("/static/tokens/dist/css/tokens.css").status_code == 200
-    assert client.get("/static/wc/src/index.js").status_code == 200
+    home = client.get("/").text
+    for path in (f"{taproot_url('tokens')}/dist/css/tokens.css",
+                 f"{taproot_url('web-components')}/src/index.js"):
+        assert path in home and client.get(path).status_code == 200
     assert client.get("/static/app/app.css").status_code == 200
 
 
@@ -88,3 +92,22 @@ def test_another_site_cannot_post_or_reach_the_app_by_another_name():
     for headers in ({"origin": "https://evil.example"}, {"origin": "null"}, {}):
         assert client.post("/ask", data={"q": "x"}, headers=headers).status_code == 403
     assert client.get("/", headers={"host": "evil.example"}).status_code == 400
+
+
+def test_navigation_marks_where_you_are():
+    assert '<a href="/" aria-current="page">Releases</a>' in client.get("/").text
+    assert '<a href="/" aria-current="true">Releases</a>' in client.get("/items/REQ-009").text
+    golden = client.get("/review/golden").text
+    assert '<a href="/review/golden" aria-current="page">' in golden
+    assert '<a href="/review">' in golden
+
+
+def test_item_page_links_back_to_the_release_it_blocks():
+    for item in ("DEF-0010", "REQ-009"):
+        assert 'href="/releases/R26.10#BLOCKED-OPEN_S1_DEFECT"' in client.get(f"/items/{item}").text
+
+
+def test_every_rule_is_explained_in_words():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            assert {r["rule"] for r in assess(conn, release).reasons} <= set(RULE_TEXT)

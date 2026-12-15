@@ -49,7 +49,7 @@ def test_queue_lists_both_kinds_and_says_what_each_needs(client, conn):
     only_flagged_tests = client.get("/review?type=test&check=FLAGGED&ac=AC-0092").text
     assert f'href="/review/T{test}"' in only_flagged_tests
     assert f'href="/review/{ac}"' not in only_flagged_tests
-    assert "A note" in only_flagged_tests
+    assert "Add a note" in only_flagged_tests
 
 
 def test_golden_scoring_drafts_stay_out_of_the_queue(client, conn):

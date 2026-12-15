@@ -6,7 +6,9 @@ review.py and review_tests.py, the same code `uv run review` uses.
 Process: docs/review-process.md, part A.
 """
 
+from collections import Counter
 from dataclasses import dataclass
+from itertools import groupby
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -79,7 +81,10 @@ def queue(request: Request, type: str = "all", check: str = "all", ac: str = "al
     drafts += [Draft("test", load_test(conn, r["id"])) for r in test_rows(conn)]
     shown = [d for d in drafts if type in ("all", d.kind) and check in ("all", d.state.check_status)
              and ac in ("all", d.state.source_ac)]
-    return page(request, "review_queue.html", drafts=shown, total=len(drafts), checks=CHECKS,
+    by_ac = {ac: list(group) for ac, group in
+             groupby(sorted(shown, key=lambda d: d.state.source_ac), key=lambda d: d.state.source_ac)}
+    return page(request, "review_queue.html", by_ac=by_ac, shown=len(shown), total=len(drafts),
+                needs=Counter(d.needs for d in drafts), checks=CHECKS,
                 acs=sorted({d.state.source_ac for d in drafts}),
                 chosen={"type": type, "check": check, "ac": ac})
 

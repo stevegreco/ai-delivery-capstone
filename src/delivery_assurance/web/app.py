@@ -17,25 +17,22 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
+from delivery_assurance.golden_match import load_runs
 from delivery_assurance.readiness import Readiness, assess
+from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_queue import ac_rows, test_rows
 from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
 from delivery_assurance.web import golden_pages, items, reviews
-from delivery_assurance.web.core import (HERE, PROJECT, db, engine, from_this_app, page,
-                                         read_form, templates)
-
-ROOT = HERE.parents[2]
-TAPROOT = ROOT / "ui" / "node_modules" / "@taproot-ds"
-
-if not TAPROOT.exists():
-    raise RuntimeError("Design system packages missing: run `pnpm install` in ui/.")
+from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, db, engine, from_this_app, page,
+                                         read_form, taproot_url, templates)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
 app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_static")
 # pnpm links packages through symlinks; mount the real folders so StaticFiles serves them.
-app.mount("/static/wc", StaticFiles(directory=(TAPROOT / "web-components").resolve()), name="wc")
-app.mount("/static/tokens", StaticFiles(directory=(TAPROOT / "tokens").resolve()), name="tokens")
+for package in ("tokens", "web-components"):
+    app.mount(taproot_url(package), StaticFiles(directory=(TAPROOT / package).resolve()), name=package)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
 
@@ -70,7 +67,37 @@ def home(request: Request, conn: Connection = Depends(db)):
         result = assess(conn, row["release"], PROJECT)
         counts = Counter(r["impact"] for r in result.reasons)
         releases.append({**row, "decision": result.decision, "counts": counts})
-    return page(request, "home.html", releases=releases)
+    ensure_review_tables(conn)
+    return page(request, "home.html", releases=releases,
+                drafts=len(ac_rows(conn)) + len(test_rows(conn)),
+                unchecked=sum(len(run.items) - run.checked for run in load_runs(conn)))
+
+
+# What each rule found, in words (SQL: sql/readiness/). Display only: the rule decides.
+RULE_TEXT = {
+    "OPEN_S1_DEFECT": "An in-scope requirement has an open S1 defect",
+    "OPEN_S2_DEFECT": "An in-scope requirement has an open S2 defect, with no risk acceptance on record",
+    "OPEN_MINOR_DEFECT": "An in-scope requirement has an open S3 or S4 defect",
+    "UNCOVERED_BLOCKING": "A release-blocking or P0 requirement has no active test",
+    "UNCOVERED_P1": "A P1 requirement has no active test",
+    "LATEST_RUN_FAIL": "A P0 or P1 requirement's test failed its latest run in this release",
+    "LATEST_RUN_BLOCKED": "A P0 or P1 requirement's test was blocked in its latest run in this release",
+    "LATEST_RUN_NOT_RUN": "A P0 or P1 requirement's test has no run in this release",
+}
+
+
+def release_header(conn: Connection, result: Readiness) -> dict:
+    """What the top of both release pages shows: the scope, and how many reasons of each kind."""
+    releases = run_sql(conn, "releases", project=PROJECT)
+    rules = Counter(r["rule"] for r in result.reasons)
+    return {"result": result, "releases": [r["release"] for r in releases],
+            "scope": next(r for r in releases if r["release"] == result.release),
+            "impacts": Counter(r["impact"] for r in result.reasons),
+            "stats": {"uncovered": rules["UNCOVERED_BLOCKING"],
+                      "defects": rules["OPEN_S1_DEFECT"] + rules["OPEN_S2_DEFECT"],
+                      # Evidence starts with the test. Two requirements can share one: count it once.
+                      "runs": len({r["evidence"][0] for r in result.reasons
+                                   if r["rule"].startswith("LATEST_RUN_")})}}
 
 
 def release_or_404(conn: Connection, release: str) -> Readiness:
@@ -87,8 +114,8 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     rule_counts = Counter((r["impact"], r["rule"]) for r in result.reasons)
     by_impact = {impact: list(group)
                  for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
-    return page(request, "readiness.html", result=result, rule_counts=rule_counts,
-                by_impact=by_impact, tab="readiness")
+    return page(request, "readiness.html", **release_header(conn, result), rule_counts=rule_counts,
+                rule_text=RULE_TEXT, by_impact=by_impact, tab="readiness")
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
@@ -96,12 +123,20 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
     acs = ac_gaps(conn, release, PROJECT)
-    return page(request, "coverage.html", result=result, tab="coverage",
+    return page(request, "coverage.html", **release_header(conn, result), tab="coverage",
                 by_priority=run_sql(conn, "coverage_by_priority", release=release, project=PROJECT),
                 req_gaps=requirement_gaps(conn, release, PROJECT),
                 ac_gap_rows=[a for a in acs if a["category"] == "GAP"],
                 drafts=[a for a in acs if a["category"] == "NOT_READY"],
                 hygiene=test_hygiene(conn, PROJECT))
+
+
+def reasons_naming(conn: Connection, item: str) -> list[dict]:
+    """Every readiness reason, in any release, about this item or with it as evidence."""
+    return [{**reason, "release": row["release"]}
+            for row in run_sql(conn, "releases", project=PROJECT)
+            for reason in assess(conn, row["release"], PROJECT).reasons
+            if item == reason["requirement"] or item in reason["evidence"]]
 
 
 @app.get("/items/{item}", response_class=HTMLResponse)
@@ -111,7 +146,8 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if rec is None:
         raise HTTPException(404, f"unknown item {item}")
     kind = rec["kind"]
-    context = {"item": item, "rec": rec, "related": items.related(conn, item, kind)}
+    context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
+               "reasons": reasons_naming(conn, item)}
     if kind == "REQ":
         context |= {"chain": requirement_chain(conn, item, PROJECT),
                     "evidence": requirement_evidence(conn, item, PROJECT)}

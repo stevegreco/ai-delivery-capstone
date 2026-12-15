@@ -5,6 +5,13 @@
 <h1>Drafts waiting for review</h1>
 <p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it. See the <ds-link href="/review/history">decision history</ds-link>.</p>
 
+<dl class="stats">
+  <div><dt>Drafts waiting</dt><dd class="value">{{ total }}</dd></div>
+  <div><dt>Need only a decision</dt><dd class="value">{{ needs["Nothing"] }}</dd></div>
+  <div><dt>Need a note to approve</dt><dd class="value">{{ needs["A note"] }}</dd></div>
+  <div><dt>Can't be approved as written</dt><dd class="value">{{ needs["Edit or reject"] }}</dd></div>
+</dl>
+
 <form method="get" action="/review" class="filters">
   <ds-select label="Type" name="type" value="{{ chosen.type }}">
     <option value="all">All types</option>
@@ -22,23 +29,26 @@
   <ds-button type="submit" variant="secondary">Filter</ds-button>
 </form>
 
-<p class="muted small">Showing {{ drafts | length }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
+<p class="muted small">Showing {{ shown }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Draft</th><th>Type</th><th>From</th><th>Check</th><th>Needs</th></tr></thead>
+    <thead><tr><th>Draft</th><th>Text</th><th>Type</th><th>Check</th><th>To approve</th></tr></thead>
+    {% for ac, drafts in by_ac.items() %}
     <tbody>
-    {% for d in drafts %}
+      <tr class="group"><th colspan="5" scope="rowgroup">From {{ id_link(ac) }}, {{ drafts | length }} draft{{ "s" if drafts | length > 1 }}</th></tr>
+      {% for d in drafts %}
       <tr>
-        <td><ds-link href="/review/{{ d.ref }}"><span class="id">{{ d.ref }}</span></ds-link> {{ d.title }}</td>
+        <td><ds-link href="/review/{{ d.ref }}"><span class="id">{{ d.ref }}</span></ds-link></td>
+        <td><span class="clamp">{{ d.title }}</span></td>
         <td data-label="Type">{{ d.type }}</td>
-        <td data-label="From">{{ id_link(d.state.source_ac) }}</td>
         <td data-label="Check"><ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></td>
-        <td data-label="Needs">{{ d.needs }}</td>
+        <td data-label="To approve" class="short">{{ {"Nothing": "Decide", "A note": "Add a note"}.get(d.needs, d.needs) }}</td>
       </tr>
-    {% else %}
-      <tr><td colspan="5">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</td></tr>
-    {% endfor %}
+      {% endfor %}
     </tbody>
+    {% else %}
+    <tbody><tr><td colspan="5">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</td></tr></tbody>
+    {% endfor %}
   </table>
 </div>
 {% endblock %}
