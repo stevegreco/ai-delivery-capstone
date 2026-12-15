@@ -7,12 +7,12 @@ from the @taproot-ds web components and tokens, served as static files from ui/.
 
 from collections import Counter
 from itertools import groupby
-from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -22,7 +22,8 @@ from delivery_assurance.traceability import (ac_gaps, requirement_chain, require
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
 from delivery_assurance.web import items, reviews
-from delivery_assurance.web.core import HERE, PROJECT, db, engine, page, templates
+from delivery_assurance.web.core import (HERE, PROJECT, db, engine, from_this_app, page,
+                                         read_form, templates)
 
 ROOT = HERE.parents[2]
 TAPROOT = ROOT / "ui" / "node_modules" / "@taproot-ds"
@@ -36,6 +37,19 @@ app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_stati
 app.mount("/static/wc", StaticFiles(directory=(TAPROOT / "web-components").resolve()), name="wc")
 app.mount("/static/tokens", StaticFiles(directory=(TAPROOT / "tokens").resolve()), name="tokens")
 app.include_router(reviews.router)
+
+
+# The app has no sign-in, so it answers only to its own address (D5). Checking the host too
+# stops another site from pointing its own domain name at this machine.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+
+
+@app.middleware("http")
+async def own_pages_only(request: Request, call_next):
+    if request.method not in ("GET", "HEAD") and not from_this_app(request):
+        return error_page(request, StarletteHTTPException(
+            403, "This request didn't come from a page of this app, so nothing was recorded."))
+    return await call_next(request)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -129,12 +143,11 @@ def ask(request: Request, q: str = "", archived: bool = False, conn: Connection 
 async def ask_answer(request: Request):
     """Step 2, paid: answer from the pack, check citations, judge support (1-2 calls).
 
-    A POST, so reloading the page asks before paying again. The form body is parsed
-    by hand (two plain fields) rather than adding python-multipart for Form().
+    A POST, so reloading the page asks before paying again.
     """
-    form = parse_qs((await request.body()).decode())
-    q = form.get("q", [""])[0].strip()
-    archived = form.get("archived", [""])[0] == "true"
+    form = await read_form(request)
+    q = form.get("q", "").strip()
+    archived = form.get("archived") == "true"
     if not q:
         raise HTTPException(400, "Enter a question.")
     grounded = await run_in_threadpool(answer_question, q, archived)

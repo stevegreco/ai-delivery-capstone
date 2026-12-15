@@ -6,7 +6,15 @@
 <p class="small"><ds-link href="/review">Drafts</ds-link> / {{ d.ref }}</p>
 <h1><span class="id">{{ d.ref }}</span> <ds-badge variant="{{ badge(s.check_status) }}">{{ s.check_status }}</ds-badge>{% if s.status != "DRAFT" %} <ds-badge variant="{{ badge(s.status) }}">{{ s.status }}</ds-badge>{% endif %}</h1>
 <p class="muted">Generated {{ noun }} for {{ id_link(s.requirement) }}{% if s.edited %}, edited by a reviewer{% endif %}</p>
-{% block result %}{% endblock %}
+{% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
+{% if done %}
+<ds-alert variant="{{ "warning" if done.action == "EDIT" and d.blockers else "success" }}" label="Recorded" announce="polite">
+  {%- if done.action == "APPROVE" %}Approved. It's now in the project as {{ done.external_id }}.
+  {%- elif done.action == "REJECT" %}Rejected. It won't enter the project.
+  {%- elif d.blockers %}Your edit is saved, but the draft can't be approved yet: {{ d.blockers | join("; ") }}.
+  {%- else %}Your edit is saved and passes the code checks. It still needs a decision.{% endif -%}
+</ds-alert>
+{% endif %}
 
 <div class="review">
 <div>
@@ -40,6 +48,29 @@
     <dt>When</dt><dd>{{ s.current.when }}</dd>
     <dt>Then</dt><dd>{{ s.current.then }}</dd>
   </dl>
+  {% endif %}
+
+  {% if s.status == "DRAFT" %}
+  <details{% if editing %} open{% endif %}>
+    <summary>Edit the text</summary>
+    <p class="muted small">Saving runs the code checks again. It doesn't approve the draft.</p>
+    <form method="post" action="/review/{{ d.ref }}/edit" class="stack">
+      <input type="hidden" name="seen" value="{{ seen }}">
+      {% if d.kind == "test" %}
+      <ds-text-field label="Title" name="title" required value="{{ form.get("title", s.current.title) }}"></ds-text-field>
+      <ds-text-area label="Setup" name="preconditions" rows="3" required value="{{ form.get("preconditions", s.current.preconditions) }}"></ds-text-area>
+      <ds-text-area label="Steps" hint="One step per line." name="steps" rows="8" required value="{{ form.get("steps", s.current.steps | join("\n")) }}"></ds-text-area>
+      <ds-text-area label="Expected result" name="expected_result" rows="4" required value="{{ form.get("expected_result", s.current.expected_result) }}"></ds-text-area>
+      {% else %}
+      {% for f in ("given", "when", "then") %}
+      <ds-text-area label="{{ f | capitalize }}" name="{{ f }}" rows="3" required value="{{ form.get(f, s.current[f]) }}"></ds-text-area>
+      {% endfor %}
+      {% endif %}
+      <ds-text-area label="Why you changed it" hint="Optional." name="note" rows="2" value="{{ form.get("note", "") if editing else "" }}"></ds-text-area>
+      <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"></ds-text-field>
+      <ds-button type="submit" variant="secondary">Save the edit</ds-button>
+    </form>
+  </details>
   {% endif %}
 
   <h2>Cited sources</h2>
@@ -78,7 +109,30 @@
     <li>Could it pass for the wrong reason?</li>
     <li>Does an open question change the answer?</li>
   </ol>
-  {% block decide %}{% endblock %}
+
+  {% if s.status == "DRAFT" %}
+  <h2>Decide</h2>
+  {% if d.blockers %}
+  <ds-alert variant="warning" label="Can't be approved as it stands">{{ d.blockers | join("; ") }}. Edit it until it passes, or reject it.</ds-alert>
+  {% endif %}
+  <form method="post" action="/review/{{ d.ref }}/decide" class="stack">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <ds-radio-group label="Decision" name="action" required value="{{ form.get("action", "") }}">
+      {% if not d.blockers %}<option value="approve">Approve: add it to the project</option>{% endif %}
+      <option value="reject">Reject: close it for good</option>
+    </ds-radio-group>
+    {% set why = s.note_reasons() %}
+    <ds-text-area label="Note" name="note" rows="4"{% if why or d.blockers %} required{% endif %}
+      hint="What you checked, and what would make you look again. {% if d.blockers %}A rejection needs a reason.{% elif why %}Needed because: {{ why | join("; ") }}.{% else %}Needed only to reject.{% endif %}"
+      value="{{ form.get("note", "") if not editing else "" }}"></ds-text-area>
+    <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
+      hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>
+    <ds-button type="submit" variant="primary">Record the decision</ds-button>
+  </form>
+  {% else %}
+  <h2>Decided</h2>
+  <p>This draft is {{ s.status }}, and that is final. <ds-link href="/review">Back to the queue</ds-link></p>
+  {% endif %}
 </aside>
 </div>
 {% endblock %}

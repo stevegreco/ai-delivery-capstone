@@ -155,6 +155,12 @@ blockquote {
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
 }
 
+details summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin-block: var(--ds-primitives-space-4);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

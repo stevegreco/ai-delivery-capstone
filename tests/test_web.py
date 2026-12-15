@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from delivery_assurance.web.app import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
 
 
 def test_home_renders():
@@ -80,5 +80,11 @@ def test_ask_finds_evidence_without_a_model_call():
 
 
 def test_ask_answer_needs_a_question():
-    assert client.post("/ask", content="q=", headers={
-        "content-type": "application/x-www-form-urlencoded"}).status_code == 400
+    assert client.post("/ask", data={"q": ""},
+                       headers={"origin": "http://localhost"}).status_code == 400
+
+
+def test_another_site_cannot_post_or_reach_the_app_by_another_name():
+    for headers in ({"origin": "https://evil.example"}, {"origin": "null"}, {}):
+        assert client.post("/ask", data={"q": "x"}, headers=headers).status_code == 403
+    assert client.get("/", headers={"host": "evil.example"}).status_code == 400

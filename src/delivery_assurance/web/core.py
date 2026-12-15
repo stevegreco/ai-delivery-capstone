@@ -1,9 +1,11 @@
 """What every page module shares: the database, the templates and their display helpers."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from functools import cache
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse
@@ -27,6 +29,25 @@ def db() -> Iterator[Connection]:
     """A connection for one request, closed when the response is sent."""
     with engine().connect() as conn:
         yield conn
+
+
+def writer() -> Callable[[], AbstractContextManager[Connection]]:
+    """For pages that record something: `with begin() as conn`. One transaction, committed
+    when the block ends and before the page redirects; any exception means nothing was written."""
+    return engine().begin
+
+
+async def read_form(request: Request) -> dict[str, str]:
+    """Posted fields by name. Parsed by hand (plain text fields only) rather than adding
+    python-multipart for FastAPI's Form()."""
+    form = parse_qs((await request.body()).decode(), keep_blank_values=True)
+    return {name: values[0].replace("\r\n", "\n") for name, values in form.items()}
+
+
+def from_this_app(request: Request) -> bool:
+    """W8-05, D5: a browser says which site a POST comes from. Only the app's own pages may
+    record a decision or spend money; another site open in the same browser may not."""
+    return request.headers.get("origin") == f"{request.url.scheme}://{request.headers.get('host')}"
 
 
 def page(request: Request, name: str, **context) -> HTMLResponse:
