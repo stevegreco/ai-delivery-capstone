@@ -173,3 +173,10 @@ def test_golden_refusals_show_why_and_keep_the_reason(client, conn):
     assert late.status_code == 409 and "after you opened the page" in late.text
     assert client.get("/review/golden/999999").status_code == 404
     assert judge(client, call, 9, verdict="AGREE", reason="x").status_code == 404
+
+
+def test_every_form_says_the_name_is_not_proof(client, conn):
+    call, tests = scored(conn)
+    for url in (f"/review/T{tests[0]}", f"/review/golden/{call}"):
+        page = client.get(url).text
+        assert page.count('name="reviewer"') == page.count("isn't proof of who you are") == 2

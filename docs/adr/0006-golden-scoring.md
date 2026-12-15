@@ -51,3 +51,11 @@ G-005 and G-009 list in prose what the generated tests should cover. Generated w
 - **Tests made for scoring are stored as `EVAL`**, so they never enter the review queue. `--reuse-tests` scores stored tests without generating new ones.
 
 **Consequences.** These two results can change between runs, unlike the SQL scenarios. The matcher has no labelled set behind it, so its matches need a manual check, following [the review process](../review-process.md). (Changed 2026-12-15: this first said Steve would check the first run by hand. He delegated that one to Claude.) A test with a placeholder in its expected result can count here and still be refused at review: the golden asks whether the right tests were drafted, and the review gate asks whether they can be run.
+
+## Amendment, 2026-12-15: a person can correct a match (W8-05)
+
+*Records W8-05 decisions D3 and D6, approved by Steve on 2026-12-15.*
+
+- **Each scoring run's matches are saved**, with the LLM's reasons, so they can be checked in the app.
+- **The corrected result sits beside the original and never replaces it.** Code works it out with the same rule: every item needs a test, and every test an `APPROVED` AC. Items nobody has checked keep the LLM's match.
+- **The scorecard still reports the LLM's result.** Read it together with the Golden matches page.

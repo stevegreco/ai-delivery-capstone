@@ -71,9 +71,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01 so far · written Dec 15</div>
-  <h1>The reviewer app shows decisions; it never makes them</h1>
-  <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? Prompt caching (W7-01), the review workspace (W8-05) and the final evaluation (W8-02) join this page as they finish.</p>
+  <div class="kicker">Checkpoint 06 · W8-01 and W8-05 so far · updated Dec 15</div>
+  <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
+  <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. Prompt caching (W7-01) and the final evaluation (W8-02) join this page as they finish.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
 </header>
 
@@ -108,6 +108,17 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td class="mono">/ask</td><td>The passages a question finds, free. A second button pays for an answer with citations and verdicts</td><td><code>build_pack()</code>, <code>ground()</code></td></tr>
     </tbody>
   </table></div>
+  <h3>Review workspace (W8-05)</h3>
+  <p>Two tasks come up every time the system generates something, so each has a page that follows <code>docs/review-process.md</code>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>What a reviewer does there</th><th>Where the rules live</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">/review</td><td>Picks a draft AC or test. The list says what each one needs before it can be approved</td><td><code>review_queue.py</code>, shared with <code>uv run review list</code></td></tr>
+      <tr><td class="mono">/review/T72</td><td>Reads the draft beside its AC, cited text and open questions, then approves, rejects or edits it</td><td><code>review.py</code>, <code>review_tests.py</code></td></tr>
+      <tr><td class="mono">/review/history</td><td>Sees every decision with its reviewer, note and text changes</td><td><code>review_decision</code>, append-only</td></tr>
+      <tr><td class="mono">/review/golden</td><td>Checks whether each test really covers the item the LLM matched it to: agree, reassign or dispute</td><td><code>golden_match.py</code></td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="decisions">
@@ -119,7 +130,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Same ADR</td><td>HTML rendered on the server</td><td>React with a JSON API</td><td>An API layer and a build step are a lot to explain for a page that mostly shows evidence</td></tr>
       <tr><td>Where rules live</td><td>Routes call existing functions and pass the rows on</td><td>Computing a status in a route or template</td><td>The page, the command line and the tests can't disagree about a release</td></tr>
       <tr><td>Paid calls</td><td>Search is a GET and free. Answering is a POST behind a button labelled "(paid)"</td><td>One button that does both</td><td>A search can be reloaded and bookmarked at no cost, and the reviewer sees the evidence before paying</td></tr>
-      <tr><td>Who can use it</td><td>Served on 127.0.0.1 only, with no sign-in</td><td>Accounts</td><td>Enough for viewing on one machine. Recording approvals needs a reviewer identity, which is a decision for W8-05 <span class="open">open</span></td></tr>
+      <tr><td>Who can use it</td><td>Served on 127.0.0.1 only, with no sign-in</td><td>Accounts</td><td>Enough for one machine</td></tr>
+      <tr><td>Who the reviewer is (W8-05, D1)</td><td>A typed name, remembered by the browser</td><td>The git user name, or real accounts</td><td>Several people can review on one machine. The name is a claim, and the page says so</td></tr>
+      <tr><td>Where golden checks go (D2, D6)</td><td>Two tables: the LLM's matches, and people's verdicts on them</td><td>The Markdown results file</td><td>Each verdict points at the exact match it judged, and code can work out the result again</td></tr>
+      <tr><td>What a correction changes (D3)</td><td>A second result beside the first</td><td>Overwriting the score</td><td>You can see what the human check changed</td></tr>
+      <tr><td>What a reviewer can act on (D4)</td><td>AC drafts, test drafts and golden matches</td><td>Tests only</td><td>The functions for both kinds of draft already existed</td></tr>
+      <tr><td>Who may post (D5)</td><td>Only the app's own pages</td><td>No check</td><td>Without a sign-in, another site open in the same browser could submit an approval</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -135,8 +151,18 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>R27.01</td><td>BLOCKED</td><td class="num">5</td><td class="num">9</td><td class="num">17</td><td class="num">6/6</td><td class="num">9/10</td></tr>
     </tbody>
   </table></div>
-  <div class="shows"><b>What this shows:</b> the path works, every reason links to its evidence, and all 196 automated tests pass (1 skipped).</div>
+  <div class="shows"><b>What this shows:</b> the path works, every reason links to its evidence, and all 196 automated tests passed at the end of W8-01 (1 skipped).</div>
   <div class="limit"><b>What it doesn't show:</b> that the decisions are right. The app displays the v0 readiness rules, and the golden scenarios test those. Nobody outside the project has tried the app yet, and the paid answer button wasn't pressed in this check.</div>
+  <h3>Review workspace (W8-05)</h3>
+  <p>Checked in a browser on Dec 15 against a copy of the database: an approval that created <code>TC-G0001</code>, an edit that code blocked for a number no source states, a refused verdict and a reassignment that turned G-009 from FAIL to PASS. The copy was then deleted. The stored Dec 9 matches, with the Dec 15 verdicts:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Golden</th><th>From the LLM's matches</th><th class="num">Checked</th><th>After checking</th></tr></thead>
+    <tbody>
+      <tr><td>G-005</td><td>PASS</td><td class="num">4 of 4</td><td>PASS</td></tr>
+      <tr><td>G-009</td><td>FAIL</td><td class="num">5 of 5</td><td>FAIL, with one item moved from T87 to T83</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit"><b>What it doesn't show:</b> that someone new to the project can do a review from the page alone. Nobody has tried yet. Those nine verdicts are Claude's, so they aren't an independent check, and none of the 26 test drafts has been reviewed. The suite now has 220 passing tests.</div>
 </section>
 
 <section id="code">
@@ -149,8 +175,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Pages</td><td class="mono">src/delivery_assurance/web/templates/</td></tr>
       <tr><td>Layout, using design tokens for every color and space</td><td class="mono">src/delivery_assurance/web/static/app.css</td></tr>
       <tr><td>New queries</td><td class="mono">sql/releases.sql, sql/coverage_by_priority.sql</td></tr>
+      <tr><td>Review pages</td><td class="mono">web/reviews.py, web/golden_pages.py</td></tr>
+      <tr><td>Golden matches, verdicts and the corrected result</td><td class="mono">src/delivery_assurance/golden_match.py</td></tr>
+      <tr><td>The process a reviewer follows</td><td class="mono">docs/review-process.md</td></tr>
       <tr><td>Design system packages</td><td class="mono">ui/package.json</td></tr>
-      <tr><td>Tests</td><td class="mono">tests/test_web.py</td></tr>
+      <tr><td>Tests</td><td class="mono">tests/test_web.py, test_web_reviews.py, test_golden_match.py</td></tr>
       <tr><td>Decision record</td><td class="mono">docs/adr/0008-ui-stack.md</td></tr>
     </tbody>
   </table></div>
@@ -192,6 +221,22 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p>This app is mostly tables, and <code>@taproot-ds</code> has no web version of its table component.</p>
     <p class="now"><b>Now:</b> tables are plain HTML styled with the system's tokens, so they follow its light and dark themes. Swapping in a real component later changes templates only.</p>
   </div>
+  <div class="gotcha">
+    <h3>The matches we wanted to check had never been saved</h3>
+    <p>The golden scorer asked an LLM which test covers each item, used the answer and threw it away. Only the test IDs survived, as text in a Markdown table.</p>
+    <p class="ev">Evidence: the matching calls, #1754 and #1755, are logged with cost and tokens but not the reply.</p>
+    <p class="now"><b>Now:</b> every scoring run saves its matches with the LLM's reasons. The reasons for the first nine are gone, and the page says so. If a person has to check a model's output, store the output.</p>
+  </div>
+  <div class="gotcha">
+    <h3>You could approve text you never read</h3>
+    <p>Open a draft, wait while a colleague edits it, then click Approve. The gate approves the current text, which is now theirs.</p>
+    <p class="now"><b>Now:</b> each form carries the last decision its page showed. If there is a newer one, the app refuses and asks you to read the draft again. The command line has no such check.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The note is required, but nobody reads it</h3>
+    <p>Code makes sure a flagged draft can't be approved without a note. "ok" is a valid note.</p>
+    <p class="now"><b>Now:</b> unchanged. The history page puts every note in one place, so a weak one is at least visible. The gate proves that a person took responsibility, not that they were right.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -202,7 +247,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>When would Streamlit have been the better choice? When would React?</li>
     <li>A defect logged in R26.11 blocks R26.10. Defend that rule, then argue against it.</li>
     <li>Every test passed while the evidence links were off-screen on a phone. What kind of test would have caught it, and is it worth having here?</li>
-    <li>W8-05 will let people approve drafts from this app. What has to be true before a click in a browser counts as an approval?</li>
+    <li>What has to be true before a click in a browser counts as an approval? Which of those does this app check, and which does it only claim?</li>
+    <li>What stops the web page from approving something the command line would refuse?</li>
+    <li>A human verdict turns a golden from FAIL to PASS. Why keep both results, and which one would you report?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>

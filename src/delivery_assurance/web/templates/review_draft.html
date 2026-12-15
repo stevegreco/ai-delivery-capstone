@@ -67,7 +67,8 @@
       {% endfor %}
       {% endif %}
       <ds-text-area label="Why you changed it" hint="Optional." name="note" rows="2" value="{{ form.get("note", "") if editing else "" }}"></ds-text-area>
-      <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"></ds-text-field>
+      <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
+      hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>
       <ds-button type="submit" variant="secondary">Save the edit</ds-button>
     </form>
   </details>

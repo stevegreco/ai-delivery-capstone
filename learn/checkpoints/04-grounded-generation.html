@@ -291,7 +291,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p>In v1 the matcher accepted T57, an expired access token, for "expired/revoked session". Nothing in it tested a revoked session.</p>
     <p>v2 had another. T87, matched to "insufficient privilege", uses someone who also skipped step-up, so it could pass with no privilege check at all. T83 is the right match.</p>
     <p class="ev">Evidence: the Dec 15 match check in <code>eval/results/test-generation.md</code>. Two of 18 matches were wrong; no v2 result changed.</p>
-    <p class="now"><b>Now:</b> code decides PASS, but an LLM does the matching and has no labelled set. <code>docs/review-process.md</code> says how to check it. Claude did this first check, so it isn't independent, and there's no screen for it yet. <span class="open">open</span></p>
+    <p class="now"><b>Now:</b> code decides PASS, but an LLM does the matching and has no labelled set. <code>docs/review-process.md</code> says how to check it. Claude did this first check, so it isn't independent. Since Dec 15 the app has a page for it (W8-05, <a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a>). <span class="open">needs an independent check</span></p>
   </div>
 </section>
 

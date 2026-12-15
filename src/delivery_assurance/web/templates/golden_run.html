@@ -65,7 +65,8 @@
           {% for t in tests.values() if t.id != matched %}<option value="T{{ t.id }}">T{{ t.id }} {{ t.title }}</option>{% endfor %}
         </ds-select>
         <ds-text-area label="Reason" name="reason" rows="3" required value="{{ form.get("reason", "") if mine else "" }}"></ds-text-area>
-        <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"></ds-text-field>
+        <ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
+      hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>
         <ds-button type="submit" variant="primary">Record the verdict</ds-button>
       </form>
     </details>
