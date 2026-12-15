@@ -73,12 +73,30 @@ def from_this_app(request: Request) -> bool:
     return request.headers.get("origin") == f"{request.url.scheme}://{request.headers.get('host')}"
 
 
-def page(request: Request, name: str, conn: Connection, **context) -> HTMLResponse:
-    """Render a page. The connection is for the header: the releases and the drafts waiting."""
+RELEASE_COOKIE = "release"
+
+
+def chosen_release(request: Request) -> str:
+    """The release opened last, or "" for all of them. Only for navigation: never trust it as an ID."""
+    return request.cookies.get(RELEASE_COOKIE, "")
+
+
+def page(request: Request, name: str, conn: Connection, *, release: str | None = None,
+         **context) -> HTMLResponse:
+    """Render a page. The connection is for the sidebar: the releases and the drafts waiting.
+
+    A page about one release (or, with "", about all of them) says so with `release`, and the
+    sidebar keeps that choice on the pages that aren't about a release.
+    """
     ensure_review_tables(conn)
-    site = {"releases": [r["release"] for r in run_sql(conn, "releases", project=PROJECT)],
+    releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
+    chosen = chosen_release(request) if release is None else release
+    site = {"releases": releases, "release": chosen if chosen in releases else "",
             "waiting": len(ac_rows(conn)) + len(test_rows(conn))}
-    return templates.TemplateResponse(request, name, {"site": site, **context})
+    response = templates.TemplateResponse(request, name, {"site": site, **context})
+    if release is not None:
+        response.set_cookie(RELEASE_COOKIE, release, httponly=True, samesite="lax")
+    return response
 
 
 # --- Template helpers: how IDs and impacts look. Display only, no decisions. ---

@@ -23,8 +23,8 @@ from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import golden_pages, items, reviews
-from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, db, engine, from_this_app, page,
+from delivery_assurance.web import golden_pages, items, reviews, runs
+from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
@@ -34,6 +34,7 @@ for package in ("tokens", "web-components"):
     app.mount(taproot_url(package), StaticFiles(directory=(TAPROOT / package).resolve()), name=package)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
+app.include_router(runs.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too
@@ -66,7 +67,7 @@ def home(request: Request, conn: Connection = Depends(db)):
         result = assess(conn, row["release"], PROJECT)
         counts = Counter(r["impact"] for r in result.reasons)
         releases.append({**row, "decision": result.decision, "counts": counts})
-    return page(request, "home.html", conn, releases=releases,
+    return page(request, "home.html", conn, release="", releases=releases,
                 unchecked=sum(len(run.items) - run.checked for run in load_runs(conn)))
 
 
@@ -77,6 +78,8 @@ class Rule:
     sql: str      # its file in sql/readiness/
     check: str    # what must be true for it to pass
 
+
+IMPACTS = ("BLOCKED", "REVIEW_REQUIRED", "INFO")   # worst first
 
 RULES = {
     "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "No requirement in scope has an open S1 defect"),
@@ -108,13 +111,10 @@ def release_header(conn: Connection, result: Readiness) -> dict:
     scope = next(r for r in run_sql(conn, "releases", project=PROJECT)
                  if r["release"] == result.release)
     rules = Counter(r["rule"] for r in result.reasons)
-    return {"result": result, "scope": scope,
+    return {"release": result.release, "result": result, "scope": scope,
             "impacts": Counter(r["impact"] for r in result.reasons),
             "stats": {"uncovered": rules["UNCOVERED_BLOCKING"],
-                      "defects": rules["OPEN_S1_DEFECT"] + rules["OPEN_S2_DEFECT"],
-                      # Evidence starts with the test. Two requirements can share one: count it once.
-                      "runs": len({r["evidence"][0] for r in result.reasons
-                                   if r["rule"].startswith("LATEST_RUN_")})}}
+                      "defects": rules["OPEN_S1_DEFECT"] + rules["OPEN_S2_DEFECT"]}}
 
 
 def release_or_404(conn: Connection, release: str) -> Readiness:
@@ -149,9 +149,10 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
 
 def reasons_naming(conn: Connection, item: str) -> list[dict]:
     """Every readiness reason, in any release, about this item or with it as evidence."""
-    return [{**reason, "release": row["release"]}
-            for row in run_sql(conn, "releases", project=PROJECT)
-            for reason in assess(conn, row["release"], PROJECT).reasons
+    results = [assess(conn, row["release"], PROJECT)
+               for row in run_sql(conn, "releases", project=PROJECT)]
+    return [{**reason, "release": result.release, "decision": result.decision}
+            for result in results for reason in result.reasons
             if item == reason["requirement"] or item in reason["evidence"]]
 
 
@@ -165,7 +166,11 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
                "reasons": reasons_naming(conn, item)}
     if context["reasons"]:
-        file = RULES[context["reasons"][0]["rule"]].sql
+        # The reason the page leads with: the worst one, in the release the reader came from if any.
+        lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
+                                                      IMPACTS.index(r["impact"])))
+        file = RULES[lead["rule"]].sql
+        context["lead"] = lead
         context["query"] = {"file": f"sql/readiness/{file}.sql",
                             "text": (SQL_DIR / "readiness" / f"{file}.sql").read_text()}
     if kind == "REQ":

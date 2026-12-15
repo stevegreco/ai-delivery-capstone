@@ -37,7 +37,7 @@
   {% if s.test_values %}
   <h3>Where its values come from</h3>
   <div class="table-wrap"><table>
-    <thead><tr><th>Value</th><th>Origin</th><th>Source</th></tr></thead>
+    <thead><tr><th scope="col">Value</th><th scope="col">Origin</th><th scope="col">Source</th></tr></thead>
     <tbody>{% for v in s.test_values %}
       <tr><td>{{ v.name }} = {{ v.value }}</td><td>{{ v.source }}</td>
         <td>{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "-" }}{% endif %}</td></tr>

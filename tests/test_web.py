@@ -94,12 +94,52 @@ def test_another_site_cannot_post_or_reach_the_app_by_another_name():
     assert client.get("/", headers={"host": "evil.example"}).status_code == 400
 
 
+def browser() -> TestClient:
+    """A new browser: no release opened yet."""
+    return TestClient(app, base_url="http://localhost")
+
+
 def test_navigation_marks_where_you_are():
-    assert '<a href="/" aria-current="page">Releases</a>' in client.get("/").text
-    assert '<a href="/" aria-current="true">Releases</a>' in client.get("/items/REQ-009").text
-    golden = client.get("/review/golden").text
+    new = browser()
+    assert '<a href="/" aria-current="page">Readiness</a>' in new.get("/").text
+    assert '<a href="/" aria-current="true">Readiness</a>' in new.get("/items/REQ-009").text
+    golden = new.get("/review/golden").text
     assert '<a href="/review/golden" aria-current="page">' in golden
     assert '<a href="/review">' in golden
+
+
+def test_the_release_you_opened_stays_chosen():
+    new = browser()
+    coverage = new.get("/releases/R26.11/coverage").text
+    assert 'label="Release" value="/releases/R26.11/coverage"' in coverage
+    assert '<option value="/releases/R27.01/coverage">R27.01</option>' in coverage
+    runs = new.get("/runs").text
+    assert 'label="Release" value="/releases/R26.11"' in runs
+    assert '<a href="/releases/R26.11">Readiness</a>' in runs
+    new.get("/")                                   # all releases
+    assert 'label="Release" value="/"' in new.get("/runs").text
+    # Not a release: ignored.
+    assert "R99.99" not in browser().get("/runs", headers={"cookie": "release=R99.99"}).text
+
+
+def test_item_page_leads_with_the_release_you_came_from():
+    # Nothing chosen yet: the worst reason in any release.
+    assert "R26.10 · BLOCKED" in browser().get("/items/DEF-0010").text
+    new = browser()
+    new.get("/releases/R27.01")
+    crumbs = new.get("/items/REQ-117").text
+    assert "R27.01 · BLOCKED" in crumbs and "The query behind UNCOVERED_BLOCKING" in crumbs
+
+
+def test_requirement_trace_names_the_latest_run_and_its_evidence():
+    text = browser().get("/items/REQ-009").text
+    assert 'href="/items/EX-' in text and "evidence://EX-" in text
+
+
+def test_runs_page_shows_the_call_log():
+    text = browser().get("/runs").text
+    assert "Spend so far" in text and "Recent model calls" in text
+    assert '<a href="/runs" aria-current="page">' in text
 
 
 def test_item_page_links_back_to_the_release_it_blocks():
@@ -120,9 +160,3 @@ def test_every_rule_is_listed_with_its_own_impact():
 def test_the_theme_is_set_before_the_page_is_drawn():
     text = client.get("/").text
     assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
-
-
-def test_header_links_every_release_and_marks_the_open_one():
-    text = client.get("/releases/R26.11/coverage").text
-    assert '<a href="/releases/R26.11/coverage" aria-current="true">R26.11</a>' in text
-    assert '<a href="/releases/R27.01/coverage">R27.01</a>' in text

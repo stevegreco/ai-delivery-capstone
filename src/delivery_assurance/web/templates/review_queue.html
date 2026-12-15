@@ -2,15 +2,13 @@
 {% from "macros.html" import id_link %}
 {% block title %}Review queue{% endblock %}
 {% block content %}
-<h1>Review queue</h1>
-<p class="muted">Generated acceptance criteria and tests, from each AC's latest run. None of them counts until a person approves it. See the <ds-link href="/review/history">decision history</ds-link>.</p>
-
-<dl class="stats">
-  <div><dt>Drafts waiting</dt><dd class="value">{{ total }}</dd></div>
-  <div><dt>Need only a decision</dt><dd class="value">{{ needs["Nothing"] }}</dd></div>
-  <div><dt>Need a note to approve</dt><dd class="value">{{ needs["A note"] }}</dd></div>
-  <div><dt>Can't be approved as written</dt><dd class="value">{{ needs["Edit or reject"] }}</dd></div>
-</dl>
+<div class="page-head">
+  <div>
+    <h1>Review queue</h1>
+    <p class="muted">A model wrote everything here, from each AC's latest run. None of it counts until a person approves it. Rejected drafts stay in the <ds-link href="/review/history">decision history</ds-link>.</p>
+  </div>
+  <p class="waiting">{{ total }} waiting on you</p>
+</div>
 
 <form method="get" action="/review" class="filters">
   <ds-select label="Type" name="type" value="{{ chosen.type }}">
@@ -29,7 +27,7 @@
   <ds-button type="submit" variant="secondary">Filter</ds-button>
 </form>
 
-<p class="muted small">Showing {{ shown }} of {{ total }}. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
+<p class="muted small">Showing {{ shown }} of {{ total }}. Of all {{ total }}, {{ needs["Nothing"] }} need only a decision, {{ needs["A note"] }} need a note to approve, and {{ needs["Edit or reject"] }} can't be approved as written. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
 {% for ac, drafts in by_ac.items() %}
 <section class="group">
   <h2>From {{ id_link(ac) }} <span class="muted small">{{ drafts | length }} draft{{ "s" if drafts | length > 1 }}</span></h2>
@@ -44,7 +42,7 @@
   <article class="panel draft">
     <div class="draft-head">
       <ul class="badges">
-        <li><h3><span class="id">{{ d.ref }}</span></h3></li>
+        <li><h3 class="chip"><span class="id">{{ d.ref }}</span></h3></li>
         <li><ds-badge variant="info">{{ "Acceptance criterion" if d.kind == "ac" else "Test case" }}</ds-badge></li>
         {% if d.kind == "test" %}<li class="small muted">{{ d.type }}</li>{% endif %}
         <li class="small muted">for {{ id_link(d.state.requirement) }}</li>
@@ -55,8 +53,8 @@
     {% if d.kind == "test" %}<p class="small"><strong>Expected:</strong> {{ d.state.current.expected_result }}</p>{% endif %}
     <div class="draft-foot">
       <ul class="inline-list small">
+        <li><strong>Source:</strong> {{ d.cited[:2] | join("; ") or "none cited" }}{% if d.cited | length > 2 %} +{{ d.cited | length - 2 }}{% endif %}</li>
         <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></li>
-        <li>{{ d.cited | length }} cited source{{ "s" if d.cited | length != 1 }}</li>
         <li>To approve: <strong>{{ {"Nothing": "just decide", "A note": "add a note"}.get(d.needs, d.needs | lower) }}</strong></li>
       </ul>
       <ds-link href="/review/{{ d.ref }}">Read and decide on {{ d.ref }}</ds-link>

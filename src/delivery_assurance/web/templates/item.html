@@ -5,26 +5,34 @@
 {% block title %}{{ item }}{% endblock %}
 {% block content %}
 {% set f = rec.fields %}
-{% set name = f.title or f.summary or f.criterion %}
-<div class="crumbs small"><p><ds-link href="/">Releases</ds-link> / {{ kinds[rec.kind] }} / {{ item }}</p></div>
+<nav class="crumbs small" aria-label="Breadcrumb">
+  {% if lead %}
+  <ds-link href="/releases/{{ lead.release }}">{{ lead.release }} · {{ lead.decision }}</ds-link> <span aria-hidden="true">/</span>
+  <ds-link href="/releases/{{ lead.release }}#{{ lead.impact }}-{{ lead.rule }}">{{ lead.rule }}</ds-link>
+  {% else %}
+  <ds-link href="/">Releases</ds-link> <span aria-hidden="true">/</span> <span>{{ kinds[rec.kind] }}</span>
+  {% endif %}
+  <span aria-hidden="true">/</span> <strong>{{ item }}</strong>
+</nav>
 
 <div class="lead">
   <section class="panel">
-    <p class="eyebrow">{{ kinds[rec.kind] }}</p>
-    <h1><span class="id">{{ item }}</span></h1>
-    {% if name %}<p>{% if f.description %}<strong>{{ name }}</strong>{% else %}{{ name }}{% endif %}</p>{% endif %}
-    {% if f.description %}<p>{{ f.description }}</p>{% endif %}
-    {% for release in reasons | selectattr("impact", "equalto", "BLOCKED") | map(attribute="release") | unique %}
-    <p class="danger"><strong>Blocks {{ release }}.</strong></p>
-    {% endfor %}
     <ul class="badges">
+      <li><span class="small muted">{{ kinds[rec.kind] }}</span></li>
+      {% if f.title %}<li><span class="chip id">{{ item }}</span></li>{% endif %}
       {% for key in ("priority", "severity", "status", "outcome", "requirement_type", "criterion_type", "test_type", "link_type") if f[key] %}
       <li><ds-badge variant="{{ badge(f[key]) }}">{{ f[key] }}</ds-badge></li>
       {% endfor %}
     </ul>
+    {# Only a title is short enough to be the heading; a criterion or a summary is a sentence. #}
+    {% if f.title %}<h1>{{ f.title }}</h1>{% else %}<h1><span class="id">{{ item }}</span></h1>{% endif %}
+    {% for body in (f.description, f.summary, f.criterion) if body %}<p>{{ body }}</p>{% endfor %}
+    {% for r in reasons if r.impact == "BLOCKED" %}
+    <p class="danger small"><strong>Blocks {{ r.release }}:</strong> {{ r.detail }}</p>
+    {% endfor %}
   </section>
   <aside class="panel">
-    <h2 class="eyebrow">Where it comes from</h2>
+    <h2 class="eyebrow">Provenance</h2>
     <dl class="facts small">
       {% for r in related %}<dt>{{ r.label }}</dt><dd>{{ id_link(r.item) }}</dd>{% endfor %}
       {% if f.source_section %}<dt>Section</dt><dd>{{ f.source_section }}</dd>{% endif %}
@@ -40,7 +48,7 @@
 <p class="muted small">Readiness reasons about this {{ kinds[rec.kind] | lower }}, or that use it as evidence.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Release</th><th>Impact</th><th>Rule</th><th>Detail</th></tr></thead>
+    <thead><tr><th scope="col">Release</th><th scope="col">Impact</th><th scope="col">Rule</th><th scope="col">Detail</th></tr></thead>
     <tbody>
     {% for r in reasons %}
       <tr>
@@ -60,16 +68,16 @@
 <p class="muted small">Statuses are shown as stored; the rules decide what counts. The latest run is from any release.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>AC</th><th>Test</th><th>Link</th><th>Latest run</th><th>Outcome</th><th>Defects</th></tr></thead>
+    <thead><tr><th scope="col">AC</th><th scope="col">Test</th><th scope="col">Latest run</th><th scope="col">Outcome</th><th scope="col">Defects</th><th scope="col">Evidence file</th></tr></thead>
     <tbody>
     {% for t in trace %}
       <tr>
         <td data-label="AC">{{ id_link(t.ac) }} <span class="small muted">{{ t.ac_status or "" }}</span></td>
-        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ t.test_status }}</span>{% else %}<ds-badge variant="danger">NO TEST</ds-badge>{% endif %}</td>
-        <td data-label="Link">{{ id_link(t.link) }} <span class="small muted">{{ t.link_status or "" }}</span></td>
-        <td data-label="Latest run">{% if t.latest_run_at %}{{ t.latest_run_at.strftime("%Y-%m-%d") }} in {{ id_link(t.latest_release) }}{% else %}{{ "never run" if t.test else "-" }}{% endif %}</td>
-        <td data-label="Outcome">{% if t.latest_outcome %}<ds-badge variant="{{ badge(t.latest_outcome) }}">{{ t.latest_outcome }}</ds-badge>{% else %}-{% endif %}</td>
-        <td data-label="Defects">{{ t.defects or "-" }}</td>
+        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ t.test_status }}, by {{ id_link(t.link) }} {{ t.link_status }}</span>{% else %}no test{% endif %}</td>
+        <td data-label="Latest run">{% if t.latest_run %}{{ id_link(t.latest_run) }} <span class="small muted">{{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(" · ") }}</span>{% else %}{{ "never run" if t.test else "-" }}{% endif %}</td>
+        <td data-label="Outcome">{% if t.latest_outcome %}<ds-badge variant="{{ badge(t.latest_outcome) }}">{{ t.latest_outcome }}</ds-badge>{% else %}<ds-badge variant="danger">{{ "NO RUN" if t.test else "NO TEST" }}</ds-badge>{% endif %}</td>
+        <td data-label="Defects">{{ t.defects or "none" }}</td>
+        <td data-label="Evidence file">{% if t.latest_evidence %}<code>{{ t.latest_evidence }}</code>{% else %}-{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="6">No ACs or links.</td></tr>
@@ -108,7 +116,7 @@
 <div class="{{ "lead" if query }}">
   {% if query %}
   <section class="panel sunken">
-    <h2 class="eyebrow by-rule">The query behind {{ reasons[0].rule }}</h2>
+    <h2 class="eyebrow by-rule">The query behind {{ lead.rule }}</h2>
     <pre class="small" tabindex="0" aria-label="SQL query">{{ query.text }}</pre>
     <p class="small muted"><code>{{ query.file }}</code>. The same data always gives the same answer.</p>
   </section>

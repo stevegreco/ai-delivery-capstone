@@ -20,7 +20,7 @@
     <div><dt>Requirements in scope</dt><dd class="value">{{ scope.in_scope }}</dd><dd class="small muted">{{ scope.release_blocking }} release-blocking</dd></div>
     <div><dt>No active test</dt><dd class="value{{ " danger" if stats.uncovered }}">{{ stats.uncovered }}</dd><dd class="small muted">release-blocking or P0</dd></div>
     <div><dt>Open S1 and S2 defects</dt><dd class="value{{ " danger" if stats.defects }}">{{ stats.defects }}</dd><dd class="small muted">on requirements in scope</dd></div>
-    <div><dt>Tests not passing</dt><dd class="value{{ " warning" if stats.runs }}">{{ stats.runs }}</dd><dd class="small muted">P0 and P1, latest run here</dd></div>
+    <div><dt>AI drafts to review</dt><dd class="value{{ " warning" if site.waiting }}">{{ site.waiting }}</dd><dd class="small muted">don't count until approved</dd></div>
   </dl>
 </div>
 

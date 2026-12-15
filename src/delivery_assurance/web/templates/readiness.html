@@ -5,7 +5,7 @@
 <h2>Rule results</h2>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>What it checks</th><th>Result</th><th>Rows</th><th>Evidence</th></tr></thead>
+    <thead><tr><th scope="col">What it checks</th><th scope="col">Result</th><th scope="col">Rows</th><th scope="col">Evidence</th></tr></thead>
     <tbody>
     {% for r in rules %}
       <tr>
@@ -26,7 +26,7 @@
 <summary><h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2></summary>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th>Rule</th><th>Requirement</th><th>Priority</th><th>Detail</th><th>Evidence</th></tr></thead>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Detail</th><th scope="col">Evidence</th></tr></thead>
     <tbody>
     {% for r in reasons %}
       <tr{% if loop.first or reasons[loop.index0 - 1].rule != r.rule %} id="{{ impact }}-{{ r.rule }}"{% endif %}>

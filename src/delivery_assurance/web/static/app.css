@@ -12,6 +12,7 @@ body {
 
 main {
   box-sizing: border-box;
+  width: 100%;
   max-width: var(--ds-primitives-layout-xwide);
   margin: 0 auto;
   padding: var(--ds-primitives-space-8) var(--ds-primitives-space-6) var(--ds-primitives-space-16);
@@ -157,24 +158,31 @@ main > ds-alert {
   margin-block: var(--ds-primitives-space-4) var(--ds-primitives-space-6);
 }
 
-/* --- Header and navigation ------------------------------------------------- */
+/* --- Sidebar and navigation ------------------------------------------------ */
 
-/* Navigation uses plain links: ds-link does not pass aria-current to the link inside it. */
-.site-header {
-  background: var(--ds-semantic-color-background-surface);
-  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+body:has(> .sidebar) {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
 }
 
-.site-header > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-8);
+.sidebar {
   box-sizing: border-box;
-  max-width: var(--ds-primitives-layout-xwide);
-  margin: 0 auto;
-  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-6);
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-primitives-space-5);
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--ds-primitives-space-5) var(--ds-primitives-space-4);
+  background: var(--ds-semantic-color-background-surface);
+  border-inline-end: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+/* Not in the mockups: the theme is set once, so it sits out of the way at the bottom. */
+#theme {
+  margin-top: auto;
 }
 
 .site-name {
@@ -204,11 +212,17 @@ main > ds-alert {
   gap: var(--ds-primitives-space-1);
 }
 
+/* Navigation uses plain links: ds-link does not pass aria-current to the link inside it. */
 .site-nav {
-  margin-inline: calc(-1 * var(--ds-primitives-space-3));
+  flex-direction: column;
 }
 
-.site-nav a, .subnav a, .releases a {
+.site-nav a {
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2);
+}
+
+.site-nav a, .subnav a {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -223,12 +237,12 @@ main > ds-alert {
   text-decoration: none;
 }
 
-.site-nav a, .releases a {
+.site-nav a {
   border-radius: var(--ds-semantic-radius-control);
 }
 
 /* The current page is a tinted pill in heavier text, so color isn't the only sign. */
-.site-nav a[aria-current], .releases a[aria-current] {
+.site-nav a[aria-current] {
   background: var(--ds-semantic-color-background-brand-muted);
   font-weight: var(--ds-primitives-weight-bold);
 }
@@ -248,49 +262,46 @@ main > ds-alert {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .site-nav a:not([aria-current]):hover, .subnav a:not([aria-current]):hover,
-  .releases a:not([aria-current]):hover {
+  .site-nav a:not([aria-current]):hover, .subnav a:not([aria-current]):hover {
     background: var(--ds-semantic-color-background-action-tertiary-hover);
   }
-}
-
-.site-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-5);
-}
-
-.site-tools ds-select {
-  width: 7.5rem;
-}
-
-.releases {
-  display: flex;
-  align-items: center;
-  color: var(--ds-semantic-color-foreground-muted);
-  font-size: var(--ds-semantic-typography-body-sm-font-size);
-}
-
-.releases a {
-  padding-inline: var(--ds-primitives-space-2);
-}
-
-.releases span {
-  margin-inline-end: var(--ds-primitives-space-1);
 }
 
 .crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
+  gap: var(--ds-primitives-space-2);
   margin-bottom: var(--ds-primitives-space-4);
 }
 
-.crumbs p {
-  margin: 0;
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-4);
+}
+
+.page-head > div {
+  flex: 1 1 20rem;
+}
+
+.waiting {
+  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  color: var(--ds-semantic-color-foreground-status-warning-default);
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
+  border-radius: var(--ds-semantic-radius-control);
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+/* An ID set apart from the text around it. */
+.chip {
+  padding: var(--ds-primitives-space-1) var(--ds-primitives-space-2);
+  background: var(--ds-semantic-color-background-muted);
+  border-radius: var(--ds-semantic-radius-compact);
+  font-size: var(--ds-semantic-typography-code-md-font-size);
 }
 
 /* --- Panels, stats, cards -------------------------------------------------- */
@@ -325,6 +336,10 @@ main > ds-alert {
 
 .lead > .panel {
   margin-top: 0;
+}
+
+.badges + h1 {
+  margin-top: var(--ds-primitives-space-3);
 }
 
 /* The verdict, then the counts behind it. */
@@ -418,8 +433,12 @@ main > ds-alert {
   margin: 0;
 }
 
+.stats dt {
+  color: var(--ds-semantic-color-foreground-muted);
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+}
+
 .stats .value {
-  order: -1;
   font-size: var(--ds-primitives-text-2xl);
   font-weight: var(--ds-primitives-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -630,15 +649,42 @@ details summary h2 {
 
 /* --- Narrow screens -------------------------------------------------------- */
 
-@media (max-width: 70rem) {
-  .hero {
+@media (max-width: 72rem) {
+  .hero, .lead, .review {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* The sidebar moves above the page: name and theme, then the release, then the links in rows. */
 @media (max-width: 56rem) {
-  .lead, .review {
+  body:has(> .sidebar) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    flex-flow: row wrap;
+    align-items: end;
+    gap: var(--ds-primitives-space-3);
+    height: auto;
+    border-inline-end: 0;
+    border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  }
+
+  .site-name, .site-nav {
+    flex: 1 1 100%;
+  }
+
+  .site-nav {
+    flex-flow: row wrap;
+    order: 1;
+  }
+
+  .sidebar ds-select {
+    flex: 1 1 8rem;
+    width: auto;
+    margin-top: 0;
   }
 }
 
@@ -647,22 +693,6 @@ details summary h2 {
 @media (max-width: 40rem) {
   main {
     padding: var(--ds-primitives-space-6) var(--ds-primitives-space-4);
-  }
-
-  .site-header > div {
-    padding-inline: var(--ds-primitives-space-4);
-  }
-
-  .site-tools {
-    flex: 1 1 100%;
-    flex-wrap: nowrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--ds-primitives-space-2);
-  }
-
-  .site-tools ds-select {
-    width: 7rem;
   }
 
   .panel, .decide, .item {

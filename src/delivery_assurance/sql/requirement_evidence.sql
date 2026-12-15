@@ -14,6 +14,8 @@ WITH tests AS (
 SELECT tests.requirement, tests.test, tests.test_status,
        runs.run_count, latest.outcome AS latest_outcome,
        latest.release AS latest_release, latest.executed_at AS latest_run_at,
+       latest.run AS latest_run, latest.environment AS latest_environment,
+       latest.build_id AS latest_build, latest.evidence_uri AS latest_evidence,
        defects.defects
 FROM tests
 -- How many times the test ran, in any release.
@@ -22,7 +24,8 @@ CROSS JOIN LATERAL (
 ) runs
 -- The most recent run. LEFT JOIN LATERAL ... ON true keeps a test that never ran.
 LEFT JOIN LATERAL (
-    SELECT e.outcome, rel.external_id AS release, e.executed_at
+    SELECT e.outcome, rel.external_id AS release, e.executed_at,
+           e.external_id AS run, e.environment, e.build_id, e.evidence_uri
     FROM test_execution e JOIN release rel ON rel.id = e.release_id
     WHERE e.test_case_id = tests.id
     ORDER BY e.executed_at DESC, e.external_id DESC

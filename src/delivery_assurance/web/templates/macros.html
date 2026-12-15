@@ -14,7 +14,7 @@
 {% macro table(rows, columns, link_cols=(), empty="None.") -%}
 <div class="table-wrap">
   <table>
-    <thead><tr>{% for key, header in columns %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+    <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for row in rows %}
       <tr>
