@@ -1,6 +1,6 @@
 # ADR 0008: UI stack for the reviewer view
 
-- **Status:** Draft, waiting for Steve's review
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-08
 - **Decider:** Steve Greco
 - **Issue:** W8-01 (coverage and readiness view)
