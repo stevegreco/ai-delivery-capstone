@@ -58,7 +58,7 @@ T87 was matched to "insufficient privilege". Its user lacks the privilege, but a
 
 ## What a review screen needs
 
-Not built yet. Nobody should need a terminal to do either task.
+Planned as [W8-05](plan/ISSUES.md#w8-05--review-workspace), not built yet. Nobody should need a terminal to do either task.
 
 - **Queue:** drafts waiting, filtered by AC, type and check result, with what each one needs before approval.
 - **Draft page:** the AC, the draft, its cited passages and the open questions side by side. The five questions from part A sit next to Approve, Edit and Reject. A refusal shows its reason.

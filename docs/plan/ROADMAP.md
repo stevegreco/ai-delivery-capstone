@@ -75,6 +75,9 @@ The evaluation runner, prompt caching, the reviewer view and all six lessons sta
 | Dec 12 | W7-01, W8-01, W7-02 | 06 Agents (W8-04 concepts) |
 | Dec 13 | W7-03, W8-02; then stretch: W8-04 v1, W8-03, W8-04 v2 | |
 
+### Dec 15: review workspace
+W8-05 (review workspace) is added and in scope, in the **supporting** tier. Reviewing AI output is a step users repeat, so it gets a documented process ([review-process.md](../review-process.md)) and a screen. It builds on the W8-01 app and comes after W8-01 and before W8-02, so the final evaluation and demo can use it.
+
 | Week | Dates | Theme | You'll be able to explain… |
 |---|---|---|---|
 | 1 | Oct 19 – Oct 25 | Orientation & domain | What "delivery assurance" means, and how requirements, ACs, tests, runs and defects relate |
