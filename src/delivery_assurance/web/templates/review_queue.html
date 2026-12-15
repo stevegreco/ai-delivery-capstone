@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link %}
+{% from "macros.html" import id_link, recorded %}
 {% block title %}Review queue{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -10,17 +10,19 @@
   <p class="waiting">{{ total }} waiting on you</p>
 </div>
 
+{% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one matching your filters." if not shown else "") }}{% endif %}
+
 <form method="get" action="/review" class="filters">
-  <ds-select label="Type" name="type" value="{{ chosen.type }}">
+  <ds-select label="Type" name="type" value="{{ filters.type }}">
     <option value="all">All types</option>
     <option value="ac">Acceptance criteria</option>
     <option value="test">Tests</option>
   </ds-select>
-  <ds-select label="Check result" name="check" value="{{ chosen.check }}">
+  <ds-select label="Check result" name="check" value="{{ filters.check }}">
     <option value="all">All results</option>
     {% for c in checks %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
   </ds-select>
-  <ds-select label="Source AC" name="ac" value="{{ chosen.ac }}">
+  <ds-select label="Source AC" name="ac" value="{{ filters.ac }}">
     <option value="all">All ACs</option>
     {% for a in acs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
   </ds-select>
@@ -57,7 +59,7 @@
         <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></li>
         <li>To approve: <strong>{{ {"Nothing": "just decide", "A note": "add a note"}.get(d.needs, d.needs | lower) }}</strong></li>
       </ul>
-      <ds-link href="/review/{{ d.ref }}">Read and decide on {{ d.ref }}</ds-link>
+      <ds-link href="{{ filters.url("/review/" ~ d.ref) }}">Read and decide on {{ d.ref }}</ds-link>
     </div>
   </article>
   {% endfor %}

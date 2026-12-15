@@ -55,3 +55,12 @@
 </ol>
 {% else %}<p>None yet.</p>{% endif %}
 {%- endmacro %}
+
+{# Confirms a decision on the page the reviewer lands on next, so it names the draft. #}
+{% macro recorded(done, next="") -%}
+<ds-alert variant="success" label="Recorded for {{ done.ref }}" announce="polite">
+  {%- if done.action == "APPROVE" %}Approved. It's now in the project as {{ done.external_id }}.
+  {%- elif done.action == "REJECT" %}Rejected. It won't enter the project.
+  {%- else %}Edit saved.{% endif %} {{ next -}}
+</ds-alert>
+{%- endmacro %}

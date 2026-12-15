@@ -287,6 +287,20 @@ body:has(> .sidebar) {
   flex: 1 1 20rem;
 }
 
+/* Above a draft: the way back on the left, its place in the queue on the right. */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  margin-bottom: var(--ds-primitives-space-4);
+}
+
+.place p {
+  margin: 0;
+}
+
 .waiting {
   padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
   color: var(--ds-semantic-color-foreground-status-warning-default);
