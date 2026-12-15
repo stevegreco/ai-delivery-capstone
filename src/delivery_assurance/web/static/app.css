@@ -208,7 +208,7 @@ main > ds-alert {
   margin-inline: calc(-1 * var(--ds-primitives-space-3));
 }
 
-.site-nav a, .subnav a {
+.site-nav a, .subnav a, .releases a {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -223,15 +223,14 @@ main > ds-alert {
   text-decoration: none;
 }
 
-.site-nav a {
+.site-nav a, .releases a {
   border-radius: var(--ds-semantic-radius-control);
 }
 
-/* The current page has a bar under it as well as a tint, so color isn't the only sign. */
-.site-nav a[aria-current] {
+/* The current page is a tinted pill in heavier text, so color isn't the only sign. */
+.site-nav a[aria-current], .releases a[aria-current] {
   background: var(--ds-semantic-color-background-brand-muted);
-  box-shadow: inset 0 calc(-1 * var(--ds-semantic-indicator-width)) 0
-    var(--ds-semantic-color-foreground-brand-default);
+  font-weight: var(--ds-primitives-weight-bold);
 }
 
 .subnav {
@@ -249,7 +248,8 @@ main > ds-alert {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .site-nav a:not([aria-current]):hover, .subnav a:not([aria-current]):hover {
+  .site-nav a:not([aria-current]):hover, .subnav a:not([aria-current]):hover,
+  .releases a:not([aria-current]):hover {
     background: var(--ds-semantic-color-background-action-tertiary-hover);
   }
 }
@@ -273,17 +273,11 @@ main > ds-alert {
 }
 
 .releases a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   padding-inline: var(--ds-primitives-space-2);
-  color: var(--ds-semantic-color-foreground-default);
-  text-underline-offset: 0.15em;
 }
 
-.releases a[aria-current] {
-  font-weight: var(--ds-primitives-weight-bold);
-  text-decoration: none;
+.releases span {
+  margin-inline-end: var(--ds-primitives-space-1);
 }
 
 .crumbs {
