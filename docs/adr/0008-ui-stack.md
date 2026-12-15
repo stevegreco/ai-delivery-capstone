@@ -39,7 +39,7 @@ W8-01 asks for a view where a reviewer goes from "BLOCKED" to the exact defect o
 
 ## Amendment, 2026-12-15: the app records decisions (W8-05)
 
-*Records W8-05 decisions D1, D4 and D5, approved by Steve on 2026-12-15.*
+*Approved by Steve, 2026-12-15. Records W8-05 decisions D1, D4 and D5.*
 
 The app started as a viewer. It now records reviews of AC drafts, test drafts and golden matches.
 

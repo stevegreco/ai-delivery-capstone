@@ -174,7 +174,7 @@ The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables
 
 ## Amendment, 2026-12-15: golden matches and verdicts (W8-05)
 
-*Records W8-05 decisions D2 and D6, approved by Steve on 2026-12-15.*
+*Approved by Steve, 2026-12-15. Records W8-05 decisions D2 and D6.*
 
 - **`golden_match` stores what the LLM said:** one row per expected item per scoring run, with the matched test and the LLM's reason. `golden-eval` writes it, and nothing changes it afterwards.
 - **`golden_verdict` stores what a person said about one match:** agree, reassign or dispute, with a reason and a name. It is append-only, and the newest verdict counts.

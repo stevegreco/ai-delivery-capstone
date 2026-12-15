@@ -54,7 +54,7 @@ G-005 and G-009 list in prose what the generated tests should cover. Generated w
 
 ## Amendment, 2026-12-15: a person can correct a match (W8-05)
 
-*Records W8-05 decisions D3 and D6, approved by Steve on 2026-12-15.*
+*Approved by Steve, 2026-12-15. Records W8-05 decisions D3 and D6.*
 
 - **Each scoring run's matches are saved**, with the LLM's reasons, so they can be checked in the app.
 - **The corrected result sits beside the original and never replaces it.** Code works it out with the same rule: every item needs a test, and every test an `APPROVED` AC. Items nobody has checked keep the LLM's match.
