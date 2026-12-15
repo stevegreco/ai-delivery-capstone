@@ -30,6 +30,8 @@ eval-ac-classifier = "delivery_assurance.eval_ac_classifier:main"
 golden-eval = "delivery_assurance.eval_golden:main"
 ground = "delivery_assurance.ground_cli:main"
 gen-ac = "delivery_assurance.gen_ac_cli:main"
+gen-tests = "delivery_assurance.gen_tests_cli:main"
+review = "delivery_assurance.review_cli:main"
 serve = "delivery_assurance.web.app:main"
 
 [build-system]

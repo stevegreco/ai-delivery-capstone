@@ -237,14 +237,16 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
 > **Scope change (Nov 24):** out of scope. Returns as coverage-only if time allows.
+> **Scope change (Dec 8):** back in scope in full: coverage and readiness on Set A.
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
 - **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
 - **Check yourself:** What was hardest to map, and why? Did your Week 2 model hold up?
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
-`week-7` `build` `stretch`
+`week-7` `build`
 > **Scope change (Nov 24):** out of scope.
+> **Scope change (Dec 8):** back in scope in full, no longer stretch.
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets.
@@ -275,3 +277,12 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
 - **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.
+
+### W8-05 · Review workspace
+`week-8` `build`
+> **Added Dec 15.** Reviewing AI drafts and checking golden matches are repeated tasks for real users, so they need a screen and not only a CLI. The process is in [docs/review-process.md](../review-process.md). Needs W5-03 and W8-01 merged first.
+- **Learn:** Designing a human-in-the-loop screen: what a reviewer must see before deciding, and how to keep the rules in one place behind two interfaces.
+- **Do:** Add review pages to the W8-01 app: a queue of drafts, a draft page with the AC, cited passages and open questions next to approve, edit and reject, a golden-match page with agree, reassign and dispute, and the decision history. Reuse the functions behind `uv run review`. Add storage for golden-match verdicts.
+- **Decide first:** How the app knows who the reviewer is, and how golden verdicts are stored.
+- **Done when:** Someone who has never used the CLI can review a draft and check a golden match from the browser by following the process doc, every decision is on record with a reviewer and a note where one is required, and a refused approval shows its reason.
+- **Check yourself:** What stops the web page from approving something the CLI would refuse? What does a reviewer's approval prove, and what doesn't it?

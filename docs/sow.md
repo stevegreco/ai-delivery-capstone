@@ -38,7 +38,7 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 | Measure quality from the first AI feature | Golden-scenario scorecard: Week 1 manual baseline as the human reference, Week 3 automated baseline, Week 8 rerun |
 | Keep humans in control | No generated AC or test becomes `ACTIVE` without an approval record |
 | Know the cost of every call | Model, tokens, latency and cost logged per call; at least two models compared |
-| Generalize beyond the reference data | Set A (Jira) runs through adapters and config without editing core logic |
+| Generalize beyond the reference data | Sets A (Jira), B (Kanban) and C (Mobile Banking) run through adapters and config without editing core logic |
 | Understand it all | ADRs for each major choice, a weekly journal, and a final walkthrough |
 
 ## Scope
@@ -55,15 +55,15 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 - A human review gate and conflict detection across current documents
 - Change impact and stale-test detection, plus an LLM explanation of the readiness decision
 - Comparison of at least two models, caching and context minimization
-- Onboarding Set A (Jira) through an adapter
+- Onboarding Sets A (Jira), B (Kanban) and C (Mobile Banking) through adapters
 - A minimal coverage and readiness view with drill-down to evidence
 
 **Cut order, if behind**
 
-1. Sets B (Kanban) and C (Mobile Banking)
-2. Traceability graph view
-3. Agentic test execution with approval gates
-4. Reduce Set A to coverage only
+1. Traceability graph view
+2. Agentic test execution with approval gates
+
+Onboarding Sets A, B and C is not on the cut list.
 
 Requirement extraction from PDFs (W4-05) is also stretch, cut as soon as Week 4 runs long.
 
@@ -88,7 +88,7 @@ Each deliverable maps to an issue in `docs/plan/ISSUES.md` and lands through its
 | 4 | Structured PDF extraction, chunking ADR, hybrid search with recall@k table, version-aware retrieval | W4-01 to W4-04 (W4-05 stretch) |
 | 5 | Citation and unsupported-claim checks, generated ACs and test cases, review queue, conflict report | W5-01 to W5-05 |
 | 6 | Change impact and stale-test lists, cited readiness summary, model comparison ADR | W6-01 to W6-03 |
-| 7 | Before/after TokenOps table, adapter contract and Set A onboarding | W7-01, W7-02 (W7-03 stretch) |
+| 7 | Before/after TokenOps table, adapter contract and onboarding of Sets A, B and C | W7-01, W7-02, W7-03 |
 | 8 | Coverage and readiness view, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02 (W8-03, W8-04 stretch) |
 
 Every week also produces a journal entry in `docs/journal/week-NN.md`.

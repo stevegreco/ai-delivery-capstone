@@ -124,6 +124,20 @@ class Provenance:
     source_payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
+class LoadedOrReviewed:
+    """Provenance for tables an AI can add rows to (W5-04, ADR 0002 note).
+
+    A loaded row has a source file and row, like Provenance. An approved AI row
+    has none: its provenance is its review_decision (see AIOrigin), which leads
+    on to the candidate, the generation run and the LLM calls. CHECKs in
+    ai_origin_checks() say which of the two each row must have.
+    """
+
+    source_file_id: Mapped[int | None] = mapped_column(ForeignKey("source_file.id"))
+    source_row: Mapped[int | None]
+    source_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
 class AIOrigin:
     """Who created a row: a human, or an AI (suggested, or approved by a human)."""
 
@@ -134,10 +148,19 @@ class AIOrigin:
     prompt_version: Mapped[str | None] = mapped_column(Text)
     approved_by: Mapped[str | None] = mapped_column(Text)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The approval record (W5-04): review_decision.id. Not a foreign key because
+    # review_decision lives on UsageBase, which rebuild-db never drops; the only
+    # writer (review.materialize) inserts it from a JOIN on that table.
+    review_decision_id: Mapped[int | None]
 
 
 def ai_origin_checks() -> tuple[CheckConstraint, ...]:
-    """The ADR 0002 rules: AI rows name model + prompt version; approved rows an approver."""
+    """The ADR 0002 rules: AI rows name model + prompt version; approved rows an approver.
+
+    W5-04 adds the gate: a row is either loaded (HUMAN, with its source file and
+    row) or approved (AI_APPROVED, with a review decision). AI_SUGGESTED can't be
+    stored at all: suggestions stay in ac_candidate until a human decides.
+    """
     return (
         in_list("origin", ORIGINS),
         CheckConstraint("origin = 'HUMAN' OR (model IS NOT NULL AND prompt_version IS NOT NULL)",
@@ -145,6 +168,12 @@ def ai_origin_checks() -> tuple[CheckConstraint, ...]:
         CheckConstraint("origin <> 'AI_APPROVED' OR "
                         "(approved_by IS NOT NULL AND approved_at IS NOT NULL)",
                         name="approved_has_approver"),
+        CheckConstraint("origin <> 'HUMAN' OR (source_file_id IS NOT NULL "
+                        "AND source_row IS NOT NULL AND source_payload IS NOT NULL)",
+                        name="human_has_source"),
+        CheckConstraint("origin = 'HUMAN' OR (origin = 'AI_APPROVED' "
+                        "AND review_decision_id IS NOT NULL)",
+                        name="ai_has_review"),
     )
 
 
@@ -194,7 +223,7 @@ class ReleaseScope(Base, Provenance):
 
 # --- Core: criteria, tests and the coverage path ------------------------------
 
-class AcceptanceCriterion(Base, Keyed, Provenance, AIOrigin):
+class AcceptanceCriterion(Base, Keyed, LoadedOrReviewed, AIOrigin):
     __tablename__ = "acceptance_criterion"
     __table_args__ = (
         UniqueConstraint("project_id", "external_id"),
@@ -207,7 +236,7 @@ class AcceptanceCriterion(Base, Keyed, Provenance, AIOrigin):
     status: Mapped[str] = mapped_column(Text)
 
 
-class TestCase(Base, Keyed, Provenance, AIOrigin):
+class TestCase(Base, Keyed, LoadedOrReviewed, AIOrigin):
     __test__ = False  # not a pytest test class, despite the name
     __tablename__ = "test_case"
     __table_args__ = (
@@ -226,7 +255,7 @@ class TestCase(Base, Keyed, Provenance, AIOrigin):
     status: Mapped[str] = mapped_column(Text)
 
 
-class TraceLink(Base, Keyed, Provenance, AIOrigin):
+class TraceLink(Base, Keyed, LoadedOrReviewed, AIOrigin):
     """The coverage path: requirement -> (optional AC) -> test, all real foreign keys."""
 
     __tablename__ = "trace_link"

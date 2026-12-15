@@ -206,12 +206,14 @@ def judge_input(answer: GroundedAnswer, pack: EvidencePack) -> str:
     return "\n\n".join(parts)
 
 
-def judge_support(answer: GroundedAnswer, pack: EvidencePack,
+def judge_support(answer: GroundedAnswer, pack: EvidencePack, *,
+                  prompt_version: str = JUDGE_VERSION, instructions: str = JUDGE_INSTRUCTIONS,
                   **llm_options) -> tuple[list[Verdict], LLMResult]:
-    """Run only on answers that passed check_citations (every cite resolves).
+    """prompt_version/instructions are swappable: W5-03 judges a test's expected
+    result, not a plain claim. Run only on answers that passed check_citations (every cite resolves).
     Returns one verdict per claim, in claim order. A claim the judge skipped
     gets UNSUPPORTED: a missing verdict must not read as a pass."""
-    result = complete(JUDGE_VERSION, JUDGE_INSTRUCTIONS, judge_input(answer, pack),
+    result = complete(prompt_version, instructions, judge_input(answer, pack),
                       output_schema=Judgement.model_json_schema(), **llm_options)
     try:
         given = {v.claim: v for v in Judgement.model_validate_json(result.text).verdicts}
