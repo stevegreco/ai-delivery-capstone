@@ -18,7 +18,9 @@ body {
 
 .site-header nav {
   display: flex;
-  gap: var(--ds-primitives-space-6);
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
+  white-space: nowrap;
 }
 
 .site-name {

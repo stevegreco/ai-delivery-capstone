@@ -40,7 +40,7 @@
 <div class="review">
   <div>
     <p>{% if matched %}The LLM matched {{ test_link(matched) }}.{% else %}The LLM found no test for this.{% endif %}
-      {% if i.match.reason %}<span class="muted">"{{ i.match.reason }}"</span>{% endif %}</p>
+      {% if i.match.reason %}<span class="muted">"{{ i.match.reason }}"</span>{% else %}<span class="muted small">Its reason wasn't kept.</span>{% endif %}</p>
     {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
     {% for v in i.verdicts %}
     {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
