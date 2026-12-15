@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 06: Reviewer View</title>
+<meta name="claude:search" content="Checkpoint lesson on the reviewer web app (W8-01): FastAPI pages over the existing readiness and traceability functions, a two-click path from BLOCKED to the defect, why not Streamlit or React, gotchas from the browser check, and architect review questions. One reading column in the teal and amber lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 06 · W8-01 so far · written Dec 15</div>
+  <h1>The reviewer app shows decisions; it never makes them</h1>
+  <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? Prompt caching (W7-01), the review workspace (W8-05) and the final evaluation (W8-02) join this page as they finish.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <figure class="scroll">
+    <svg viewBox="0 0 760 190" role="img" aria-label="Three pages in a row: the home page, the R26.10 release page and the DEF-0010 item page, joined by two clicks. Below each, the existing functions it calls, all reading Postgres.">
+      <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+      <g font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor">
+        <g fill="none" stroke="currentColor" stroke-opacity=".45"><rect x="4" y="16" width="200" height="62" rx="6"/><rect x="556" y="16" width="200" height="62" rx="6"/></g>
+        <rect x="280" y="16" width="200" height="62" rx="6" fill="none" stroke="#c0392b" stroke-width="2"/>
+        <text x="16" y="40" font-weight="600">Releases</text><text x="16" y="62" font-size="12" opacity=".75">R26.10 card: BLOCKED</text>
+        <text x="292" y="40" font-weight="600">R26.10 readiness</text><text x="292" y="62" font-size="12" opacity=".75">OPEN_S1_DEFECT, REQ-009</text>
+        <text x="568" y="40" font-weight="600">DEF-0010</text><text x="568" y="62" font-size="12" opacity=".75">S1, OPEN, defects.csv row 10</text>
+        <g stroke="currentColor" stroke-opacity=".7" stroke-width="1.4"><path d="M206 47h70" marker-end="url(#ar)"/><path d="M482 47h70" marker-end="url(#ar)"/></g>
+        <text x="241" y="38" text-anchor="middle" font-size="12">click 1</text><text x="517" y="38" text-anchor="middle" font-size="12">click 2</text>
+        <g stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 3"><path d="M104 126V82" marker-end="url(#ar)"/><path d="M380 126V82" marker-end="url(#ar)"/><path d="M656 126V82" marker-end="url(#ar)"/></g>
+        <rect x="4" y="128" width="752" height="50" rx="6" fill="#0f6f6a" fill-opacity=".12" stroke="#0f6f6a" stroke-opacity=".5"/>
+        <text x="104" y="158" text-anchor="middle" font-size="12">assess() per release</text><text x="380" y="158" text-anchor="middle" font-size="12">assess("R26.10")</text><text x="656" y="158" text-anchor="middle" font-size="12">record(), trace_upstream()</text>
+      </g>
+    </svg>
+    <figcaption>The two-click path. The teal band is Python that existed before the app, plus one small module that looks up a single record. The pages only lay out what it returns.</figcaption>
+  </figure>
+  <p>Start it with <code>uv run serve</code> and open <code>http://localhost:8000</code>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>What a reviewer sees</th><th>Where the content comes from</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">/</td><td>Each release with its decision and how many reasons block, need review or only inform</td><td><code>readiness.assess()</code></td></tr>
+      <tr><td class="mono">/releases/R26.10</td><td>The rules that fired, then every reason with links to its evidence</td><td><code>readiness.assess()</code></td></tr>
+      <tr><td class="mono">/releases/R26.10/coverage</td><td>Coverage by priority, then the requirements and ACs behind each gap</td><td><code>coverage_by_priority.sql</code> (new), <code>requirement_gaps()</code>, <code>ac_gaps()</code></td></tr>
+      <tr><td class="mono">/items/DEF-0010</td><td>One requirement, AC, test, run, defect or trace link: its record, its trace, and its source file and row</td><td><code>items.record()</code>, <code>trace_upstream()</code></td></tr>
+      <tr><td class="mono">/ask</td><td>The passages a question finds, free. A second button pays for an answer with citations and verdicts</td><td><code>build_pack()</code>, <code>ground()</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>UI stack (ADR 0008, accepted Dec 15)</td><td>FastAPI, Jinja templates, <code>@taproot-ds</code> web components</td><td>Streamlit: less code, but the design system needs a bridge per component</td><td>The owner's design system works as it is, and drill-down is ordinary links</td></tr>
+      <tr><td>Same ADR</td><td>HTML rendered on the server</td><td>React with a JSON API</td><td>An API layer and a build step are a lot to explain for a page that mostly shows evidence</td></tr>
+      <tr><td>Where rules live</td><td>Routes call existing functions and pass the rows on</td><td>Computing a status in a route or template</td><td>The page, the command line and the tests can't disagree about a release</td></tr>
+      <tr><td>Paid calls</td><td>Search is a GET and free. Answering is a POST behind a button labelled "(paid)"</td><td>One button that does both</td><td>A search can be reloaded and bookmarked at no cost, and the reviewer sees the evidence before paying</td></tr>
+      <tr><td>Who can use it</td><td>Served on 127.0.0.1 only, with no sign-in</td><td>Accounts</td><td>Enough for viewing on one machine. Recording approvals needs a reviewer identity, which is a decision for W8-05 <span class="open">open</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>W8-01 is done when a reviewer can go from "BLOCKED" to the exact defect or run in two clicks. Checked in a browser on Dec 15: the R26.10 card, then <code>DEF-0010</code>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Release</th><th>Decision</th><th class="num">Blocking</th><th class="num">For review</th><th class="num">Info</th><th class="num">P0 covered</th><th class="num">P1 covered</th></tr></thead>
+    <tbody>
+      <tr><td>R26.10</td><td>BLOCKED</td><td class="num">10</td><td class="num">14</td><td class="num">16</td><td class="num">5/5</td><td class="num">12/17</td></tr>
+      <tr><td>R26.11</td><td>BLOCKED</td><td class="num">7</td><td class="num">19</td><td class="num">18</td><td class="num">5/6</td><td class="num">15/16</td></tr>
+      <tr><td>R27.01</td><td>BLOCKED</td><td class="num">5</td><td class="num">9</td><td class="num">17</td><td class="num">6/6</td><td class="num">9/10</td></tr>
+    </tbody>
+  </table></div>
+  <div class="shows"><b>What this shows:</b> the path works, every reason links to its evidence, and all 196 automated tests pass (1 skipped).</div>
+  <div class="limit"><b>What it doesn't show:</b> that the decisions are right. The app displays the v0 readiness rules, and the golden scenarios test those. Nobody outside the project has tried the app yet, and the paid answer button wasn't pressed in this check.</div>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Part</th><th>File</th></tr></thead>
+    <tbody>
+      <tr><td>Routes</td><td class="mono">src/delivery_assurance/web/app.py</td></tr>
+      <tr><td>Looking up one record and its neighbors</td><td class="mono">src/delivery_assurance/web/items.py</td></tr>
+      <tr><td>Pages</td><td class="mono">src/delivery_assurance/web/templates/</td></tr>
+      <tr><td>Layout, using design tokens for every color and space</td><td class="mono">src/delivery_assurance/web/static/app.css</td></tr>
+      <tr><td>New queries</td><td class="mono">sql/releases.sql, sql/coverage_by_priority.sql</td></tr>
+      <tr><td>Design system packages</td><td class="mono">ui/package.json</td></tr>
+      <tr><td>Tests</td><td class="mono">tests/test_web.py</td></tr>
+      <tr><td>Decision record</td><td class="mono">docs/adr/0008-ui-stack.md</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha">
+    <h3>The tests passed while the evidence was off the screen</h3>
+    <p>On a phone, the reasons table scrolled sideways and its last column, Evidence, started out of view. The links were in the HTML, so the two-click test was green.</p>
+    <p class="ev">Evidence: at 375px wide, a 574px table sat in a 311px box.</p>
+    <p class="now"><b>Now:</b> each reason stacks into a block on narrow screens. A test on HTML proves a link exists, not that anyone can see it, so layout gets a look in a browser.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The trail stopped at the acceptance criterion</h3>
+    <p>AC pages linked up to their requirement but not down to their tests, though the traceability graph holds that link.</p>
+    <p class="ev">Evidence: <code>AC-0028</code> showed only <code>REQ-009</code>. Its test is <code>TC-0014</code>, the one that raised <code>DEF-0010</code>.</p>
+    <p class="now"><b>Now:</b> an AC page lists its tests with their statuses, or says none is linked. A generated AC such as <code>AC-0043-G1</code> says none, which is true: it was approved, but no test has been approved for it.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A defect logged in one release blocks another</h3>
+    <p>R26.10 is blocked partly by a defect whose evidence names R26.11. It looks like a display bug and isn't one.</p>
+    <p class="ev">Evidence: <code>DEF-0040</code> was logged in R26.11 against <code>TC-0056</code>, which tests <code>REQ-040</code>. That requirement is in scope for R26.10.</p>
+    <p class="now"><b>Now:</b> unchanged. The rule follows the requirement, not the release the defect was logged in. The page shows the release so a reviewer can question it.</p>
+  </div>
+  <div class="gotcha">
+    <h3>New page, old stylesheet</h3>
+    <p>After the phone fix, the browser showed the new HTML with the stylesheet it had cached, so the fix looked broken.</p>
+    <p class="ev">Evidence: the first recheck still measured 574px in a 311px box.</p>
+    <p class="now"><b>Now:</b> the stylesheet link carries the file's modified time (<code>app.css?v=…</code>), so a changed file has a new address.</p>
+  </div>
+  <div class="gotcha">
+    <h3>An unknown ID answered in JSON</h3>
+    <p>FastAPI is built for APIs, so its default error is <code>{"detail": "unknown item NOPE-1"}</code>. That's a dead end for a person.</p>
+    <p class="now"><b>Now:</b> errors are pages with a link back to the releases. The status code is still 404.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The design system has no table yet</h3>
+    <p>This app is mostly tables, and <code>@taproot-ds</code> has no web version of its table component.</p>
+    <p class="now"><b>Now:</b> tables are plain HTML styled with the system's tokens, so they follow its light and dark themes. Swapping in a real component later changes templates only.</p>
+  </div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>The page says R26.10 is BLOCKED. How would you prove to a skeptical reviewer that the web app didn't decide that?</li>
+    <li>Why does searching use GET and answering use POST? What could go wrong if both were GET?</li>
+    <li>When would Streamlit have been the better choice? When would React?</li>
+    <li>A defect logged in R26.11 blocks R26.10. Defend that rule, then argue against it.</li>
+    <li>Every test passed while the evidence links were off-screen on a phone. What kind of test would have caught it, and is it worth having here?</li>
+    <li>W8-05 will let people approve drafts from this app. What has to be true before a click in a browser counts as an approval?</li>
+  </ol>
+  <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">← Checkpoint 04</a></span>
+  <span>Behind it: <a href="https://claude.ai/artifact/KwASBQyRQj7J1Rcezdpqu6">Checkpoint 01, the rules</a> · <a href="https://claude.ai/artifact/EGQxz9CFjmVCkabVDH9BAn">Tables and joins</a></span>
+  <span><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
