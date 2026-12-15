@@ -11,8 +11,10 @@ Scoring (ADR 0006):
   - document IDs: recall, retrieval scenarios only; reported, not part of PASS.
   PASS = state matches and, where scored, the requirement IDs match exactly.
 
-AMBIGUITY scenarios call Claude (6 calls, about $0.08 on Opus 5.5). --skip-llm marks
-them SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABEL.
+AMBIGUITY scenarios call Claude (6 calls, about $0.08 on Opus 5.5). G-005 and G-009 generate
+tests for 4 ACs and match them to the golden (10 calls, about $0.55, estimated);
+--reuse-tests scores the stored tests instead (2 calls). --skip-llm marks all of these
+SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABEL.
 """
 
 import argparse
@@ -27,12 +29,15 @@ from dotenv import load_dotenv
 
 from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
+from delivery_assurance.gen_tests_cli import EST_COST_PER_AC as EST_COST_PER_TEST_AC
+from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
 from delivery_assurance.golden_scorers import Options, scorer_for
 
 OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
 BASELINES = ROOT / "eval" / "baselines"
 EST_COST_PER_AC = Decimal("0.014")   # measured in W3-03: 15 ACs ~ $0.21 on Opus 5.5
+EST_COST_PER_MATCH = Decimal("0.03")  # W5-03, estimated
 KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
                           "Readiness v0 follows Doc 05 §4: S3/S4 are INFO and closed defects don't "
                           "count. Left failing on purpose (D4)."}
@@ -124,7 +129,9 @@ def render(rows: list[dict], meta: dict) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--skip-llm", action="store_true", help="AMBIGUITY -> SKIPPED, no cost")
+    parser.add_argument("--skip-llm", action="store_true", help="scenarios that need a model -> SKIPPED, no cost")
+    parser.add_argument("--reuse-tests", action="store_true",
+                        help="G-005/G-009: score the latest stored tests, generate none")
     parser.add_argument("--model", help="Claude model for the AC classifier")
     parser.add_argument("--effort", help="Claude effort")
     parser.add_argument("--baseline", metavar="LABEL", help="also save eval/baselines/golden-LABEL.json")
@@ -134,9 +141,12 @@ def main() -> None:
     llm_options = {k: v for k, v in (("model", args.model), ("effort", args.effort)) if v}
     if not args.skip_llm:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
-        print(f"Calling Claude ({model}) for {n} AMBIGUITY scenarios, "
-              f"estimated ${n * EST_COST_PER_AC:.2f}. Use --skip-llm for a free run.")
-    rows = run(Options(skip_llm=args.skip_llm, llm_options=llm_options))
+        acs = 0 if args.reuse_tests else sum(len(a) for a in GOLDEN_ACS.values())
+        cost = (n * EST_COST_PER_AC + acs * Decimal(str(EST_COST_PER_TEST_AC))
+                + len(GOLDEN_ACS) * EST_COST_PER_MATCH)
+        print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs, "
+              f"{len(GOLDEN_ACS)} test matches. Estimated ${cost:.2f}. Use --skip-llm for a free run.")
+    rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
     meta = {"commit": commit, "prompt_version": PROMPT_VERSION, "model": model,

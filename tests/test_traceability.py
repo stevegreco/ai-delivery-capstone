@@ -1,13 +1,14 @@
 """W2-03: traceability queries, checked against the reference data."""
 
-from delivery_assurance.db import get_engine
+from conftest import loaded_only
+
 from delivery_assurance.traceability import (requirement_chain, requirement_evidence,
                                              requirement_gaps, trace_upstream, ac_gaps,
                                              test_hygiene)
 
 
 def chain(requirement: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = requirement_chain(conn, requirement)
     return [(r["ac"], r["ac_status"], r["test"], r["test_status"]) for r in rows]
 
@@ -32,7 +33,7 @@ def test_unknown_requirement_returns_nothing():
 
 
 def evidence(requirement: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = requirement_evidence(conn, requirement)
     return [(r["test"], r["run_count"], r["latest_outcome"], r["defects"]) for r in rows]
 
@@ -51,7 +52,7 @@ def test_evidence_is_empty_when_no_test_is_linked():
 
 
 def upstream(item: str) -> list[tuple]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = trace_upstream(conn, item)
     return [(r["test"], r["ac"], r["requirement"], r["priority"], r["releases"]) for r in rows]
 
@@ -70,7 +71,7 @@ def test_unknown_item_returns_nothing():
 
 
 def gaps(release: str | None = None) -> list[dict]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         return requirement_gaps(conn, release)
 
 
@@ -93,7 +94,7 @@ def test_release_filter():
 
 
 def ac_rows() -> dict[str, dict]:
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         return {r["ac"]: r for r in ac_gaps(conn)}
 
 
@@ -110,7 +111,7 @@ def test_draft_ac_with_a_test_is_not_ready_not_a_gap():
 
 
 def test_hygiene_finds_the_48_needs_review_tests_and_no_orphans():
-    with get_engine().connect() as conn:
+    with loaded_only() as conn:
         rows = test_hygiene(conn)
     issues = [r["issue"] for r in rows]
     assert issues.count("ORPHAN") == 0  # every reference test has an ACTIVE link

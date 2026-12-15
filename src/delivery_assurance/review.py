@@ -30,8 +30,7 @@ from sqlalchemy import Connection, insert, text
 
 from delivery_assurance.ac_candidate import AcCandidate
 from delivery_assurance.ac_generation import load_target, numbers_in
-from delivery_assurance.llm.usage import UsageBase
-from delivery_assurance.review_decision import ReviewDecision
+from delivery_assurance.review_decision import ReviewDecision, ensure_review_tables
 from delivery_assurance.review_graph import materialize
 
 FIELDS = ("given", "when", "then")
@@ -100,7 +99,7 @@ class State:
 
 
 def load_state(conn: Connection, candidate_id: int) -> State:
-    UsageBase.metadata.create_all(conn, checkfirst=True)
+    ensure_review_tables(conn)
     c = conn.execute(text("""
         SELECT c.*, coalesce(g.answer->'open_questions', '[]') AS open_questions
         FROM ac_candidate c JOIN grounded_output g ON g.id = c.grounded_output_id

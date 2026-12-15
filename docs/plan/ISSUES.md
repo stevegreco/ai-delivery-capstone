@@ -277,3 +277,12 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
 - **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.
+
+### W8-05 · Review workspace
+`week-8` `build`
+> **Added Dec 15.** Reviewing AI drafts and checking golden matches are repeated tasks for real users, so they need a screen and not only a CLI. The process is in [docs/review-process.md](../review-process.md). Needs W5-03 and W8-01 merged first.
+- **Learn:** Designing a human-in-the-loop screen: what a reviewer must see before deciding, and how to keep the rules in one place behind two interfaces.
+- **Do:** Add review pages to the W8-01 app: a queue of drafts, a draft page with the AC, cited passages and open questions next to approve, edit and reject, a golden-match page with agree, reassign and dispute, and the decision history. Reuse the functions behind `uv run review`. Add storage for golden-match verdicts.
+- **Decide first:** How the app knows who the reviewer is, and how golden verdicts are stored.
+- **Done when:** Someone who has never used the CLI can review a draft and check a golden match from the browser by following the process doc, every decision is on record with a reviewer and a note where one is required, and a refused approval shows its reason.
+- **Check yourself:** What stops the web page from approving something the CLI would refuse? What does a reviewer's approval prove, and what doesn't it?

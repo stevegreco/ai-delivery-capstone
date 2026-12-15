@@ -2,8 +2,9 @@
 
 A scorer runs the real capability (SQL rules, classifier, retrieval) and maps its
 native output to the golden decision states with a fixed table (D3), never fuzzy
-matching. Scenarios with no scorer are NOT_IMPLEMENTED (D1); they gain one as later
-issues land (W5 test generation, W6 change impact and readiness summary, W8 execution).
+matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
+Scenarios with no scorer are NOT_IMPLEMENTED (D1); they gain one as later issues land
+(W6 change impact and readiness summary, W8 execution).
 """
 
 import re
@@ -15,11 +16,13 @@ from sqlalchemy import Connection, text
 from delivery_assurance import readiness, retrieval, traceability
 from delivery_assurance.ac_classifier import MalformedOutput, classify_ac
 from delivery_assurance.golden import Answer, Scenario
+from delivery_assurance.golden_tests import test_generation
 
 
 @dataclass
 class Options:
-    skip_llm: bool = False       # D6: AMBIGUITY answers become SKIPPED, the run is free
+    skip_llm: bool = False       # D6: every scenario that needs a model is SKIPPED, the run is free
+    reuse_tests: bool = False    # W5-03: score stored tests instead of generating new ones
     llm_options: dict | None = None
 
 
@@ -133,7 +136,8 @@ def versioned_retrieval(conn: Connection, s: Scenario, opts: Options) -> Answer:
 CATEGORY_SCORERS: dict[str, Scorer] = {
     "COVERAGE_GAP": coverage_gap, "AMBIGUITY": ambiguity, "DEFECT_IMPACT": defect_impact}
 SCENARIO_SCORERS: dict[str, Scorer] = {
-    "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release}
+    "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release,
+    "G-005": test_generation, "G-009": test_generation}
 
 
 def scorer_for(s: Scenario) -> Scorer | None:
