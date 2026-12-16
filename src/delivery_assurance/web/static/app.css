@@ -579,7 +579,7 @@ details summary h2 {
   margin-block: var(--ds-primitives-space-6);
 }
 
-.filters ds-select {
+.filters ds-select, .filters ds-text-field {
   flex: 1 1 10rem;
   width: auto;
 }
@@ -659,6 +659,17 @@ details summary h2 {
 
 .score {
   margin-block: var(--ds-primitives-space-4);
+}
+
+/* While a paid run is going. */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-primitives-space-3);
+}
+
+.progress:empty {
+  display: none;
 }
 
 /* --- Narrow screens -------------------------------------------------------- */

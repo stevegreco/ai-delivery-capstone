@@ -19,7 +19,7 @@
 </head>
 <body>
   {% set path = request.url.path %}
-  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith("/review")
+  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith(("/review", "/draft"))
                 else "ask" if path.startswith("/ask") else "runs" if path.startswith("/runs") else "readiness" %}
   {% set view = "/coverage" if tab == "coverage" else "" %}
   {% set readiness = "/releases/" ~ site.release if site and site.release else "/" %}

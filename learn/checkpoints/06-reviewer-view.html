@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05 and W7-01 so far · updated Dec 15</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06 and W7-01 so far · updated Dec 15</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
   <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -116,9 +116,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td class="mono">/review</td><td>Picks a draft AC or test. The list says what each one needs before it can be approved</td><td><code>review_queue.py</code>, shared with <code>uv run review list</code></td></tr>
       <tr><td class="mono">/review/T72</td><td>Reads the draft beside its AC, cited text and open questions, then approves, rejects or edits it</td><td><code>review.py</code>, <code>review_tests.py</code></td></tr>
       <tr><td class="mono">/review/history</td><td>Sees every decision with its reviewer, note and text changes</td><td><code>review_decision</code>, append-only</td></tr>
+      <tr><td class="mono">/review/stale</td><td>Finds approvals made on another version of their requirement (W8-06)</td><td><code>review_queue.py</code>, shared with <code>uv run review stale</code></td></tr>
       <tr><td class="mono">/review/golden</td><td>Checks whether each test really covers the item the LLM matched it to: agree, reassign or dispute</td><td><code>golden_match.py</code></td></tr>
     </tbody>
   </table></div>
+  <h3>Drafting from the app (W8-06)</h3>
+  <p>An AC's page now starts the drafting that only <code>gen-ac</code> and <code>gen-tests</code> could do. <code>/draft/ac/AC-0069</code> and <code>/draft/test/AC-0069</code> show the evidence, the cost and any undecided drafts a run would replace, all free. A second button pays for one run and opens its drafts in the queue. So drafting, reviewing and approving can all happen in the browser.</p>
   <h3>Prompt caching (W7-01)</h3>
   <p>Every call sends the same instructions and output schema, then a different input. <code>complete()</code> now marks the end of the instructions, so Claude stores everything up to there for 5 minutes and charges later calls 5% of the input price to read it. Callers didn't change.</p>
 </section>
@@ -138,6 +141,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>What a correction changes (D3)</td><td>A second result beside the first</td><td>Overwriting the score</td><td>You can see what the human check changed</td></tr>
       <tr><td>What a reviewer can act on (D4)</td><td>AC drafts, test drafts and golden matches</td><td>Tests only</td><td>The functions for both kinds of draft already existed</td></tr>
       <tr><td>Who may post (D5)</td><td>Only the app's own pages</td><td>No check</td><td>Without a sign-in, another site open in the same browser could submit an approval</td></tr>
+      <tr><td>How a drafting run starts (W8-06, D1, D2, D4)</td><td>From one AC's page: a free preview, then a paid button</td><td>One click, or a batch of ACs</td><td>You can judge the evidence before paying, and the cost of a mistake is one run</td></tr>
+      <tr><td>While it runs (D3)</td><td>The page waits</td><td>A background job with a status page</td><td>A run takes under a minute, so a job queue would be more to build and explain than it saves</td></tr>
+      <tr><td>Drafting again (D5)</td><td>Allowed, with a warning</td><td>Blocked until the older drafts are decided</td><td>A poor run shouldn't have to be reviewed before it can be replaced</td></tr>
       <tr><td>What to cache (W7-01)</td><td>The instructions, with the schema that comes along with them</td><td>Claude's automatic mode, which also caches the input</td><td>Writing to the cache costs 25% extra. The input differs on every call, so we'd pay that for text nobody reads back</td></tr>
       <tr><td>Where caching is switched on</td><td>In the adapter, for every call</td><td>An option each caller sets</td><td>A one-off call wastes about $0.001, and no caller has to know how Claude caches</td></tr>
       <tr><td>How long the cache lasts</td><td>5 minutes</td><td>1 hour, at twice the input price to write</td><td>123 of the 129 logged calls on the current classifier prompt came within 5 minutes of the one before</td></tr>
@@ -168,6 +174,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <div class="limit"><b>What it doesn't show:</b> that someone new to the project can do a review from the page alone. Nobody has tried yet. Those nine verdicts are Claude's, so they aren't an independent check, and none of the 26 test drafts has been reviewed. The suite now has 220 passing tests.</div>
+  <h3>Drafting from the app (W8-06)</h3>
+  <p>Checked in a browser on Dec 15 with two paid runs on <code>AC-0069</code>: 3 AC drafts for $0.09, and 5 test drafts for $0.12 with the focus "gateway timeout then retry". The second run was started with a double click, and the call log shows one generation call.</p>
+  <div class="limit"><b>What it doesn't show:</b> that the drafts are good, since nobody has reviewed these eight. The stale list is also empty on the real data: both approvals match their requirement's version. A test changes the versions to show that the list fills.</div>
   <h3>Prompt caching (W7-01)</h3>
   <p>The same 45-call classifier eval, before (Dec 8) and after (Dec 15):</p>
   <div class="scroll"><table>
@@ -195,10 +204,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Layout, using design tokens for every color and space</td><td class="mono">src/delivery_assurance/web/static/app.css</td></tr>
       <tr><td>New queries</td><td class="mono">sql/releases.sql, sql/coverage_by_priority.sql</td></tr>
       <tr><td>Review pages</td><td class="mono">web/reviews.py, web/golden_pages.py</td></tr>
+      <tr><td>Drafting pages and the paid run</td><td class="mono">web/drafting.py, templates/draft.html, static/draft.js</td></tr>
       <tr><td>Golden matches, verdicts and the corrected result</td><td class="mono">src/delivery_assurance/golden_match.py</td></tr>
       <tr><td>The process a reviewer follows</td><td class="mono">docs/review-process.md</td></tr>
       <tr><td>Design system packages</td><td class="mono">ui/package.json</td></tr>
-      <tr><td>Tests</td><td class="mono">tests/test_web.py, test_web_reviews.py, test_golden_match.py</td></tr>
+      <tr><td>Tests</td><td class="mono">tests/test_web.py, test_web_reviews.py, test_web_drafting.py, test_golden_match.py</td></tr>
       <tr><td>Decision record</td><td class="mono">docs/adr/0008-ui-stack.md</td></tr>
       <tr><td>Prompt caching</td><td class="mono">cached_system() in src/delivery_assurance/llm/claude.py</td></tr>
       <tr><td>Caching before and after</td><td class="mono">eval/results/prompt-caching.md</td></tr>
@@ -257,6 +267,16 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>The note is required, but nobody reads it</h3>
     <p>Code makes sure a flagged draft can't be approved without a note. "ok" is a valid note.</p>
     <p class="now"><b>Now:</b> unchanged. The history page puts every note in one place, so a weak one is at least visible. The gate proves that a person took responsibility, not that they were right.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Disabling the button doesn't stop a second payment</h3>
+    <p>The script turns the button off after one click. It can't help with a second tab, the back button or a resubmitted form.</p>
+    <p class="now"><b>Now:</b> the server checks too. The form carries the AC's latest run, and a page older than that run is refused. A test sends the same form twice and counts one run.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A focus you typed could be left out without a word</h3>
+    <p>The focus field has its own button, because it changes the evidence. Type a focus, skip that button and pay, and the run would have used the old one.</p>
+    <p class="now"><b>Now:</b> the page refuses to send and says to update the evidence first.</p>
   </div>
   <div class="gotcha">
     <h3>Input got 83% cheaper, the bill only 30%</h3>

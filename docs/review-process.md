@@ -7,7 +7,7 @@ There are two review tasks:
 | | A. Review a draft | B. Check a golden match |
 |---|---|---|
 | Question | Should this AC or test become part of the project? | Does this test really cover the item the golden expects? |
-| When | After `gen-ac` or `gen-tests` | After `golden-eval`, when a prompt, model or test set changed |
+| When | After drafts are written | After `golden-eval`, when a prompt, model or test set changed |
 | Who | Someone who knows the requirement | Someone who didn't write or tune the prompt |
 | If skipped | The draft never enters the graph | The score may be wrong, and nobody knows |
 | Recorded in | `review_decision` (append-only) | `golden_verdict` (append-only) |
@@ -15,6 +15,17 @@ There are two review tasks:
 | In the terminal | `uv run review` | None |
 
 To use the app, run `uv run serve` and open http://localhost:8000.
+
+## Get drafts to review
+
+1. Open an acceptance criterion's page and choose **Draft better criteria** or **Draft tests**. Tests need an APPROVED criterion. (Terminal: `uv run gen-ac --ac AC-0069`, `uv run gen-tests --ac AC-0069`.)
+2. **Check the evidence before paying.** This step is free. If the passages miss the point, the drafts will too. For tests, type a focus and choose **Update evidence**.
+3. **Look for the "Replaces" warning.** The queue shows only a criterion's latest run, so undecided drafts from the run before leave it.
+4. Choose **Write drafts (paid)**. It takes up to a minute, then opens the new drafts in the queue.
+
+## Find approvals that went stale
+
+**Stale approvals**, beside the queue, lists approved items whose requirement has a different version now. (Terminal: `uv run review stale`.) Read the item against the new requirement. If it no longer fits, draft again from the criterion. Only version numbers are compared, so a recorded change that left the version alone isn't listed.
 
 ## A. Review a draft
 

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import id_link, review_tabs %}
+{% block title %}Stale approvals{% endblock %}
+{% block content %}
+<h1>Stale approvals</h1>
+<p class="muted">An approval says a person accepted this text for one version of its requirement. When the requirement's version changes, the approval is listed here, because the approved item may no longer match. It still counts as coverage until someone changes it.</p>
+{{ review_tabs("/review/stale") }}
+{% if rows %}
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th scope="col">Approved item</th><th scope="col">Requirement</th><th scope="col">Approved on</th><th scope="col">Now</th><th scope="col">Approved by</th><th scope="col">Draft</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% set ref = "T%d" | format(r.test_candidate_id) if r.test_candidate_id else r.candidate_id %}
+      <tr>
+        <td>{{ id_link(r.external_id) }}</td>
+        <td data-label="Requirement">{{ id_link(r.requirement) }}</td>
+        <td data-label="Approved on">v{{ r.requirement_version }}</td>
+        <td data-label="Now">{% if r.current_version %}v{{ r.current_version }}{% else %}<ds-badge variant="danger">MISSING</ds-badge>{% endif %}</td>
+        <td data-label="Approved by">{{ r.reviewer }} <span class="small muted">{{ r.decided_at.strftime("%Y-%m-%d") }}</span></td>
+        <td data-label="Draft"><ds-link href="/review/{{ ref }}">Read {{ ref }}</ds-link></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="panel">No approval is stale. Every approved item was accepted on its requirement's current version.</p>
+{% endif %}
+<p class="muted small">Only version numbers are compared. A recorded change that hasn't changed the version doesn't show here.</p>
+{% endblock %}
