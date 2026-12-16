@@ -15,7 +15,7 @@ from sqlalchemy import Connection, Engine
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
@@ -92,7 +92,8 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
     releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
     chosen = chosen_release(request) if release is None else release
     site = {"releases": releases, "release": chosen if chosen in releases else "",
-            "waiting": len(ac_rows(conn)) + len(test_rows(conn))}
+            "waiting": len(ac_rows(conn)) + len(test_rows(conn)),
+            "stale": len(stale_approvals(conn))}
     response = templates.TemplateResponse(request, name, {"site": site, **context})
     if release is not None:
         response.set_cookie(RELEASE_COOKIE, release, httponly=True, samesite="lax")
@@ -115,7 +116,8 @@ BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", 
          "DISPUTE": "warning",
          # item and execution statuses
          "ACTIVE": "success", "DRAFT": "warning", "NEEDS_REVIEW": "warning",
-         "OPEN": "danger", "IN_PROGRESS": "warning", "RESOLVED": "success", "CLOSED": "default"}
+         "OPEN": "danger", "IN_PROGRESS": "warning", "FIXED": "success", "RESOLVED": "success",
+         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "info", "P3": "default"}
 
 # Stored database codes -> plain-English labels shown in badges, headings and tables.
 LABEL = {
@@ -142,15 +144,21 @@ LABEL = {
     "REASSIGN": "Reassigned",
     "DISPUTE": "Disputed",
     "DRAFT": "Draft",
+    "REVIEW": "In review",
+    "PENDING_REVIEW": "Pending review",
     "ACTIVE": "Active",
     "NEEDS_REVIEW": "Needs review",
     "DEPRECATED": "Deprecated",
     "OPEN": "Open",
     "IN_PROGRESS": "In progress",
+    "FIXED": "Fixed",
     "RESOLVED": "Resolved",
     "CLOSED": "Closed",
     "CURRENT": "Current",
     "ARCHIVED": "Archived",
+    "HUMAN": "Human",
+    "AI_APPROVED": "AI (approved)",
+    "AI_SUGGESTED": "AI (suggested)",
     "TESTABLE": "Clear and testable",
     "AMBIGUOUS": "Ambiguous",
     "UNTESTABLE": "Not testable",

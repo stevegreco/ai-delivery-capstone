@@ -109,3 +109,12 @@ def test_scoring_runs_do_not_count_as_a_newer_run(client, conn, paid):  # noqa: 
     opened = seen(client.get("/draft/test/AC-0092").text)
     generated(conn, status="EVAL")
     assert client.post("/draft/test/AC-0092", data={"seen": opened}).status_code == 303
+
+
+def test_draft_hub_lists_uncovered_approved_acs_and_draft_acs(client):  # noqa: F811
+    hub = client.get("/draft").text
+    assert "Draft with AI" in hub
+    assert "Preview &amp; draft tests" in hub
+    assert "Preview &amp; draft criteria" in hub
+    go = client.get("/draft/go", params={"kind": "ac", "ac": "AC-0044"})
+    assert go.status_code == 303 and go.headers["location"] == "/draft/ac/AC-0044"

@@ -181,3 +181,23 @@ def test_ask_page_shows_numbered_steps_without_cli_jargon():
     assert "Step 1: Search the documents (free)" in text
     assert "Step 2: Write a cited answer (uses AI)" in text
     assert "uv run ground" not in text
+
+
+def test_explore_shows_all_views_and_connects_requirements_acs_and_tests():
+    tree = client.get("/explore").text
+    assert "Connected tree" in tree
+    assert "REQ-009" in tree and "AC-0028" in tree and "TC-0014" in tree and "DEF-0010" in tree
+    for view in ("requirements", "acs", "tests", "defects"):
+        resp = client.get("/explore", params={"view": view})
+        assert resp.status_code == 200, view
+    filtered = client.get("/explore", params={"q": "DEF-0010"}).text
+    assert "REQ-009" in filtered
+    healthy = client.get("/explore", params={"health": "healthy"}).text
+    assert "Covered and passing" in healthy
+
+
+def test_coverage_tables_link_straight_to_drafting():
+    text = client.get("/releases/R26.10/coverage").text
+    assert 'href="/draft/test/' in text
+    assert 'href="/draft/ac/' in text
+    assert 'href="/explore?release=R26.10"' in text

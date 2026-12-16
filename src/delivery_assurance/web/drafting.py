@@ -28,7 +28,7 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, test_rows
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
 from delivery_assurance.test_generation import TestRun, run_tests
-from delivery_assurance.web.core import PROJECT, db, engine, page, read_form, writer
+from delivery_assurance.web.core import PROJECT, chosen_release, db, engine, page, read_form, writer
 
 router = APIRouter(prefix="/draft")
 log = logging.getLogger(__name__)
@@ -124,6 +124,76 @@ def only_run(kind: Kind, ac: str) -> Iterator[None]:
     finally:
         with running_lock:
             running.discard(key)
+
+
+@router.get("", response_class=HTMLResponse)
+def hub(request: Request, release: str | None = None, q: str = "", conn: Connection = Depends(db)):
+    """Starting point for drafting: approved ACs missing a test, draft ACs to rewrite, and a picker."""
+    ensure_review_tables(conn)
+    valid_releases = [r[0] for r in conn.execute(text(
+        "SELECT rel.external_id FROM release rel JOIN project p ON p.id = rel.project_id "
+        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": PROJECT})]
+    if release == "all":
+        active_release = ""
+    elif release in valid_releases:
+        active_release = release
+    else:
+        fallback = chosen_release(request)
+        active_release = fallback if (release is None and fallback in valid_releases) else ""
+
+    rel = active_release or None
+    rows = conn.execute(text("""
+        SELECT a.external_id AS ac, a.criterion, a.status,
+               r.external_id AS requirement, r.title AS requirement_title, r.priority,
+               bool_or(rs.release_blocking) FILTER (WHERE rs.in_scope) AS release_blocking,
+               count(DISTINCT t.id) FILTER (WHERE t.status = 'ACTIVE' AND l.status = 'ACTIVE') AS active_tests
+        FROM acceptance_criterion a
+        JOIN requirement r ON r.id = a.requirement_id
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        LEFT JOIN release_scope rs ON rs.requirement_id = r.id
+        LEFT JOIN trace_link l ON l.acceptance_criterion_id = a.id
+        LEFT JOIN test_case t ON t.id = l.test_case_id
+        WHERE CAST(:release AS text) IS NULL
+           OR EXISTS (
+               SELECT 1 FROM release_scope rs2
+               JOIN release rel2 ON rel2.id = rs2.release_id
+               WHERE rs2.requirement_id = r.id AND rs2.in_scope AND rel2.external_id = :release
+           )
+        GROUP BY a.id, r.id
+        ORDER BY bool_or(rs.release_blocking) FILTER (WHERE rs.in_scope) DESC NULLS LAST,
+                 r.priority, r.external_id, a.external_id
+    """), {"project": PROJECT, "release": rel}).mappings().all()
+
+    waiting_ac = Counter(r["source_ac"] for r in ac_rows(conn))
+    waiting_test = Counter(r["source_ac"] for r in test_rows(conn))
+    needle = q.strip().lower()
+
+    all_acs = []
+    for row in rows:
+        item = dict(row)
+        item["release_blocking"] = bool(item["release_blocking"])
+        item["waiting_ac"] = waiting_ac[item["ac"]]
+        item["waiting_test"] = waiting_test[item["ac"]]
+        if not needle or any(needle in (item[k] or "").lower()
+                             for k in ("ac", "criterion", "requirement", "requirement_title")):
+            all_acs.append(item)
+
+    need_tests = [a for a in all_acs if a["status"] == "APPROVED" and a["active_tests"] == 0]
+    need_rewrite = [a for a in all_acs if a["status"] == "DRAFT"]
+
+    return page(request, "draft_hub.html", conn,
+                active_release=active_release, q=q.strip(),
+                need_tests=need_tests, need_rewrite=need_rewrite, all_acs=all_acs)
+
+
+@router.get("/go")
+def go(kind: str = "test", ac: str = ""):
+    """Jump from the 'Draft from any criterion' picker straight to its free preview page."""
+    k = kind_of(kind)
+    ac = ac.strip()
+    if not ac:
+        return RedirectResponse("/draft", status_code=303)
+    return RedirectResponse(f"/draft/{k.key}/{ac}", status_code=303)
 
 
 @router.get("/{kind}/{ac}", response_class=HTMLResponse)

@@ -4,6 +4,7 @@
 {% block title %}Draft {{ kind.noun }} from {{ target.ac }}{% endblock %}
 {% block content %}
 <nav class="crumbs small" aria-label="Breadcrumb">
+  <ds-link href="/draft">Draft with AI</ds-link> <span aria-hidden="true">/</span>
   {{ id_link(target.requirement) }} <span aria-hidden="true">/</span> {{ id_link(target.ac) }} <span aria-hidden="true">/</span> <strong>Draft {{ kind.noun }}</strong>
 </nav>
 <h1>Draft {{ kind.noun }} from <span class="id">{{ target.ac }}</span></h1>

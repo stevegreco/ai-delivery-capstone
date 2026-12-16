@@ -5,29 +5,41 @@
 <p class="muted">Fixed rules decide whether each release is ready, never an AI model. Open a release to see every reason and the evidence behind it.</p>
 
 <section class="panel how-it-works" aria-labelledby="how-heading">
-  <h2 id="how-heading" class="eyebrow">How this app works</h2>
+  <h2 id="how-heading" class="eyebrow">How this app works · Start here</h2>
   <ol class="flow">
     <li>
-      <strong class="by-rule">1. Fixed rules check readiness</strong>
-      <span class="small muted">Defects, test coverage, and latest test runs decide whether a release is Ready, Needs review, or Blocked.</span>
+      <a class="flow-link" href="#releases">
+        <strong class="by-rule">1. Check release readiness</strong>
+        <span class="small muted">Fixed rules decide whether each release is Ready, Needs review, or Blocked.</span>
+        <span class="small flow-cta">{{ releases | length }} releases below</span>
+      </a>
     </li>
     <li>
-      <strong class="by-model">2. AI drafts and cites sources</strong>
-      <span class="small muted">AI searches project documents to answer questions, or drafts acceptance criteria and tests from any criterion's page.</span>
+      <a class="flow-link" href="/explore">
+        <strong class="by-rule">2. Explore how data connects</strong>
+        <span class="small muted">Browse every requirement, acceptance criterion, test, run, and defect in one connected tree.</span>
+        <span class="small flow-cta">{{ summary.reqs }} requirements · {{ summary.acs }} criteria · {{ summary.tests }} tests</span>
+      </a>
     </li>
     <li>
-      <strong class="by-person">3. People review and approve</strong>
-      <span class="small muted">Nothing AI writes enters the project until a person reads the cited sources and approves it.</span>
+      <a class="flow-link" href="/draft">
+        <strong class="by-model">3. Draft missing criteria &amp; tests</strong>
+        <span class="small muted">Preview matching documents and cost for free, then let AI draft tests or clearer criteria.</span>
+        <span class="small flow-cta">{{ summary.uncovered_acs }} missing tests · {{ summary.draft_acs }} draft criteria</span>
+      </a>
     </li>
     <li>
-      <strong class="by-rule">4. Approved tests join future runs</strong>
-      <span class="small muted">Once approved, a test fills a coverage gap right away and counts toward readiness after it runs and passes.</span>
+      <a class="flow-link" href="/review">
+        <strong class="by-person">4. Review &amp; approve drafts</strong>
+        <span class="small muted">Nothing AI writes counts until a person checks its sources and approves it.</span>
+        <span class="small flow-cta">{{ site.waiting }} waiting for review{% if site.stale %} · {{ site.stale }} stale{% endif %}</span>
+      </a>
     </li>
   </ol>
-  <p class="small muted">Requirements, defects, and test runs come from the team's project records. This app is where you inspect readiness, ask the documents, draft missing criteria or tests, and sign off.</p>
+  <p class="small muted">Requirements, defects, and test runs come from the team's project records. This app is where you inspect readiness, browse the full trace, draft missing criteria or tests, and sign off.</p>
 </section>
 
-<ul class="cards">
+<ul class="cards" id="releases">
   {% for r in releases %}
   <li>
     <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
@@ -47,6 +59,9 @@
 <p class="muted">AI writes drafts and helps score test sets. Nothing counts until a person checks it.</p>
 <ul class="cards">
   <li><ds-card label="Review queue" href="/review"><p class="eyebrow by-person">Project work</p><p>{{ site.waiting }} AI-drafted acceptance criteria and tests waiting to be approved, edited, or rejected</p></ds-card></li>
+  {% if site.stale %}
+  <li><ds-card label="Stale approvals" href="/review/stale"><p class="eyebrow by-person">Needs re-check</p><p>{{ site.stale }} approved item{{ "s" if site.stale != 1 }} whose requirement version has changed</p></ds-card></li>
+  {% endif %}
   <li><ds-card label="Golden matches" href="/review/golden"><p class="eyebrow by-model">AI quality check</p><p>{% if unchecked %}{{ unchecked }} AI test-scoring matches to verify{% else %}Every AI test-scoring match has been checked{% endif %}</p></ds-card></li>
 </ul>
 {% endblock %}

@@ -450,20 +450,29 @@ body:has(> .sidebar) {
   margin-block: var(--ds-primitives-space-6);
 }
 
-.stats > div {
+.stats > div, .stats > .stat-link {
   display: flex;
   flex-direction: column;
   padding: var(--ds-primitives-space-4) var(--ds-primitives-space-5);
   background: var(--ds-semantic-color-background-surface);
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
   border-radius: var(--ds-semantic-radius-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stats > .stat-link:hover, .flow-link:hover {
+    border-color: var(--ds-semantic-color-foreground-brand-default);
+    background: var(--ds-semantic-color-background-action-tertiary-hover);
+  }
 }
 
 .stats dt, .stats dd {
   margin: 0;
 }
 
-.stats dt {
+.stats dt, .stats .stat-label {
   color: var(--ds-semantic-color-foreground-muted);
   font-size: var(--ds-semantic-typography-body-sm-font-size);
 }
@@ -490,11 +499,174 @@ body:has(> .sidebar) {
 
 .flow li {
   display: flex;
+}
+
+.flow-link {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--ds-primitives-space-1);
+  gap: var(--ds-primitives-space-2);
   padding: var(--ds-primitives-space-4);
   background: var(--ds-semantic-color-background-sunken);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
   border-radius: var(--ds-semantic-radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+
+.flow-cta {
+  margin-top: auto;
+  padding-top: var(--ds-primitives-space-1);
+  color: var(--ds-semantic-color-foreground-brand-default);
+  font-weight: var(--ds-primitives-weight-semibold);
+}
+
+/* --- Explore data: connected Requirement -> AC -> Test -> Defect tree ----- */
+
+.tree-list > * + * {
+  margin-top: var(--ds-primitives-space-3);
+}
+
+.tree-req {
+  padding: var(--ds-primitives-space-4) var(--ds-primitives-space-5);
+}
+
+.tree-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  margin-block: 0;
+  list-style: none;
+}
+
+.tree-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tree-title, .tree-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-2);
+}
+
+.tree-title::before {
+  content: "▸";
+  color: var(--ds-semantic-color-foreground-muted);
+  font-size: var(--ds-semantic-typography-body-sm-font-size);
+}
+
+.tree-req[open] > .tree-summary .tree-title::before {
+  content: "▾";
+}
+
+.tree-body {
+  margin-top: var(--ds-primitives-space-4);
+  padding-top: var(--ds-primitives-space-4);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.tree-req-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2);
+  margin-bottom: var(--ds-primitives-space-3);
+}
+
+.tree-acs, .tree-tests {
+  margin: var(--ds-primitives-space-3) 0 0;
+  padding: 0 0 0 var(--ds-primitives-space-4);
+  list-style: none;
+  border-inline-start: 2px solid var(--ds-semantic-color-border-subtle);
+}
+
+.tree-ac + .tree-ac {
+  margin-top: var(--ds-primitives-space-4);
+  padding-top: var(--ds-primitives-space-4);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.tree-ac-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+}
+
+.tree-ac-head > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-2);
+  flex: 1 1 20rem;
+}
+
+.tree-actions {
+  white-space: nowrap;
+}
+
+.tree-tests {
+  margin-top: var(--ds-primitives-space-2);
+}
+
+.tree-test + .tree-test {
+  margin-top: var(--ds-primitives-space-2);
+}
+
+.tree-test > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-primitives-space-2);
+}
+
+.tree-defects {
+  margin-top: var(--ds-primitives-space-1);
+}
+
+.tree-empty {
+  margin: var(--ds-primitives-space-2) 0 0;
+}
+
+/* --- Prominent drafting links on AC pages --------------------------------- */
+
+.draft-cta {
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  border-radius: var(--ds-semantic-radius-control);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
+  font-family: var(--ds-semantic-typography-label-md-font-family);
+  font-size: var(--ds-semantic-typography-label-md-font-size);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-decoration: none;
+}
+
+.action-btn.primary {
+  background: var(--ds-semantic-color-background-brand-muted);
+  border-color: var(--ds-semantic-color-foreground-brand-default);
+  color: var(--ds-semantic-color-foreground-default);
+}
+
+.action-btn.secondary {
+  background: var(--ds-semantic-color-background-surface);
+  color: var(--ds-semantic-color-foreground-default);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-btn:hover {
+    background: var(--ds-semantic-color-background-action-tertiary-hover);
+  }
 }
 
 .tech-details {

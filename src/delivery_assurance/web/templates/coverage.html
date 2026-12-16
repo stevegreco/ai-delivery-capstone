@@ -1,7 +1,7 @@
 {% extends "release_base.html" %}
 {% from "macros.html" import table, id_link %}
 {% block release_content %}
-<p class="muted small">A requirement counts as covered only when it has at least one active test on an active trace link. Tests still marked "Needs review" don't count.</p>
+<p class="muted small">A requirement counts as covered only when it has at least one active test on an active trace link. Tests still marked "Needs review" don't count. Want to browse all requirements, including covered ones? <ds-link href="/explore?release={{ result.release }}">Open Explore data</ds-link>.</p>
 
 <h2>Coverage by priority</h2>
 {{ table(by_priority, [("priority", "Priority"), ("in_scope", "In scope"), ("covered", "Covered"),
@@ -16,16 +16,17 @@
 <h2>Approved acceptance criteria with no active test <span class="muted small">({{ ac_gap_rows | length }})</span></h2>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th></tr></thead>
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Action</th></tr></thead>
     <tbody>
     {% for row in ac_gap_rows %}
       <tr>
         <td data-label="Acceptance criterion">{{ id_link(row.ac) }}{% if item_titles.get(row.ac) %}<br><span class="small muted">{{ shorten(item_titles[row.ac], 100) }}</span>{% endif %}</td>
         <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
         <td data-label="Priority">{{ row.priority or "-" }}</td>
+        <td data-label="Action"><ds-link href="/draft/test/{{ row.ac }}">Draft tests</ds-link></td>
       </tr>
     {% else %}
-      <tr><td colspan="3">No approved acceptance criterion is missing a test.</td></tr>
+      <tr><td colspan="4">No approved acceptance criterion is missing a test.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -35,7 +36,7 @@
 <p class="muted small">Drafts are not yet agreed, so they are not counted as coverage gaps. Some already have tests linked.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Active tests</th></tr></thead>
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Active tests</th><th scope="col">Action</th></tr></thead>
     <tbody>
     {% for row in drafts %}
       <tr>
@@ -43,9 +44,10 @@
         <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
         <td data-label="Priority">{{ row.priority or "-" }}</td>
         <td data-label="Active tests">{{ row.active_tests }}</td>
+        <td data-label="Action"><ds-link href="/draft/ac/{{ row.ac }}">Draft clearer criteria</ds-link></td>
       </tr>
     {% else %}
-      <tr><td colspan="4">No draft acceptance criteria.</td></tr>
+      <tr><td colspan="5">No draft acceptance criteria.</td></tr>
     {% endfor %}
     </tbody>
   </table>

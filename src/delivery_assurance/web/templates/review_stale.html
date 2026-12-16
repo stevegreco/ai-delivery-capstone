@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Stale approvals</h1>
 <p class="muted">An approval says a person accepted this text for one version of its requirement. When the requirement's version changes, the approval is listed here, because the approved item may no longer match. It still counts as coverage until someone changes it.</p>
-{{ review_tabs("/review/stale") }}
+{{ review_tabs("/review/stale", site.stale) }}
 {% if rows %}
 <div class="table-wrap">
   <table class="reasons">

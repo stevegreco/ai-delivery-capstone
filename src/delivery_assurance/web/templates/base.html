@@ -19,7 +19,8 @@
 </head>
 <body>
   {% set path = request.url.path %}
-  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith(("/review", "/draft"))
+  {% set here = "golden" if path.startswith("/review/golden") else "review" if path.startswith("/review")
+                else "draft" if path.startswith("/draft") else "explore" if path.startswith("/explore")
                 else "ask" if path.startswith("/ask") else "runs" if path.startswith("/runs") else "readiness" %}
   {% set view = "/coverage" if tab == "coverage" else "" %}
   {% set readiness = "/releases/" ~ site.release if site and site.release else "/" %}
@@ -36,7 +37,8 @@
     {% endif %}
     <nav class="site-nav" aria-label="Main">
       <p class="nav-group">Release work</p>
-      {% for key, href, name in [("readiness", readiness, "Readiness"), ("review", "/review", "Review queue"),
+      {% for key, href, name in [("readiness", readiness, "Readiness"), ("explore", "/explore", "Explore data"),
+                                 ("draft", "/draft", "Draft with AI"), ("review", "/review", "Review queue"),
                                  ("ask", "/ask", "Ask the documents")] %}
       <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}{% if key == "review" and site and site.waiting %} <ds-badge variant="warning">{{ site.waiting }}</ds-badge>{% endif %}</a>
       {% endfor %}

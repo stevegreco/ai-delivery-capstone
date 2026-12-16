@@ -10,7 +10,7 @@
   <p class="waiting">{{ total }} waiting on you</p>
 </div>
 
-{{ review_tabs("/review") }}
+{{ review_tabs("/review", site.stale) }}
 
 {% if made %}
 <ds-alert variant="{{ "warning" if made.error else "success" }}" label="{{ made.drafts }} draft{{ "s" if made.drafts > 1 }} written from {{ made.ac }}" announce="polite">

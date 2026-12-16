@@ -67,10 +67,10 @@
 {%- endmacro %}
 
 {# The review pages are separate addresses, so they are links, not ds-tabs. #}
-{% macro review_tabs(current) -%}
+{% macro review_tabs(current, stale=0) -%}
 <nav class="subnav" aria-label="Review pages">
   {% for href, name in [("/review", "Drafts"), ("/review/history", "Decision history"), ("/review/stale", "Stale approvals")] %}
-  <a href="{{ href }}"{% if href == current %} aria-current="page"{% endif %}>{{ name }}</a>
+  <a href="{{ href }}"{% if href == current %} aria-current="page"{% endif %}>{{ name }}{% if href == "/review/stale" and stale %} <ds-badge variant="warning">{{ stale }}</ds-badge>{% endif %}</a>
   {% endfor %}
 </nav>
 {%- endmacro %}

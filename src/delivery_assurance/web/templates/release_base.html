@@ -16,12 +16,12 @@
     </div>
     <p>{{ impacts["BLOCKED"] }} blocking reasons, {{ impacts["REVIEW_REQUIRED"] }} to review, {{ impacts["INFO"] }} for information. Fixed rules alone made this verdict, with no AI involved.</p>
   </section>
-  <dl class="stats">
-    <div><dt>Requirements in scope</dt><dd class="value">{{ scope.in_scope }}</dd><dd class="small muted">{{ scope.release_blocking }} release-blocking</dd></div>
-    <div><dt>Missing active test</dt><dd class="value{{ " danger" if stats.uncovered }}">{{ stats.uncovered }}</dd><dd class="small muted">release-blocking or P0</dd></div>
-    <div><dt>Open S1 &amp; S2 defects</dt><dd class="value{{ " danger" if stats.defects }}">{{ stats.defects }}</dd><dd class="small muted">critical or high severity</dd></div>
-    <div><dt>AI drafts to review</dt><dd class="value{{ " warning" if site.waiting }}">{{ site.waiting }}</dd><dd class="small muted">don't count until approved</dd></div>
-  </dl>
+  <div class="stats">
+    <a class="stat-link" href="/explore?release={{ result.release }}"><span class="stat-label">Requirements in scope</span><span class="value">{{ scope.in_scope }}</span><span class="small muted">{{ scope.release_blocking }} release-blocking · browse all</span></a>
+    <a class="stat-link" href="/releases/{{ result.release }}/coverage"><span class="stat-label">Missing active test</span><span class="value{{ " danger" if stats.uncovered }}">{{ stats.uncovered }}</span><span class="small muted">release-blocking or P0 · view gaps</span></a>
+    <a class="stat-link" href="/explore?release={{ result.release }}&amp;health=defects"><span class="stat-label">Open S1 &amp; S2 defects</span><span class="value{{ " danger" if stats.defects }}">{{ stats.defects }}</span><span class="small muted">critical or high · inspect defects</span></a>
+    <a class="stat-link" href="/review"><span class="stat-label">AI drafts to review</span><span class="value{{ " warning" if site.waiting }}">{{ site.waiting }}</span><span class="small muted">don't count until approved</span></a>
+  </div>
 </div>
 
 {# Readiness and Coverage are separate addresses, so they are links, not ds-tabs

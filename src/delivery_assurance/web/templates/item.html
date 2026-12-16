@@ -73,7 +73,7 @@
     {% for t in trace %}
       <tr>
         <td data-label="Acceptance criterion">{{ id_link(t.ac) }} <span class="small muted">{{ label(t.ac_status) if t.ac_status else "" }}</span>{% if item_titles.get(t.ac) %}<br><span class="small muted">{{ shorten(item_titles[t.ac], 80) }}</span>{% endif %}</td>
-        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ label(t.test_status) }}, via {{ id_link(t.link) }} ({{ label(t.link_status) | lower }})</span>{% if item_titles.get(t.test) %}<br><span class="small muted">{{ shorten(item_titles[t.test], 70) }}</span>{% endif %}{% else %}No test{% endif %}</td>
+        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ label(t.test_status) }}, via {{ id_link(t.link) }} ({{ label(t.link_status) | lower }})</span>{% if item_titles.get(t.test) %}<br><span class="small muted">{{ shorten(item_titles[t.test], 70) }}</span>{% endif %}{% else %}No test{% if t.ac %} · {% if t.ac_status == "APPROVED" %}<ds-link href="/draft/test/{{ t.ac }}">Draft tests</ds-link>{% else %}<ds-link href="/draft/ac/{{ t.ac }}">Draft clearer criteria</ds-link>{% endif %}{% endif %}{% endif %}</td>
         <td data-label="Latest run">{% if t.latest_run %}{{ id_link(t.latest_run) }} <span class="small muted">{{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(" · ") }}</span>{% else %}{{ "Never run" if t.test else "-" }}{% endif %}</td>
         <td data-label="Outcome">{% if t.latest_outcome %}<ds-badge variant="{{ badge(t.latest_outcome) }}">{{ label(t.latest_outcome) }}</ds-badge>{% else %}<ds-badge variant="danger">{{ "No run" if t.test else "No test" }}</ds-badge>{% endif %}</td>
         <td data-label="Defects">{{ t.defects or "None" }}</td>
@@ -88,20 +88,24 @@
 {% endif %}
 
 {% if rec.kind == "AC" %}
+<section class="panel draft-cta">
+  <h2 class="eyebrow by-model">Draft with AI</h2>
+  <p class="small muted">Preview the matching project documents and estimated cost for free. Drafts go to the <ds-link href="/review">Review queue</ds-link> and do not count until a person approves them.</p>
+  <ul class="inline-list">
+    <li><a class="action-btn secondary" href="/draft/ac/{{ item }}">Draft clearer criteria</a></li>
+    {% if f.status == "APPROVED" %}
+    <li><a class="action-btn primary" href="/draft/test/{{ item }}">Draft tests</a></li>
+    {% else %}
+    <li><span class="muted small">Tests can be drafted once this acceptance criterion is approved.</span></li>
+    {% endif %}
+  </ul>
+</section>
+
 <h2>Linked tests</h2>
 <p class="muted small">Only an active test on an active trace link counts as coverage.</p>
 {{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
          link_cols=("test", "link"), label_cols=("test_status", "link_status"),
          empty="No test is linked to this AC.") }}
-{% endif %}
-
-{% if rec.kind == "AC" %}
-<h2>Draft with AI</h2>
-<p class="muted small">You see the matching passages and estimated cost first. Drafts go to the review queue and do not count until a person approves them.</p>
-<ul class="inline-list">
-  <li><ds-link href="/draft/ac/{{ item }}">Draft clearer criteria</ds-link></li>
-  <li>{% if f.status == "APPROVED" %}<ds-link href="/draft/test/{{ item }}">Draft tests</ds-link>{% else %}<span class="muted small">Tests can be drafted once this acceptance criterion is approved.</span>{% endif %}</li>
-</ul>
 {% endif %}
 
 {% if rec.kind == "TC" %}
