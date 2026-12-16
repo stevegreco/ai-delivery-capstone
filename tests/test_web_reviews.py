@@ -7,9 +7,12 @@ from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.review import approve
 from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web.app import app
 from delivery_assurance.review_queue import decisions
 from delivery_assurance.web.core import db, writer
@@ -218,3 +221,23 @@ def test_every_form_says_the_name_is_not_proof(client, conn):
     for url in (f"/review/T{tests[0]}", f"/review/golden/{call}"):
         page = client.get(url).text
         assert page.count('name="reviewer"') == page.count("isn't proof of who you are") == 2
+
+
+def test_an_approval_turns_stale_when_its_requirement_changes(client, conn):
+    ac, test = candidate(conn), generated(conn)
+    made = {approve(conn, ac, "Ana Ruiz")[1]: "REQ-014", approve_test(conn, test, "Ana Ruiz")[1]: "REQ-030"}
+    page = client.get("/review/stale").text
+    assert not [item for item in made if item in page]
+    conn.execute(text("UPDATE requirement SET version = '9.9' WHERE external_id = ANY(:r)"),
+                 {"r": list(made.values())})
+    page = client.get("/review/stale").text
+    for item, requirement in made.items():
+        assert f'href="/items/{item}"' in page and f'href="/items/{requirement}"' in page
+    assert "v9.9" in page and f'href="/review/{ac}"' in page and f'href="/review/T{test}"' in page
+
+
+def test_the_review_pages_link_to_each_other(client):
+    for path in ("/review", "/review/history", "/review/stale"):
+        page = client.get(path).text
+        assert f'<a href="{path}" aria-current="page">' in page
+        assert 'href="/review/stale"' in page

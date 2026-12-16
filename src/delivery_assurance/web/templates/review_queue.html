@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link, recorded %}
+{% from "macros.html" import id_link, recorded, review_tabs %}
 {% block title %}Review queue{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -9,6 +9,8 @@
   </div>
   <p class="waiting">{{ total }} waiting on you</p>
 </div>
+
+{{ review_tabs("/review") }}
 
 {% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one matching your filters." if not shown else "") }}{% endif %}
 

@@ -18,7 +18,8 @@ from sqlalchemy import Connection, text
 from delivery_assurance.review import (FIELDS, ReviewError, State, approve, criterion_text, edit,
                                        load_state, reject)
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, decisions, item_ref, parse_item, test_rows
+from delivery_assurance.review_queue import (ac_rows, decisions, item_ref, parse_item, stale_approvals,
+                                             test_rows)
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_evidence import resolve
@@ -151,6 +152,13 @@ def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
     return page(request, "review_history.html", conn, rows=decisions(conn))
+
+
+@router.get("/stale", response_class=HTMLResponse)
+def stale(request: Request, conn: Connection = Depends(db)):
+    """Approvals made on another version of their requirement: the list `review stale` prints."""
+    ensure_review_tables(conn)
+    return page(request, "review_stale.html", conn, rows=stale_approvals(conn))
 
 
 @router.get("/{ref}", response_class=HTMLResponse)

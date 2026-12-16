@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import decision_list %}
+{% from "macros.html" import decision_list, review_tabs %}
 {% block title %}Review history{% endblock %}
 {% block content %}
-<p class="small"><ds-link href="/review">Drafts</ds-link> / History</p>
 <h1>Review history</h1>
 <p class="muted">Every approval, edit and rejection, newest first. Decisions are never changed or deleted. Reviewer names are as typed, or from git when the command line was used.</p>
+{{ review_tabs("/review/history") }}
 {{ decision_list(rows, with_item=true) }}
 {% endblock %}
