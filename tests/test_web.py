@@ -164,6 +164,16 @@ def test_the_theme_is_set_before_the_page_is_drawn():
     assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
 
 
+def test_palette_stylesheets_and_picker_are_served():
+    text = client.get("/").text
+    assert '<ds-select id="palette"' in text
+    assert text.index('id="palette"') < text.index('id="theme"')
+    for palette in ("pine", "spruce", "tidal"):
+        path = f"{taproot_url('tokens')}/dist/css/palettes/{palette}.css"
+        assert path in text and client.get(path).status_code == 200
+        assert f'<option value="{palette}">' in text
+
+
 def test_sidebar_separates_release_work_from_ai_audit():
     text = client.get("/").text
     assert "Release work" in text and "AI audit" in text

@@ -180,8 +180,11 @@ body:has(> .sidebar) {
   border-inline-end: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
 }
 
-/* Not in the mockups: the theme is set once, so it sits out of the way at the bottom. */
-#theme {
+/* Not in the mockups: palette and theme are set once, so they sit together at the bottom. */
+.appearance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-primitives-space-3);
   margin-top: auto;
 }
 
@@ -935,6 +938,10 @@ details summary h2 {
   .nav-group {
     flex: 1 1 100%;
     padding-inline: 0;
+  }
+
+  .appearance {
+    display: contents;
   }
 
   .sidebar ds-select {

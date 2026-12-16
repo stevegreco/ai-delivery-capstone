@@ -11,6 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:wght@300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/tokens.css">
+  {% for p in taproot_palettes() %}
+  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/palettes/{{ p }}.css">
+  {% endfor %}
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/base.css">
   <link rel="stylesheet" href="{{ app_file("app.css") }}">
   {# Registers every ds-* element. Plain ES modules, no bundler. #}
@@ -47,11 +50,19 @@
       <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}</a>
       {% endfor %}
     </nav>
-    <ds-select id="theme" label="Theme" value="system">
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </ds-select>
+    <div class="appearance">
+      {% if taproot_palettes() %}
+      <ds-select id="palette" label="Palette" value="default">
+        <option value="default">Default</option>
+        {% for p in taproot_palettes() %}<option value="{{ p }}">{{ p | capitalize }}</option>{% endfor %}
+      </ds-select>
+      {% endif %}
+      <ds-select id="theme" label="Theme" value="system">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </ds-select>
+    </div>
   </header>
   <main>
     {% block content %}{% endblock %}

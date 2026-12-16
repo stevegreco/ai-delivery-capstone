@@ -222,5 +222,15 @@ def taproot_url(package: str) -> str:
     return f"/static/{package}/{version}"
 
 
+@cache
+def taproot_palettes() -> list[str]:
+    """Optional Taproot palette names installed in @taproot-ds/tokens/dist/css/palettes/."""
+    folder = (TAPROOT / "tokens").resolve() / "dist" / "css" / "palettes"
+    if not folder.is_dir():
+        return []
+    return sorted(p.stem for p in folder.glob("*.css"))
+
+
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
-                             href_for=href_for, app_file=app_file, taproot_url=taproot_url)
+                             href_for=href_for, app_file=app_file, taproot_url=taproot_url,
+                             taproot_palettes=taproot_palettes)
