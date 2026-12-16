@@ -23,6 +23,7 @@ from delivery_assurance.review_queue import (ac_rows, decisions, item_ref, parse
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_evidence import resolve
+from delivery_assurance.web.drafting import run_summary
 from delivery_assurance.web.core import (db, page, read_form, remember_reviewer,
                                          remembered_reviewer, reviewer_in, writer)
 
@@ -136,7 +137,7 @@ def just_recorded(conn: Connection, id_: int | None) -> dict | None:
 
 @router.get("", response_class=HTMLResponse)
 def queue(request: Request, filters: Filters = Depends(), recorded: int | None = None,
-          conn: Connection = Depends(db)):
+          drafted: int | None = None, conn: Connection = Depends(db)):
     """Drafts waiting for a decision, from each AC's latest generation run."""
     drafts = waiting(conn)
     shown = [d for d in drafts if filters.keep(d)]
@@ -144,7 +145,8 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
     return page(request, "review_queue.html", conn, by_ac=by_ac, shown=len(shown), total=len(drafts),
                 needs=Counter(d.needs for d in drafts), checks=CHECKS,
                 acs=sorted({d.state.source_ac for d in drafts}),
-                filters=filters, done=just_recorded(conn, recorded))
+                filters=filters, done=just_recorded(conn, recorded),
+                made=run_summary(conn, drafted))
 
 
 @router.get("/history", response_class=HTMLResponse)

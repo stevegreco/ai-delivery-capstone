@@ -94,6 +94,14 @@
          link_cols=("test", "link"), empty="No test is linked to this AC.") }}
 {% endif %}
 
+{% if rec.kind == "AC" %}
+<h2>Draft with a model</h2>
+<p class="muted small">You see the evidence and the cost first. Drafts go to the review queue and count for nothing until a person approves them.</p>
+<ul class="inline-list">
+  <li><ds-link href="/draft/ac/{{ item }}">Draft better criteria</ds-link></li>
+</ul>
+{% endif %}
+
 {% if rec.kind == "TC" %}
 <h2>Runs</h2>
 {{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),

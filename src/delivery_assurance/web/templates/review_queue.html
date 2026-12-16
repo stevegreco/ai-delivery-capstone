@@ -12,6 +12,11 @@
 
 {{ review_tabs("/review") }}
 
+{% if made %}
+<ds-alert variant="{{ "warning" if made.error else "success" }}" label="{{ made.drafts }} draft{{ "s" if made.drafts > 1 }} written from {{ made.ac }}" announce="polite">
+  {%- for check, n in made.checks.items() %}{{ n }} {{ check }}{{ ", " if not loop.last }}{% endfor %}.{% if made.cost is not none %} The run cost ${{ "%.2f" | format(made.cost) }}.{% endif %} Nothing counts until you approve it.{% if made.error %} The checks didn't finish: {{ made.error }}{% endif -%}
+</ds-alert>
+{% endif %}
 {% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one matching your filters." if not shown else "") }}{% endif %}
 
 <form method="get" action="/review" class="filters">

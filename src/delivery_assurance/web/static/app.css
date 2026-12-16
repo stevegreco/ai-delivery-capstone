@@ -661,6 +661,17 @@ details summary h2 {
   margin-block: var(--ds-primitives-space-4);
 }
 
+/* While a paid run is going. */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-primitives-space-3);
+}
+
+.progress:empty {
+  display: none;
+}
+
 /* --- Narrow screens -------------------------------------------------------- */
 
 @media (max-width: 72rem) {
