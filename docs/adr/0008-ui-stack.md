@@ -49,7 +49,7 @@ The app started as a viewer. It now records reviews of AC drafts, test drafts an
 
 ## Amendment, 2026-12-15: the app starts paid drafting runs (W8-06)
 
-*Draft. Steve made the decisions (W8-06 D1 to D6) on 2026-12-15; this text awaits his approval.*
+*Approved by Steve, 2026-12-15. Records W8-06 decisions D1 to D6.*
 
 This replaces "one call per click" above. One click now starts one **run** for one AC: up to five calls for AC drafts, two for tests.
 
