@@ -57,6 +57,18 @@ def user_content(user_input: str, attachments: Sequence[Attachment]) -> str | li
     return [*(to_block(a) for a in attachments), {"type": "text", "text": user_input}]
 
 
+def cached_system(instructions: str) -> list[dict]:
+    """The system prompt, marked as the end of the cacheable prefix (W7-01).
+
+    Claude stores everything up to the marker for 5 minutes; a later call with an
+    identical prefix reads it at 5% of the input price. The marker sits here, not on
+    the user message, because the input differs on every call: caching it would pay
+    the 25% write surcharge for text nobody reads back. A prefix under the model's
+    minimum (512 tokens on Opus 5.5) is silently not cached, at no extra cost.
+    """
+    return [{"type": "text", "text": instructions, "cache_control": {"type": "ephemeral"}}]
+
+
 def complete(prompt_version: str, instructions: str, user_input: str, *,
              attachments: Sequence[Attachment] = (),
              model: str | None = None, effort: str | None = None,
@@ -87,7 +99,7 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
     response = client.messages.create(
         model=model,
         max_tokens=max_tokens,
-        system=instructions,
+        system=cached_system(instructions),
         messages=[{"role": "user", "content": user_content(user_input, attachments)}],
         output_config=output_config,
     )
