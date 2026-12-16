@@ -2,82 +2,95 @@
 {% block title %}Ask the documents{% endblock %}
 {% block content %}
 <h1>Ask the documents</h1>
-<p class="muted">Two steps, the same flow as <code>uv run ground</code> (W5-01). <strong>Find evidence</strong> runs the hybrid search only: free, no model call. <strong>Answer from this evidence</strong> makes 1–2 paid calls (answer, then judge), usually a few cents, and records the result.</p>
+<p class="muted">Answers happen in three visible steps. Step 1 searches the project documents for free. Step 2 asks AI to write an answer using only those passages. Step 3 runs an independent fact-check on every claim.</p>
 
-<form method="get" action="/ask" class="stack">
-  <ds-text-area label="Question" name="q" rows="3" required
-    hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
-  <ds-checkbox name="archived" value="true" label="Let archived documents in (history questions only)"
-    {% if archived %}checked{% endif %}></ds-checkbox>
-  <ds-button type="submit" variant="secondary">Find evidence</ds-button>
-</form>
+<section class="panel">
+  <h2 class="eyebrow by-rule">Step 1: Search the documents (free)</h2>
+  <form method="get" action="/ask" class="stack">
+    <ds-text-area label="Question" name="q" rows="3" required
+      hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
+    <ds-checkbox name="archived" value="true" label="Include archived documents (for history questions only)"
+      {% if archived %}checked{% endif %}></ds-checkbox>
+    <ds-button type="submit" variant="secondary">Find evidence</ds-button>
+  </form>
+</section>
 
 {% if grounded %}
-<h2>Answer <ds-badge variant="{{ badge(grounded.status) }}">{{ grounded.status }}</ds-badge></h2>
-<p class="muted small">OK: every claim cites the pack and the judge found it supported. FLAGGED: the judge found a claim not fully supported. BLOCKED: a citation is missing or not in the pack, so the answer is withheld.</p>
-{% if grounded.answer %}
-<ol class="stack">
-  {% for c in grounded.answer.claims %}
-  {% set v = verdicts.get(loop.index) %}
-  <li>
-    {{ c.text }}
-    {% for n in c.cites %}<ds-link href="#pack-{{ n }}">[{{ n }}]</ds-link> {% else %}<em>(no citation)</em>{% endfor %}
-    {% if v %}<br><ds-badge variant="{{ badge(v.verdict) }}">{{ v.verdict }}</ds-badge> <span class="small muted">{{ v.reason }}</span>{% endif %}
-  </li>
-  {% endfor %}
-</ol>
-{% for line in grounded.answer.not_covered %}
-<p><ds-badge variant="info">Not covered</ds-badge> {{ line }}</p>
-{% endfor %}
-{% endif %}
-{% for p in grounded.problems %}
-<p><ds-badge variant="danger">{{ p.problem }}</ds-badge> Claim {{ p.claim }}: {{ p.detail }}</p>
-{% endfor %}
-{% if grounded.error %}<ds-alert variant="danger" label="The model call failed">{{ grounded.error }}</ds-alert>{% endif %}
-
-<h3>Cost and trace</h3>
-<div class="table-wrap">
-  <table>
-    <thead><tr><th scope="col">Call</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Latency</th><th scope="col">Cost</th><th scope="col">llm_call</th></tr></thead>
-    <tbody>
-    {% for c in calls %}
-      <tr>
-        <td>{{ "Answer" if loop.first else "Judge" }}</td>
-        <td><code>{{ c.model }}</code></td>
-        <td>{{ c.input_tokens }} / {{ c.output_tokens }}</td>
-        <td>{{ c.latency_ms }} ms</td>
-        <td>{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
-        <td>#{{ c.call_id }}</td>
-      </tr>
+<section class="panel">
+  <p class="eyebrow by-model">Step 2 &amp; 3: Cited answer and independent fact-check</p>
+  <h2>Answer <ds-badge variant="{{ badge(grounded.status) }}">{{ label(grounded.status) }}</ds-badge></h2>
+  <p class="muted small">Passed: every claim cites the passages below and the fact-check found it supported. Flagged: a claim isn't fully backed by the passages. Blocked: a citation is missing or invalid, so the answer is withheld.</p>
+  {% if grounded.answer %}
+  <ol class="stack">
+    {% for c in grounded.answer.claims %}
+    {% set v = verdicts.get(loop.index) %}
+    <li>
+      {{ c.text }}
+      {% for n in c.cites %}<ds-link href="#pack-{{ n }}">[{{ n }}]</ds-link> {% else %}<em>(no citation)</em>{% endfor %}
+      {% if v %}<br><ds-badge variant="{{ badge(v.verdict) }}">{{ label(v.verdict) }}</ds-badge> <span class="small muted">{{ v.reason }}</span>{% endif %}
+    </li>
     {% endfor %}
-    </tbody>
-  </table>
-</div>
-<p class="small muted">Recorded as <code>grounded_output</code> #{{ grounded.output_id }}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>.</p>
+  </ol>
+  {% for line in grounded.answer.not_covered %}
+  <p><ds-badge variant="info">Not covered in documents</ds-badge> {{ line }}</p>
+  {% endfor %}
+  {% endif %}
+  {% for p in grounded.problems %}
+  <p><ds-badge variant="danger">{{ label(p.problem) }}</ds-badge> Claim {{ p.claim }}: {{ p.detail }}</p>
+  {% endfor %}
+  {% if grounded.error %}<ds-alert variant="danger" label="The AI call failed">{{ grounded.error }}</ds-alert>{% endif %}
+
+  <details class="tech-details">
+    <summary>Cost and technical details</summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
+        <tbody>
+        {% for c in calls %}
+          <tr>
+            <td>{{ "Answer" if loop.first else "Fact-check" }}</td>
+            <td><code>{{ c.model }}</code></td>
+            <td>{{ c.input_tokens }} / {{ c.output_tokens }}</td>
+            <td>{{ c.latency_ms }} ms</td>
+            <td>{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
+            <td>#{{ c.call_id }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Saved as record #{{ grounded.output_id }}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>.</p>
+  </details>
+</section>
 {% endif %}
 
 {% if pack %}
-<h2>Evidence pack <span class="muted small">({{ pack.hits | length }} chunks, {{ pack.method }}{% if pack.include_archived %}, archived allowed{% endif %})</span></h2>
-<p class="muted small">The model may only say what these chunks say, and cites them by number. Code maps each number to its chunk ID, so the model cannot invent one.</p>
-{% if not grounded %}
-<form method="post" action="/ask">
-  <input type="hidden" name="q" value="{{ q }}">
-  <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
-  <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
-</form>
-{% endif %}
-<ol class="stack pack">
-  {% for h in pack.hits %}
-  <li id="pack-{{ loop.index }}">
-    <p><strong>[{{ loop.index }}]</strong> <code>{{ h.citation }}</code>
-      {% if h.status != "CURRENT" %}<ds-badge variant="warning">{{ h.status }}</ds-badge>{% endif %}
-      <span class="small muted">score {{ "%.3f" | format(h.score) }}</span></p>
-    <p class="small">{{ h.section_title }}</p>
-    <blockquote class="small">{{ h.body }}</blockquote>
-  </li>
-  {% else %}
-  <li>The search found nothing.</li>
-  {% endfor %}
-</ol>
+<section class="panel">
+  {% if not grounded %}
+  <h2 class="eyebrow by-model">Step 2: Write a cited answer (uses AI)</h2>
+  <p class="muted small">Makes 1–2 paid AI calls (usually a few cents) to write an answer from these passages and fact-check each claim. Every answer is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
+  <form method="post" action="/ask">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
+    <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
+  </form>
+  {% endif %}
+
+  <h2>Evidence pack <span class="muted small">({{ pack.hits | length }} matching passages{% if pack.include_archived %}, including archived{% endif %})</span></h2>
+  <p class="muted small">AI may only use what is in these passages and cites them by number. Fixed code verifies every citation against this list, so AI cannot invent a source.</p>
+  <ol class="stack pack">
+    {% for h in pack.hits %}
+    <li id="pack-{{ loop.index }}">
+      <p><strong>[{{ loop.index }}]</strong> <code>{{ h.citation }}</code>
+        {% if h.status != "CURRENT" %}<ds-badge variant="warning">{{ label(h.status) }}</ds-badge>{% endif %}
+        <span class="small muted">relevance {{ "%.2f" | format(h.score) }}</span></p>
+      <p class="small">{{ h.section_title }}</p>
+      <blockquote class="small">{{ h.body }}</blockquote>
+    </li>
+    {% else %}
+    <li>The search found no matching passages.</li>
+    {% endfor %}
+  </ol>
+</section>
 {% endif %}
 {% endblock %}

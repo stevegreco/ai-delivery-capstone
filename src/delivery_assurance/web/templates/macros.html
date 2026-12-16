@@ -10,8 +10,8 @@
   </ul>
 {%- endmacro %}
 
-{# columns: list of (key, header). link_cols: keys whose values are IDs. #}
-{% macro table(rows, columns, link_cols=(), empty="None.") -%}
+{# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes. #}
+{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.") -%}
 <div class="table-wrap">
   <table>
     <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
@@ -22,6 +22,7 @@
         {% set v = row[key] %}
         <td>
         {%- if key in link_cols -%}{{ id_link(v) }}
+        {%- elif key in label_cols -%}{{ label(v) }}
         {%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no
         {%- elif v is none -%}-
         {%- else -%}{{ v }}{%- endif -%}
@@ -43,11 +44,11 @@
   {% for d in rows %}
   {% set ref = "T%d" | format(d.test_candidate_id) if d.test_candidate_id else d.candidate_id %}
   <li>
-    <p><ds-badge variant="{{ badge(d.action) }}">{{ d.action }}</ds-badge>
+    <p><ds-badge variant="{{ badge(d.action) }}">{{ label(d.action) }}</ds-badge>
       {% if with_item %}<ds-link href="/review/{{ ref }}"><span class="id">{{ ref }}</span></ds-link>{% endif %}
       {% if d.external_id %}→ {{ id_link(d.external_id) }}{% endif %}
       by <strong>{{ d.reviewer }}</strong>
-      <span class="muted small">{{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC · check {{ d.check_status }} · {{ d.requirement }} v{{ d.requirement_version }} · #{{ d.id }}</span></p>
+      <span class="muted small">{{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC · checks {{ label(d.check_status) | lower }} · {{ d.requirement }} v{{ d.requirement_version }} · #{{ d.id }}</span></p>
     {% if d.note %}<p>{{ d.note }}</p>{% endif %}
     {% if d.diff %}<pre class="diff small">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
   </li>

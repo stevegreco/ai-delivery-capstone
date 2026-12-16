@@ -1,7 +1,7 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import table %}
+{% from "macros.html" import table, id_link %}
 {% block release_content %}
-<p class="muted small">Covered means at least one ACTIVE test linked by an ACTIVE trace link (W2-03, D1). NEEDS_REVIEW tests don't count.</p>
+<p class="muted small">A requirement counts as covered only when it has at least one active test on an active trace link. Tests still marked "Needs review" don't count.</p>
 
 <h2>Coverage by priority</h2>
 {{ table(by_priority, [("priority", "Priority"), ("in_scope", "In scope"), ("covered", "Covered"),
@@ -13,18 +13,48 @@
                     ("active_tests", "Active"), ("title", "Title")],
          link_cols=("requirement",), empty="Every in-scope requirement has an active test.") }}
 
-<h2>Approved ACs with no active test <span class="muted small">({{ ac_gap_rows | length }})</span></h2>
-{{ table(ac_gap_rows, [("ac", "AC"), ("requirement", "Requirement"), ("priority", "Priority")],
-         link_cols=("ac", "requirement"), empty="No approved AC is missing a test.") }}
+<h2>Approved acceptance criteria with no active test <span class="muted small">({{ ac_gap_rows | length }})</span></h2>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th></tr></thead>
+    <tbody>
+    {% for row in ac_gap_rows %}
+      <tr>
+        <td data-label="Acceptance criterion">{{ id_link(row.ac) }}{% if item_titles.get(row.ac) %}<br><span class="small muted">{{ shorten(item_titles[row.ac], 100) }}</span>{% endif %}</td>
+        <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
+        <td data-label="Priority">{{ row.priority or "-" }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3">No approved acceptance criterion is missing a test.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 
-<h2>Draft ACs, not ready to test <span class="muted small">({{ drafts | length }})</span></h2>
-<p class="muted small">Drafts are not counted as gaps. Some already have tests.</p>
-{{ table(drafts, [("ac", "AC"), ("requirement", "Requirement"), ("priority", "Priority"),
-                  ("active_tests", "Active tests")],
-         link_cols=("ac", "requirement"), empty="No draft ACs.") }}
+<h2>Draft acceptance criteria, not ready to test <span class="muted small">({{ drafts | length }})</span></h2>
+<p class="muted small">Drafts are not yet agreed, so they are not counted as coverage gaps. Some already have tests linked.</p>
+<div class="table-wrap">
+  <table class="reasons">
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Active tests</th></tr></thead>
+    <tbody>
+    {% for row in drafts %}
+      <tr>
+        <td data-label="Acceptance criterion">{{ id_link(row.ac) }}{% if item_titles.get(row.ac) %}<br><span class="small muted">{{ shorten(item_titles[row.ac], 100) }}</span>{% endif %}</td>
+        <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
+        <td data-label="Priority">{{ row.priority or "-" }}</td>
+        <td data-label="Active tests">{{ row.active_tests }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4">No draft acceptance criteria.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 
 <h2>Test hygiene <span class="muted small">(all releases)</span></h2>
+<p class="muted small">Tests that aren't linked to any requirement, or inactive tests that still have active trace links.</p>
 {{ table(hygiene, [("test", "Test"), ("test_status", "Status"), ("issue", "Issue"),
                    ("requirements", "Requirements"), ("title", "Title")],
-         link_cols=("test",), empty="No orphan tests and no non-active tests with active links.") }}
+         link_cols=("test",), label_cols=("test_status",),
+         empty="No orphan tests and no non-active tests with active links.") }}
 {% endblock %}

@@ -2,16 +2,39 @@
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
-<p class="muted">Fixed rules decide whether each release is ready, never a model. Open one to see every reason and the evidence behind it.</p>
+<p class="muted">Fixed rules decide whether each release is ready, never an AI model. Open a release to see every reason and the evidence behind it.</p>
+
+<section class="panel how-it-works" aria-labelledby="how-heading">
+  <h2 id="how-heading" class="eyebrow">How this app works</h2>
+  <ol class="flow">
+    <li>
+      <strong class="by-rule">1. Fixed rules check readiness</strong>
+      <span class="small muted">Defects, test coverage, and latest test runs decide whether a release is Ready, Needs review, or Blocked.</span>
+    </li>
+    <li>
+      <strong class="by-model">2. AI drafts and cites sources</strong>
+      <span class="small muted">AI searches project documents to answer questions and draft missing acceptance criteria or tests.</span>
+    </li>
+    <li>
+      <strong class="by-person">3. People review and approve</strong>
+      <span class="small muted">Nothing AI writes enters the project until a person reads the cited sources and approves it.</span>
+    </li>
+    <li>
+      <strong class="by-rule">4. Approved tests join future runs</strong>
+      <span class="small muted">Once approved, a test fills a coverage gap right away and counts toward readiness after it runs and passes.</span>
+    </li>
+  </ol>
+  <p class="small muted">Project records, test runs, and new AI drafts come from the team's pipeline. This app is where you inspect readiness, ask the documents, and sign off.</p>
+</section>
 
 <ul class="cards">
   {% for r in releases %}
   <li>
     <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
-      <ds-badge variant="{{ badge(r.decision) }}">{{ r.decision }}</ds-badge>
+      <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge>
       <p>
         {{ r.counts.get('BLOCKED', 0) }} blocking,
-        {{ r.counts.get('REVIEW_REQUIRED', 0) }} for review,
+        {{ r.counts.get('REVIEW_REQUIRED', 0) }} to review,
         {{ r.counts.get('INFO', 0) }} for information
       </p>
       <p class="small">{{ r.in_scope }} requirements in scope, {{ r.release_blocking }} release-blocking</p>
@@ -21,9 +44,9 @@
 </ul>
 
 <h2>Waiting for a person</h2>
-<p class="muted">Models write drafts and match tests. Nothing they write counts until someone checks it.</p>
+<p class="muted">AI writes drafts and helps score test sets. Nothing counts until a person checks it.</p>
 <ul class="cards">
-  <li><ds-card label="Review queue" href="/review"><p>{{ site.waiting }} generated criteria and tests to approve, edit or reject</p></ds-card></li>
-  <li><ds-card label="Golden matches" href="/review/golden"><p>{% if unchecked %}{{ unchecked }} test matches to check{% else %}Every test match has been checked{% endif %}</p></ds-card></li>
+  <li><ds-card label="Review queue" href="/review"><p class="eyebrow by-person">Project work</p><p>{{ site.waiting }} AI-drafted acceptance criteria and tests waiting to be approved, edited, or rejected</p></ds-card></li>
+  <li><ds-card label="Golden matches" href="/review/golden"><p class="eyebrow by-model">AI quality check</p><p>{% if unchecked %}{{ unchecked }} AI test-scoring matches to verify{% else %}Every AI test-scoring match has been checked{% endif %}</p></ds-card></li>
 </ul>
 {% endblock %}

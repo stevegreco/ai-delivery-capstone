@@ -14,6 +14,39 @@ router = APIRouter()
 
 RECENT = 25
 
+# Prompt slug (before @vN) -> plain-English task name for non-technical readers.
+PROMPT_TASKS = {
+    "grounded-answer": "Answer a document question",
+    "grounding-judge": "Fact-check a document answer",
+    "ac-generation": "Draft acceptance criteria",
+    "test-generation": "Draft test cases",
+    "test-oracle-judge": "Fact-check a draft test",
+    "ac-classifier": "Check AC clarity",
+    "ac-label-decisions": "Check AC clarity (comparison)",
+    "golden-test-match": "Match golden test scenario",
+    "workflow-diagram": "Read workflow diagram",
+    "ungrounded-test": "Baseline test (ungrounded)",
+    "ungrounded-test-cited": "Baseline test (cited)",
+}
+
+STOP_REASONS = {
+    "end_turn": "Completed",
+    "max_tokens": "Hit length limit",
+    "stop_sequence": "Stopped",
+    "tool_use": "Structured output",
+}
+
+
+def task_name(prompt_version: str) -> str:
+    slug = prompt_version.split("@", 1)[0]
+    return PROMPT_TASKS.get(slug, prompt_version)
+
+
+def stop_label(reason: str | None) -> str:
+    if not reason:
+        return "-"
+    return STOP_REASONS.get(reason, reason)
+
 # input_tokens leaves out what the cache read or wrote, so the three add up to the whole input.
 TOTALS = """
     count(*) AS calls,
@@ -42,4 +75,5 @@ def runs(request: Request, conn: Connection = Depends(db)):
                latency_ms, cost_usd, stop_reason
         FROM llm_call ORDER BY id DESC LIMIT :n
     """), {"n": RECENT}).mappings().all()
-    return page(request, "runs.html", conn, total=total, by_prompt=by_prompt, calls=calls)
+    return page(request, "runs.html", conn, total=total, by_prompt=by_prompt, calls=calls,
+                task_name=task_name, stop_label=stop_label)

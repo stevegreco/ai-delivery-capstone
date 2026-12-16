@@ -1,22 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Golden matches{% endblock %}
 {% block content %}
+<p class="eyebrow by-model">AI quality audit · does not change release readiness</p>
 <h1>Golden matches</h1>
-<p class="muted">A golden scenario lists what a good set of tests should cover. An LLM matches each item to a generated test, and code turns the matches into PASS or FAIL. If a match is wrong, so is the score, so a person checks them here.</p>
+<p class="muted">This page audits how accurately the AI evaluation scores test sets, separate from the <ds-link href="/review">Review queue</ds-link>. A golden scenario lists what a good test set should cover. AI matches each item to a drafted test, and fixed rules turn those matches into Pass or Fail. A person checks the matches here so a bad match doesn't hide a bad score.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th scope="col">Run</th><th scope="col">Scored</th><th scope="col">From the LLM's matches</th><th scope="col">Checked</th><th scope="col">After checking</th></tr></thead>
+    <thead><tr><th scope="col">Scenario</th><th scope="col">Scored</th><th scope="col">From AI matches</th><th scope="col">Checked</th><th scope="col">After human check</th></tr></thead>
     <tbody>
     {% for r in runs %}
       <tr>
         <td><ds-link href="/review/golden/{{ r.call_id }}"><span class="id">{{ r.golden }}</span></ds-link></td>
         <td data-label="Scored">{{ r.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC</td>
-        <td data-label="From the LLM">{% set was = result(r, r.original) %}<ds-badge variant="{{ badge(was) }}">{{ was }}</ds-badge></td>
+        <td data-label="From AI">{% set was = result(r, r.original) %}<ds-badge variant="{{ badge(was) }}">{{ label(was) }}</ds-badge></td>
         <td data-label="Checked">{{ r.checked }} of {{ r.items | length }}</td>
-        <td data-label="After checking">{% if r.checked %}{% set now = result(r, r.corrected) %}<ds-badge variant="{{ badge(now) }}">{{ now }}</ds-badge>{% if r.checked < r.items | length %} so far{% endif %}{% else %}-{% endif %}</td>
+        <td data-label="After check">{% if r.checked %}{% set now = result(r, r.corrected) %}<ds-badge variant="{{ badge(now) }}">{{ label(now) }}</ds-badge>{% if r.checked < r.items | length %} so far{% endif %}{% else %}-{% endif %}</td>
       </tr>
     {% else %}
-      <tr><td colspan="5">No scoring run is stored yet. <code>uv run golden-eval</code> adds one.</td></tr>
+      <tr><td colspan="5">No evaluation scoring run is stored yet. Runs appear here after the team runs a golden evaluation.</td></tr>
     {% endfor %}
     </tbody>
   </table>

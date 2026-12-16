@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>Review queue</h1>
-    <p class="muted">A model wrote everything here, from each AC's latest run. None of it counts until a person approves it. Rejected drafts stay in the <ds-link href="/review/history">decision history</ds-link>.</p>
+    <p class="muted">AI drafted everything here from the project documents. Nothing enters the project until a person approves it. New drafts come from the team's pipeline; past decisions stay in the <ds-link href="/review/history">decision history</ds-link>.</p>
   </div>
   <p class="waiting">{{ total }} waiting on you</p>
 </div>
@@ -20,19 +20,20 @@
   </ds-select>
   <ds-select label="Check result" name="check" value="{{ filters.check }}">
     <option value="all">All results</option>
-    {% for c in checks %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+    {% for c in checks %}<option value="{{ c }}">{{ label(c) }}</option>{% endfor %}
   </ds-select>
-  <ds-select label="Source AC" name="ac" value="{{ filters.ac }}">
-    <option value="all">All ACs</option>
+  <ds-select label="Source acceptance criterion" name="ac" value="{{ filters.ac }}">
+    <option value="all">All criteria</option>
     {% for a in acs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
   </ds-select>
   <ds-button type="submit" variant="secondary">Filter</ds-button>
 </form>
 
-<p class="muted small">Showing {{ shown }} of {{ total }}. Of all {{ total }}, {{ needs["Nothing"] }} need only a decision, {{ needs["A note"] }} need a note to approve, and {{ needs["Edit or reject"] }} can't be approved as written. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
+<p class="muted small">Showing {{ shown }} of {{ total }}. Of all {{ total }}, {{ needs["Nothing"] }} need only a decision, {{ needs["A note"] }} need a note to approve, and {{ needs["Edit or reject"] }} can't be approved as written. Check results are a guide to where to look: Passed doesn't mean right, and Flagged doesn't mean wrong.</p>
 {% for ac, drafts in by_ac.items() %}
 <section class="group">
   <h2>From {{ id_link(ac) }} <span class="muted small">{{ drafts | length }} draft{{ "s" if drafts | length > 1 }}</span></h2>
+  {% if item_titles.get(ac) %}<p class="muted small group-desc">{{ shorten(item_titles[ac], 160) }}</p>{% endif %}
   {% set questions = drafts | map(attribute="state.open_questions") | sum(start=[]) | unique | list %}
   {% if questions %}
   <details class="questions">
@@ -46,17 +47,17 @@
       <ul class="badges">
         <li><h3 class="chip"><span class="id">{{ d.ref }}</span></h3></li>
         <li><ds-badge variant="info">{{ "Acceptance criterion" if d.kind == "ac" else "Test case" }}</ds-badge></li>
-        {% if d.kind == "test" %}<li class="small muted">{{ d.type }}</li>{% endif %}
-        <li class="small muted">for {{ id_link(d.state.requirement) }}</li>
+        {% if d.kind == "test" %}<li class="small muted">{{ label(d.type) }}</li>{% endif %}
+        <li class="small muted">for {{ id_link(d.state.requirement) }}{% if item_titles.get(d.state.requirement) %} · {{ shorten(item_titles[d.state.requirement], 60) }}{% endif %}</li>
       </ul>
-      <ds-badge variant="warning">DRAFT</ds-badge>
+      <ds-badge variant="warning">Draft</ds-badge>
     </div>
     <p>{{ d.title }}</p>
     {% if d.kind == "test" %}<p class="small"><strong>Expected:</strong> {{ d.state.current.expected_result }}</p>{% endif %}
     <div class="draft-foot">
       <ul class="inline-list small">
         <li><strong>Source:</strong> {{ d.cited[:2] | join("; ") or "none cited" }}{% if d.cited | length > 2 %} +{{ d.cited | length - 2 }}{% endif %}</li>
-        <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></li>
+        <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ label(d.state.check_status) }}</ds-badge></li>
         <li>To approve: <strong>{{ {"Nothing": "just decide", "A note": "add a note"}.get(d.needs, d.needs | lower) }}</strong></li>
       </ul>
       <ds-link href="{{ filters.url("/review/" ~ d.ref) }}">Read and decide on {{ d.ref }}</ds-link>

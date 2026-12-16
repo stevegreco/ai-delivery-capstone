@@ -27,13 +27,15 @@ def test_home_lists_each_release_with_its_decision():
     text = client.get("/").text
     for release in ("R26.10", "R26.11", "R27.01"):
         assert f'href="/releases/{release}"' in text
-    assert "BLOCKED" in text
+    assert "Blocked" in text
+    assert "How this app works" in text
 
 
 def test_readiness_links_blocked_reason_to_its_defect():
     # W8-01 done-when: BLOCKED -> the exact defect in two clicks (G-007: DEF-0010 blocks R26.10).
     text = client.get("/releases/R26.10").text
-    assert "OPEN_S1_DEFECT" in text
+    assert "Open S1 defect" in text
+    assert 'id="BLOCKED-OPEN_S1_DEFECT"' in text
     assert 'href="/items/DEF-0010"' in text
 
 
@@ -124,11 +126,11 @@ def test_the_release_you_opened_stays_chosen():
 
 def test_item_page_leads_with_the_release_you_came_from():
     # Nothing chosen yet: the worst reason in any release.
-    assert "R26.10 · BLOCKED" in browser().get("/items/DEF-0010").text
+    assert "R26.10 · Blocked" in browser().get("/items/DEF-0010").text
     new = browser()
     new.get("/releases/R27.01")
     crumbs = new.get("/items/REQ-117").text
-    assert "R27.01 · BLOCKED" in crumbs and "The query behind UNCOVERED_BLOCKING" in crumbs
+    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_BLOCKING)" in crumbs
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -138,7 +140,7 @@ def test_requirement_trace_names_the_latest_run_and_its_evidence():
 
 def test_runs_page_shows_the_call_log():
     text = browser().get("/runs").text
-    assert "Spend so far" in text and "Recent model calls" in text
+    assert "Spend so far" in text and "Recent AI calls" in text
     assert '<a href="/runs" aria-current="page">' in text
 
 
@@ -153,10 +155,29 @@ def test_every_rule_is_listed_with_its_own_impact():
             for reason in assess(conn, release).reasons:
                 assert RULES[reason["rule"]].impact == reason["impact"]
     text = client.get("/releases/R27.01").text     # no S1 defect is open there, so that rule passed
-    s1 = text[text.index("OPEN_S1_DEFECT"):]
-    assert ">PASS<" in s1[:s1.index("</tr>")]
+    s1 = text[text.index("Open S1 defect"):]
+    assert ">Pass<" in s1[:s1.index("</tr>")]
 
 
 def test_the_theme_is_set_before_the_page_is_drawn():
     text = client.get("/").text
     assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
+
+
+def test_sidebar_separates_release_work_from_ai_audit():
+    text = client.get("/").text
+    assert "Release work" in text and "AI audit" in text
+    assert text.index("Release work") < text.index("Readiness") < text.index("AI audit") < text.index("Golden matches")
+
+
+def test_item_page_folds_technical_details_and_explains_the_rule():
+    text = client.get("/items/DEF-0010").text
+    assert "How this rule works" in text
+    assert "Technical details: exact SQL rule and raw stored fields" in text
+
+
+def test_ask_page_shows_numbered_steps_without_cli_jargon():
+    text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text
+    assert "Step 1: Search the documents (free)" in text
+    assert "Step 2: Write a cited answer (uses AI)" in text
+    assert "uv run ground" not in text

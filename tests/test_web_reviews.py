@@ -196,7 +196,7 @@ def test_golden_run_shows_both_results_and_records_a_verdict(client, conn):
     done = judge(client, call, 2, verdict="DISPUTE", reason="never times out", test="none")
     assert done.status_code == 303
     page = client.get(f"/review/golden/{call}").text
-    assert "After checking 1 of 2" in page and "never times out" in page and ">FAIL<" in page
+    assert "After checking 1 of 2" in page and "never times out" in page and ">Fail<" in page
     moved = judge(client, call, 1, verdict="REASSIGN", reason="clearer", test=f"T{tests[2]}")
     assert moved.status_code == 303
 

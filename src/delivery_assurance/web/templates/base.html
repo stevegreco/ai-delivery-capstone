@@ -35,10 +35,14 @@
     </ds-select>
     {% endif %}
     <nav class="site-nav" aria-label="Main">
+      <p class="nav-group">Release work</p>
       {% for key, href, name in [("readiness", readiness, "Readiness"), ("review", "/review", "Review queue"),
-                                 ("golden", "/review/golden", "Golden matches"), ("ask", "/ask", "Ask the documents"),
-                                 ("runs", "/runs", "Runs and cost")] %}
+                                 ("ask", "/ask", "Ask the documents")] %}
       <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}{% if key == "review" and site and site.waiting %} <ds-badge variant="warning">{{ site.waiting }}</ds-badge>{% endif %}</a>
+      {% endfor %}
+      <p class="nav-group">AI audit</p>
+      {% for key, href, name in [("golden", "/review/golden", "Golden matches"), ("runs", "/runs", "Runs and cost")] %}
+      <a href="{{ href }}"{% if key == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ name }}</a>
       {% endfor %}
     </nav>
     <ds-select id="theme" label="Theme" value="system">

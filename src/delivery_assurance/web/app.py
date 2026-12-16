@@ -76,25 +76,29 @@ class Rule:
     """How one readiness rule is shown. Display only: the SQL decides."""
     impact: str
     sql: str      # its file in sql/readiness/
+    title: str    # plain-English name for the rule
     check: str    # what must be true for it to pass
 
 
 IMPACTS = ("BLOCKED", "REVIEW_REQUIRED", "INFO")   # worst first
 
 RULES = {
-    "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "No requirement in scope has an open S1 defect"),
-    "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects",
-                           "No requirement in scope has an open S2 defect (no risk acceptance is on record)"),
-    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered",
+    "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "Open S1 defect",
+                           "No requirement in scope has an open S1 (critical) defect"),
+    "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects", "Open S2 defect",
+                           "No requirement in scope has an open S2 (high) defect without a recorded waiver"),
+    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (blocking)",
                                "Every release-blocking or P0 requirement has an active test"),
-    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Every other P1 requirement has an active test"),
-    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs",
+    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Missing active test (P1)",
+                         "Every other P1 requirement has an active test"),
+    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run failed",
                             "No P0 or P1 test failed its latest run in this release"),
-    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "latest_runs",
+    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run blocked",
                                "No P0 or P1 test was blocked in its latest run in this release"),
-    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "latest_runs",
+    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "latest_runs", "Test not run in this release",
                                "Every P0 and P1 test has been run in this release"),
-    "OPEN_MINOR_DEFECT": Rule("INFO", "open_defects", "No requirement in scope has an open S3 or S4 defect"),
+    "OPEN_MINOR_DEFECT": Rule("INFO", "open_defects", "Open minor defect",
+                              "No requirement in scope has an open S3 or S4 defect"),
 }
 
 
@@ -130,7 +134,10 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     result = release_or_404(conn, release)
     by_impact = {impact: list(group)
                  for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
+    ids = [r["requirement"] for r in result.reasons if r["requirement"]]
+    ids += [e for r in result.reasons for e in (r["evidence"] or ())]
     return page(request, "readiness.html", conn, **release_header(conn, result), rules=rule_results(result),
+                rules_map=RULES, item_titles=items.titles(conn, ids, PROJECT),
                 by_impact=by_impact, tab="readiness")
 
 
@@ -139,11 +146,13 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
     acs = ac_gaps(conn, release, PROJECT)
+    ac_titles = items.titles(conn, [a["ac"] for a in acs] + [a["requirement"] for a in acs], PROJECT)
     return page(request, "coverage.html", conn, **release_header(conn, result), tab="coverage",
                 by_priority=run_sql(conn, "coverage_by_priority", release=release, project=PROJECT),
                 req_gaps=requirement_gaps(conn, release, PROJECT),
                 ac_gap_rows=[a for a in acs if a["category"] == "GAP"],
                 drafts=[a for a in acs if a["category"] == "NOT_READY"],
+                item_titles=ac_titles,
                 hygiene=test_hygiene(conn, PROJECT))
 
 
@@ -164,7 +173,7 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         raise HTTPException(404, f"unknown item {item}")
     kind = rec["kind"]
     context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
-               "reasons": reasons_naming(conn, item)}
+               "reasons": reasons_naming(conn, item), "rules_map": RULES}
     if context["reasons"]:
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
@@ -188,6 +197,11 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if kind == "TC":
         context |= {"runs": items.test_runs(conn, item, PROJECT),
                     "defects": items.test_defects(conn, item, PROJECT)}
+    title_ids = [r["item"] for r in context["related"]]
+    if "trace" in context:
+        title_ids += [t["ac"] for t in context["trace"] if t.get("ac")]
+        title_ids += [t["test"] for t in context["trace"] if t.get("test")]
+    context["item_titles"] = items.titles(conn, title_ids, PROJECT)
     return page(request, "item.html", conn, **context)
 
 

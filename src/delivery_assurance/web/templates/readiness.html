@@ -3,17 +3,18 @@
 {% block release_content %}
 
 <h2>Rule results</h2>
+<p class="muted small">Every rule runs automatically against the project records. If any blocking rule finds items, the release is Blocked.</p>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th scope="col">What it checks</th><th scope="col">Result</th><th scope="col">Rows</th><th scope="col">Evidence</th></tr></thead>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Result</th><th scope="col">Affected items</th><th scope="col">Details</th></tr></thead>
     <tbody>
     {% for r in rules %}
       <tr>
-        <td>{{ r.rule.check }}<br><span class="id muted">{{ r.name }}</span></td>
+        <td><strong>{{ r.rule.title }}</strong><br><span class="small muted">{{ r.rule.check }}</span></td>
         {% set outcome = r.rule.impact if r.rows else "PASS" %}
-        <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ outcome }}</ds-badge></td>
-        <td data-label="Rows"><span class="id">{{ r.rows[:2] | join(", ") or "0" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
-        <td data-label="Evidence">{% if r.rows %}<ds-link href="#{{ r.rule.impact }}-{{ r.name }}">See the reasons</ds-link>{% else %}-{% endif %}</td>
+        <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ label(outcome) }}</ds-badge></td>
+        <td data-label="Affected items"><span class="id">{{ r.rows[:2] | join(", ") or "None" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
+        <td data-label="Details">{% if r.rows %}<ds-link href="#{{ r.rule.impact }}-{{ r.name }}">See reasons</ds-link>{% else %}-{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -23,15 +24,15 @@
 {% for impact, reasons in by_impact.items() %}
 {# INFO never changes the decision, so it stays folded; the browser opens it for a link into it. #}
 <details{% if impact != "INFO" %} open{% endif %}>
-<summary><h2>{{ impact }} <span class="muted small">({{ reasons | length }})</span></h2></summary>
+<summary><h2>{{ label(impact) }} <span class="muted small">({{ reasons | length }})</span></h2></summary>
 <div class="table-wrap">
   <table class="reasons">
-    <thead><tr><th scope="col">Rule</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Detail</th><th scope="col">Evidence</th></tr></thead>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">What happened</th><th scope="col">Evidence</th></tr></thead>
     <tbody>
     {% for r in reasons %}
       <tr{% if loop.first or reasons[loop.index0 - 1].rule != r.rule %} id="{{ impact }}-{{ r.rule }}"{% endif %}>
-        <td><span class="id">{{ r.rule }}</span></td>
-        <td data-label="Requirement">{{ id_link(r.requirement) }}</td>
+        <td>{{ rules_map[r.rule].title if r.rule in rules_map else r.rule }}</td>
+        <td data-label="Requirement">{{ id_link(r.requirement) }}{% if item_titles.get(r.requirement) %}<br><span class="small muted">{{ shorten(item_titles[r.requirement], 75) }}</span>{% endif %}</td>
         <td data-label="Priority">{{ r.priority or '-' }}</td>
         <td>{{ r.detail }}</td>
         <td data-label="Evidence">{{ ids(r.evidence) if r.evidence else '-' }}</td>
@@ -44,5 +45,5 @@
 {% endfor %}
 
 <h2>Notes</h2>
-<ul>{% for n in result.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+<ul>{% for n in result.notes %}<li>{{ n.replace(" (v0)", "") }}</li>{% endfor %}</ul>
 {% endblock %}

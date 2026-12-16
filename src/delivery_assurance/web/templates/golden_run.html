@@ -18,10 +18,10 @@
 
 {% set was = result(run, run.original) %}{% set now = result(run, run.corrected) %}
 <ul class="inline-list score">
-  <li><span class="muted">From the LLM's matches:</span> <ds-badge variant="{{ badge(was) }}">{{ was }}</ds-badge></li>
-  <li><span class="muted">After checking {{ run.checked }} of {{ total }}:</span> {% if run.checked %}<ds-badge variant="{{ badge(now) }}">{{ now }}</ds-badge>{% else %}not checked yet{% endif %}</li>
+  <li><span class="muted">From AI matches:</span> <ds-badge variant="{{ badge(was) }}">{{ label(was) }}</ds-badge></li>
+  <li><span class="muted">After checking {{ run.checked }} of {{ total }}:</span> {% if run.checked %}<ds-badge variant="{{ badge(now) }}">{{ label(now) }}</ds-badge>{% else %}not checked yet{% endif %}</li>
 </ul>
-<p class="muted small">PASS needs a covering test for every item{% if not run.all_linked %}, and an approved AC behind every test, which this run doesn't have{% endif %}. Unchecked items keep the LLM's match.</p>
+<p class="muted small">Pass needs a covering test for every item{% if not run.all_linked %}, and an approved acceptance criterion behind every test, which this run doesn't have{% endif %}. Unchecked items keep the AI's match.</p>
 
 <h2>Ask for each item</h2>
 <ol>
@@ -30,7 +30,7 @@
   <li>Does it cover the whole item? "Expired/revoked" is two cases.</li>
   <li>Is it clear what is checked? A placeholder is allowed here, but say so in your reason.</li>
   <li>If you don't accept the match, does another test cover the item?</li>
-  <li>If the LLM found no test, is it really missing? Look through <ds-link href="#tests">all {{ tests | length }} tests</ds-link>.</li>
+  <li>If the AI found no test, is it really missing? Look through <ds-link href="#tests">all {{ tests | length }} tests</ds-link>.</li>
 </ol>
 
 {% for i in run.items %}
@@ -39,12 +39,12 @@
 <h2>{{ n }}. {{ i.match.item }}</h2>
 <div class="review">
   <div>
-    <p>{% if matched %}The LLM matched {{ test_link(matched) }}.{% else %}The LLM found no test for this.{% endif %}
+    <p>{% if matched %}AI matched {{ test_link(matched) }}.{% else %}AI found no test for this.{% endif %}
       {% if i.match.reason %}<span class="muted">"{{ i.match.reason }}"</span>{% else %}<span class="muted small">Its reason wasn't kept.</span>{% endif %}</p>
     {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
     {% for v in i.verdicts %}
     {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
-    <p><ds-badge variant="{{ badge(v.verdict) }}">{{ v.verdict }}</ds-badge>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}
+    <p><ds-badge variant="{{ badge(v.verdict) }}">{{ label(v.verdict) }}</ds-badge>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}
       by <strong>{{ v.reviewer }}</strong> <span class="muted small">{{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
     <p>{{ v.reason }}</p>
     {% endfor %}

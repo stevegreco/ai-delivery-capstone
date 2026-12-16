@@ -11,9 +11,9 @@
     {% if place.next %}<li><ds-link href="{{ filters.url("/review/" ~ place.next) }}">{{ "Skip to the next draft" if s.status == "DRAFT" else "Next waiting draft" }}</ds-link></li>{% endif %}
   </ul>
 </div>
-<p class="eyebrow by-model">Written by a model, {{ "waiting for a person" if s.status == "DRAFT" else "decided by a person" }}</p>
-<h1><span class="id">{{ d.ref }}</span> <ds-badge variant="{{ badge(s.check_status) }}">{{ s.check_status }}</ds-badge>{% if s.status != "DRAFT" %} <ds-badge variant="{{ badge(s.status) }}">{{ s.status }}</ds-badge>{% endif %}</h1>
-<p class="muted">Generated {{ noun }} for {{ id_link(s.requirement) }}{% if s.edited %}, edited by a reviewer{% endif %}</p>
+<p class="eyebrow by-model">Drafted by AI, {{ "waiting for a person" if s.status == "DRAFT" else "decided by a person" }}</p>
+<h1><span class="id">{{ d.ref }}</span> <ds-badge variant="{{ badge(s.check_status) }}">{{ label(s.check_status) }}</ds-badge>{% if s.status != "DRAFT" %} <ds-badge variant="{{ badge(s.status) }}">{{ label(s.status) }}</ds-badge>{% endif %}</h1>
+<p class="muted">AI-drafted {{ noun }} for {{ id_link(s.requirement) }}{% if req_title %} · {{ shorten(req_title, 90) }}{% endif %}{% if s.edited %}, edited by a reviewer{% endif %}</p>
 {% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
 {% if done and done.ref != d.ref %}{{ recorded(done, "This is the next draft.") }}
 {% elif done and done.action == "EDIT" %}
@@ -98,14 +98,20 @@
 
   <section class="panel">
   <h2>What the checks said</h2>
+  <h3 class="eyebrow by-rule">Rule checks (must pass to approve)</h3>
   <ul class="stack">
-    {% for p in s.problems %}<li><ds-badge variant="danger">{{ p.problem }}</ds-badge> {{ p.detail }}</li>
-    {% else %}<li>The code checks found no problem.</li>{% endfor %}
-    {% if made.verdict %}<li>The judge, an LLM, said <ds-badge variant="{{ badge(made.verdict.verdict) }}">{{ made.verdict.verdict }}</ds-badge> {{ made.verdict.reason }}</li>{% endif %}
-    {% if d.kind == "ac" %}<li>The classifier, an LLM, said <strong>{{ s.classifier_label or "nothing: it was not rated" }}</strong>{% if s.classifier_label != "TESTABLE" %}{% for r in made.reasons or [] %}. {{ r }}{% endfor %}{% endif %}</li>{% endif %}
-    {% if s.edited %}<li>The LLM checks read the original text, not the edit.</li>{% endif %}
+    {% for p in s.problems %}<li><ds-badge variant="danger">{{ label(p.problem) }}</ds-badge> {{ p.detail }}</li>
+    {% else %}<li>All automatic rule checks passed.</li>{% endfor %}
   </ul>
-
+  {% if made.verdict or d.kind == "ac" %}
+  <h3 class="eyebrow by-model">AI second opinion (advisory)</h3>
+  <p class="muted small">Advisory only. Warnings tell you where to look closely and ask for a note, but do not block approval.</p>
+  <ul class="stack">
+    {% if made.verdict %}<li>Fact-check: <ds-badge variant="{{ badge(made.verdict.verdict) }}">{{ label(made.verdict.verdict) }}</ds-badge> {{ made.verdict.reason }}</li>{% endif %}
+    {% if d.kind == "ac" %}<li>Clarity rating: <strong>{{ label(s.classifier_label) if s.classifier_label else "not rated" }}</strong>{% if s.classifier_label != "TESTABLE" %}{% for r in made.reasons or [] %}. {{ r }}{% endfor %}{% endif %}</li>{% endif %}
+    {% if s.edited %}<li>These AI checks read the original draft before your edit.</li>{% endif %}
+  </ul>
+  {% endif %}
   </section>
 
   <section class="panel">
@@ -141,6 +147,9 @@
       {% if not d.blockers %}<option value="approve">Approve: add it to the project</option>{% endif %}
       <option value="reject">Reject: close it for good</option>
     </ds-radio-group>
+    {% if not d.blockers %}
+    <p class="muted small">{% if d.kind == "test" %}Approving adds this test to the project and fills a coverage gap right away. It still needs to run and pass before clearing release readiness.{% else %}Approving adds this acceptance criterion to the project so tests can be linked to it.{% endif %}</p>
+    {% endif %}
     {% set why = s.note_reasons() %}
     <ds-text-area label="Note" name="note" rows="4"{% if why or d.blockers %} required{% endif %}
       hint="What you checked, and what would make you look again. {% if d.blockers %}A rejection needs a reason.{% elif why %}Needed because: {{ why | join("; ") }}.{% else %}Needed only to reject.{% endif %}"

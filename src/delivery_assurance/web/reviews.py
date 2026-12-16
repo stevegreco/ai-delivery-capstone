@@ -22,7 +22,8 @@ from delivery_assurance.review_queue import ac_rows, decisions, item_ref, parse_
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_evidence import resolve
-from delivery_assurance.web.core import (db, page, read_form, remember_reviewer,
+from delivery_assurance.web import items
+from delivery_assurance.web.core import (PROJECT, db, page, read_form, remember_reviewer,
                                          remembered_reviewer, reviewer_in, writer)
 
 router = APIRouter(prefix="/review")
@@ -140,9 +141,11 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
     drafts = waiting(conn)
     shown = [d for d in drafts if filters.keep(d)]
     by_ac = {ac: list(group) for ac, group in groupby(shown, key=lambda d: d.state.source_ac)}
+    title_ids = list(by_ac.keys()) + [d.state.requirement for d in shown]
     return page(request, "review_queue.html", conn, by_ac=by_ac, shown=len(shown), total=len(drafts),
                 needs=Counter(d.needs for d in drafts), checks=CHECKS,
                 acs=sorted({d.state.source_ac for d in drafts}),
+                item_titles=items.titles(conn, title_ids, PROJECT),
                 filters=filters, done=just_recorded(conn, recorded))
 
 
@@ -262,7 +265,9 @@ def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
     made = {"verdict": s.verdict, "reasons": []} if d.kind == "test" else dict(conn.execute(text(
         "SELECT verdict, classifier_reasons AS reasons FROM ac_candidate WHERE id = :id"),
         {"id": s.id}).mappings().one())
-    return page(request, "review_draft.html", conn, d=d, s=s, source=source, made=made, cited=d.cited,
+    req_title = items.titles(conn, [s.requirement], s.project).get(s.requirement, "")
+    return page(request, "review_draft.html", conn, d=d, s=s, source=source, req_title=req_title,
+                made=made, cited=d.cited,
                 passages=resolve(conn, s.project, d.cited),
                 history=history, seen=history[0]["id"] if history else 0, refused=refused, form=form,
                 editing=request.url.path.endswith("/edit"),   # which form to refill after a refusal

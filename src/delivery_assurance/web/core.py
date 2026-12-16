@@ -112,7 +112,80 @@ BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", 
          "EDIT": "info", "EDITED": "info",
          # golden results and verdicts
          "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "info",
-         "DISPUTE": "warning"}
+         "DISPUTE": "warning",
+         # item and execution statuses
+         "ACTIVE": "success", "DRAFT": "warning", "NEEDS_REVIEW": "warning",
+         "OPEN": "danger", "IN_PROGRESS": "warning", "RESOLVED": "success", "CLOSED": "default"}
+
+# Stored database codes -> plain-English labels shown in badges, headings and tables.
+LABEL = {
+    "BLOCKED": "Blocked",
+    "REVIEW_REQUIRED": "Needs review",
+    "READY": "Ready",
+    "INFO": "For information",
+    "PASS": "Pass",
+    "FAIL": "Fail",
+    "NOT_RUN": "Not run",
+    "OK": "Passed",
+    "FLAGGED": "Flagged",
+    "EDITED": "Edited",
+    "ERROR": "Error",
+    "SUPPORTED": "Supported",
+    "PARTIAL": "Partially supported",
+    "UNSUPPORTED": "Not supported",
+    "APPROVE": "Approved",
+    "APPROVED": "Approved",
+    "REJECT": "Rejected",
+    "REJECTED": "Rejected",
+    "EDIT": "Edited",
+    "AGREE": "Agreed",
+    "REASSIGN": "Reassigned",
+    "DISPUTE": "Disputed",
+    "DRAFT": "Draft",
+    "ACTIVE": "Active",
+    "NEEDS_REVIEW": "Needs review",
+    "DEPRECATED": "Deprecated",
+    "OPEN": "Open",
+    "IN_PROGRESS": "In progress",
+    "RESOLVED": "Resolved",
+    "CLOSED": "Closed",
+    "CURRENT": "Current",
+    "ARCHIVED": "Archived",
+    "TESTABLE": "Clear and testable",
+    "AMBIGUOUS": "Ambiguous",
+    "UNTESTABLE": "Not testable",
+    "INCOMPLETE": "Incomplete",
+    "NO_CITATION": "Missing citation",
+    "UNKNOWN_CITATION": "Citation not in pack",
+    "UNSUPPORTED_NUMBER": "Number not in sources",
+    "PLACEHOLDER": "Placeholder text",
+    "VERIFIES": "Verifies",
+    "COVERS": "Covers",
+    "POSITIVE": "Positive",
+    "NEGATIVE": "Negative",
+    "BOUNDARY": "Boundary",
+    "SECURITY": "Security",
+    "REGRESSION": "Regression",
+    "FUNCTIONAL": "Functional",
+    "NON_FUNCTIONAL": "Non-functional",
+    "API": "API",
+    "UI": "UI",
+}
+
+
+def label(code: str | None) -> str:
+    """Plain-English text for a stored status or verdict code."""
+    if not code:
+        return "-"
+    return LABEL.get(code, code)
+
+
+def shorten(value: str | None, limit: int = 110) -> str:
+    """Trim a long criterion or title to a one-line preview."""
+    if not value:
+        return ""
+    flat = " ".join(value.split())
+    return flat if len(flat) <= limit else flat[:limit - 1].rstrip() + "…"
 
 
 RELEASE_ID = re.compile(r"R\d+\.\d+")
@@ -141,5 +214,5 @@ def taproot_url(package: str) -> str:
     return f"/static/{package}/{version}"
 
 
-templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
-                             app_file=app_file, taproot_url=taproot_url)
+templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
+                             href_for=href_for, app_file=app_file, taproot_url=taproot_url)
