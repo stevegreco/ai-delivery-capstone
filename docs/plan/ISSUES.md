@@ -286,3 +286,12 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 - **Decide first:** How the app knows who the reviewer is, and how golden verdicts are stored.
 - **Done when:** Someone who has never used the CLI can review a draft and check a golden match from the browser by following the process doc, every decision is on record with a reviewer and a note where one is required, and a refused approval shows its reason.
 - **Check yourself:** What stops the web page from approving something the CLI would refuse? What does a reviewer's approval prove, and what doesn't it?
+
+### W8-06 · Generate drafts and stale approvals in the app
+`week-8` `build`
+> **Added Dec 15.** Drafting ACs and tests, and listing stale approvals, worked only from the command line. With these in the app, the whole loop (draft, review, approve) runs in the browser. Supporting tier.
+- **Learn:** Putting a slow, paid action behind a web page: what to show before paying, and how to avoid paying twice.
+- **Do:** Draft ACs and tests from an AC's page, with a free preview (evidence, estimated cost, drafts that would be replaced) before the paid step. Add a Stale approvals tab under Review. Reuse the functions behind `gen-ac`, `gen-tests` and `review stale`.
+- **Decided (Dec 15):** D1 start from the AC's page, and draft tests from APPROVED ACs only; D2 preview, then pay; D3 the page waits, with no background job; D4 one AC per run; D5 regenerating is allowed, with a warning; D6 optional focus text for tests; D7 stale approvals tab, sharing one query with the command line.
+- **Done when:** Someone can draft an AC, approve it, draft tests from it and approve one, all in the browser, and a double click or a reload never pays twice.
+- **Check yourself:** What does a version comparison miss that W6-01 should catch?

@@ -26,7 +26,8 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.review import (ReviewError, approve, criterion_text, default_reviewer,
                                        edit, load_state, reject)
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, decisions, parse_item, test_rows
+from delivery_assurance.review_queue import (ac_rows, decisions, parse_item, stale_approvals,
+                                             test_rows)
 from delivery_assurance.review_tests import approve_test, edit_test, load_test, reject_test
 
 WRAP = 100
@@ -171,21 +172,11 @@ def history(conn: Connection, item: tuple[str, int] | None) -> None:
 
 
 def cmd_stale(conn: Connection, args) -> None:
-    """D8: approvals whose requirement has a different version now. What to do
-    about them (re-review, regenerate) is W6-01's decision; this only lists them."""
-    rows = conn.execute(text("""
-        SELECT d.id, d.external_id, d.requirement, d.requirement_version, r.version
-        FROM review_decision d
-        LEFT JOIN ac_candidate c ON c.id = d.candidate_id
-        LEFT JOIN test_candidate t ON t.id = d.test_candidate_id
-        JOIN project p ON p.key = coalesce(c.project, t.project)
-        LEFT JOIN requirement r ON r.project_id = p.id AND r.external_id = d.requirement
-        WHERE d.action = 'APPROVE'
-          AND r.version IS DISTINCT FROM d.requirement_version
-        ORDER BY d.id""")).all()
+    rows = stale_approvals(conn)
     for r in rows:
-        print(f"#{r.id} {r.external_id}: approved on {r.requirement} v{r.requirement_version}, "
-              f"now {'v' + r.version if r.version else 'missing'}")
+        now = f"v{r['current_version']}" if r["current_version"] else "missing"
+        print(f"#{r['id']} {r['external_id']}: approved on {r['requirement']} "
+              f"v{r['requirement_version']}, now {now}")
     print(f"{len(rows)} stale approval(s)")
 
 

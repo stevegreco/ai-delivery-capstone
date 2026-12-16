@@ -18,13 +18,15 @@ from sqlalchemy import Connection, text
 from delivery_assurance.review import (FIELDS, ReviewError, State, approve, criterion_text, edit,
                                        load_state, reject)
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, decisions, item_ref, parse_item, test_rows
+from delivery_assurance.review_queue import (ac_rows, decisions, item_ref, parse_item, stale_approvals,
+                                             test_rows)
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_evidence import resolve
 from delivery_assurance.web import items
 from delivery_assurance.web.core import (PROJECT, db, page, read_form, remember_reviewer,
                                          remembered_reviewer, reviewer_in, writer)
+from delivery_assurance.web.drafting import run_summary
 
 router = APIRouter(prefix="/review")
 
@@ -136,7 +138,7 @@ def just_recorded(conn: Connection, id_: int | None) -> dict | None:
 
 @router.get("", response_class=HTMLResponse)
 def queue(request: Request, filters: Filters = Depends(), recorded: int | None = None,
-          conn: Connection = Depends(db)):
+          drafted: int | None = None, conn: Connection = Depends(db)):
     """Drafts waiting for a decision, from each AC's latest generation run."""
     drafts = waiting(conn)
     shown = [d for d in drafts if filters.keep(d)]
@@ -146,7 +148,8 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
                 needs=Counter(d.needs for d in drafts), checks=CHECKS,
                 acs=sorted({d.state.source_ac for d in drafts}),
                 item_titles=items.titles(conn, title_ids, PROJECT),
-                filters=filters, done=just_recorded(conn, recorded))
+                filters=filters, done=just_recorded(conn, recorded),
+                made=run_summary(conn, drafted))
 
 
 @router.get("/history", response_class=HTMLResponse)
@@ -154,6 +157,16 @@ def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
     return page(request, "review_history.html", conn, rows=decisions(conn))
+
+
+@router.get("/stale", response_class=HTMLResponse)
+def stale(request: Request, conn: Connection = Depends(db)):
+    """Approvals made on another version of their requirement: the list `review stale` prints."""
+    ensure_review_tables(conn)
+    rows = stale_approvals(conn)
+    title_ids = [r["external_id"] for r in rows] + [r["requirement"] for r in rows]
+    return page(request, "review_stale.html", conn, rows=rows,
+                item_titles=items.titles(conn, title_ids, PROJECT))
 
 
 @router.get("/{ref}", response_class=HTMLResponse)

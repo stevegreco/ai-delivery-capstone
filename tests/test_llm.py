@@ -28,7 +28,8 @@ INSTRUCTIONS = "Reply with the single word OK."
 load_dotenv()
 
 
-def fake_client(model="claude-opus-5-5", stop_reason="end_turn", category=None):
+def fake_client(model="claude-opus-5-5", stop_reason="end_turn", category=None,
+                cache_read=0, cache_write=None):
     """Something shaped like anthropic.Anthropic, returning a canned Message."""
     message = SimpleNamespace(
         model=model, stop_reason=stop_reason,
@@ -36,7 +37,8 @@ def fake_client(model="claude-opus-5-5", stop_reason="end_turn", category=None):
         content=[SimpleNamespace(type="thinking", thinking=""),
                  SimpleNamespace(type="text", text="OK")],
         usage=SimpleNamespace(input_tokens=1000, output_tokens=200,
-                              cache_read_input_tokens=0, cache_creation_input_tokens=None),
+                              cache_read_input_tokens=cache_read,
+                              cache_creation_input_tokens=cache_write),
         _request_id="req_test",
     )
     sent = {}
@@ -75,9 +77,27 @@ def test_a_call_writes_one_log_row(logged):
     assert r.cost_usd == Decimal("0.008000")  # 1000 x $4/M + 200 x $20/M
     assert r.request_id == "req_test" and r.latency_ms >= 0
     # What went over the wire: instructions as system, input as the user turn, no temperature.
-    assert sent["system"] == INSTRUCTIONS and "temperature" not in sent
+    assert sent["system"][0]["text"] == INSTRUCTIONS and "temperature" not in sent
     assert sent["output_config"] == {"effort": "low"}
 
+
+
+def test_only_the_instructions_are_marked_for_caching(logged):
+    """W7-01: one marker, at the end of the part that repeats. The input is never marked."""
+    client, sent = fake_client()
+    logged.append(complete("test@v1", INSTRUCTIONS, "ping", client=client).call_id)
+    assert sent["system"] == [{"type": "text", "text": INSTRUCTIONS,
+                               "cache_control": {"type": "ephemeral"}}]
+    assert "cache_control" not in sent and sent["messages"][0]["content"] == "ping"
+
+
+def test_cached_tokens_are_logged_and_priced(logged):
+    client, _ = fake_client(cache_read=1000, cache_write=1000)
+    result = complete("test@v1", INSTRUCTIONS, "ping", client=client)
+    logged.append(result.call_id)
+    r = row(result.call_id)
+    assert (r.cache_read_tokens, r.cache_write_tokens) == (1000, 1000)
+    assert r.cost_usd == Decimal("0.013200")  # 0.008 + 1000 x $0.20/M + 1000 x $5/M
 
 
 def test_output_schema_is_sent_as_structured_output_format(logged):

@@ -76,3 +76,20 @@ def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence
         WHERE CAST(:id AS integer) IS NULL
            OR (:kind = 'ac' AND candidate_id = :id) OR (:kind = 'test' AND test_candidate_id = :id)
         ORDER BY id DESC"""), {"id": id_, "kind": kind}).mappings().all()
+
+
+def stale_approvals(conn: Connection) -> Sequence[RowMapping]:
+    """Approvals whose requirement has a different version now (W5-04, D8). current_version is
+    None when the requirement is gone. Only versions are compared: whether a recorded change
+    should also count, and what to do about a stale approval, is W6-01's decision."""
+    return conn.execute(text("""
+        SELECT d.id, d.external_id, d.candidate_id, d.test_candidate_id, d.requirement,
+               d.requirement_version, r.version AS current_version, d.reviewer, d.decided_at
+        FROM review_decision d
+        LEFT JOIN ac_candidate c ON c.id = d.candidate_id
+        LEFT JOIN test_candidate t ON t.id = d.test_candidate_id
+        JOIN project p ON p.key = coalesce(c.project, t.project)
+        LEFT JOIN requirement r ON r.project_id = p.id AND r.external_id = d.requirement
+        WHERE d.action = 'APPROVE'
+          AND r.version IS DISTINCT FROM d.requirement_version
+        ORDER BY d.id""")).mappings().all()

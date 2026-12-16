@@ -23,7 +23,7 @@ from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import golden_pages, items, reviews, runs
+from delivery_assurance.web import drafting, golden_pages, items, reviews, runs
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -32,6 +32,7 @@ app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_stati
 # pnpm links packages through symlinks; mount the real folders so StaticFiles serves them.
 for package in ("tokens", "web-components"):
     app.mount(taproot_url(package), StaticFiles(directory=(TAPROOT / package).resolve()), name=package)
+app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
 app.include_router(runs.router)

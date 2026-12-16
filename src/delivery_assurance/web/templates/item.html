@@ -95,6 +95,15 @@
          empty="No test is linked to this AC.") }}
 {% endif %}
 
+{% if rec.kind == "AC" %}
+<h2>Draft with AI</h2>
+<p class="muted small">You see the matching passages and estimated cost first. Drafts go to the review queue and do not count until a person approves them.</p>
+<ul class="inline-list">
+  <li><ds-link href="/draft/ac/{{ item }}">Draft clearer criteria</ds-link></li>
+  <li>{% if f.status == "APPROVED" %}<ds-link href="/draft/test/{{ item }}">Draft tests</ds-link>{% else %}<span class="muted small">Tests can be drafted once this acceptance criterion is approved.</span>{% endif %}</li>
+</ul>
+{% endif %}
+
 {% if rec.kind == "TC" %}
 <h2>Runs</h2>
 {{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),
