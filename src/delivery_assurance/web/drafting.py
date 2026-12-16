@@ -1,13 +1,13 @@
-"""Draft from an AC's page (W8-06): a free preview, then one paid run.
+"""Draft ACs or tests from an AC's page (W8-06): a free preview, then one paid run.
 
-The same functions as `uv run gen-ac`. A run only writes DRAFTs: what becomes part of
+The same functions as `uv run gen-ac` and `uv run gen-tests`. A run only writes DRAFTs: what becomes part of
 the project is still decided on the review pages.
 
 Paying twice by accident is prevented in three places:
   - a run that saved something redirects, so reloading its result sends nothing;
   - `seen` is the AC's latest run when the preview was drawn. If there is a newer one, the
     run is refused (the back button, or an old tab);
-  - one run at a time per AC (two tabs, or two quick clicks).
+  - one run at a time per AC and kind (two tabs, or two quick clicks).
 """
 
 import logging
@@ -25,7 +25,9 @@ from sqlalchemy import Connection, text
 from delivery_assurance.ac_generation import Generation, Target, build_target_pack, load_target, run_one
 from delivery_assurance.grounding import EvidencePack
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows
+from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.test_evidence import build_test_pack, load_test_target
+from delivery_assurance.test_generation import TestRun, run_tests
 from delivery_assurance.web.core import PROJECT, db, engine, page, read_form, writer
 
 router = APIRouter(prefix="/draft")
@@ -46,6 +48,8 @@ KINDS = {
     "ac": Kind("ac", "acceptance criteria", "ac_candidate",
                "one to write up to three drafts, one to judge them, one per draft to rate it",
                0.09, "about 30 seconds"),
+    "test": Kind("test", "tests", "test_candidate", "one to write the tests, one to judge them",
+                 0.11, "30 to 45 seconds"),
 }
 
 
@@ -60,30 +64,43 @@ class Job:
     """What one run would work from. Building it is free."""
     kind: Kind
     target: Target
-    pack: EvidencePack
+    pack: EvidencePack | None  # None: not allowed, see `blocked`
+    focus: str | None         # tests only: what to test, in the person's words
+    blocked: str | None
     seen: int                 # the AC's latest run, 0 if none
     undecided: int            # drafts of that run still waiting, which a new run replaces
 
 
-def prepare(conn: Connection, kind: Kind, ac: str) -> Job:
+def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "") -> Job:
     ensure_review_tables(conn)
+    focus = " ".join(focus.split()) or None
+    pack = blocked = None
     try:
         target = load_target(conn, ac, PROJECT)
+        if kind.key == "test":
+            target, domain = load_test_target(conn, ac, PROJECT)
+            pack = build_test_pack(conn, target, domain, focus=focus)
+        else:
+            pack = build_target_pack(conn, target)
     except KeyError as e:
         raise HTTPException(404, f"unknown acceptance criterion {ac}") from e
-    return Job(kind, target, build_target_pack(conn, target), latest_run(conn, kind, ac),
-               len(ac_rows(conn, ac=ac)))
+    except ValueError as e:              # the rule lives in load_test_target: APPROVED ACs only
+        blocked = str(e)
+    rows = test_rows if kind.key == "test" else ac_rows
+    return Job(kind, target, pack, focus, blocked, latest_run(conn, kind, ac), len(rows(conn, ac=ac)))
 
 
 def latest_run(conn: Connection, kind: Kind, ac: str) -> int:
     return conn.execute(text(
         f"SELECT coalesce(max(grounded_output_id), 0) FROM {kind.table} "
-        "WHERE project = :project AND source_ac = :ac"),
+        "WHERE project = :project AND source_ac = :ac AND status <> 'EVAL'"),
         {"project": PROJECT, "ac": ac}).scalar_one()
 
 
-def run(job: Job) -> Generation:
+def run(job: Job) -> Generation | TestRun:
     """The paid part. It records its own calls and drafts."""
+    if job.kind.key == "test":
+        return run_tests(job.target, job.pack, focus=job.focus, engine=engine())
     return run_one(job.target, job.pack, engine=engine())
 
 
@@ -110,12 +127,12 @@ def only_run(kind: Kind, ac: str) -> Iterator[None]:
 
 
 @router.get("/{kind}/{ac}", response_class=HTMLResponse)
-def preview(request: Request, ac: str, kind: Kind = Depends(kind_of), failed: int | None = None,
-            conn: Connection = Depends(db)):
+def preview(request: Request, ac: str, kind: Kind = Depends(kind_of), focus: str = "",
+            failed: int | None = None, conn: Connection = Depends(db)):
     """Free: the evidence a run would use, what it costs, and the drafts it would replace."""
     error = conn.execute(text("SELECT error FROM grounded_output WHERE id = :id"),
                          {"id": failed}).scalar() if failed else None
-    return page(request, "draft.html", conn, job=prepare(conn, kind, ac), failed=error)
+    return page(request, "draft.html", conn, job=prepare(conn, kind, ac, focus), failed=error)
 
 
 @router.post("/{kind}/{ac}", response_class=HTMLResponse)
@@ -123,16 +140,20 @@ def draft(request: Request, ac: str, kind: Kind = Depends(kind_of), form: dict =
           begin=Depends(writer)):
     """Paid: write the drafts, then open them in the review queue."""
     refused = failed = None
+    focus = form.get("focus", "")
     try:
         with only_run(kind, ac):
             with begin() as conn:        # closed before the slow part
-                job = prepare(conn, kind, ac)
+                job = prepare(conn, kind, ac, focus)
+            if job.blocked:
+                raise Refused(job.blocked)
             if form.get("seen") != str(job.seen):
                 raise Refused(f"{ac} has had a new run since you opened this page, so nothing was run. "
                               "This page now shows the latest state.")
             result = run(job)
         if result.draft is None:         # refused or malformed: paid for and recorded, but no drafts
-            return RedirectResponse(f"/draft/{kind.key}/{ac}?failed={result.output_id}", status_code=303)
+            query = urlencode({"focus": focus, "failed": result.output_id})
+            return RedirectResponse(f"/draft/{kind.key}/{ac}?{query}", status_code=303)
         query = urlencode({"type": kind.key, "ac": ac, "drafted": result.output_id})
         return RedirectResponse(f"/review?{query}", status_code=303)
     except HTTPException:                # an unknown AC
@@ -143,7 +164,8 @@ def draft(request: Request, ac: str, kind: Kind = Depends(kind_of), form: dict =
         log.exception("drafting from %s failed", ac)
         failed = f"{type(e).__name__}: {e}"
     with begin() as conn:
-        response = page(request, "draft.html", conn, job=prepare(conn, kind, ac), refused=refused, failed=failed)
+        response = page(request, "draft.html", conn, job=prepare(conn, kind, ac, focus),
+                        refused=refused, failed=failed)
     response.status_code = 409 if refused else 502
     return response
 

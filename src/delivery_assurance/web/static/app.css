@@ -579,7 +579,7 @@ details summary h2 {
   margin-block: var(--ds-primitives-space-6);
 }
 
-.filters ds-select {
+.filters ds-select, .filters ds-text-field {
   flex: 1 1 10rem;
   width: auto;
 }

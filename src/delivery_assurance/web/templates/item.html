@@ -99,6 +99,7 @@
 <p class="muted small">You see the evidence and the cost first. Drafts go to the review queue and count for nothing until a person approves them.</p>
 <ul class="inline-list">
   <li><ds-link href="/draft/ac/{{ item }}">Draft better criteria</ds-link></li>
+  <li>{% if f.status == "APPROVED" %}<ds-link href="/draft/test/{{ item }}">Draft tests</ds-link>{% else %}<span class="muted small">Tests can be drafted once the AC is APPROVED.</span>{% endif %}</li>
 </ul>
 {% endif %}
 

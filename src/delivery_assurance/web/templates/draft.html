@@ -21,6 +21,9 @@
   </section>
   <section class="panel">
     <h2 class="eyebrow by-model">One paid run</h2>
+    {% if job.blocked %}
+    <p><strong>Not available for this AC.</strong> {{ job.blocked }}.</p>
+    {% else %}
     <dl class="facts small">
       <dt>Cost</dt><dd>about ${{ "%.2f" | format(kind.cost) }}</dd>
       <dt>Time</dt><dd>{{ kind.time }}</dd>
@@ -31,12 +34,21 @@
     {% endif %}
     <form method="post" action="/draft/{{ kind.key }}/{{ target.ac }}" id="draft">
       <input type="hidden" name="seen" value="{{ job.seen }}">
+      {% if job.focus %}<input type="hidden" name="focus" value="{{ job.focus }}">{% endif %}
       <ds-button type="submit" variant="primary">Write drafts (paid)</ds-button>
     </form>
     <p class="progress small" id="progress" role="status" data-message="Writing drafts, {{ kind.time }}. Keep this page open."></p>
+    {% endif %}
   </section>
 </div>
 
+{% if job.pack %}
+{% if kind.key == "test" %}
+<form method="get" action="/draft/test/{{ target.ac }}" class="filters">
+  <ds-text-field label="Focus (optional)" name="focus" value="{{ job.focus or "" }}" hint="What to test, in your own words. It adds its own search and goes to the model."></ds-text-field>
+  <ds-button type="submit" variant="secondary">Update evidence</ds-button>
+</form>
+{% endif %}
 <h2>Evidence <span class="muted small">({{ job.pack.hits | length }} passages)</span></h2>
 <p class="muted small">Finding this was free. The model may use only these passages and the text above, and must cite them. If a value it needs isn't here, it leaves a placeholder and asks a question.</p>
 <ol class="stack pack">
@@ -49,5 +61,6 @@
   <li>The search found nothing.</li>
   {% endfor %}
 </ol>
+{% endif %}
 <script defer src="{{ app_file("draft.js") }}"></script>
 {% endblock %}
