@@ -46,3 +46,14 @@ The app started as a viewer. It now records reviews of AC drafts, test drafts an
 - **The UI still decides nothing.** Approve, edit and reject call the functions behind `uv run review`, and the golden rules live in `golden_match.py`.
 - **The reviewer types a name,** and the browser remembers it. There is no sign-in, so the name is a claim and the page says so. Real accounts would be needed before more than one machine used it.
 - **Only the app's own pages can post.** A POST whose `Origin` isn't the app is refused, and the app answers only to `localhost` and `127.0.0.1`. This also protects the paid answer button.
+
+## Amendment, 2026-12-15: the app starts paid drafting runs (W8-06)
+
+*Draft. Steve made the decisions (W8-06 D1 to D6) on 2026-12-15; this text awaits his approval.*
+
+This replaces "one call per click" above. One click now starts one **run** for one AC: up to five calls for AC drafts, two for tests.
+
+- **See it, then pay.** A free page shows the evidence, the estimated cost and the undecided drafts a run would replace. The paid step is a separate button.
+- **The page waits,** for up to about a minute. There is no job queue, so closing the tab doesn't stop a run, but its result has to be found in the review queue.
+- **One click pays once.** A finished run redirects, a page older than the AC's latest run is refused, and only one run per AC and kind goes at a time. That last check lives in the app's memory, so it covers one server process and not the command line.
+- **Runs only write drafts.** The review gate is unchanged.
