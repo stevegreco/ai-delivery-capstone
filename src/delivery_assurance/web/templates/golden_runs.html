@@ -1,25 +1,22 @@
 {% extends "base.html" %}
+{% from "macros.html" import count %}
 {% block title %}Golden matches{% endblock %}
 {% block content %}
-<p class="eyebrow by-model">AI quality audit · does not change release readiness</p>
 <h1>Golden matches</h1>
-<p class="muted">This page audits how accurately the AI evaluation scores test sets, separate from the <ds-link href="/review">Review queue</ds-link>. A golden scenario lists what a good test set should cover. AI matches each item to a drafted test, and fixed rules turn those matches into Pass or Fail. A person checks the matches here so a bad match doesn't hide a bad score.</p>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th scope="col">Scenario</th><th scope="col">Scored</th><th scope="col">From AI matches</th><th scope="col">Checked</th><th scope="col">After human check</th></tr></thead>
-    <tbody>
-    {% for r in runs %}
-      <tr>
-        <td><ds-link href="/review/golden/{{ r.call_id }}"><span class="id">{{ r.golden }}</span></ds-link></td>
-        <td data-label="Scored">{{ r.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC</td>
-        <td data-label="From AI">{% set was = result(r, r.original) %}<ds-badge variant="{{ badge(was) }}">{{ label(was) }}</ds-badge></td>
-        <td data-label="Checked">{{ r.checked }} of {{ r.items | length }}</td>
-        <td data-label="After check">{% if r.checked %}{% set now = result(r, r.corrected) %}<ds-badge variant="{{ badge(now) }}">{{ label(now) }}</ds-badge>{% if r.checked < r.items | length %} so far{% endif %}{% else %}-{% endif %}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5">No evaluation scoring run is stored yet. Runs appear here after the team runs a golden evaluation.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+<p>This checks the AI, not the project. A golden scenario lists what a good set of tests should cover. AI says which drafted test covers each item, and a person checks that it's right.</p>
+<p class="muted small">Nothing here changes a release's readiness.</p>
+{% if runs %}
+<ul class="rows wide">
+  {% for r in runs %}
+  {% set was, now, n = result(r, r.original), result(r, r.corrected), r.items | length %}
+  <li><a href="/review/golden/{{ r.call_id }}">
+    <span><strong>{{ scenarios[r.golden].request }}</strong>
+      <span class="small muted"><span class="id">{{ r.golden }}</span> · scored {{ r.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></span>
+    <span>{{ "All " ~ n ~ " matches checked" if r.checked == n else r.checked ~ " of " ~ n ~ " matches checked" }}
+      <span class="small muted">{{ label(was) }} from the AI{% if r.checked %}, {{ "still " if was == now }}{{ label(now) | lower }} after checking{{ " so far" if r.checked < n }}{% endif %}</span></span>
+    <span class="row-action">{{ "See matches" if r.checked == n else "Check matches" }} <span aria-hidden="true">→</span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}<p>No scenario has been scored yet. Runs appear here after a golden evaluation.</p>{% endif %}
 {% endblock %}

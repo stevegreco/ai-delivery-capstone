@@ -31,7 +31,7 @@ def result(run: Run, state: str) -> str:
 @router.get("", response_class=HTMLResponse)
 def golden_runs(request: Request, conn: Connection = Depends(db)):
     """Every scoring run: the LLM's result, and the result after people checked it."""
-    return page(request, "golden_runs.html", conn, result=result, runs=load_runs(conn))
+    return page(request, "golden_runs.html", conn, result=result, scenarios=scenarios(), runs=load_runs(conn))
 
 
 @router.get("/{call_id}", response_class=HTMLResponse)

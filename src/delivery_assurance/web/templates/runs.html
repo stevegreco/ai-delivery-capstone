@@ -5,7 +5,7 @@
 {% macro secs(ms) %}{{ "-" if ms is none else "%.1f s" | format(ms / 1000) }}{% endmacro %}
 {% block content %}
 <h1>Runs and cost</h1>
-<p class="muted">Every AI call made by this project is logged with its task, model, speed, and cost. Opening this page makes no AI call.</p>
+<p>What every AI call in this project cost, and how long it took. Opening this page calls no AI.</p>
 
 <dl class="stats">
   <div><dt>Spend so far</dt><dd class="value">{{ usd(total.cost_usd, 2) }}</dd><dd class="small muted">{% if total.unpriced %}{{ total.unpriced }} calls have no known price{% else %}every call has a price{% endif %}</dd></div>
@@ -15,6 +15,7 @@
 </dl>
 
 <h2>By task and model</h2>
+<p class="muted">Most expensive first. The version says which wording of the instructions AI was given.</p>
 <div class="table-wrap">
   <table class="reasons">
     <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Calls</th><th scope="col">Tokens in / out</th><th scope="col">Median wait</th><th scope="col">Cost</th></tr></thead>
@@ -35,7 +36,9 @@
   </table>
 </div>
 
-<h2>Recent AI calls</h2>
+<div class="folds">
+<details>
+<summary><h2>Recent AI calls <span class="muted small">({{ calls | length }})</span></h2> <span class="muted">newest first</span></summary>
 <div class="table-wrap">
   <table class="reasons">
     <thead><tr><th scope="col">Call</th><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Cached</th><th scope="col">Wait</th><th scope="col">Cost</th><th scope="col">Result</th></tr></thead>
@@ -56,5 +59,7 @@
     {% endfor %}
     </tbody>
   </table>
+</div>
+</details>
 </div>
 {% endblock %}
