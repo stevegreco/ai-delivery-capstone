@@ -1,6 +1,6 @@
 # ADR 0006: How the golden scenarios are scored
 
-- **Status:** Draft, waiting for Steve's review
+- **Status:** Accepted, 2026-12-17
 - **Date:** 2026-12-08
 - **Decider:** Steve Greco
 - **Issue:** W3-04 (golden-scenario evaluation runner)
