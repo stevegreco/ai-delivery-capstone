@@ -11,8 +11,10 @@ from urllib.parse import parse_qs, quote, unquote
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from sqlalchemy import Connection, Engine
 
+from delivery_assurance.ac_generation import PLACEHOLDER
 from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
@@ -165,7 +167,13 @@ LABEL = {
     "INCOMPLETE": "Incomplete",
     "NO_CITATION": "Missing citation",
     "UNKNOWN_CITATION": "Citation not in pack",
-    "UNSUPPORTED_NUMBER": "Number not in sources",
+    "NOT_IN_PACK": "Source never given to the AI",
+    "CHUNK_MISSING": "Source no longer exists",
+    "SOURCE_MISSING": "Source no longer exists",
+    "UNSOURCED_NUMBER": "Number not in sources",
+    "BAD_VALUE": "Value doesn't match its source",
+    "UNKNOWN_ENDPOINT": "Endpoint not cited",
+    "UNKNOWN_STATUS": "Status code not in the API spec",
     "PLACEHOLDER": "Placeholder text",
     "VERIFIES": "Verifies",
     "COVERS": "Covers",
@@ -174,6 +182,7 @@ LABEL = {
     "BOUNDARY": "Boundary",
     "SECURITY": "Security",
     "REGRESSION": "Regression",
+    "FAILURE_RECOVERY": "Failure recovery",
     "FUNCTIONAL": "Functional",
     "NON_FUNCTIONAL": "Non-functional",
     "API": "API",
@@ -186,6 +195,15 @@ def label(code: str | None) -> str:
     if not code:
         return "-"
     return LABEL.get(code, code)
+
+
+def mark_gaps(value: str) -> Markup:
+    """Highlight each <placeholder> an AI draft left open. Everything else is escaped."""
+    out, at = Markup(""), 0
+    for gap in PLACEHOLDER.finditer(value):
+        out += Markup('{}<mark class="gap">{}</mark>').format(value[at:gap.start()], gap.group())
+        at = gap.end()
+    return out + value[at:]
 
 
 def shorten(value: str | None, limit: int = 110) -> str:
@@ -231,6 +249,7 @@ def taproot_palettes() -> list[str]:
     return sorted(p.stem for p in folder.glob("*.css"))
 
 
+templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
                              href_for=href_for, app_file=app_file, taproot_url=taproot_url,
                              taproot_palettes=taproot_palettes)

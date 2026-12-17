@@ -320,15 +320,6 @@ body:has(> .sidebar) {
   margin: 0;
 }
 
-.waiting {
-  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-  color: var(--ds-semantic-color-foreground-status-warning-default);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
-  border-radius: var(--ds-semantic-radius-control);
-  font-weight: var(--ds-primitives-weight-semibold);
-}
-
 /* An ID set apart from the text around it. */
 .chip {
   padding: var(--ds-primitives-space-1) var(--ds-primitives-space-2);
@@ -643,9 +634,10 @@ body:has(> .sidebar) {
 }
 
 .action-btn {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
   border-radius: var(--ds-semantic-radius-control);
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
@@ -666,9 +658,34 @@ body:has(> .sidebar) {
   color: var(--ds-semantic-color-foreground-default);
 }
 
+/* The one main action on a page, where a ds-button can't be used: a link, or a submit
+ * button that has to send a value. */
+.action-btn.solid {
+  background: var(--ds-semantic-color-background-action-primary-default);
+  border-color: transparent;
+  color: var(--ds-semantic-color-foreground-on-action-primary);
+}
+
+.action-btn.solid:active {
+  background: var(--ds-semantic-color-background-action-primary-pressed);
+}
+
+button.action-btn {
+  cursor: pointer;
+}
+
+button.action-btn:focus-visible {
+  outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
+  outline-offset: var(--ds-semantic-focus-offset);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .action-btn:hover {
+  .action-btn:not(.solid):hover, .rows a:hover:not(:active) {
     background: var(--ds-semantic-color-background-action-tertiary-hover);
+  }
+
+  .action-btn.solid:hover:not(:active) {
+    background: var(--ds-semantic-color-background-action-primary-hover);
   }
 }
 
@@ -849,41 +866,233 @@ details summary h2 {
   background: var(--ds-semantic-color-background-default);
 }
 
-/* The queue: one panel per draft. */
-.draft h3 {
-  margin: 0;
+/* The queue: one panel per job, then every draft as a row. */
+.job-head, .draft-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-4) var(--ds-primitives-space-8);
 }
 
-.draft-head, .draft-foot {
+.job-head > div {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.job-head > .action-btn {
+  align-self: start;
+}
+
+.job h2 {
+  margin-top: 0;
+}
+
+.job-list {
+  margin-top: var(--ds-primitives-space-5);
+  padding-top: var(--ds-primitives-space-2);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.job-list > summary {
+  margin-block: 0;
+  padding-block: var(--ds-primitives-space-3);
+}
+
+.rows {
+  margin: var(--ds-primitives-space-2) 0 var(--ds-primitives-space-6);
+  padding: 0;
+  list-style: none;
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+  border-radius: var(--ds-semantic-radius-control);
+  overflow: hidden;
+}
+
+.rows li + li {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.rows a {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) 5rem;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Inside the list's rounded, clipped edge. */
+.rows a:focus-visible {
+  outline-offset: calc(-1 * var(--ds-semantic-focus-width));
+}
+
+.rows a:active {
+  background: var(--ds-semantic-color-background-action-tertiary-pressed);
+}
+
+.rows .small {
+  display: block;
+}
+
+.rows .row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.row-action {
+  color: var(--ds-semantic-color-foreground-brand-default);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A <placeholder> the AI left open. */
+.gap {
+  padding-inline: 0.15em;
+  color: inherit;
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border-radius: var(--ds-semantic-radius-compact);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* One draft: where it is, its text beside the evidence, then the decision at full width. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
+  margin: 0 0 var(--ds-primitives-space-5);
+  padding: 0;
+  color: var(--ds-semantic-color-foreground-muted);
+  list-style: none;
+}
+
+.steps [aria-current] {
+  color: var(--ds-semantic-color-foreground-default);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-decoration: underline var(--ds-semantic-color-foreground-brand-default) 2px;
+  text-underline-offset: 0.4em;
+}
+
+.draft-top {
+  align-items: end;
+}
+
+.draft-split, .decide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.draft-split {
+  gap: var(--ds-primitives-space-6);
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.draft-split > .panel {
+  margin-top: 0;
+}
+
+.decide-split {
+  gap: var(--ds-primitives-space-6) var(--ds-primitives-space-8);
+}
+
+/* First in the page, so it is read before the form; on the right, beside the note. */
+.checklist {
+  grid-area: 1 / 2;
+}
+
+.checklist h3 {
+  margin-top: 0;
+}
+
+.checklist + div {
+  grid-area: 1 / 1;
+}
+
+.draft-split li + li, .checklist li + li {
+  margin-top: var(--ds-primitives-space-2);
+}
+
+.draft-split ul, .draft-split ol, .decide-split ul, .checklist ol {
+  margin-block: var(--ds-primitives-space-2);
+  padding-inline-start: var(--ds-primitives-space-6);
+}
+
+#draft, #decide {
+  scroll-margin-top: var(--ds-primitives-space-6);
+}
+
+.edit-link {
+  margin-top: var(--ds-primitives-space-5);
+}
+
+.source {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.source > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-2);
+  margin-block: 0;
+  padding-block: var(--ds-primitives-space-3);
+}
+
+/* A flex summary loses its own marker. */
+.source > summary::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+.source[open] > summary::before {
+  content: "▾" / "";
+}
+
+.source code {
+  flex: none;
+  max-width: 100%;
+}
+
+.source .peek {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source[open] .peek {
+  visibility: hidden;
+}
+
+.source > blockquote {
+  margin-bottom: var(--ds-primitives-space-4);
+}
+
+.signed > summary {
+  margin-block: 0;
+}
+
+.signed[open] > summary {
+  margin-bottom: var(--ds-primitives-space-3);
+}
+
+.signed .muted {
+  font-weight: var(--ds-semantic-typography-body-sm-font-weight);
+}
+
+.signed .change {
+  margin-inline-start: var(--ds-primitives-space-2);
+  color: var(--ds-semantic-color-foreground-brand-default);
+  text-decoration: underline;
+}
+
+.buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-}
-
-.draft-foot {
-  margin-top: var(--ds-primitives-space-4);
-}
-
-.draft + .draft {
-  margin-top: var(--ds-primitives-space-4);
-}
-
-.draft p {
-  max-width: none;
-}
-
-.questions {
-  margin-block: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
-  padding-inline: var(--ds-primitives-space-4);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
-  border-radius: var(--ds-semantic-radius-control);
-}
-
-.questions summary {
-  margin-block: var(--ds-primitives-space-3);
+  gap: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
 }
 
 .score {
@@ -904,8 +1113,12 @@ details summary h2 {
 /* --- Narrow screens -------------------------------------------------------- */
 
 @media (max-width: 72rem) {
-  .hero, .lead, .review {
+  .hero, .lead, .review, .draft-split, .decide-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checklist, .checklist + div {
+    grid-area: auto;
   }
 }
 
@@ -965,6 +1178,15 @@ details summary h2 {
   .stats, .hero .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ds-primitives-space-3);
+  }
+
+  .rows a {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--ds-primitives-space-4);
+  }
+
+  .row-action {
+    text-align: start;
   }
 
   .reasons thead {

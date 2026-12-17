@@ -60,7 +60,7 @@
 {# Confirms a decision on the page the reviewer lands on next, so it names the draft. #}
 {% macro recorded(done, next="") -%}
 <ds-alert variant="success" label="Recorded for {{ done.ref }}" announce="polite">
-  {%- if done.action == "APPROVE" %}Approved. It's now in the project as {{ done.external_id }}.
+  {%- if done.action == "APPROVE" %}Approved. It's now {{ "an active test" if done.test_candidate_id else "an approved criterion" }}, {{ done.external_id }}. {{ "Someone still has to run it." if done.test_candidate_id else "You can have the AI draft tests from it." }}
   {%- elif done.action == "REJECT" %}Rejected. It won't enter the project.
   {%- else %}Edit saved.{% endif %} {{ next -}}
 </ds-alert>
