@@ -57,3 +57,15 @@ This replaces "one call per click" above. One click now starts one **run** for o
 - **The page waits,** for up to about a minute. There is no job queue, so closing the tab doesn't stop a run, but its result has to be found in the review queue.
 - **One click pays once.** A finished run redirects, a page older than the AC's latest run is refused, and only one run per AC and kind goes at a time. That last check lives in the app's memory, so it covers one server process and not the command line.
 - **Runs only write drafts.** The review gate is unchanged.
+
+## Amendment, 2026-12-17: plain-language redesign (#47, #51)
+
+*Draft, waiting for Steve's review. Records what the redesign changed; the design choices were Steve's, made while building it.*
+
+The app was rebuilt for people who don't know the data model: release managers and requirement owners, not only the person who built it.
+
+- **Taproot moved to web components 0.4 and tokens 0.5.** `ui/pnpm-workspace.yaml` exempts the two packages from pnpm's minimum release age, because they were published the same day. Remove the exemption once that age has passed. A palette picker sits beside the theme picker.
+- **Pages are organised around what to do next.** Readiness reasons and coverage gaps are rows with a next step (`web/reasons.py`); the review queue is two steps, criteria first and then tests, with drafts for release-blocking requirements first; drafting work is grouped by requirement in a Draft with AI hub; Explore data is a browsable tree of the whole graph (`web/explore.py`). Technical detail (rule names, IDs, model calls) is folded rather than removed.
+- **The rule modules changed only to say what an edit can't fix** (`NOT_EDITABLE` in `review.py` and `review_tests.py`), and to list which requirements block a release by calling the readiness rule itself (`review_queue.requirement_standing`).
+
+**Consequence: a deviation to fix.** Explore data labels each requirement Blocked, Needs attention or Covered and passing with its own Python (`explore.py`), not with the readiness rules. That repeats the rules in a second place, against "the UI decides nothing" above, and the two can disagree: Explore marks a requirement release-blocking if it is blocking in *any* release, not only the chosen one, and flags every uncovered requirement whatever its priority, while the rules consider only P0, P1 and release-blocking requirements of the chosen release. Explore should take its labels from the readiness rule rows, the way `requirement_standing` does.
