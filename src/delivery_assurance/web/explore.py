@@ -256,13 +256,10 @@ def _req_matches_health(req: dict, health: str) -> bool:
     return True
 
 
-def project_summary(conn: Connection) -> dict:
-    """Quick counts for the Home workflow strip: requirements, ACs, tests, and ACs ready to draft."""
+def criteria_to_work_on(conn: Connection) -> dict:
+    """For Home: criteria still in draft, and approved ones with no active test, in any release."""
     row = conn.execute(text("""
         SELECT
-            (SELECT count(*) FROM requirement r JOIN project p ON p.id = r.project_id WHERE p.key = :p) AS reqs,
-            (SELECT count(*) FROM acceptance_criterion a JOIN project p ON p.id = a.project_id WHERE p.key = :p) AS acs,
-            (SELECT count(*) FROM test_case t JOIN project p ON p.id = t.project_id WHERE p.key = :p) AS tests,
             (SELECT count(*) FROM acceptance_criterion a JOIN project p ON p.id = a.project_id
              WHERE p.key = :p AND a.status = 'DRAFT') AS draft_acs,
             (SELECT count(*) FROM acceptance_criterion a JOIN project p ON p.id = a.project_id

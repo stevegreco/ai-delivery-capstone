@@ -7,7 +7,6 @@ from the @taproot-ds web components and tokens, served as static files from ui/.
 
 from collections import Counter
 from dataclasses import dataclass
-from itertools import groupby
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,13 +16,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance.golden_match import load_runs
 from delivery_assurance.grounding import Grounded, build_pack, ground
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import drafting, explore, golden_pages, items, reviews, runs
+from delivery_assurance.web import drafting, explore, golden_pages, items, reasons, reviews, runs
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -70,8 +68,7 @@ def home(request: Request, conn: Connection = Depends(db)):
         counts = Counter(r["impact"] for r in result.reasons)
         releases.append({**row, "decision": result.decision, "counts": counts})
     return page(request, "home.html", conn, release="", releases=releases,
-                summary=explore.project_summary(conn),
-                unchecked=sum(len(run.items) - run.checked for run in load_runs(conn)))
+                todo=explore.criteria_to_work_on(conn))
 
 
 @dataclass(frozen=True)
@@ -113,17 +110,6 @@ def rule_results(result: Readiness) -> list[dict]:
             for name, rule in RULES.items()]
 
 
-def release_header(conn: Connection, result: Readiness) -> dict:
-    """What the top of both release pages shows: the scope, and how many reasons of each kind."""
-    scope = next(r for r in run_sql(conn, "releases", project=PROJECT)
-                 if r["release"] == result.release)
-    rules = Counter(r["rule"] for r in result.reasons)
-    return {"release": result.release, "result": result, "scope": scope,
-            "impacts": Counter(r["impact"] for r in result.reasons),
-            "stats": {"uncovered": rules["UNCOVERED_BLOCKING"],
-                      "defects": rules["OPEN_S1_DEFECT"] + rules["OPEN_S2_DEFECT"]}}
-
-
 def release_or_404(conn: Connection, release: str) -> Readiness:
     try:
         return assess(conn, release, PROJECT)
@@ -133,30 +119,36 @@ def release_or_404(conn: Connection, release: str) -> Readiness:
 
 @app.get("/releases/{release}", response_class=HTMLResponse)
 def release_readiness(request: Request, release: str, conn: Connection = Depends(db)):
-    """The decision, the rules that fired, and every reason with links to its evidence."""
+    """What blocks the release, then what needs review, each with its next step."""
     result = release_or_404(conn, release)
-    by_impact = {impact: list(group)
-                 for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
-    ids = [r["requirement"] for r in result.reasons if r["requirement"]]
-    ids += [e for r in result.reasons for e in (r["evidence"] or ())]
-    return page(request, "readiness.html", conn, **release_header(conn, result), rules=rule_results(result),
-                rules_map=RULES, item_titles=items.titles(conn, ids, PROJECT),
-                by_impact=by_impact, tab="readiness")
+    scope = next(r for r in run_sql(conn, "releases", project=PROJECT) if r["release"] == release)
+    return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
+                scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
+                rules=rule_results(result))
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
 def release_coverage(request: Request, release: str, conn: Connection = Depends(db)):
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
+    # Which gaps block is the readiness rule's answer, not a second definition here.
+    blocking = {r["requirement"] for r in result.reasons if r["rule"] == "UNCOVERED_BLOCKING"}
+    gaps = requirement_gaps(conn, release, PROJECT)
+    by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
+                                         for g in gaps)}
+                   for p in run_sql(conn, "coverage_by_priority", release=release, project=PROJECT)]
     acs = ac_gaps(conn, release, PROJECT)
-    ac_titles = items.titles(conn, [a["ac"] for a in acs] + [a["requirement"] for a in acs], PROJECT)
-    return page(request, "coverage.html", conn, **release_header(conn, result), tab="coverage",
-                by_priority=run_sql(conn, "coverage_by_priority", release=release, project=PROJECT),
-                req_gaps=requirement_gaps(conn, release, PROJECT),
-                ac_gap_rows=[a for a in acs if a["category"] == "GAP"],
-                drafts=[a for a in acs if a["category"] == "NOT_READY"],
-                item_titles=ac_titles,
-                hygiene=test_hygiene(conn, PROJECT))
+    hygiene = test_hygiene(conn, PROJECT)
+    return page(request, "coverage.html", conn, release=release, result=result, tab="coverage",
+                by_priority=by_priority,
+                blocking=reasons.gap_rows(conn, [g for g in gaps if g["requirement"] in blocking]),
+                others=reasons.gap_rows(conn, [g for g in gaps if g["requirement"] not in blocking]),
+                approved=reasons.criteria_by_requirement(
+                    conn, [a for a in acs if a["category"] == "GAP"], "test"),
+                drafts=reasons.criteria_by_requirement(
+                    conn, [a for a in acs if a["category"] == "NOT_READY"], "ac"),
+                inactive=[t for t in hygiene if t["issue"] == "NOT_ACTIVE_LINKED"],
+                orphans=[t for t in hygiene if t["issue"] == "ORPHAN"])
 
 
 def reasons_naming(conn: Connection, item: str) -> list[dict]:

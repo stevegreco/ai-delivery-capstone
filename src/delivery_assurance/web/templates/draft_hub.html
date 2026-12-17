@@ -15,7 +15,7 @@
   <ds-button type="submit" variant="secondary">Filter</ds-button>
 </form>
 
-<section class="group">
+<section class="group" id="tests">
   <h2>1. Draft tests for approved criteria missing coverage <span class="muted small">({{ need_tests | length }})</span></h2>
   <p class="muted small">These acceptance criteria are approved, have no active test yet, and are ready for AI test drafting (about $0.11 per run).</p>
   <div class="table-wrap">
@@ -37,7 +37,7 @@
   </div>
 </section>
 
-<section class="group">
+<section class="group" id="criteria">
   <h2>2. Rewrite draft criteria into clear, testable wording <span class="muted small">({{ need_rewrite | length }})</span></h2>
   <p class="muted small">These acceptance criteria are still drafts. AI can rewrite them into Given/When/Then criteria backed by project documents (about $0.09 per run).</p>
   <div class="table-wrap">

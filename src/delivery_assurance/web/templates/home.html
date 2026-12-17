@@ -1,67 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Releases{% endblock %}
+
+{% macro need(n, what, action, href) %}
+{% if n %}<li><a href="{{ href }}"><strong class="number">{{ n }}</strong><span>{{ what }}</span>
+  <span class="row-action">{{ action }} <span aria-hidden="true">→</span></span></a></li>{% endif %}
+{% endmacro %}
+
 {% block content %}
 <h1>Releases</h1>
 <p class="muted">Fixed rules decide whether each release is ready, never an AI model. Open a release to see every reason and the evidence behind it.</p>
 
-<section class="panel how-it-works" aria-labelledby="how-heading">
-  <h2 id="how-heading" class="eyebrow">How this app works · Start here</h2>
-  <ol class="flow">
-    <li>
-      <a class="flow-link" href="#releases">
-        <strong class="by-rule">1. Check release readiness</strong>
-        <span class="small muted">Fixed rules decide whether each release is Ready, Needs review, or Blocked.</span>
-        <span class="small flow-cta">{{ releases | length }} releases below</span>
-      </a>
-    </li>
-    <li>
-      <a class="flow-link" href="/explore">
-        <strong class="by-rule">2. Explore how data connects</strong>
-        <span class="small muted">Browse every requirement, acceptance criterion, test, run, and defect in one connected tree.</span>
-        <span class="small flow-cta">{{ summary.reqs }} requirements · {{ summary.acs }} criteria · {{ summary.tests }} tests</span>
-      </a>
-    </li>
-    <li>
-      <a class="flow-link" href="/draft">
-        <strong class="by-model">3. Draft missing criteria &amp; tests</strong>
-        <span class="small muted">Preview matching documents and cost for free, then let AI draft tests or clearer criteria.</span>
-        <span class="small flow-cta">{{ summary.uncovered_acs }} missing tests · {{ summary.draft_acs }} draft criteria</span>
-      </a>
-    </li>
-    <li>
-      <a class="flow-link" href="/review">
-        <strong class="by-person">4. Review &amp; approve drafts</strong>
-        <span class="small muted">Nothing AI writes counts until a person checks its sources and approves it.</span>
-        <span class="small flow-cta">{{ site.waiting }} waiting for review{% if site.stale %} · {{ site.stale }} stale{% endif %}</span>
-      </a>
-    </li>
-  </ol>
-  <p class="small muted">Requirements, defects, and test runs come from the team's project records. This app is where you inspect readiness, browse the full trace, draft missing criteria or tests, and sign off.</p>
-</section>
-
 <ul class="cards" id="releases">
   {% for r in releases %}
+  {% set blocking, review = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0) %}
   <li>
     <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
       <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge>
-      <p>
-        {{ r.counts.get('BLOCKED', 0) }} blocking,
-        {{ r.counts.get('REVIEW_REQUIRED', 0) }} to review,
-        {{ r.counts.get('INFO', 0) }} for information
-      </p>
-      <p class="small">{{ r.in_scope }} requirements in scope, {{ r.release_blocking }} release-blocking</p>
+      <p>{% if blocking %}<strong>{{ blocking }} blocking</strong>{% else %}Nothing blocking{% endif %}, {{ review or "nothing" }} to review</p>
+      <p class="small">{{ r.in_scope }} requirements in scope</p>
     </ds-card>
   </li>
   {% endfor %}
 </ul>
 
-<h2>Waiting for a person</h2>
-<p class="muted">AI writes drafts and helps score test sets. Nothing counts until a person checks it.</p>
-<ul class="cards">
-  <li><ds-card label="Review queue" href="/review"><p class="eyebrow by-person">Project work</p><p>{{ site.waiting }} AI-drafted acceptance criteria and tests waiting to be approved, edited, or rejected</p></ds-card></li>
-  {% if site.stale %}
-  <li><ds-card label="Stale approvals" href="/review/stale"><p class="eyebrow by-person">Needs re-check</p><p>{{ site.stale }} approved item{{ "s" if site.stale != 1 }} whose requirement version has changed</p></ds-card></li>
-  {% endif %}
-  <li><ds-card label="Golden matches" href="/review/golden"><p class="eyebrow by-model">AI quality check</p><p>{% if unchecked %}{{ unchecked }} AI test-scoring matches to verify{% else %}Every AI test-scoring match has been checked{% endif %}</p></ds-card></li>
-</ul>
+<h2>What needs you</h2>
+{% set needs %}
+{{ need(site.waiting, "draft waiting for your review" if site.waiting == 1 else "drafts waiting for your review", "Review drafts", "/review") }}
+{{ need(site.stale, "approval to check again, because its requirement changed" if site.stale == 1 else "approvals to check again, because their requirements changed", "Check approvals", "/review/stale") }}
+{{ need(todo.uncovered_acs, "approved criterion with no active test" if todo.uncovered_acs == 1 else "approved criteria with no active test", "Draft tests", "/draft?release=all#tests") }}
+{{ need(todo.draft_acs, "criterion still in draft" if todo.draft_acs == 1 else "criteria still in draft", "Clarify criteria", "/draft?release=all#criteria") }}
+{% endset %}
+{% if needs.strip() %}<ul class="rows needs">{{ needs }}</ul>{% else %}<p>Nothing is waiting for you.</p>{% endif %}
+
+<details class="how">
+  <summary>How this app works</summary>
+  <ol>
+    <li><strong>Check release readiness.</strong> Fixed rules decide whether each release is Ready, Needs review, or Blocked.</li>
+    <li><strong>Explore how data connects.</strong> Browse every requirement, acceptance criterion, test, run, and defect in one connected tree.</li>
+    <li><strong>Draft missing criteria and tests.</strong> Preview matching documents and cost for free, then let AI draft tests or clearer criteria.</li>
+    <li><strong>Review and approve drafts.</strong> Nothing AI writes counts until a person checks its sources and approves it.</li>
+  </ol>
+  <p class="small muted">Requirements, defects, and test runs come from the team's project records.</p>
+</details>
 {% endblock %}

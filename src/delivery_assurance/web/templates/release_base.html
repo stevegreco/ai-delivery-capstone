@@ -1,28 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ result.release }}{% endblock %}
 {% block content %}
-<ul class="legend small" aria-label="Who produced what">
-  <li class="by-rule">Fixed rule: decides</li>
-  <li class="by-model">AI: drafts, and must cite</li>
-  <li class="by-person">Person: approves</li>
-</ul>
-
-<div class="hero">
-  <section class="panel">
-    <p class="eyebrow by-rule">Readiness decision · Fixed rules</p>
-    <div class="verdict">
-      <strong class="{{ badge(result.decision) }}">{{ label(result.decision) }}</strong>
-      <h1>Release {{ result.release }}</h1>
-    </div>
-    <p>{{ impacts["BLOCKED"] }} blocking reasons, {{ impacts["REVIEW_REQUIRED"] }} to review, {{ impacts["INFO"] }} for information. Fixed rules alone made this verdict, with no AI involved.</p>
-  </section>
-  <div class="stats">
-    <a class="stat-link" href="/explore?release={{ result.release }}"><span class="stat-label">Requirements in scope</span><span class="value">{{ scope.in_scope }}</span><span class="small muted">{{ scope.release_blocking }} release-blocking · browse all</span></a>
-    <a class="stat-link" href="/releases/{{ result.release }}/coverage"><span class="stat-label">Missing active test</span><span class="value{{ " danger" if stats.uncovered }}">{{ stats.uncovered }}</span><span class="small muted">release-blocking or P0 · view gaps</span></a>
-    <a class="stat-link" href="/explore?release={{ result.release }}&amp;health=defects"><span class="stat-label">Open S1 &amp; S2 defects</span><span class="value{{ " danger" if stats.defects }}">{{ stats.defects }}</span><span class="small muted">critical or high · inspect defects</span></a>
-    <a class="stat-link" href="/review"><span class="stat-label">AI drafts to review</span><span class="value{{ " warning" if site.waiting }}">{{ site.waiting }}</span><span class="small muted">don't count until approved</span></a>
-  </div>
-</div>
+<p class="small"><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
+<h1>Release {{ result.release }} <ds-badge variant="{{ badge(result.decision) }}">{{ label(result.decision) }}</ds-badge></h1>
+{% block summary %}{% endblock %}
 
 {# Readiness and Coverage are separate addresses, so they are links, not ds-tabs
    (component.tabs: "Move between separate pages ... Use Link instead"). #}

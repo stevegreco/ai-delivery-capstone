@@ -1,10 +1,17 @@
 """W8-01: smoke tests for the reviewer view. Each route renders against the reference data."""
 
+import re
+from collections import Counter
+
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from delivery_assurance.readiness import assess
+from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.web.app import RULES, app
-from delivery_assurance.web.core import engine, taproot_url
+from delivery_assurance.web.core import db, engine, taproot_url
+from delivery_assurance.web.reasons import gap_rows, reason_rows
+from test_review_tests import generated
 
 client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
 
@@ -211,3 +218,80 @@ def test_coverage_tables_link_straight_to_drafting():
     assert 'href="/draft/test/' in text
     assert 'href="/draft/ac/' in text
     assert 'href="/explore?release=R26.10"' in text
+
+
+def test_home_lists_the_work_that_waits_and_where_to_do_it():
+    text = client.get("/").text
+    needs = text[text.index("What needs you"):text.index("How this app works")]
+    assert 'href="/draft?release=all#tests"' in needs and 'href="/draft?release=all#criteria"' in needs
+    hub = client.get("/draft?release=all").text
+    for section, what in (("tests", "approved criteria with no active test"), ("criteria", "criteria still in draft")):
+        n = re.search(rf'(\d+)</strong><span>{what}', needs)[1]      # the same number where the link leads
+        assert f"({n})</span>" in hub[hub.index(f'id="{section}"'):].split("</h2>")[0]
+
+
+def test_every_reason_is_on_the_release_page_once_with_its_rule_to_link_to():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            result = assess(conn, release)
+            rows = reason_rows(conn, release, result.reasons)
+            assert {rule: len(r) for rule, r in rows.items()} == Counter(r["rule"] for r in result.reasons)
+            text = client.get(f"/releases/{release}").text
+            lists = text[text.index("What's blocking it"):text.index("All rules")]
+            assert lists.count('<span class="row-action">') == len(result.reasons)
+            for r in result.reasons:
+                assert text.count(f'id="{r["impact"]}-{r["rule"]}"') == 1
+
+
+def test_a_gap_leads_to_its_nearest_next_step():
+    def gap(requirement: str, conn) -> tuple[str, str]:
+        row, = gap_rows(conn, [{"requirement": requirement, "priority": "P0"}])
+        return row.action, row.href
+
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        conn.execute(text("UPDATE test_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
+        conn.execute(text("UPDATE ac_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
+        assert gap("REQ-059", conn) == ("See tests", "/items/REQ-059")
+        unlink = "DELETE FROM trace_link USING requirement r WHERE r.id = requirement_id AND r.external_id = 'REQ-059'"
+        conn.execute(text(unlink))
+        assert gap("REQ-059", conn) == ("Draft tests", "/draft?q=REQ-059#tests")
+        draft = generated(conn, requirement="REQ-059", source_ac="AC-0185")
+        assert gap("REQ-059", conn) == ("Review draft", f"/review/T{draft}")
+        tx.rollback()
+
+
+def test_coverage_agrees_with_the_rule_about_what_blocks():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            blocking = [r for r in assess(conn, release).reasons if r["rule"] == "UNCOVERED_BLOCKING"]
+            text = client.get(f"/releases/{release}/coverage").text
+            group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
+            assert group.count('<span class="row-action">') == len(blocking)
+            assert all(r["requirement"] in group for r in blocking)
+
+
+def test_release_pages_when_nothing_blocks():
+    """No release is clear in the reference data, so clear one in a transaction that is undone."""
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            conn.execute(text("UPDATE defect SET status = 'CLOSED'"))
+            conn.execute(text("UPDATE release_scope SET in_scope = false FROM requirement r "
+                              "WHERE r.id = requirement_id AND r.external_id IN "
+                              "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
+            page = client.get("/releases/R26.10").text
+            assert "Nothing blocks this release, but 14 things need a person" in page
+            assert "<details open>" in page and "What's blocking it" not in page
+            assert "block this release" not in client.get("/releases/R26.10/coverage").text
+
+            conn.execute(text("UPDATE release_scope SET in_scope = false"))
+            assert "Nothing blocks this release or needs review." in client.get("/releases/R26.10").text
+            assert "Nothing blocking, nothing to review" in re.sub(r"\s+", " ", client.get("/").text)
+            assert client.get("/releases/R26.10/coverage").status_code == 200
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()

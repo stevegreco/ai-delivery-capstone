@@ -91,8 +91,8 @@ h1 .id, h2 .id, h3 .id {
   text-transform: uppercase;
 }
 
-/* Who made it: the same three marks as the legend. The words say it; the mark repeats it. */
-.by-rule::before, .by-model::before, .by-person::before {
+/* Who made it: a fixed rule or an AI model. The words say it; the mark repeats it. */
+.by-rule::before, .by-model::before {
   content: "";
   display: inline-block;
   width: 10px;
@@ -104,19 +104,6 @@ h1 .id, h2 .id, h3 .id {
 
 .by-model::before {
   background: var(--ds-semantic-color-border-status-info-default);
-}
-
-.by-person::before {
-  background: var(--ds-semantic-color-border-status-warning-default);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
-  margin: 0 0 var(--ds-primitives-space-5);
-  padding: 0;
-  list-style: none;
 }
 
 .danger {
@@ -366,18 +353,6 @@ body:has(> .sidebar) {
   margin-top: var(--ds-primitives-space-3);
 }
 
-/* The verdict, then the counts behind it. */
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--ds-primitives-space-5);
-}
-
-.hero .stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-}
-
 .sunken {
   background: var(--ds-semantic-color-background-sunken);
 }
@@ -395,48 +370,6 @@ body:has(> .sidebar) {
   outline-offset: var(--ds-semantic-focus-offset);
 }
 
-/* The verdict takes the color of its badge; the word itself carries the meaning. */
-.verdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
-  margin-bottom: var(--ds-primitives-space-3);
-}
-
-.verdict h1 {
-  margin: 0;
-}
-
-.verdict strong {
-  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-  color: var(--ds-semantic-color-foreground-default);
-  background: var(--ds-semantic-color-background-muted);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
-  border-radius: var(--ds-semantic-radius-control);
-  font-size: var(--ds-primitives-text-xl);
-  font-weight: var(--ds-primitives-weight-bold);
-  line-height: var(--ds-primitives-leading-tight);
-}
-
-.verdict .danger {
-  color: var(--ds-semantic-color-foreground-status-danger-default);
-  background: var(--ds-semantic-color-background-status-danger-default);
-  border-color: var(--ds-semantic-color-border-status-danger-default);
-}
-
-.verdict .warning {
-  color: var(--ds-semantic-color-foreground-status-warning-default);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border-color: var(--ds-semantic-color-border-status-warning-default);
-}
-
-.verdict .success {
-  color: var(--ds-semantic-color-foreground-status-success-default);
-  background: var(--ds-semantic-color-background-status-success-default);
-  border-color: var(--ds-semantic-color-border-status-success-default);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -444,7 +377,7 @@ body:has(> .sidebar) {
   margin-block: var(--ds-primitives-space-6);
 }
 
-.stats > div, .stats > .stat-link {
+.stats > div {
   display: flex;
   flex-direction: column;
   padding: var(--ds-primitives-space-4) var(--ds-primitives-space-5);
@@ -455,18 +388,11 @@ body:has(> .sidebar) {
   text-decoration: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .stats > .stat-link:hover, .flow-link:hover {
-    border-color: var(--ds-semantic-color-foreground-brand-default);
-    background: var(--ds-semantic-color-background-action-tertiary-hover);
-  }
-}
-
 .stats dt, .stats dd {
   margin: 0;
 }
 
-.stats dt, .stats .stat-label {
+.stats dt {
   color: var(--ds-semantic-color-foreground-muted);
   font-size: var(--ds-semantic-typography-body-sm-font-size);
 }
@@ -476,43 +402,6 @@ body:has(> .sidebar) {
   font-weight: var(--ds-primitives-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--ds-primitives-leading-snug);
-}
-
-.how-it-works {
-  margin-block: var(--ds-primitives-space-6);
-}
-
-.flow {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--ds-primitives-space-4);
-  margin: var(--ds-primitives-space-4) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.flow li {
-  display: flex;
-}
-
-.flow-link {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--ds-primitives-space-2);
-  padding: var(--ds-primitives-space-4);
-  background: var(--ds-semantic-color-background-sunken);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-  border-radius: var(--ds-semantic-radius-control);
-  color: inherit;
-  text-decoration: none;
-}
-
-.flow-cta {
-  margin-top: auto;
-  padding-top: var(--ds-primitives-space-1);
-  color: var(--ds-semantic-color-foreground-brand-default);
-  font-weight: var(--ds-primitives-weight-semibold);
 }
 
 /* --- Explore data: connected Requirement -> AC -> Test -> Defect tree ----- */
@@ -680,7 +569,7 @@ button.action-btn:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .action-btn:not(.solid):hover, .rows a:hover:not(:active) {
+  .action-btn:not(.solid):hover, .rows > li > a:hover:not(:active), .folded summary:hover {
     background: var(--ds-semantic-color-background-action-tertiary-hover);
   }
 
@@ -707,8 +596,8 @@ button.action-btn:focus-visible {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: var(--ds-primitives-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--ds-primitives-space-4);
   margin-block: var(--ds-primitives-space-6);
   padding: 0;
   list-style: none;
@@ -902,16 +791,17 @@ details summary h2 {
   margin: var(--ds-primitives-space-2) 0 var(--ds-primitives-space-6);
   padding: 0;
   list-style: none;
+  background: var(--ds-semantic-color-background-surface);
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
   border-radius: var(--ds-semantic-radius-control);
   overflow: hidden;
 }
 
-.rows li + li {
+.rows > li + li {
   border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
 }
 
-.rows a {
+.rows > li > a {
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) 5rem;
   gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
@@ -921,11 +811,11 @@ details summary h2 {
 }
 
 /* Inside the list's rounded, clipped edge. */
-.rows a:focus-visible {
+.rows > li > a:focus-visible, .folded summary:focus-visible {
   outline-offset: calc(-1 * var(--ds-semantic-focus-width));
 }
 
-.rows a:active {
+.rows > li > a:active {
   background: var(--ds-semantic-color-background-action-tertiary-pressed);
 }
 
@@ -945,6 +835,132 @@ details summary h2 {
   font-weight: var(--ds-primitives-weight-semibold);
   text-align: end;
   white-space: nowrap;
+}
+
+/* A reason or a gap: the requirement, what is wrong, the next step. */
+.rows.wide > li > a {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 9.5rem;
+  align-items: baseline;
+}
+
+/* Home: how many, of what, and where to do it. */
+.rows.needs > li > a {
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.needs .number {
+  font-size: var(--ds-primitives-text-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ds-primitives-leading-tight);
+  text-align: end;
+}
+
+.rows > li:target {
+  background: var(--ds-semantic-color-background-brand-muted);
+}
+
+/* Coverage by priority. The bar repeats the numbers beside it. */
+.bars {
+  padding-block: var(--ds-primitives-space-2);
+}
+
+.rows.bars > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 5rem 17rem;
+  align-items: center;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-4);
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+  border: 0;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--ds-semantic-radius-compact);
+}
+
+.bar .covered {
+  background: var(--ds-semantic-color-border-status-success-default);
+}
+
+.bar .blocking {
+  background: var(--ds-semantic-color-border-status-danger-default);
+}
+
+.bar .other {
+  background: var(--ds-semantic-color-border-strong);
+}
+
+.bars .of {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Criteria under their requirement. */
+.folded summary {
+  margin: 0;
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+}
+
+.rows.folded summary .small {
+  display: inline;
+  margin-inline-start: var(--ds-primitives-space-2);
+}
+
+.folded details > ul {
+  display: grid;
+  gap: var(--ds-primitives-space-4);
+  margin: 0;
+  padding: var(--ds-primitives-space-1) var(--ds-primitives-space-5) var(--ds-primitives-space-5) var(--ds-primitives-space-10);
+  list-style: none;
+}
+
+.folded details > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+}
+
+.folded li a {
+  color: inherit;
+}
+
+/* Sections of a page that start folded. */
+.folds {
+  margin-top: var(--ds-primitives-space-10);
+  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.folds > details {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.folds > details > summary {
+  margin-block: var(--ds-primitives-space-5);
+}
+
+.folds > details > summary h2 {
+  font-size: var(--ds-primitives-text-xl);
+}
+
+.folds .muted {
+  font-weight: var(--ds-primitives-weight-regular);
+}
+
+.how {
+  margin-top: var(--ds-primitives-space-8);
+}
+
+.how ol {
+  display: grid;
+  gap: var(--ds-primitives-space-2);
+  max-width: var(--ds-primitives-layout-prose);
+  margin: 0;
+  padding-inline-start: var(--ds-primitives-space-6);
 }
 
 /* A <placeholder> the AI left open. */
@@ -1113,12 +1129,30 @@ details summary h2 {
 /* --- Narrow screens -------------------------------------------------------- */
 
 @media (max-width: 72rem) {
-  .hero, .lead, .review, .draft-split, .decide-split {
+  .lead, .review, .draft-split, .decide-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .checklist, .checklist + div {
     grid-area: auto;
+  }
+}
+
+@media (max-width: 60rem) {
+  .rows.wide > li > a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wide .row-action {
+    text-align: start;
+  }
+
+  .rows.bars > li {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 4.5rem;
+  }
+
+  .bars > li > :last-child {
+    grid-column: 2 / -1;
   }
 }
 
@@ -1175,18 +1209,34 @@ details summary h2 {
     padding: var(--ds-primitives-space-4);
   }
 
-  .stats, .hero .stats {
+  .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ds-primitives-space-3);
   }
 
-  .rows a {
+  .rows > li > a {
     grid-template-columns: minmax(0, 1fr);
     padding-inline: var(--ds-primitives-space-4);
   }
 
   .row-action {
     text-align: start;
+  }
+
+  .rows.needs > li > a {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .needs .row-action {
+    grid-column: 2;
+  }
+
+  .folded details > ul {
+    padding-inline: var(--ds-primitives-space-5);
+  }
+
+  .folded details > ul > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .reasons thead {

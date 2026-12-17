@@ -10,6 +10,28 @@
   </ul>
 {%- endmacro %}
 
+{# Rows from web/reasons.py: the requirement, what is wrong with it, and the next step. #}
+{% macro reason_list(rows) -%}
+<ul class="rows wide">
+  {% for r in rows %}
+  <li{% if r.anchor %} id="{{ r.anchor }}"{% endif %}><a href="{{ r.href }}">
+    <span><strong>{{ r.title }}</strong>
+      <span class="small muted"><span class="id">{{ r.requirement }}</span> · {{ r.priority }}</span></span>
+    <span>{{ r.what }}
+      <span class="small muted">{{ r.more }}</span></span>
+    <span class="row-action">{{ r.action }} <span aria-hidden="true">→</span></span>
+  </a></li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# A section that starts folded. The browser opens it for a link into it. #}
+{% macro fold_title(name, n, about) -%}
+<summary><h2>{{ name }} <span class="muted small">({{ n }})</span></h2> <span class="muted">{{ about }}</span></summary>
+{%- endmacro %}
+
+{% macro count(n, one, many="") %}{{ n }} {{ one if n == 1 else many or one ~ "s" }}{% endmacro %}
+
 {# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes. #}
 {% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.") -%}
 <div class="table-wrap">

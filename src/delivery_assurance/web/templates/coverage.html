@@ -1,62 +1,101 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import table, id_link %}
+{% from "macros.html" import reason_list, fold_title, count %}
+
+{% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
+{% set missing = blocking | length + others | length %}
+
+{% block summary %}
+<p>{{ covered }} of {{ total }} requirements have an active test.
+  {%- if missing %} Of the {{ missing }} without one, {{ blocking | length or "none" }} block{{ "s" if blocking | length == 1 }} the release.{% endif %}</p>
+<p class="small muted by-rule">Only active tests count. Tests still waiting for review don't. <ds-link href="/explore?release={{ result.release }}">Browse every requirement</ds-link></p>
+{% endblock %}
+
+{% macro criteria(groups, href, action) %}
+<ul class="rows folded">
+  {% for g in groups %}
+  {% set tested = g.criteria | selectattr("active_tests") | list | length %}
+  <li><details>
+    <summary>{{ g.title }} <span class="small muted"><span class="id">{{ g.requirement }}</span> · {{ g.priority }} · {{ count(g.criteria | length, "criterion", "criteria") }}{% if tested %}, {{ tested }} with a test{% endif %}</span></summary>
+    <ul>
+      {% for c in g.criteria %}
+      <li><span class="small"><a class="id" href="/items/{{ c.ac }}">{{ c.ac }}</a>{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}<br>{{ c.text }}</span>
+        <ds-link href="{{ href }}{{ c.ac }}">{{ action }}</ds-link></li>
+      {% endfor %}
+    </ul>
+  </details></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro tests(rows) %}
+<ul class="rows wide">
+  {% for t in rows %}
+  <li><a href="/items/{{ t.test }}"><span>{{ t.title | replace("_", " ") }}</span>
+    <span class="small muted">{{ label(t.test_status) }}{% if t.requirements %} · <span class="id">{{ t.requirements }}</span>{% endif %}</span>
+    <span class="row-action"><span class="id">{{ t.test }}</span> <span aria-hidden="true">→</span></span></a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
 {% block release_content %}
-<p class="muted small">A requirement counts as covered only when it has at least one active test on an active trace link. Tests still marked "Needs review" don't count. Want to browse all requirements, including covered ones? <ds-link href="/explore?release={{ result.release }}">Open Explore data</ds-link>.</p>
-
 <h2>Coverage by priority</h2>
-{{ table(by_priority, [("priority", "Priority"), ("in_scope", "In scope"), ("covered", "Covered"),
-                       ("uncovered", "Not covered"), ("uncovered_blocking", "Not covered, release-blocking")]) }}
+<ul class="rows bars">
+  {% for p in by_priority %}
+  {% set other = p.uncovered - p.blocking %}
+  <li>
+    <strong>{{ p.priority }}</strong>
+    <span class="bar" aria-hidden="true">
+      {%- for n, kind in [(p.covered, "covered"), (p.blocking, "blocking"), (other, "other")] if n %}<span class="{{ kind }}" style="flex-grow: {{ n }}"></span>{% endfor -%}
+    </span>
+    <span class="of">{{ p.covered }} of {{ p.in_scope }}</span>
+    <span class="small{{ " muted" if not p.blocking }}">
+      {%- if not p.uncovered %}All have an active test
+      {%- elif p.blocking == p.uncovered %}{{ p.uncovered }} missing, {{ "it blocks" if p.uncovered == 1 else "all block" }} the release
+      {%- elif p.blocking %}{{ p.uncovered }} missing, {{ p.blocking }} block{{ "s" if p.blocking == 1 }} the release
+      {%- else %}{{ p.uncovered }} missing, {{ "doesn't" if p.uncovered == 1 else "don't" }} block the release{% endif -%}
+    </span>
+  </li>
+  {% endfor %}
+</ul>
 
-<h2>Requirements with no active test <span class="muted small">({{ req_gaps | length }})</span></h2>
-{{ table(req_gaps, [("requirement", "Requirement"), ("priority", "Priority"),
-                    ("release_blocking", "Release-blocking"), ("linked_tests", "Linked tests"),
-                    ("active_tests", "Active"), ("title", "Title")],
-         link_cols=("requirement",), empty="Every in-scope requirement has an active test.") }}
+<h2>Requirements with no active test <span class="muted small">({{ missing }})</span></h2>
+{% if blocking %}
+<h3>{{ blocking | length }} block{{ "s" if blocking | length == 1 }} this release</h3>
+<p class="muted">Release-blocking or P0, so each one needs an active test.</p>
+{{ reason_list(blocking) }}
+{% endif %}
+{% if others %}
+<h3>{{ others | length }} do{{ "es" if others | length == 1 }}n't block it</h3>
+<p class="muted">{% if others | selectattr("priority", "equalto", "P1") | list %}A P1 gap still needs review. Lower priorities don't affect the decision.{% else %}Lower priority, so {{ "it doesn't" if others | length == 1 else "they don't" }} affect the decision.{% endif %}</p>
+{{ reason_list(others) }}
+{% endif %}
+{% if not missing %}<p>Every requirement in scope has an active test.</p>{% endif %}
 
-<h2>Approved acceptance criteria with no active test <span class="muted small">({{ ac_gap_rows | length }})</span></h2>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Action</th></tr></thead>
-    <tbody>
-    {% for row in ac_gap_rows %}
-      <tr>
-        <td data-label="Acceptance criterion">{{ id_link(row.ac) }}{% if item_titles.get(row.ac) %}<br><span class="small muted">{{ shorten(item_titles[row.ac], 100) }}</span>{% endif %}</td>
-        <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
-        <td data-label="Priority">{{ row.priority or "-" }}</td>
-        <td data-label="Action"><ds-link href="/draft/test/{{ row.ac }}">Draft tests</ds-link></td>
-      </tr>
-    {% else %}
-      <tr><td colspan="4">No approved acceptance criterion is missing a test.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<div class="folds">
+{% if approved %}
+<details id="criteria">
+  {{ fold_title("Approved criteria with no active test", approved | sum(attribute="criteria", start=[]) | length, "across " ~ count(approved | length, "requirement")) }}
+  <p class="muted">Some of these requirements already have an active test, but not one linked to the criterion.</p>
+  {{ criteria(approved, "/draft/test/", "Draft tests") }}
+</details>
+{% endif %}
+{% if drafts %}
+<details id="drafts">
+  {{ fold_title("Draft criteria", drafts | sum(attribute="criteria", start=[]) | length, "across " ~ count(drafts | length, "requirement") ~ ", not agreed yet so not counted as gaps") }}
+  {{ criteria(drafts, "/draft/ac/", "Clarify") }}
+</details>
+{% endif %}
+{% if inactive %}
+<details id="inactive">
+  {{ fold_title("Tests that aren't active", inactive | length, "in all releases, they don't count until they are") }}
+  {{ tests(inactive) }}
+</details>
+{% endif %}
+{% if orphans %}
+<details id="unlinked">
+  {{ fold_title("Tests with no requirement", orphans | length, "in all releases, they prove nothing until they're linked") }}
+  {{ tests(orphans) }}
+</details>
+{% endif %}
 </div>
-
-<h2>Draft acceptance criteria, not ready to test <span class="muted small">({{ drafts | length }})</span></h2>
-<p class="muted small">Drafts are not yet agreed, so they are not counted as coverage gaps. Some already have tests linked.</p>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Active tests</th><th scope="col">Action</th></tr></thead>
-    <tbody>
-    {% for row in drafts %}
-      <tr>
-        <td data-label="Acceptance criterion">{{ id_link(row.ac) }}{% if item_titles.get(row.ac) %}<br><span class="small muted">{{ shorten(item_titles[row.ac], 100) }}</span>{% endif %}</td>
-        <td data-label="Requirement">{{ id_link(row.requirement) }}{% if item_titles.get(row.requirement) %}<br><span class="small muted">{{ shorten(item_titles[row.requirement], 75) }}</span>{% endif %}</td>
-        <td data-label="Priority">{{ row.priority or "-" }}</td>
-        <td data-label="Active tests">{{ row.active_tests }}</td>
-        <td data-label="Action"><ds-link href="/draft/ac/{{ row.ac }}">Draft clearer criteria</ds-link></td>
-      </tr>
-    {% else %}
-      <tr><td colspan="5">No draft acceptance criteria.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-
-<h2>Test hygiene <span class="muted small">(all releases)</span></h2>
-<p class="muted small">Tests that aren't linked to any requirement, or inactive tests that still have active trace links.</p>
-{{ table(hygiene, [("test", "Test"), ("test_status", "Status"), ("issue", "Issue"),
-                   ("requirements", "Requirements"), ("title", "Title")],
-         link_cols=("test",), label_cols=("test_status",),
-         empty="No orphan tests and no non-active tests with active links.") }}
 {% endblock %}
