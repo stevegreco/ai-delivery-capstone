@@ -51,6 +51,8 @@ To use the app, run `uv run serve` and open http://localhost:8000.
 
 The code already enforces part of this: BLOCKED drafts and tests with a placeholder in the expected result can't be approved, edits are re-checked, and nothing becomes active without a decision on record.
 
+**Delegated review.** For a large queue, an agent can triage the drafts into proposed approvals, edits and rejections for a person to approve before any decisions are written. The reviewing agent reads the cited passages, records every decision under the agent's name rather than the person's name alone, and notes any deviations. A person then spot-checks the results. See [eval/results/ac-review.md](../eval/results/ac-review.md) for the 2026-12-17 delegated AC review.
+
 ## B. Check a golden match
 
 An LLM matches each item in the golden's expected answer to a generated test, and code turns the matches into PASS or FAIL. A wrong match gives a wrong score.
