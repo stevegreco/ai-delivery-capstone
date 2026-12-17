@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assurance Copilot user guide</title>
+<meta name="claude:search" content="A plain-language user guide for Assurance Copilot, an app that shows whether a software release is ready and helps a team fill testing gaps with AI drafts that people review. It walks through each screen with screenshots, explains the words the app uses, and lists common tasks step by step. Also called a getting-started guide, onboarding manual or how-to.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#181818);--panel:light-dark(#f6f3ee,#242424);--ink:light-dark(#1c1a17,#eeebe6);--mute:light-dark(#5b564f,#b3ada4);
+--line:light-dark(#e3ddd3,#383838);--gold:light-dark(#8a5a00,#f0b43c);--rust:light-dark(#7a2e17,#5a2414);--hero:#1b1b1b;
+--red:light-dark(#9c2a1a,#ff8f7a);--amber:light-dark(#8a5a00,#f0b43c);--green:light-dark(#2f6b2f,#8fd38f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:22px;margin-top:1.4em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--gold)}
+img{max-width:100%;height:auto;display:block}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.alt{background:var(--panel)}
+/* hero */
+.hero{background:var(--hero);color:#eeebe6}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p{color:#cfc9bf;font-size:19px}
+.hero strong{color:#fff}
+.hero img{border-radius:12px;border:1px solid #3a3a3a;box-shadow:0 24px 60px #0009}
+.rule{margin-top:24px;padding:16px 18px;border-radius:10px;background:#5a2414;color:#fff;font-size:17px}
+.rule b{color:#f0b43c}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+/* nav */
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+nav.scroll a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel);outline:2px solid var(--gold)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:28px 0 8px;list-style:none;padding:0}
+.flow li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;position:relative}
+.alt .flow li{background:var(--bg)}
+.flow b{display:block;font-size:18px;margin-bottom:4px}
+.flow span{color:var(--mute);font-size:15px;line-height:1.4;display:block}
+.flow li:not(:last-child)::after{content:"→";position:absolute;right:-10px;top:14px;color:var(--gold);font-weight:700;background:var(--panel);padding:0 1px}
+@media(max-width:760px){.flow{grid-template-columns:minmax(0,1fr)}.flow li:not(:last-child)::after{content:"↓";right:auto;left:18px;top:auto;bottom:-15px}}
+/* two col */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.two.wide{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
+@media(max-width:860px){.two,.two.wide{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure img{border-radius:10px;border:1px solid var(--line)}
+figcaption{color:var(--mute);font-size:15px;margin-top:8px}
+/* status chips */
+.chips{display:grid;gap:10px;margin:16px 0}
+.chip{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:baseline}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:14px;border:1.5px solid currentColor;text-align:center}
+.t-red{color:var(--red)}.t-amb{color:var(--amber)}.t-grn{color:var(--green)}
+@media(max-width:480px){.chip{grid-template-columns:minmax(0,1fr)}}
+/* steps */
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:16px 0;display:grid;gap:12px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+ol.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--gold);color:var(--bg);font-weight:700;display:grid;place-items:center}
+/* sidebar map */
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:20px}
+.map div{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg)}
+.map b{display:block;font-size:18px}
+.map small{display:block;color:var(--gold);font-weight:700;font-size:13px;margin-bottom:2px}
+.map span{color:var(--mute);font-size:15px;line-height:1.45;display:block;margin-top:4px}
+.callout{border-left:4px solid var(--gold);background:var(--panel);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.callout p:last-child{margin:0}
+.checklist{padding-left:1.2em}.checklist li{margin-bottom:6px}
+/* faq + glossary */
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:700;font-size:18px;min-height:28px}
+summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+details p{margin:10px 0 0}
+dl.gloss{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:10px 24px;margin:20px 0 0}
+dl.gloss dt{font-weight:700}dl.gloss dd{margin:0;color:var(--ink)}
+@media(max-width:600px){dl.gloss{grid-template-columns:minmax(0,1fr);gap:2px}dl.gloss dd{margin-bottom:12px}}
+footer{color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Assurance Copilot user guide</h1>
+      <p>Assurance Copilot answers one question: <strong>is this release ready to ship, and if not, what is stopping it?</strong> It also helps you close the gaps, using AI to draft the missing pieces for a person to check.</p>
+      <p>You don't need to know how it's built. This guide shows each screen and what to do on it.</p>
+      <div class="rule"><b>The one rule to remember:</b> fixed rules decide if a release is ready, never AI. AI only writes drafts, and nothing it writes counts until a person approves it.</div>
+    </div>
+    <figure><img src="img/home.jpg" width="1600" height="1025" alt="The Releases home screen: three release cards marked Blocked, and a What needs you list with counts of drafts to review, criteria needing tests, and criteria still in draft."></figure>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#idea">The idea</a><a href="#around">Finding your way</a><a href="#ready">Is it ready?</a><a href="#explore">Look things up</a><a href="#draft">Draft with AI</a><a href="#review">Review drafts</a><a href="#ask">Ask the documents</a><a href="#audit">AI audit pages</a><a href="#first">Your first hour</a><a href="#faq">Common questions</a><a href="#words">Words used</a>
+</nav>
+
+<section class="band alt" id="idea">
+  <div class="wrap">
+    <h2>Every requirement needs proof before a release can ship</h2>
+    <p>The app links five kinds of records together. Each one leads to the next, and a gap anywhere in the chain can hold a release back.</p>
+    <ol class="flow">
+      <li><b>Requirement</b><span>Something the product must do, e.g. "Prevent duplicate charge".</span></li>
+      <li><b>Acceptance criterion</b><span>A precise, checkable statement of what "done" means for it.</span></li>
+      <li><b>Test</b><span>Steps that prove a criterion works. Only <em>active</em> tests count.</span></li>
+      <li><b>Run</b><span>A record of a test being run: passed, failed, blocked or not run.</span></li>
+      <li><b>Defect</b><span>A bug found along the way. Serious open ones block a release.</span></li>
+    </ol>
+    <p style="margin-top:20px">Criteria and tests start as <strong>drafts</strong>. A draft is a proposal: it becomes <strong>approved</strong> (criteria) or <strong>active</strong> (tests) only when a person signs it off in the Review queue.</p>
+  </div>
+</section>
+
+<section class="band" id="around">
+  <div class="wrap">
+    <h2>The left-hand menu takes you everywhere</h2>
+    <p>The menu is the same on every screen. The <strong>Release</strong> box at the top picks which release you're looking at; "All releases" shows everything. The number beside Review queue is how many drafts are waiting for someone.</p>
+    <div class="map">
+      <div><small>Release work</small><b>Readiness</b><span>Start here. Is each release Ready, Needs review or Blocked, and why.</span></div>
+      <div><small>Release work</small><b>Explore data</b><span>Browse every requirement and everything linked to it.</span></div>
+      <div><small>Release work</small><b>Draft with AI</b><span>Ask AI to write missing tests or clearer criteria. Costs a few cents a run.</span></div>
+      <div><small>Release work</small><b>Review queue</b><span>Check and approve or reject what AI drafted. This is where people make it count.</span></div>
+      <div><small>Release work</small><b>Ask the documents</b><span>Ask a question; the app finds the matching passages in the project documents.</span></div>
+      <div><small>AI audit</small><b>Golden matches</b><span>Checks how good the AI is. Doesn't change any release.</span></div>
+      <div><small>AI audit</small><b>Runs and cost</b><span>What every AI call cost and how long it took.</span></div>
+      <div><small>Bottom of menu</small><b>Palette and Theme</b><span>Change colours or switch light and dark mode. Purely visual.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="ready">
+  <div class="wrap">
+    <h2>Check if a release is ready, and see exactly why not</h2>
+    <div class="two wide">
+      <div>
+        <p>Open <strong>Readiness</strong> and click a release card. Every release gets one of three labels:</p>
+        <div class="chips">
+          <div class="chip"><span class="tag t-red">Blocked</span><span>Something must be fixed before it can ship.</span></div>
+          <div class="chip"><span class="tag t-amb">Needs review</span><span>Nothing hard-stops it, but a person should look at some results.</span></div>
+          <div class="chip"><span class="tag t-grn">Ready</span><span>Every rule passed.</span></div>
+        </div>
+        <p>The release page opens with a one-line summary, then <strong>What's blocking it</strong>: each problem, who owns it, and a button for the next step, such as <em>Review drafts</em> or <em>Clarify criteria</em>.</p>
+        <p>Below that, folded sections list results <strong>to review</strong> (failed, blocked or not-run tests), <strong>minor defects</strong> that don't affect the decision, and <strong>all rules</strong> with their outcome.</p>
+      </div>
+      <figure><img src="img/release.jpg" width="1600" height="1375" alt="Release R26.10 page: Blocked, with ten blocking reasons split into five serious defects to close and five requirements needing an active test." loading="lazy"><figcaption>A release page. The top line says what blocks it; each row links to the record or the next action.</figcaption></figure>
+    </div>
+    <h3>The Coverage tab</h3>
+    <div class="two">
+      <div>
+        <p>Switch to <strong>Coverage</strong> at the top of a release page to see how many requirements have an active test, broken down by priority (P0 is most important, P3 least).</p>
+        <div class="callout"><p>Only <strong>active</strong> tests count. A test that's still waiting for review doesn't, even if it looks finished.</p></div>
+        <p>Requirements marked <em>release-blocking</em>, and every P0, must have at least one active test or the release is Blocked. Lower-priority gaps are shown but don't block.</p>
+      </div>
+      <figure><img src="img/coverage.jpg" width="1600" height="1125" alt="Coverage tab showing coverage by priority: P0 5 of 5, P1 12 of 17, P2 9 of 10, P3 6 of 7, then the requirements with no active test." loading="lazy"><figcaption>Coverage by priority, then the requirements still missing a test.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="explore">
+  <div class="wrap">
+    <h2>Look up any requirement, test or defect</h2>
+    <div class="two">
+      <div>
+        <p><strong>Explore data</strong> lists every requirement in the chosen release with a status: <span class="tag t-grn">Covered and passing</span> <span class="tag t-amb">Needs attention</span> or <span class="tag t-red">Blocked</span>. Use the tabs to switch to criteria, tests or defects instead.</p>
+        <p>Click any ID (anything that looks like <code>REQ-005</code>, <code>AC-0015</code>, <code>TC-0009</code> or <code>DEF-0010</code>) anywhere in the app to open its page.</p>
+      </div>
+      <figure><img src="img/explore.jpg" width="1600" height="1025" alt="Explore data: a list of requirements with priority, number of criteria, active tests, open defects and a status label." loading="lazy"></figure>
+    </div>
+    <div class="two" style="margin-top:32px">
+      <figure><img src="img/item.jpg" width="1600" height="1375" alt="Requirement REQ-005 page: its description, source document and row, what it does to the release, and each criterion with its tests and latest run." loading="lazy"><figcaption>A requirement page: where it came from, what it does to each release, and its criteria and tests.</figcaption></figure>
+      <div>
+        <p>A requirement page shows:</p>
+        <ul class="checklist">
+          <li><strong>Source and links</strong>: the document, section and file row it came from, so you can always trace it back.</li>
+          <li><strong>What it does to a release</strong>: whether it blocks one, and why.</li>
+          <li><strong>Its criteria and tests</strong>: each criterion, the tests linked to it, the latest run and any defects. Buttons let you draft tests or clarify a criterion from right here.</li>
+        </ul>
+        <p>"Technical details" at the bottom shows the exact rule and stored data. You can ignore it unless someone asks.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="draft">
+  <div class="wrap">
+    <h2>Fill gaps with AI: preview for free, then decide</h2>
+    <div class="two">
+      <div>
+        <p><strong>Draft with AI</strong> lists the gaps in two steps, with the ones that block a release at the top under <em>Start here</em>:</p>
+        <ol class="steps">
+          <li><div><strong>Clarify draft criteria</strong> (about $0.09 a run). The criterion is too vague for two testers to agree on. AI rewrites it.</div></li>
+          <li><div><strong>Draft tests</strong> (about $0.11 a run). The criterion is approved but has no active test. AI writes tests that would prove it.</div></li>
+        </ol>
+        <p>Do step 1 before step 2: you can't test a criterion nobody has agreed on.</p>
+      </div>
+      <figure><img src="img/draft.jpg" width="1600" height="1250" alt="Draft with AI page with two lists: Clarify draft criteria and Draft tests, each starting with requirements that block a release." loading="lazy"></figure>
+    </div>
+    <div class="two" style="margin-top:32px">
+      <figure><img src="img/preview.jpg" width="1600" height="1125" alt="Preview page for drafting tests from AC-0017: the criterion, the cost of about 11 cents, 30 to 45 seconds, and the 11 document passages AI may use." loading="lazy"><figcaption>The free preview. Nothing is spent until you press the button.</figcaption></figure>
+      <div>
+        <p>Click any criterion to open its <strong>preview</strong>. It's free and shows:</p>
+        <ul class="checklist">
+          <li>exactly what AI starts from (the criterion and its requirement),</li>
+          <li>the cost, roughly how long it takes, and how many AI calls,</li>
+          <li>the document passages AI is allowed to use. It must cite them, and if something it needs isn't there it leaves a placeholder and asks a question instead of guessing.</li>
+        </ul>
+        <p>Press <strong>Write drafts</strong> only if you want to spend the money. The drafts then go straight to the Review queue.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="review">
+  <div class="wrap">
+    <h2>Review drafts: this is where your judgement makes it count</h2>
+    <div class="two">
+      <div>
+        <p>The <strong>Review queue</strong> follows the same two steps: agree what each criterion should say, then check the tests. It tells you where to start, usually tests for requirements that block a release. Press <strong>Review</strong> to go through them one at a time, using Previous and Next.</p>
+        <p>Two other tabs: <strong>Decision history</strong> lists every past approval and rejection. <strong>Stale approvals</strong> lists items approved against an older version of their requirement, which may need a second look.</p>
+      </div>
+      <figure><img src="img/queue.jpg" width="1600" height="1125" alt="Review queue overview: step 1 agree what it should do, step 2 check the tests, with 36 tests to review." loading="lazy"></figure>
+    </div>
+    <h3>Reading a draft</h3>
+    <div class="two">
+      <figure><img src="img/review-top.jpg" width="1600" height="1216" alt="Review page for test T3120: the draft test on the left with setup, steps and expected result, and the evidence on the right with check results and cited sources." loading="lazy"></figure>
+      <div>
+        <p>On the left is <strong>the draft</strong>: the criterion it proves, the setup, steps and expected result. Fix wording with <strong>Edit the text</strong>.</p>
+        <p>On the right is <strong>the evidence</strong>:</p>
+        <ul class="checklist">
+          <li><strong>Rule checks</strong>: automatic checks that the draft is well formed and cites real sources.</li>
+          <li><strong>AI fact-check</strong>: a second AI's opinion on whether the sources back it up. It's advice, not a verdict.</li>
+          <li><strong>Cited sources</strong>: click one to read the passage the draft relied on.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Making the decision</h3>
+    <div class="two">
+      <div>
+        <p>Work through <strong>Before you decide</strong>:</p>
+        <ol class="checklist">
+          <li>Does it test what the criterion says, not a neighbouring topic?</li>
+          <li>Could two testers disagree on pass or fail?</li>
+          <li>Do the cited sources say what the expected result claims?</li>
+          <li>Could it pass for the wrong reason?</li>
+          <li>Does an open question change the answer?</li>
+        </ol>
+        <p><strong>Open questions</strong> are for the requirement's owner. If one would change your answer, ask them before approving.</p>
+        <p>Write a short <strong>note</strong> on what you checked, add <strong>your name</strong>, then choose:</p>
+        <div class="chips">
+          <div class="chip"><span class="tag t-grn">Approve</span><span>The test becomes active and counts toward coverage. Someone still has to run it.</span></div>
+          <div class="chip"><span class="tag t-red">Reject</span><span>The draft is closed for good.</span></div>
+        </div>
+        <div class="callout"><p>There's no sign-in. Your name goes on the record with the decision, so use your real one.</p></div>
+      </div>
+      <figure><img src="img/review-decide.jpg" width="1600" height="1183" alt="Decision panel: note and name fields, Approve and Reject buttons, a checklist of five questions and six open questions for the requirement owner." loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="ask">
+  <div class="wrap">
+    <h2>Ask the project documents a question</h2>
+    <div class="two">
+      <div>
+        <p>Type a plain question, such as "What happens if a customer submits the same payment twice?"</p>
+        <ol class="steps">
+          <li><div><strong>Find evidence</strong> (free). The app searches the documents and shows the matching passages, each labelled with its document and section.</div></li>
+          <li><div><strong>Answer from this evidence</strong> (paid, usually a few cents). AI writes an answer using only those passages, and a second AI call fact-checks each claim.</div></li>
+        </ol>
+        <p>Often step 1 is enough: reading the passages yourself costs nothing. The answer can only cite the passages shown; the app checks every citation against the list.</p>
+      </div>
+      <figure><img src="img/ask.jpg" width="1600" height="1250" alt="Ask the documents page with a question about duplicate payments, a paid answer button, and five matching passages from the documents." loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="audit">
+  <div class="wrap">
+    <h2>The AI audit pages check the AI, not the release</h2>
+    <p>Most users can skip these. They exist so the team can see whether the AI is doing a good job and what it costs.</p>
+    <div class="two">
+      <figure><img src="img/golden.jpg" width="1600" height="875" alt="Golden matches page listing scored golden scenarios with pass or fail results after a person checked them." loading="lazy"><figcaption><strong>Golden matches.</strong> A golden scenario is a list of what good tests for a topic should cover. AI says which drafted test covers each item, and a person checks it. Nothing here changes a release.</figcaption></figure>
+      <figure><img src="img/runs.jpg" width="1600" height="1125" alt="Runs and cost page: total spend, number of AI calls, median wait, cache reuse, and a table by task and model." loading="lazy"><figcaption><strong>Runs and cost.</strong> Total spend, number of AI calls and typical wait, broken down by task. Opening it costs nothing.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="first">
+  <div class="wrap">
+    <h2>Your first hour</h2>
+    <p>If you've just been handed this app, this order gets you useful fast:</p>
+    <ol class="steps">
+      <li><div>Open <strong>Readiness</strong> and pick the release you care about. Read its one-line summary.</div></li>
+      <li><div>Read <strong>What's blocking it</strong>. Defects go to the team that owns them; you can't fix those here. Missing tests you can help with.</div></li>
+      <li><div>Click <strong>Review drafts</strong> on a blocking requirement. Approve or reject a few drafts, using the five checks and writing a note each time.</div></li>
+      <li><div>Where there's no draft yet, use <strong>Clarify criteria</strong> or <strong>Draft tests</strong>. Look at the free preview first, then decide whether to spend.</div></li>
+      <li><div>Come back to the release page. Approved tests now count as coverage; the release turns Ready only once they're run and pass, and serious defects are closed.</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap">
+    <h2>Common questions</h2>
+    <details><summary>I approved a test. Why is the release still blocked?</summary><p>Approving makes a test active, which fixes a <em>missing test</em> gap. The test still has to be run (outside this app), and serious open defects still block until their owners close them.</p></details>
+    <details><summary>Can the AI mark a release as ready?</summary><p>No. Readiness comes from fixed rules over the project records. AI only writes drafts, and drafts don't count until a person approves them.</p></details>
+    <details><summary>What costs money?</summary><p>Only buttons that say "paid" or show a price: <em>Write drafts</em> and <em>Answer from this evidence</em>. Previews, searches, browsing and reviewing are free. Every paid call shows up on Runs and cost.</p></details>
+    <details><summary>The AI fact-check says "Supported". Can I just approve?</summary><p>It's advisory. It can be wrong. Open the cited sources and check the expected result against them yourself, then note what you checked.</p></details>
+    <details><summary>What's a stale approval?</summary><p>Something approved against an older version of its requirement. It still counts, but the requirement changed since, so it's worth re-reading.</p></details>
+    <details><summary>Why is a test "not active" when it looks finished?</summary><p>It's still waiting for a person to approve it in the Review queue.</p></details>
+    <details><summary>I made a mistake rejecting a draft.</summary><p>Rejection is permanent for that draft. Draft a new one from the same criterion on Draft with AI.</p></details>
+  </div>
+</section>
+
+<section class="band alt" id="words">
+  <div class="wrap">
+    <h2>Words the app uses</h2>
+    <dl class="gloss">
+      <dt>Release</dt><dd>A version of the product being prepared to ship, such as R26.10.</dd>
+      <dt>Requirement (REQ-)</dt><dd>Something the product must do.</dd>
+      <dt>Priority P0–P3</dt><dd>How important a requirement is. P0 is the most critical.</dd>
+      <dt>Release-blocking</dt><dd>A requirement that must have an active test before its release can ship.</dd>
+      <dt>Acceptance criterion (AC-)</dt><dd>A precise, testable statement of what a requirement means. Draft until approved.</dd>
+      <dt>Test (TC- or T)</dt><dd>Steps and an expected result that prove a criterion. Counts only when active.</dd>
+      <dt>Active test</dt><dd>A test a person has approved. It counts toward coverage.</dd>
+      <dt>Run (EX-)</dt><dd>One time a test was run, with its result and evidence.</dd>
+      <dt>Defect (DEF-)</dt><dd>A bug. High-severity and critical open ones block a release.</dd>
+      <dt>Coverage</dt><dd>How many requirements have at least one active test.</dd>
+      <dt>Draft</dt><dd>Anything AI wrote that no person has approved yet.</dd>
+      <dt>Cited source</dt><dd>The document passage a draft or answer relied on, e.g. DOC-01§3 (document 1, section 3).</dd>
+      <dt>Open question</dt><dd>Something AI couldn't find in the documents, for the requirement owner to answer.</dd>
+      <dt>Golden scenario (G-)</dt><dd>A reference list used to grade the AI's work.</dd>
+    </dl>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap"><p>Screenshots taken December 2026 from the reference project. Numbers in them will differ from what you see.</p></div></footer>
+
+</body>
+</html>
