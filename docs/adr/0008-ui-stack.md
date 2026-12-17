@@ -60,7 +60,7 @@ This replaces "one call per click" above. One click now starts one **run** for o
 
 ## Amendment, 2026-12-17: plain-language redesign (#47, #51)
 
-*Draft, waiting for Steve's review. Records what the redesign changed; the design choices were Steve's, made while building it.*
+*Approved by Steve, 2026-12-17. Records what the redesign changed; the design choices were Steve's, made while building it.*
 
 The app was rebuilt for people who don't know the data model: release managers and requirement owners, not only the person who built it.
 
@@ -68,4 +68,4 @@ The app was rebuilt for people who don't know the data model: release managers a
 - **Pages are organised around what to do next.** Readiness reasons and coverage gaps are rows with a next step (`web/reasons.py`); the review queue is two steps, criteria first and then tests, with drafts for release-blocking requirements first; drafting work is grouped by requirement in a Draft with AI hub; Explore data is a browsable tree of the whole graph (`web/explore.py`). Technical detail (rule names, IDs, model calls) is folded rather than removed.
 - **The rule modules changed only to say what an edit can't fix** (`NOT_EDITABLE` in `review.py` and `review_tests.py`), and to list which requirements block a release by calling the readiness rule itself (`review_queue.requirement_standing`).
 
-**Consequence: a deviation to fix.** Explore data labels each requirement Blocked, Needs attention or Covered and passing with its own Python (`explore.py`), not with the readiness rules. That repeats the rules in a second place, against "the UI decides nothing" above, and the two can disagree: Explore marks a requirement release-blocking if it is blocking in *any* release, not only the chosen one, and flags every uncovered requirement whatever its priority, while the rules consider only P0, P1 and release-blocking requirements of the chosen release. Explore should take its labels from the readiness rule rows, the way `requirement_standing` does.
+**Consequence: a deviation to fix.** Explore data labels each requirement Blocked, Needs attention or Covered and passing with its own Python (`explore.py`), not with the readiness rules. That repeats the rules in a second place, against "the UI decides nothing" above, and the two can disagree: Explore marks a requirement release-blocking if it is blocking in *any* release, not only the chosen one, flags every uncovered requirement whatever its priority, counts an open S3 or S4 defect as needing attention, and reads each test's latest run overall. The rules consider only P0, P1 and release-blocking requirements of the chosen release, treat S3 and S4 defects as information, and read the latest run in the chosen release. Explore should take its labels from the readiness rule rows, the way `requirement_standing` does, with a test that compares the two. The fix is part of W6-02.

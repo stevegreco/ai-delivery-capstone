@@ -316,8 +316,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="gotcha">
     <h3>Explore has its own copy of the rules</h3>
     <p>Every other page takes its verdicts from the readiness rules. Explore labels each requirement Blocked, Needs attention or Covered and passing with its own Python, so the two can disagree.</p>
-    <p class="ev">Evidence: <code>explore.py</code> marks a requirement release-blocking if it blocks in any release, not only the chosen one, and flags an uncovered P2 or P3, which the rules ignore. The Draft hub doesn't have this problem: <code>requirement_standing()</code> calls the readiness rule itself.</p>
-    <p class="now"><b>Now:</b> unchanged, recorded in the ADR 0008 amendment. Explore should take its labels from the rule rows. A "the UI decides nothing" rule needs a test that compares pages with the rules, not only a docstring.</p>
+    <p class="ev">Evidence: <code>explore.py</code> marks a requirement release-blocking if it blocks in any release, not only the chosen one, flags an uncovered P2 or P3, which the rules ignore, counts an open S3 or S4 defect as needing attention, and reads each test's latest run in any release. The Draft hub doesn't have this problem: <code>requirement_standing()</code> calls the readiness rule itself.</p>
+    <p class="now"><b>Now:</b> unchanged, recorded in the ADR 0008 amendment (approved Dec 17). The fix is part of W6-02: Explore takes its labels from the rule rows. A "the UI decides nothing" rule needs a test that compares pages with the rules, not only a docstring.</p>
   </div>
   <div class="gotcha">
     <h3>The package manager refused a same-day release</h3>
