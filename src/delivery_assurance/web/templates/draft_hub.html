@@ -1,68 +1,49 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link %}
+{% from "macros.html" import criteria, count %}
 {% block title %}Draft with AI{% endblock %}
+
+{% macro work(id, step, title, about, job, href, action, empty) %}
+{% set rest = job.rest | sum(attribute="criteria", start=[]) | length %}
+<section class="panel job" id="{{ id }}">
+  <p class="eyebrow">Step {{ step }} · about ${{ "%.2f" | format(job.cost) }} a run</p>
+  <h2>{{ title }} <span class="muted small">({{ job.total }})</span></h2>
+  <p>{{ about }}</p>
+  {% if not job.total %}<p class="muted">{{ empty }}</p>{% endif %}
+  {% if job.first %}
+  <h3>Start here: {{ "this requirement blocks" if job.first | length == 1 else "these " ~ job.first | length ~ " requirements block" }} a release</h3>
+  <p class="muted">{{ "It has" if job.first | length == 1 else "They have" }} no active test.</p>
+  {{ criteria(job.first, href, action, open=q != "") }}
+  {% endif %}
+  {% if job.rest %}
+  <details class="job-list"{% if q or not job.first %} open{% endif %}>
+    <summary>{{ "All" if not job.first else "The other" }} {{ count(rest, "criterion", "criteria") }}, across {{ count(job.rest | length, "requirement") }}</summary>
+    {{ criteria(job.rest, href, action, open=q != "") }}
+  </details>
+  {% endif %}
+</section>
+{% endmacro %}
+
 {% block content %}
-<p class="eyebrow by-model">Free preview first · paid run only when you click Write drafts</p>
 <h1>Draft with AI</h1>
-<p class="muted">Pick an acceptance criterion below to preview the matching project documents and estimated cost for free. Nothing AI writes enters the project until a person approves it in the <ds-link href="/review">Review queue</ds-link>.</p>
+<p>Pick a criterion to see the documents AI would use and what it costs. That preview is free, and you decide there whether to run it.</p>
+<p class="small muted by-model">Nothing AI writes counts until a person approves it in the <ds-link href="/review">Review queue</ds-link>.</p>
 
 <form method="get" action="/draft" class="filters">
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">
     <option value="all">All releases</option>
     {% for r in site.releases | sort(reverse=true) %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
   </ds-select>
-  <ds-text-field label="Search" name="q" value="{{ q }}" hint="AC ID, requirement, or text"></ds-text-field>
-  <ds-button type="submit" variant="secondary">Filter</ds-button>
+  <ds-text-field label="Search" name="q" value="{{ q }}" hint="ID, requirement, or text"></ds-text-field>
+  <ds-button type="submit" variant="secondary">Apply</ds-button>
 </form>
 
-<section class="group" id="tests">
-  <h2>1. Draft tests for approved criteria missing coverage <span class="muted small">({{ need_tests | length }})</span></h2>
-  <p class="muted small">These acceptance criteria are approved, have no active test yet, and are ready for AI test drafting (about $0.11 per run).</p>
-  <div class="table-wrap">
-    <table class="reasons">
-      <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Action</th></tr></thead>
-      <tbody>
-      {% for row in need_tests %}
-        <tr>
-          <td>{{ id_link(row.ac) }}{% if row.waiting_test %} <ds-badge variant="warning">{{ row.waiting_test }} in queue</ds-badge>{% endif %}<br><span class="small">{{ shorten(row.criterion, 120) }}</span></td>
-          <td data-label="Requirement">{{ id_link(row.requirement) }}<br><span class="small muted">{{ shorten(row.requirement_title, 70) }}</span></td>
-          <td data-label="Priority">{{ row.priority }}{% if row.release_blocking %}<br><span class="small muted">Blocking</span>{% endif %}</td>
-          <td data-label="Action"><ds-link href="/draft/test/{{ row.ac }}">Preview &amp; draft tests</ds-link></td>
-        </tr>
-      {% else %}
-        <tr><td colspan="4">Every approved acceptance criterion in this view already has an active test.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section class="group" id="criteria">
-  <h2>2. Rewrite draft criteria into clear, testable wording <span class="muted small">({{ need_rewrite | length }})</span></h2>
-  <p class="muted small">These acceptance criteria are still drafts. AI can rewrite them into Given/When/Then criteria backed by project documents (about $0.09 per run).</p>
-  <div class="table-wrap">
-    <table class="reasons">
-      <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Action</th></tr></thead>
-      <tbody>
-      {% for row in need_rewrite %}
-        <tr>
-          <td>{{ id_link(row.ac) }}{% if row.waiting_ac %} <ds-badge variant="warning">{{ row.waiting_ac }} in queue</ds-badge>{% endif %}<br><span class="small">{{ shorten(row.criterion, 120) }}</span></td>
-          <td data-label="Requirement">{{ id_link(row.requirement) }}<br><span class="small muted">{{ shorten(row.requirement_title, 70) }}</span></td>
-          <td data-label="Priority">{{ row.priority }}{% if row.release_blocking %}<br><span class="small muted">Blocking</span>{% endif %}</td>
-          <td data-label="Action"><ds-link href="/draft/ac/{{ row.ac }}">Preview &amp; draft criteria</ds-link></td>
-        </tr>
-      {% else %}
-        <tr><td colspan="4">No draft acceptance criteria match this filter.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{{ work("criteria", 1, "Clarify draft criteria", "These are too vague to agree on yet. AI rewrites one so two testers would reach the same result.", clarify, "/draft/ac/", "Clarify", "No draft criteria match.") }}
+{{ work("tests", 2, "Draft tests", "These criteria are approved but have no active test. AI writes tests that would prove one.", tests, "/draft/test/", "Draft tests", "Every approved criterion here has an active test.") }}
 
 {% if all_acs %}
-<section class="panel">
-  <h2 class="eyebrow">Draft from any acceptance criterion</h2>
-  <p class="muted small">Want to add extra tests for an already-covered criterion, or rewrite an approved one? Pick any criterion here.</p>
+<details class="how">
+  <summary>Draft from any other criterion</summary>
+  <p class="muted">To add tests to a criterion that already has some, or rewrite an approved one.</p>
   <form method="get" action="/draft/go" class="filters">
     <ds-select label="Acceptance criterion" name="ac" value="{{ all_acs[0].ac }}">
       {% for row in all_acs %}
@@ -71,10 +52,10 @@
     </ds-select>
     <ds-select label="What to draft" name="kind" value="test">
       <option value="test">Tests (approved criteria only)</option>
-      <option value="ac">Clearer acceptance criteria</option>
+      <option value="ac">Clearer criteria</option>
     </ds-select>
-    <ds-button type="submit" variant="secondary">Open free preview</ds-button>
+    <ds-button type="submit" variant="secondary">Open the free preview</ds-button>
   </form>
-</section>
+</details>
 {% endif %}
 {% endblock %}

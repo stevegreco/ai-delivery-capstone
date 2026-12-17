@@ -25,10 +25,11 @@ from sqlalchemy import Connection, text
 from delivery_assurance.ac_generation import Generation, Target, build_target_pack, load_target, run_one
 from delivery_assurance.grounding import EvidencePack
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.review_queue import ac_rows, requirement_standing, test_rows
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
 from delivery_assurance.test_generation import TestRun, run_tests
 from delivery_assurance.web.core import PROJECT, chosen_release, db, engine, page, read_form, writer
+from delivery_assurance.web.reasons import criteria_by_requirement
 
 router = APIRouter(prefix="/draft")
 log = logging.getLogger(__name__)
@@ -145,12 +146,10 @@ def hub(request: Request, release: str | None = None, q: str = "", conn: Connect
     rows = conn.execute(text("""
         SELECT a.external_id AS ac, a.criterion, a.status,
                r.external_id AS requirement, r.title AS requirement_title, r.priority,
-               bool_or(rs.release_blocking) FILTER (WHERE rs.in_scope) AS release_blocking,
                count(DISTINCT t.id) FILTER (WHERE t.status = 'ACTIVE' AND l.status = 'ACTIVE') AS active_tests
         FROM acceptance_criterion a
         JOIN requirement r ON r.id = a.requirement_id
         JOIN project p ON p.id = r.project_id AND p.key = :project
-        LEFT JOIN release_scope rs ON rs.requirement_id = r.id
         LEFT JOIN trace_link l ON l.acceptance_criterion_id = a.id
         LEFT JOIN test_case t ON t.id = l.test_case_id
         WHERE CAST(:release AS text) IS NULL
@@ -160,30 +159,24 @@ def hub(request: Request, release: str | None = None, q: str = "", conn: Connect
                WHERE rs2.requirement_id = r.id AND rs2.in_scope AND rel2.external_id = :release
            )
         GROUP BY a.id, r.id
-        ORDER BY bool_or(rs.release_blocking) FILTER (WHERE rs.in_scope) DESC NULLS LAST,
-                 r.priority, r.external_id, a.external_id
+        ORDER BY r.priority, r.external_id, a.external_id
     """), {"project": PROJECT, "release": rel}).mappings().all()
 
-    waiting_ac = Counter(r["source_ac"] for r in ac_rows(conn))
-    waiting_test = Counter(r["source_ac"] for r in test_rows(conn))
     needle = q.strip().lower()
+    all_acs = [row for row in rows if not needle or any(
+        needle in (row[k] or "").lower() for k in ("ac", "criterion", "requirement", "requirement_title"))]
+    standing = requirement_standing(conn, PROJECT)
 
-    all_acs = []
-    for row in rows:
-        item = dict(row)
-        item["release_blocking"] = bool(item["release_blocking"])
-        item["waiting_ac"] = waiting_ac[item["ac"]]
-        item["waiting_test"] = waiting_test[item["ac"]]
-        if not needle or any(needle in (item[k] or "").lower()
-                             for k in ("ac", "criterion", "requirement", "requirement_title")):
-            all_acs.append(item)
+    def job(kind: str, acs: list) -> dict:
+        """Its criteria by requirement: first those that keep a release blocked, then the rest."""
+        groups = [g | {"blocks": standing[g["requirement"]]["blocks"]}
+                  for g in criteria_by_requirement(conn, acs, kind)]
+        return {"total": len(acs), "cost": KINDS[kind].cost, "first": [g for g in groups if g["blocks"]],
+                "rest": [g for g in groups if not g["blocks"]]}
 
-    need_tests = [a for a in all_acs if a["status"] == "APPROVED" and a["active_tests"] == 0]
-    need_rewrite = [a for a in all_acs if a["status"] == "DRAFT"]
-
-    return page(request, "draft_hub.html", conn,
-                active_release=active_release, q=q.strip(),
-                need_tests=need_tests, need_rewrite=need_rewrite, all_acs=all_acs)
+    return page(request, "draft_hub.html", conn, active_release=active_release, q=q.strip(), all_acs=all_acs,
+                clarify=job("ac", [a for a in all_acs if a["status"] == "DRAFT"]),
+                tests=job("test", [a for a in all_acs if a["status"] == "APPROVED" and not a["active_tests"]]))
 
 
 @router.get("/go")
