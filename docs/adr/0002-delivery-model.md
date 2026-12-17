@@ -146,7 +146,7 @@ The model doesn't decide yet how epic-level scope and criticality apply to an ep
 
 ## Amendment, 2026-12-08: generated rows and the review gate (W5-02, W5-04)
 
-*Draft for Steve's review. Records decisions W5-02 D5 and W5-04 D1–D3, made in their sessions.*
+*Approved by Steve, 2026-12-17. Records decisions W5-02 D5 and W5-04 D1–D3, made in their sessions.*
 
 The `AI_SUGGESTED` origin above assumed suggestions would sit in the core tables. Two facts ruled that out: a loaded row needs a source file and row, and `rebuild-db` drops and reloads core, which would wipe every suggestion. So:
 
