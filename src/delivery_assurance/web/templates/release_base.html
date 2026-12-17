@@ -1,28 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ result.release }}{% endblock %}
 {% block content %}
-<ul class="legend small" aria-label="Who produced what">
-  <li class="by-rule">SQL rule: decides</li>
-  <li class="by-model">Model: drafts, and must cite</li>
-  <li class="by-person">Person: approves</li>
-</ul>
-
-<div class="hero">
-  <section class="panel">
-    <p class="eyebrow by-rule">Readiness decision, SQL rules</p>
-    <div class="verdict">
-      <strong class="{{ badge(result.decision) }}">{{ result.decision }}</strong>
-      <h1>Release {{ result.release }}</h1>
-    </div>
-    <p>{{ impacts["BLOCKED"] }} blocking reasons, {{ impacts["REVIEW_REQUIRED"] }} to review, {{ impacts["INFO"] }} for information. No model was involved in this verdict.</p>
-  </section>
-  <dl class="stats">
-    <div><dt>Requirements in scope</dt><dd class="value">{{ scope.in_scope }}</dd><dd class="small muted">{{ scope.release_blocking }} release-blocking</dd></div>
-    <div><dt>No active test</dt><dd class="value{{ " danger" if stats.uncovered }}">{{ stats.uncovered }}</dd><dd class="small muted">release-blocking or P0</dd></div>
-    <div><dt>Open S1 and S2 defects</dt><dd class="value{{ " danger" if stats.defects }}">{{ stats.defects }}</dd><dd class="small muted">on requirements in scope</dd></div>
-    <div><dt>AI drafts to review</dt><dd class="value{{ " warning" if site.waiting }}">{{ site.waiting }}</dd><dd class="small muted">don't count until approved</dd></div>
-  </dl>
-</div>
+<p class="small"><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
+<h1>Release {{ result.release }} <ds-badge variant="{{ badge(result.decision) }}">{{ label(result.decision) }}</ds-badge></h1>
+{% block summary %}{% endblock %}
 
 {# Readiness and Coverage are separate addresses, so they are links, not ds-tabs
    (component.tabs: "Move between separate pages ... Use Link instead"). #}

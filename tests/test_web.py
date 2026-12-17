@@ -1,10 +1,18 @@
 """W8-01: smoke tests for the reviewer view. Each route renders against the reference data."""
 
+import re
+from collections import Counter
+
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from delivery_assurance.readiness import assess
+from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
-from delivery_assurance.web.core import engine, taproot_url
+from delivery_assurance.web.core import PROJECT, db, engine, taproot_url
+from delivery_assurance.web.reasons import gap_rows, reason_rows
+from test_review_tests import generated
 
 client = TestClient(app, base_url="http://localhost")   # the app answers only to its own address
 
@@ -27,13 +35,15 @@ def test_home_lists_each_release_with_its_decision():
     text = client.get("/").text
     for release in ("R26.10", "R26.11", "R27.01"):
         assert f'href="/releases/{release}"' in text
-    assert "BLOCKED" in text
+    assert "Blocked" in text
+    assert "How this app works" in text
 
 
 def test_readiness_links_blocked_reason_to_its_defect():
     # W8-01 done-when: BLOCKED -> the exact defect in two clicks (G-007: DEF-0010 blocks R26.10).
     text = client.get("/releases/R26.10").text
-    assert "OPEN_S1_DEFECT" in text
+    assert "Open S1 defect" in text
+    assert 'id="BLOCKED-OPEN_S1_DEFECT"' in text
     assert 'href="/items/DEF-0010"' in text
 
 
@@ -44,7 +54,9 @@ def test_unknown_release_is_404():
 def test_coverage_page_shows_priorities_and_gaps():
     text = client.get("/releases/R26.10/coverage").text
     assert "Coverage by priority" in text
-    assert 'href="/items/REQ-005"' in text  # release-blocking P1 with no active test
+    with engine().connect() as conn:
+        gaps = [g["requirement"] for g in requirement_gaps(conn, "R26.10", PROJECT)]
+    assert gaps and all(f'<span class="id">{req}</span>' in text for req in gaps)
 
 
 def test_defect_page_traces_up_to_requirement():
@@ -73,7 +85,7 @@ def test_errors_are_pages_with_a_way_back():
 
 def test_ac_page_links_its_tests():
     assert 'href="/items/TC-0014"' in client.get("/items/AC-0028").text
-    assert "No test is linked to this AC." in client.get("/items/AC-0043").text
+    assert "No test is linked to this criterion." in client.get("/items/AC-0043").text
 
 
 def test_ask_finds_evidence_without_a_model_call():
@@ -124,11 +136,11 @@ def test_the_release_you_opened_stays_chosen():
 
 def test_item_page_leads_with_the_release_you_came_from():
     # Nothing chosen yet: the worst reason in any release.
-    assert "R26.10 · BLOCKED" in browser().get("/items/DEF-0010").text
+    assert "R26.10 · Blocked" in browser().get("/items/DEF-0010").text
     new = browser()
     new.get("/releases/R27.01")
     crumbs = new.get("/items/REQ-117").text
-    assert "R27.01 · BLOCKED" in crumbs and "The query behind UNCOVERED_BLOCKING" in crumbs
+    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_BLOCKING)" in crumbs
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -138,7 +150,7 @@ def test_requirement_trace_names_the_latest_run_and_its_evidence():
 
 def test_runs_page_shows_the_call_log():
     text = browser().get("/runs").text
-    assert "Spend so far" in text and "Recent model calls" in text
+    assert "Spend so far" in text and "Recent AI calls" in text
     assert '<a href="/runs" aria-current="page">' in text
 
 
@@ -153,10 +165,157 @@ def test_every_rule_is_listed_with_its_own_impact():
             for reason in assess(conn, release).reasons:
                 assert RULES[reason["rule"]].impact == reason["impact"]
     text = client.get("/releases/R27.01").text     # no S1 defect is open there, so that rule passed
-    s1 = text[text.index("OPEN_S1_DEFECT"):]
-    assert ">PASS<" in s1[:s1.index("</tr>")]
+    s1 = text[text.index("Open S1 defect"):]
+    assert ">Pass<" in s1[:s1.index("</tr>")]
 
 
 def test_the_theme_is_set_before_the_page_is_drawn():
     text = client.get("/").text
     assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
+
+
+def test_palette_stylesheets_and_picker_are_served():
+    text = client.get("/").text
+    assert '<ds-select id="palette"' in text
+    assert text.index('id="palette"') < text.index('id="theme"')
+    for palette in ("pine", "spruce", "tidal"):
+        path = f"{taproot_url('tokens')}/dist/css/palettes/{palette}.css"
+        assert path in text and client.get(path).status_code == 200
+        assert f'<option value="{palette}">' in text
+
+
+def test_sidebar_separates_release_work_from_ai_audit():
+    text = client.get("/").text
+    assert "Release work" in text and "AI audit" in text
+    assert text.index("Release work") < text.index("Readiness") < text.index("AI audit") < text.index("Golden matches")
+
+
+def test_item_page_folds_technical_details_and_explains_the_rule():
+    text = client.get("/items/DEF-0010").text
+    assert "How this rule works" in text
+    assert "the exact SQL rule and every stored field" in text
+
+
+def test_ask_page_shows_numbered_steps_without_cli_jargon():
+    text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text
+    assert "Step 1: Search the documents (free)" in text
+    assert "Step 2: Write a cited answer (uses AI)" in text
+    assert "uv run ground" not in text
+
+
+def test_explore_shows_all_views_and_connects_requirements_acs_and_tests():
+    tree = client.get("/explore").text
+    assert "Connected tree" in tree
+    assert "REQ-009" in tree and "AC-0028" in tree and "TC-0014" in tree and "DEF-0010" in tree
+    for view in ("requirements", "acs", "tests", "defects"):
+        resp = client.get("/explore", params={"view": view})
+        assert resp.status_code == 200, view
+    filtered = client.get("/explore", params={"q": "DEF-0010"}).text
+    assert "REQ-009" in filtered
+    healthy = client.get("/explore", params={"health": "healthy"}).text
+    assert "Covered and passing" in healthy
+
+
+def test_coverage_tables_link_straight_to_drafting():
+    text = client.get("/releases/R26.10/coverage").text
+    assert 'href="/draft/test/' in text
+    assert 'href="/draft/ac/' in text
+    assert 'href="/explore?release=R26.10"' in text
+
+
+def test_home_lists_the_work_that_waits_and_where_to_do_it():
+    text = client.get("/").text
+    needs = text[text.index("What needs you"):text.index("How this app works")]
+    assert 'href="/draft?release=all#tests"' in needs and 'href="/draft?release=all#criteria"' in needs
+    hub = client.get("/draft?release=all").text
+    for section, what in (("tests", "approved criteria with no active test"), ("criteria", "criteria still in draft")):
+        n = re.search(rf'(\d+)</strong><span>{what}', needs)[1]      # the same number where the link leads
+        assert f"({n})</span>" in hub[hub.index(f'id="{section}"'):].split("</h2>")[0]
+
+
+def test_every_reason_is_on_the_release_page_once_with_its_rule_to_link_to():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            result = assess(conn, release)
+            rows = reason_rows(conn, release, result.reasons)
+            assert {rule: len(r) for rule, r in rows.items()} == Counter(r["rule"] for r in result.reasons)
+            text = client.get(f"/releases/{release}").text
+            lists = text[text.index("What's blocking it"):text.index("All rules")]
+            assert lists.count('<span class="row-action">') == len(result.reasons)
+            for r in result.reasons:
+                assert text.count(f'id="{r["impact"]}-{r["rule"]}"') == 1
+
+
+def test_a_gap_leads_to_its_nearest_next_step():
+    def gap(requirement: str, conn) -> tuple[str, str]:
+        row, = gap_rows(conn, [{"requirement": requirement, "priority": "P0"}])
+        return row.action, row.href
+
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        conn.execute(text("UPDATE test_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
+        conn.execute(text("UPDATE ac_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
+        assert gap("REQ-059", conn) == ("See tests", "/items/REQ-059")
+        unlink = "DELETE FROM trace_link USING requirement r WHERE r.id = requirement_id AND r.external_id = 'REQ-059'"
+        conn.execute(text(unlink))
+        assert gap("REQ-059", conn) == ("Draft tests", "/draft?q=REQ-059#tests")
+        draft = generated(conn, requirement="REQ-059", source_ac="AC-0185")
+        assert gap("REQ-059", conn) == ("Review draft", f"/review/T{draft}")
+        tx.rollback()
+
+
+def test_coverage_agrees_with_the_rule_about_what_blocks():
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            blocking = [r for r in assess(conn, release).reasons if r["rule"] == "UNCOVERED_BLOCKING"]
+            text = client.get(f"/releases/{release}/coverage").text
+            group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
+            assert group.count('<span class="row-action">') == len(blocking)
+            assert all(r["requirement"] in group for r in blocking)
+
+
+def test_release_pages_when_nothing_blocks():
+    """No release is clear in the reference data, so clear one in a transaction that is undone."""
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            conn.execute(text("UPDATE defect SET status = 'CLOSED'"))
+            conn.execute(text("UPDATE release_scope SET in_scope = false FROM requirement r "
+                              "WHERE r.id = requirement_id AND r.external_id IN "
+                              "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
+            page = client.get("/releases/R26.10").text
+            assert "Nothing blocks this release, but 14 things need a person" in page
+            assert "<details open>" in page and "What's blocking it" not in page
+            assert "block this release" not in client.get("/releases/R26.10/coverage").text
+
+            conn.execute(text("UPDATE release_scope SET in_scope = false"))
+            assert "Nothing blocks this release or needs review." in client.get("/releases/R26.10").text
+            assert "Nothing blocking, nothing to review" in re.sub(r"\s+", " ", client.get("/").text)
+            assert client.get("/releases/R26.10/coverage").status_code == 200
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_an_answer_shows_its_claims_and_links_each_citation_to_its_passage(monkeypatch):
+    """The paid step with a stand-in for the model, so nothing is spent."""
+    from types import SimpleNamespace as Made
+
+    from delivery_assurance.web import app as web
+
+    call = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=None, call_id=1, prompt_version="p@v1")
+    def fake(pack, *args, **kwargs):
+        claim = Made(text="A timeout does not prove failure.", cites=[1])
+        return Made(status="FLAGGED", pack=pack, error=None, output_id=7, answer_call=call, judge_call=None,
+                    answer=Made(claims=[claim], not_covered=["Refund timing"]), problems=[],
+                    verdicts=[Made(claim=1, verdict="PARTIAL", reason="Half of it.")])
+
+    monkeypatch.setattr(web, "ground", fake)
+    page = client.post("/ask", data={"q": "What happens after a payment timeout?"},
+                       headers={"origin": "http://localhost"})
+    assert page.status_code == 200, page.text
+    assert 'href="#pack-1"' in page.text and 'id="pack-1"' in page.text
+    assert "Check it before you rely on it" in page.text and "Refund timing" in page.text

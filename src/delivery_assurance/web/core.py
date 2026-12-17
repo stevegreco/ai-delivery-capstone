@@ -11,11 +11,13 @@ from urllib.parse import parse_qs, quote, unquote
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from sqlalchemy import Connection, Engine
 
+from delivery_assurance.ac_generation import PLACEHOLDER
 from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
@@ -92,7 +94,8 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
     releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
     chosen = chosen_release(request) if release is None else release
     site = {"releases": releases, "release": chosen if chosen in releases else "",
-            "waiting": len(ac_rows(conn)) + len(test_rows(conn))}
+            "waiting": len(ac_rows(conn)) + len(test_rows(conn)),
+            "stale": len(stale_approvals(conn))}
     response = templates.TemplateResponse(request, name, {"site": site, **context})
     if release is not None:
         response.set_cookie(RELEASE_COOKIE, release, httponly=True, samesite="lax")
@@ -112,7 +115,103 @@ BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", 
          "EDIT": "info", "EDITED": "info",
          # golden results and verdicts
          "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "info",
-         "DISPUTE": "warning"}
+         "DISPUTE": "warning",
+         # item and execution statuses
+         "ACTIVE": "success", "DRAFT": "warning", "NEEDS_REVIEW": "warning",
+         "OPEN": "danger", "IN_PROGRESS": "warning", "FIXED": "success", "RESOLVED": "success",
+         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "info", "P3": "default"}
+
+# Stored database codes -> plain-English labels shown in badges, headings and tables.
+LABEL = {
+    "BLOCKED": "Blocked",
+    "REVIEW_REQUIRED": "Needs review",
+    "READY": "Ready",
+    "INFO": "For information",
+    "PASS": "Pass",
+    "FAIL": "Fail",
+    "NOT_RUN": "Not run",
+    "OK": "Passed",
+    "FLAGGED": "Flagged",
+    "EDITED": "Edited",
+    "ERROR": "Error",
+    "SUPPORTED": "Supported",
+    "PARTIAL": "Partially supported",
+    "UNSUPPORTED": "Not supported",
+    "APPROVE": "Approved",
+    "APPROVED": "Approved",
+    "REJECT": "Rejected",
+    "REJECTED": "Rejected",
+    "EDIT": "Edited",
+    "AGREE": "Agreed",
+    "REASSIGN": "Reassigned",
+    "DISPUTE": "Disputed",
+    "DRAFT": "Draft",
+    "REVIEW": "In review",
+    "PENDING_REVIEW": "Pending review",
+    "ACTIVE": "Active",
+    "NEEDS_REVIEW": "Needs review",
+    "DEPRECATED": "Deprecated",
+    "OPEN": "Open",
+    "IN_PROGRESS": "In progress",
+    "FIXED": "Fixed",
+    "RESOLVED": "Resolved",
+    "CLOSED": "Closed",
+    "CURRENT": "Current",
+    "ARCHIVED": "Archived",
+    "HUMAN": "Human",
+    "AI_APPROVED": "AI (approved)",
+    "AI_SUGGESTED": "AI (suggested)",
+    "TESTABLE": "Clear and testable",
+    "AMBIGUOUS": "Ambiguous",
+    "UNTESTABLE": "Not testable",
+    "INCOMPLETE": "Incomplete",
+    "NO_CITATION": "Missing citation",
+    "UNKNOWN_CITATION": "Citation not in pack",
+    "NOT_IN_PACK": "Source never given to the AI",
+    "CHUNK_MISSING": "Source no longer exists",
+    "SOURCE_MISSING": "Source no longer exists",
+    "UNSOURCED_NUMBER": "Number not in sources",
+    "BAD_VALUE": "Value doesn't match its source",
+    "UNKNOWN_ENDPOINT": "Endpoint not cited",
+    "UNKNOWN_STATUS": "Status code not in the API spec",
+    "PLACEHOLDER": "Placeholder text",
+    "VERIFIES": "Verifies",
+    "COVERS": "Covers",
+    "POSITIVE": "Positive",
+    "NEGATIVE": "Negative",
+    "BOUNDARY": "Boundary",
+    "SECURITY": "Security",
+    "REGRESSION": "Regression",
+    "FAILURE_RECOVERY": "Failure recovery",
+    "FUNCTIONAL": "Functional",
+    "NON_FUNCTIONAL": "Non-functional",
+    "API": "API",
+    "UI": "UI",
+}
+
+
+def label(code: str | None) -> str:
+    """Plain-English text for a stored status or verdict code."""
+    if not code:
+        return "-"
+    return LABEL.get(code, code)
+
+
+def mark_gaps(value: str) -> Markup:
+    """Highlight each <placeholder> an AI draft left open. Everything else is escaped."""
+    out, at = Markup(""), 0
+    for gap in PLACEHOLDER.finditer(value):
+        out += Markup('{}<mark class="gap">{}</mark>').format(value[at:gap.start()], gap.group())
+        at = gap.end()
+    return out + value[at:]
+
+
+def shorten(value: str | None, limit: int = 110) -> str:
+    """Trim a long criterion or title to a one-line preview."""
+    if not value:
+        return ""
+    flat = " ".join(value.split())
+    return flat if len(flat) <= limit else flat[:limit - 1].rstrip() + "…"
 
 
 RELEASE_ID = re.compile(r"R\d+\.\d+")
@@ -141,5 +240,16 @@ def taproot_url(package: str) -> str:
     return f"/static/{package}/{version}"
 
 
-templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), href_for=href_for,
-                             app_file=app_file, taproot_url=taproot_url)
+@cache
+def taproot_palettes() -> list[str]:
+    """Optional Taproot palette names installed in @taproot-ds/tokens/dist/css/palettes/."""
+    folder = (TAPROOT / "tokens").resolve() / "dist" / "css" / "palettes"
+    if not folder.is_dir():
+        return []
+    return sorted(p.stem for p in folder.glob("*.css"))
+
+
+templates.env.filters["gaps"] = mark_gaps
+templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
+                             href_for=href_for, app_file=app_file, taproot_url=taproot_url,
+                             taproot_palettes=taproot_palettes)

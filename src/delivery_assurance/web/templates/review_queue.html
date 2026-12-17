@@ -1,77 +1,78 @@
 {% extends "base.html" %}
 {% from "macros.html" import id_link, recorded, review_tabs %}
 {% block title %}Review queue{% endblock %}
-{% block content %}
-<div class="page-head">
-  <div>
-    <h1>Review queue</h1>
-    <p class="muted">A model wrote everything here, from each AC's latest run. None of it counts until a person approves it. Rejected drafts stay in the <ds-link href="/review/history">decision history</ds-link>.</p>
-  </div>
-  <p class="waiting">{{ total }} waiting on you</p>
-</div>
 
-{{ review_tabs("/review") }}
+{% set TEXT = {
+  "ac": {"step": 1, "title": "Agree what it should do", "one": "criterion", "many": "criteria",
+         "what": "The AI rewrote vague criteria so they can be tested. Approve one if it says what the system should do. You can then have the AI draft tests from it."},
+  "test": {"step": 2, "title": "Check the tests", "one": "test", "many": "tests",
+           "what": "The AI drafted tests from approved criteria. Approve one if passing it would prove the criterion. The test becomes active, but someone still has to run it."}} %}
+{% set VERDICT = {"ready": "Ready for your decision", "fix": "Needs a fix", "reject": "Can only be rejected"} %}
+{% set scoped = filters.url("") != "" %}
+
+{% block content %}
+<h1>Review queue</h1>
+{% if total %}<p>The AI wrote {{ total }} draft{{ "s" if total > 1 }}. {{ "None of them counts" if total > 1 else "It doesn't count" }} until you approve it.</p>
+{% else %}<p>No drafts are waiting. To get some, use <ds-link href="/draft">Draft with AI</ds-link>.</p>{% endif %}
+
+{{ review_tabs("/review", site.stale) }}
 
 {% if made %}
 <ds-alert variant="{{ "warning" if made.error else "success" }}" label="{{ made.drafts }} draft{{ "s" if made.drafts > 1 }} written from {{ made.ac }}" announce="polite">
-  {%- for check, n in made.checks.items() %}{{ n }} {{ check }}{{ ", " if not loop.last }}{% endfor %}.{% if made.cost is not none %} The run cost ${{ "%.2f" | format(made.cost) }}.{% endif %} Nothing counts until you approve it.{% if made.error %} The checks didn't finish: {{ made.error }}{% endif -%}
+  {%- for check, n in made.checks.items() %}{{ n }} {{ label(check) | lower }}{{ ", " if not loop.last }}{% endfor %}.{% if made.cost is not none %} The run cost ${{ "%.2f" | format(made.cost) }}.{% endif %} Nothing counts until you approve it.{% if made.error %} The checks didn't finish: {{ made.error }}{% endif -%}
 </ds-alert>
 {% endif %}
-{% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one matching your filters." if not shown else "") }}{% endif %}
+{% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one here." if scoped and not shown else "") }}{% endif %}
 
-<form method="get" action="/review" class="filters">
-  <ds-select label="Type" name="type" value="{{ filters.type }}">
-    <option value="all">All types</option>
-    <option value="ac">Acceptance criteria</option>
-    <option value="test">Tests</option>
-  </ds-select>
-  <ds-select label="Check result" name="check" value="{{ filters.check }}">
-    <option value="all">All results</option>
-    {% for c in checks %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
-  </ds-select>
-  <ds-select label="Source AC" name="ac" value="{{ filters.ac }}">
-    <option value="all">All ACs</option>
-    {% for a in acs %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
-  </ds-select>
-  <ds-button type="submit" variant="secondary">Filter</ds-button>
-</form>
+{% if scoped %}
+<p>{{ shown or "None" }} of {{ total }} draft{{ "s" if total != 1 }}{% if filters.ac != "all" %} from {{ filters.ac }}{% endif %} {{ "is" if shown == 1 else "are" }} shown here. <ds-link href="/review">Show all drafts</ds-link></p>
+{% endif %}
 
-<p class="muted small">Showing {{ shown }} of {{ total }}. Of all {{ total }}, {{ needs["Nothing"] }} need only a decision, {{ needs["A note"] }} need a note to approve, and {{ needs["Edit or reject"] }} can't be approved as written. The check result is a hint about where to look: OK doesn't mean right, and FLAGGED doesn't mean wrong.</p>
-{% for ac, drafts in by_ac.items() %}
-<section class="group">
-  <h2>From {{ id_link(ac) }} <span class="muted small">{{ drafts | length }} draft{{ "s" if drafts | length > 1 }}</span></h2>
-  {% set questions = drafts | map(attribute="state.open_questions") | sum(start=[]) | unique | list %}
-  {% if questions %}
-  <details class="questions">
-    <summary>{{ questions | length }} open question{{ "s" if questions | length > 1 }} from generation</summary>
-    <ul>{% for q in questions %}<li>{{ q }}</li>{% endfor %}</ul>
+{# One button is filled in: the tests that can unblock a release, or else the first job with drafts. #}
+{% set start = "test" if jobs[1].unblocking else "ac" if jobs[0].drafts else "test" %}
+{% for job in jobs if job.drafts or not scoped and total %}
+{% set t, n = TEXT[job.kind], job.drafts | length %}
+<section class="panel job" aria-labelledby="job-{{ job.kind }}">
+  <div class="job-head">
+    <div>
+      <p class="eyebrow">Step {{ t.step }}</p>
+      <h2 id="job-{{ job.kind }}">{{ t.title }}</h2>
+      <p>{{ t.what }}</p>
+      {% if job.unblocking %}
+      {% set first = job.unblocking | length %}
+      <p><strong>Start here:</strong>
+        {% for req, drafts in job.unblocking | groupby("state.requirement") %}<span class="id">{{ req }}</span> has no active test, so it blocks {{ drafts[0].standing.blocks | join(" and ") }}. {% endfor %}
+        The first {{ "draft is a test" if first == 1 else first ~ " drafts are tests" }} for {{ "it" if job.unblocking | map(attribute="state.requirement") | unique | list | length == 1 else "them" }}.</p>
+      {% endif %}
+      <p class="muted small">
+        {%- if not n %}Nothing is waiting here.
+        {%- else %}{% for v, name in [("ready", "ready for your decision"), ("fix", "to fix first"), ("reject", "that can only be rejected")] if job.counts[v] %}{{ job.counts[v] }} {{ name }}{{ ", " if not loop.last }}{% endfor %}{% endif -%}
+      </p>
+    </div>
+    {% if n %}<a class="action-btn {{ "solid" if job.kind == start else "secondary" }}" href="{{ filters.url("/review/" ~ job.drafts[0].ref) }}">Review {{ n }} {{ t.one if n == 1 else t.many }}</a>{% endif %}
+  </div>
+  {% if n %}
+  <details class="job-list"{% if scoped %} open{% endif %}>
+    <summary>Pick from {{ "all " if n > 1 }}{{ n }} {{ t.one if n == 1 else t.many }}</summary>
+    {% for req, drafts in job.groups %}
+    {% set s = drafts[0].standing %}
+    <h3>{{ s.title or req }}{% for rel in s.blocks %} <ds-badge variant="danger">Blocks {{ rel }}</ds-badge>{% endfor %}</h3>
+    <p class="muted small"><span class="id">{{ req }}</span>{% if s.priority %} · {{ s.priority }}{% endif %}{% if s.releases %} · {{ s.releases | join(", ") }}{% endif %}</p>
+    <ul class="rows">
+      {% for d in drafts %}
+      <li><a href="{{ filters.url("/review/" ~ d.ref) }}">
+        <span><span class="row-title">{{ d.headline | gaps }}</span>
+          <span class="muted small">{{ t.one | capitalize }} <span class="id">{{ d.ref }}</span>{% if d.kind == "test" %} · {{ label(d.state.current.test_type) }}{% endif %} · from <span class="id">{{ d.state.source_ac }}</span></span></span>
+        <span><strong>{{ VERDICT[d.verdict] }}</strong>
+          <span class="muted small">{{ d.why }}</span></span>
+        <span class="row-action">Open <span aria-hidden="true">→</span></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
   </details>
   {% endif %}
-  {% for d in drafts %}
-  <article class="panel draft">
-    <div class="draft-head">
-      <ul class="badges">
-        <li><h3 class="chip"><span class="id">{{ d.ref }}</span></h3></li>
-        <li><ds-badge variant="info">{{ "Acceptance criterion" if d.kind == "ac" else "Test case" }}</ds-badge></li>
-        {% if d.kind == "test" %}<li class="small muted">{{ d.type }}</li>{% endif %}
-        <li class="small muted">for {{ id_link(d.state.requirement) }}</li>
-      </ul>
-      <ds-badge variant="warning">DRAFT</ds-badge>
-    </div>
-    <p>{{ d.title }}</p>
-    {% if d.kind == "test" %}<p class="small"><strong>Expected:</strong> {{ d.state.current.expected_result }}</p>{% endif %}
-    <div class="draft-foot">
-      <ul class="inline-list small">
-        <li><strong>Source:</strong> {{ d.cited[:2] | join("; ") or "none cited" }}{% if d.cited | length > 2 %} +{{ d.cited | length - 2 }}{% endif %}</li>
-        <li>Checks: <ds-badge variant="{{ badge(d.state.check_status) }}">{{ d.state.check_status }}</ds-badge></li>
-        <li>To approve: <strong>{{ {"Nothing": "just decide", "A note": "add a note"}.get(d.needs, d.needs | lower) }}</strong></li>
-      </ul>
-      <ds-link href="{{ filters.url("/review/" ~ d.ref) }}">Read and decide on {{ d.ref }}</ds-link>
-    </div>
-  </article>
-  {% endfor %}
 </section>
-{% else %}
-<p class="panel">{% if total %}No draft matches these filters.{% else %}No drafts are waiting.{% endif %}</p>
 {% endfor %}
+{% if total and not scoped %}<p class="muted small">Step 3 is running the approved tests. That happens outside this queue.</p>{% endif %}
 {% endblock %}

@@ -125,6 +125,10 @@ def load_state(conn: Connection, candidate_id: int) -> State:
 
 # --- Deterministic re-check of an edited text (D5) -----------------------------
 
+# What recheck finds that new wording can't clear: citations aren't editable.
+NOT_EDITABLE = frozenset({"NO_CITATION", "CHUNK_MISSING"})
+
+
 def recheck(conn: Connection, state: State, gwt: dict) -> list[dict]:
     """W5-02's citation and number checks, applied to the reviewer's text.
     Same problem shape as ac_candidate.problems."""

@@ -91,8 +91,8 @@ h1 .id, h2 .id, h3 .id {
   text-transform: uppercase;
 }
 
-/* Who made it: the same three marks as the legend. The words say it; the mark repeats it. */
-.by-rule::before, .by-model::before, .by-person::before {
+/* Who made it: a fixed rule or an AI model. The words say it; the mark repeats it. */
+.by-rule::before, .by-model::before {
   content: "";
   display: inline-block;
   width: 10px;
@@ -104,19 +104,6 @@ h1 .id, h2 .id, h3 .id {
 
 .by-model::before {
   background: var(--ds-semantic-color-border-status-info-default);
-}
-
-.by-person::before {
-  background: var(--ds-semantic-color-border-status-warning-default);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
-  margin: 0 0 var(--ds-primitives-space-5);
-  padding: 0;
-  list-style: none;
 }
 
 .danger {
@@ -180,8 +167,11 @@ body:has(> .sidebar) {
   border-inline-end: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
 }
 
-/* Not in the mockups: the theme is set once, so it sits out of the way at the bottom. */
-#theme {
+/* Not in the mockups: palette and theme are set once, so they sit together at the bottom. */
+.appearance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-primitives-space-3);
   margin-top: auto;
 }
 
@@ -215,6 +205,22 @@ body:has(> .sidebar) {
 /* Navigation uses plain links: ds-link does not pass aria-current to the link inside it. */
 .site-nav {
   flex-direction: column;
+}
+
+.nav-group {
+  margin: var(--ds-primitives-space-3) 0 var(--ds-primitives-space-1);
+  padding-inline: var(--ds-primitives-space-3);
+  color: var(--ds-semantic-color-foreground-muted);
+  font-family: var(--ds-semantic-typography-eyebrow-font-family);
+  font-size: var(--ds-semantic-typography-eyebrow-font-size);
+  font-weight: var(--ds-semantic-typography-eyebrow-font-weight);
+  line-height: var(--ds-semantic-typography-eyebrow-line-height);
+  letter-spacing: var(--ds-semantic-typography-eyebrow-letter-spacing);
+  text-transform: uppercase;
+}
+
+.nav-group:first-child {
+  margin-top: 0;
 }
 
 .site-nav a {
@@ -253,6 +259,7 @@ body:has(> .sidebar) {
 }
 
 .subnav a {
+  gap: var(--ds-primitives-space-1);
   margin-bottom: calc(-1 * var(--ds-semantic-border-width));
   border-bottom: var(--ds-semantic-indicator-width) solid transparent;
 }
@@ -275,18 +282,6 @@ body:has(> .sidebar) {
   margin-bottom: var(--ds-primitives-space-4);
 }
 
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--ds-primitives-space-4);
-}
-
-.page-head > div {
-  flex: 1 1 20rem;
-}
-
 /* Above a draft: the way back on the left, its place in the queue on the right. */
 .place {
   display: flex;
@@ -301,15 +296,6 @@ body:has(> .sidebar) {
   margin: 0;
 }
 
-.waiting {
-  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-  color: var(--ds-semantic-color-foreground-status-warning-default);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
-  border-radius: var(--ds-semantic-radius-control);
-  font-weight: var(--ds-primitives-weight-semibold);
-}
-
 /* An ID set apart from the text around it. */
 .chip {
   padding: var(--ds-primitives-space-1) var(--ds-primitives-space-2);
@@ -320,7 +306,7 @@ body:has(> .sidebar) {
 
 /* --- Panels, stats, cards -------------------------------------------------- */
 
-.panel, .decide {
+.panel {
   box-sizing: border-box;
   min-width: 0;
   padding: var(--ds-primitives-space-6);
@@ -329,16 +315,20 @@ body:has(> .sidebar) {
   border-radius: var(--ds-semantic-radius-surface);
 }
 
-.panel > :first-child, .decide > :first-child {
+.panel > :first-child {
   margin-top: 0;
 }
 
-.panel > :last-child, .decide > :last-child {
+.panel > :last-child {
   margin-bottom: 0;
 }
 
-.panel + .panel {
+.panel + .panel, .lead + .panel {
   margin-top: var(--ds-primitives-space-6);
+}
+
+details.panel > summary {
+  margin-block: 0;
 }
 
 /* The answer on the left, its context on the right. */
@@ -356,23 +346,7 @@ body:has(> .sidebar) {
   margin-top: var(--ds-primitives-space-3);
 }
 
-/* The verdict, then the counts behind it. */
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--ds-primitives-space-5);
-}
-
-.hero .stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-}
-
-.sunken {
-  background: var(--ds-semantic-color-background-sunken);
-}
-
-.panel pre {
+.panel pre, .folds pre {
   overflow-x: auto;
   margin-block: var(--ds-primitives-space-3);
   font-family: var(--ds-semantic-typography-code-sm-font-family);
@@ -380,51 +354,9 @@ body:has(> .sidebar) {
   white-space: pre-wrap;
 }
 
-.panel pre:focus-visible {
+.panel pre:focus-visible, .folds pre:focus-visible {
   outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
   outline-offset: var(--ds-semantic-focus-offset);
-}
-
-/* The verdict takes the color of its badge; the word itself carries the meaning. */
-.verdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
-  margin-bottom: var(--ds-primitives-space-3);
-}
-
-.verdict h1 {
-  margin: 0;
-}
-
-.verdict strong {
-  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-  color: var(--ds-semantic-color-foreground-default);
-  background: var(--ds-semantic-color-background-muted);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
-  border-radius: var(--ds-semantic-radius-control);
-  font-size: var(--ds-primitives-text-xl);
-  font-weight: var(--ds-primitives-weight-bold);
-  line-height: var(--ds-primitives-leading-tight);
-}
-
-.verdict .danger {
-  color: var(--ds-semantic-color-foreground-status-danger-default);
-  background: var(--ds-semantic-color-background-status-danger-default);
-  border-color: var(--ds-semantic-color-border-status-danger-default);
-}
-
-.verdict .warning {
-  color: var(--ds-semantic-color-foreground-status-warning-default);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border-color: var(--ds-semantic-color-border-status-warning-default);
-}
-
-.verdict .success {
-  color: var(--ds-semantic-color-foreground-status-success-default);
-  background: var(--ds-semantic-color-background-status-success-default);
-  border-color: var(--ds-semantic-color-border-status-success-default);
 }
 
 .stats {
@@ -441,6 +373,8 @@ body:has(> .sidebar) {
   background: var(--ds-semantic-color-background-surface);
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
   border-radius: var(--ds-semantic-radius-surface);
+  color: inherit;
+  text-decoration: none;
 }
 
 .stats dt, .stats dd {
@@ -459,10 +393,106 @@ body:has(> .sidebar) {
   line-height: var(--ds-primitives-leading-snug);
 }
 
+/* A criterion with its tests, in Explore data and on a requirement's page. */
+.branch {
+  padding-block: var(--ds-primitives-space-4);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.panel > .branch:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.panel > .branch:last-child {
+  padding-bottom: 0;
+}
+
+.branch-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-5);
+}
+
+.branch p {
+  margin: 0;
+}
+
+.branch > ul, .branch > p {
+  margin: var(--ds-primitives-space-3) 0 0;
+  padding: 0 0 0 var(--ds-primitives-space-5);
+  list-style: none;
+}
+
+.branch li + li {
+  margin-top: var(--ds-primitives-space-3);
+}
+
+.branch li > .small {
+  display: block;
+}
+
+/* --- Prominent drafting links on AC pages --------------------------------- */
+
+.draft-cta {
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.action-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
+  border-radius: var(--ds-semantic-radius-control);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-default);
+  font-family: var(--ds-semantic-typography-label-md-font-family);
+  font-size: var(--ds-semantic-typography-label-md-font-size);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-decoration: none;
+}
+
+.action-btn.secondary {
+  background: var(--ds-semantic-color-background-surface);
+  color: var(--ds-semantic-color-foreground-default);
+}
+
+/* The one main action on a page, where a ds-button can't be used: a link, or a submit
+ * button that has to send a value. */
+.action-btn.solid {
+  background: var(--ds-semantic-color-background-action-primary-default);
+  border-color: transparent;
+  color: var(--ds-semantic-color-foreground-on-action-primary);
+}
+
+.action-btn.solid:active {
+  background: var(--ds-semantic-color-background-action-primary-pressed);
+}
+
+button.action-btn {
+  cursor: pointer;
+}
+
+button.action-btn:focus-visible {
+  outline: var(--ds-semantic-focus-width) solid var(--ds-semantic-color-border-focus);
+  outline-offset: var(--ds-semantic-focus-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-btn:not(.solid):hover, .rows > li > a:hover:not(:active), .folded summary:hover {
+    background: var(--ds-semantic-color-background-action-tertiary-hover);
+  }
+
+  .action-btn.solid:hover:not(:active) {
+    background: var(--ds-semantic-color-background-action-primary-hover);
+  }
+}
+
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: var(--ds-primitives-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--ds-primitives-space-4);
   margin-block: var(--ds-primitives-space-6);
   padding: 0;
   list-style: none;
@@ -547,7 +577,7 @@ tr:target {
 
 /* --- Quotes, details, filters ---------------------------------------------- */
 
-.pack, .decisions {
+.decisions {
   padding: 0;
   list-style: none;
 }
@@ -574,14 +604,30 @@ details summary h2 {
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   gap: var(--ds-primitives-space-4);
   margin-block: var(--ds-primitives-space-6);
 }
 
 .filters ds-select, .filters ds-text-field {
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
   width: auto;
+}
+
+/* Taproot has no field with a button, and a hint makes one field taller than the next. So the
+   row lines up at the top, and the button starts one label (and its gap) down, at the control. */
+.filters > ds-button {
+  margin-top: calc(1lh + var(--ds-primitives-space-1));
+  font-size: var(--ds-semantic-typography-label-md-font-size);
+  line-height: var(--ds-semantic-typography-label-md-line-height);
+}
+
+/* Too narrow for one row: the button goes under the fields. */
+@media (max-width: 44rem) {
+  .filters > ds-button {
+    flex: 1 1 100%;
+    margin-top: 0;
+  }
 }
 
 .diff {
@@ -590,71 +636,407 @@ details summary h2 {
   white-space: pre-wrap;
 }
 
-/* --- Review pages: the draft and its evidence, then the decision ------------ */
+/* --- Review pages ---------------------------------------------------------- */
 
-.review {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
-  gap: var(--ds-primitives-space-6);
-  align-items: start;
-  margin-top: var(--ds-primitives-space-6);
+/* The queue: one panel per job, then every draft as a row. */
+.job-head, .draft-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-primitives-space-4) var(--ds-primitives-space-8);
 }
 
-.item {
+.job-head > div {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.job-head > .action-btn {
+  align-self: start;
+}
+
+.job h2 {
+  margin-top: 0;
+}
+
+.job-list {
   margin-top: var(--ds-primitives-space-5);
-  padding: var(--ds-primitives-space-6);
+  padding-top: var(--ds-primitives-space-2);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.job-list > summary {
+  margin-block: 0;
+  padding-block: var(--ds-primitives-space-3);
+}
+
+.rows {
+  margin: var(--ds-primitives-space-2) 0 var(--ds-primitives-space-6);
+  padding: 0;
+  list-style: none;
   background: var(--ds-semantic-color-background-surface);
   border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
-  border-radius: var(--ds-semantic-radius-surface);
+  border-radius: var(--ds-semantic-radius-control);
+  overflow: hidden;
 }
 
-.item > :first-child {
-  margin-top: 0;
+.rows > li + li {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
 }
 
-.item .review {
-  margin-top: 0;
+.rows > li > a, .rows > li > .row {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) 5rem;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+  color: inherit;
+  text-decoration: none;
 }
 
-.item .decide {
-  background: var(--ds-semantic-color-background-default);
+/* Inside the list's rounded, clipped edge. */
+.rows > li > a:focus-visible, .folded summary:focus-visible {
+  outline-offset: calc(-1 * var(--ds-semantic-focus-width));
 }
 
-/* The queue: one panel per draft. */
-.draft h3 {
+.rows > li > a:active {
+  background: var(--ds-semantic-color-background-action-tertiary-pressed);
+}
+
+.rows .small {
+  display: block;
+}
+
+.rows .row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.row-action {
+  color: var(--ds-semantic-color-foreground-brand-default);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A reason or a gap: the requirement, what is wrong, the next step. */
+.rows.wide > li > a, .rows.wide > li > .row {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 9.5rem;
+  align-items: baseline;
+}
+
+/* Home: how many, of what, and where to do it. */
+.rows.needs > li > a {
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.needs .number {
+  font-size: var(--ds-primitives-text-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ds-primitives-leading-tight);
+  text-align: end;
+}
+
+.rows > li:target {
+  background: var(--ds-semantic-color-background-brand-muted);
+}
+
+/* Coverage by priority. The bar repeats the numbers beside it. */
+.bars {
+  padding-block: var(--ds-primitives-space-2);
+}
+
+.rows.bars > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 5rem 17rem;
+  align-items: center;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-4);
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+  border: 0;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--ds-semantic-radius-compact);
+}
+
+.bar .covered {
+  background: var(--ds-semantic-color-border-status-success-default);
+}
+
+.bar .blocking {
+  background: var(--ds-semantic-color-border-status-danger-default);
+}
+
+.bar .other {
+  background: var(--ds-semantic-color-border-strong);
+}
+
+.bars .of {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Criteria under their requirement. */
+.folded summary {
+  margin: 0;
+  padding: var(--ds-primitives-space-3) var(--ds-primitives-space-5);
+}
+
+.rows.folded summary .small {
+  display: inline;
+  margin-inline-start: var(--ds-primitives-space-2);
+}
+
+.folded details > ul {
+  display: grid;
+  gap: var(--ds-primitives-space-4);
+  margin: 0;
+  padding: var(--ds-primitives-space-1) var(--ds-primitives-space-5) var(--ds-primitives-space-5) var(--ds-primitives-space-10);
+  list-style: none;
+}
+
+.folded details > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-5);
+}
+
+.folded li a {
+  color: inherit;
+}
+
+/* A summary with a status at its end; a flex summary loses its own marker. */
+summary.split {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-3);
+}
+
+summary.split::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+details[open] > summary.split::before {
+  content: "▾" / "";
+}
+
+summary.split > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.rows.folded summary.split .small {
+  display: block;
   margin: 0;
 }
 
-.draft-head, .draft-foot {
+.fold-body {
+  padding: 0 var(--ds-primitives-space-5) var(--ds-primitives-space-5) var(--ds-primitives-space-10);
+}
+
+.fold-body > :first-child {
+  margin-top: 0;
+}
+
+.verdict-form {
+  margin-top: var(--ds-primitives-space-4);
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.rows.folded .verdict-form > summary, .rows.folded .signed > summary {
+  padding-inline: 0;
+}
+
+/* Sections of a page that start folded. */
+.folds {
+  margin-top: var(--ds-primitives-space-10);
+  border-bottom: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.folds > details {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.folds > details > summary {
+  margin-block: var(--ds-primitives-space-5);
+}
+
+.folds > details > summary h2 {
+  font-size: var(--ds-primitives-text-xl);
+}
+
+.folds .muted {
+  font-weight: var(--ds-primitives-weight-regular);
+}
+
+.how {
+  margin-top: var(--ds-primitives-space-8);
+}
+
+.how ol {
+  display: grid;
+  gap: var(--ds-primitives-space-2);
+  max-width: var(--ds-primitives-layout-prose);
+  margin: 0;
+  padding-inline-start: var(--ds-primitives-space-6);
+}
+
+/* A <placeholder> the AI left open. */
+.gap {
+  padding-inline: 0.15em;
+  color: inherit;
+  background: var(--ds-semantic-color-background-status-warning-default);
+  border-radius: var(--ds-semantic-radius-compact);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* One draft: where it is, its text beside the evidence, then the decision at full width. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-6);
+  margin: 0 0 var(--ds-primitives-space-5);
+  padding: 0;
+  color: var(--ds-semantic-color-foreground-muted);
+  list-style: none;
+}
+
+.steps [aria-current] {
+  color: var(--ds-semantic-color-foreground-default);
+  font-weight: var(--ds-primitives-weight-semibold);
+  text-decoration: underline var(--ds-semantic-color-foreground-brand-default) 2px;
+  text-underline-offset: 0.4em;
+}
+
+.draft-top {
+  align-items: end;
+}
+
+.draft-split, .decide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.draft-split {
+  gap: var(--ds-primitives-space-6);
+  margin-block: var(--ds-primitives-space-6);
+}
+
+.draft-split > .panel {
+  margin-top: 0;
+}
+
+.decide-split {
+  gap: var(--ds-primitives-space-6) var(--ds-primitives-space-8);
+}
+
+/* First in the page, so it is read before the form; on the right, beside the note. */
+.checklist {
+  grid-area: 1 / 2;
+}
+
+.checklist > h3:first-child {
+  margin-top: 0;
+}
+
+.checklist + div {
+  grid-area: 1 / 1;
+}
+
+.draft-split li + li, .checklist li + li {
+  margin-top: var(--ds-primitives-space-2);
+}
+
+.draft-split ul, .draft-split ol, .decide-split ul, .checklist ol {
+  margin-block: var(--ds-primitives-space-2);
+  padding-inline-start: var(--ds-primitives-space-6);
+}
+
+#draft, #decide, #questions {
+  scroll-margin-top: var(--ds-primitives-space-6);
+}
+
+.edit-link {
+  margin-top: var(--ds-primitives-space-5);
+}
+
+.source {
+  border-top: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle);
+}
+
+.source > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-primitives-space-2);
+  margin-block: 0;
+  padding-block: var(--ds-primitives-space-3);
+}
+
+/* A flex summary loses its own marker. */
+.source > summary::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+.source[open] > summary::before {
+  content: "▾" / "";
+}
+
+.source code {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.source .peek {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source[open] .peek {
+  visibility: hidden;
+}
+
+.source > blockquote {
+  margin-bottom: var(--ds-primitives-space-4);
+}
+
+.signed > summary {
+  margin-block: 0;
+}
+
+.signed[open] > summary {
+  margin-bottom: var(--ds-primitives-space-3);
+}
+
+.signed .muted {
+  font-weight: var(--ds-semantic-typography-body-sm-font-weight);
+}
+
+.signed .change {
+  margin-inline-start: var(--ds-primitives-space-2);
+  color: var(--ds-semantic-color-foreground-brand-default);
+  text-decoration: underline;
+}
+
+.buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-primitives-space-2) var(--ds-primitives-space-4);
-}
-
-.draft-foot {
-  margin-top: var(--ds-primitives-space-4);
-}
-
-.draft + .draft {
-  margin-top: var(--ds-primitives-space-4);
-}
-
-.draft p {
-  max-width: none;
-}
-
-.questions {
-  margin-block: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
-  padding-inline: var(--ds-primitives-space-4);
-  background: var(--ds-semantic-color-background-status-warning-default);
-  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-status-warning-default);
-  border-radius: var(--ds-semantic-radius-control);
-}
-
-.questions summary {
-  margin-block: var(--ds-primitives-space-3);
+  gap: var(--ds-primitives-space-3) var(--ds-primitives-space-4);
 }
 
 .score {
@@ -675,8 +1057,30 @@ details summary h2 {
 /* --- Narrow screens -------------------------------------------------------- */
 
 @media (max-width: 72rem) {
-  .hero, .lead, .review {
+  .lead, .draft-split, .decide-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checklist, .checklist + div {
+    grid-area: auto;
+  }
+}
+
+@media (max-width: 60rem) {
+  .rows.wide > li > a, .rows.wide > li > .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wide .row-action {
+    text-align: start;
+  }
+
+  .rows.bars > li {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 4.5rem;
+  }
+
+  .bars > li > :last-child {
+    grid-column: 2 / -1;
   }
 }
 
@@ -706,6 +1110,15 @@ details summary h2 {
     order: 1;
   }
 
+  .nav-group {
+    flex: 1 1 100%;
+    padding-inline: 0;
+  }
+
+  .appearance {
+    display: contents;
+  }
+
   .sidebar ds-select {
     flex: 1 1 8rem;
     width: auto;
@@ -720,13 +1133,38 @@ details summary h2 {
     padding: var(--ds-primitives-space-6) var(--ds-primitives-space-4);
   }
 
-  .panel, .decide, .item {
+  .panel {
     padding: var(--ds-primitives-space-4);
   }
 
-  .stats, .hero .stats {
+  .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ds-primitives-space-3);
+  }
+
+  .rows > li > a {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--ds-primitives-space-4);
+  }
+
+  .row-action {
+    text-align: start;
+  }
+
+  .rows.needs > li > a {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .needs .row-action {
+    grid-column: 2;
+  }
+
+  .folded details > ul, .fold-body {
+    padding-inline: var(--ds-primitives-space-5);
+  }
+
+  .folded details > ul > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .reasons thead {

@@ -1,33 +1,36 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link %}
+{% from "macros.html" import id_link, passages %}
 {% set kind, target = job.kind, job.target %}
 {% block title %}Draft {{ kind.noun }} from {{ target.ac }}{% endblock %}
 {% block content %}
-<nav class="crumbs small" aria-label="Breadcrumb">
-  {{ id_link(target.requirement) }} <span aria-hidden="true">/</span> {{ id_link(target.ac) }} <span aria-hidden="true">/</span> <strong>Draft {{ kind.noun }}</strong>
-</nav>
-<h1>Draft {{ kind.noun }} from <span class="id">{{ target.ac }}</span></h1>
+{% set verb = "Draft tests from" if kind.key == "test" else "Clarify" %}
+<p class="small"><ds-link href="/draft">Draft with AI</ds-link> / {{ "Draft tests" if kind.key == "test" else "Clarify draft criteria" }}</p>
+<h1>{{ verb }} <span class="id">{{ target.ac }}</span></h1>
+<p class="muted">For {{ id_link(target.requirement) }} · {{ target.requirement_title }}</p>
 
 {% if refused %}<ds-alert variant="warning" label="Nothing was run" announce="urgent">{{ refused }}</ds-alert>{% endif %}
 {% if failed %}<ds-alert variant="danger" label="The run stopped before any draft was saved" announce="urgent">{{ failed }} Calls that finished are on the Runs and cost page.</ds-alert>{% endif %}
 
 <div class="lead">
   <section class="panel">
-    <h2 class="eyebrow">What the model starts from</h2>
-    <p><strong>{{ target.ac }}</strong> <ds-badge variant="{{ badge(target.ac_status) }}">{{ target.ac_status }}</ds-badge></p>
-    <p>{{ target.ac_text }}</p>
-    <p><strong>{{ target.requirement }}: {{ target.requirement_title }}</strong></p>
-    <p class="muted">{{ target.requirement_text }}</p>
+    <h2>What AI starts from</h2>
+    <p class="small">{{ id_link(target.ac) }} <ds-badge variant="{{ badge(target.ac_status) }}">{{ label(target.ac_status) }}</ds-badge></p>
+    <blockquote>{{ target.ac_text }}</blockquote>
+    <h3>The requirement behind it</h3>
+    <p>{{ target.requirement_text }}</p>
   </section>
   <section class="panel">
-    <h2 class="eyebrow by-model">One paid run</h2>
+    <h2>{{ "Not available" if job.blocked else "One paid run" }}</h2>
     {% if job.blocked %}
-    <p><strong>Not available for this AC.</strong> {{ job.blocked }}.</p>
+    {% if kind.key == "test" and target.ac_status != "APPROVED" %}
+    <p>Tests can be drafted only from an approved criterion, and this one is {{ label(target.ac_status) | lower }}.</p>
+    <p><a class="action-btn secondary" href="/draft/ac/{{ target.ac }}">Clarify it first</a></p>
+    {% else %}<p>{{ job.blocked }}.</p>{% endif %}
     {% else %}
-    <dl class="facts small">
+    <dl class="facts">
       <dt>Cost</dt><dd>about ${{ "%.2f" | format(kind.cost) }}</dd>
       <dt>Time</dt><dd>{{ kind.time }}</dd>
-      <dt>Model calls</dt><dd>{{ kind.calls }}</dd>
+      <dt>AI calls</dt><dd>{{ kind.calls }}</dd>
     </dl>
     {% if job.undecided %}
     <p class="warning small"><strong>Replaces {{ job.undecided }} undecided draft{{ "s" if job.undecided > 1 }}.</strong> The queue shows only the latest run, so {{ "they leave" if job.undecided > 1 else "it leaves" }} the queue. <ds-link href="/review?type={{ kind.key }}&ac={{ target.ac }}">Review {{ "them" if job.undecided > 1 else "it" }} first</ds-link></p>
@@ -35,7 +38,7 @@
     <form method="post" action="/draft/{{ kind.key }}/{{ target.ac }}" id="draft">
       <input type="hidden" name="seen" value="{{ job.seen }}">
       {% if job.focus %}<input type="hidden" name="focus" value="{{ job.focus }}">{% endif %}
-      <ds-button type="submit" variant="primary">Write drafts (paid)</ds-button>
+      <ds-button type="submit" variant="primary">Write drafts for about ${{ "%.2f" | format(kind.cost) }}</ds-button>
     </form>
     <p class="progress small" id="progress" role="status" data-message="Writing drafts, {{ kind.time }}. Keep this page open."></p>
     {% endif %}
@@ -43,24 +46,17 @@
 </div>
 
 {% if job.pack %}
-{% if kind.key == "test" %}
-<form method="get" action="/draft/test/{{ target.ac }}" class="filters">
-  <ds-text-field label="Focus (optional)" name="focus" value="{{ job.focus or "" }}" hint="What to test, in your own words. It adds its own search and goes to the model."></ds-text-field>
-  <ds-button type="submit" variant="secondary">Update evidence</ds-button>
-</form>
-{% endif %}
-<h2>Evidence <span class="muted small">({{ job.pack.hits | length }} passages)</span></h2>
-<p class="muted small">Finding this was free. The model may use only these passages and the text above, and must cite them. If a value it needs isn't here, it leaves a placeholder and asks a question.</p>
-<ol class="stack pack">
-  {% for h in job.pack.hits %}
-  <li>
-    <p><strong>[{{ loop.index }}]</strong> <code>{{ h.citation }}</code></p>
-    <blockquote class="small">{{ h.body }}</blockquote>
-  </li>
-  {% else %}
-  <li>The search found nothing.</li>
-  {% endfor %}
-</ol>
+<section class="panel">
+  <h2>What AI may use <span class="muted small">({{ job.pack.hits | length }} passages)</span></h2>
+  <p>Only these passages and the text above, and it must cite them. If a value it needs isn't here, it leaves a placeholder and asks a question.</p>
+  {% if kind.key == "test" %}
+  <form method="get" action="/draft/test/{{ target.ac }}" class="filters">
+    <ds-text-field label="Focus (optional)" name="focus" value="{{ job.focus or "" }}" hint="What to test, in your own words. Adds a free search for that topic and guides the AI."></ds-text-field>
+    <ds-button type="submit" variant="secondary">Update evidence</ds-button>
+  </form>
+  {% endif %}
+  {{ passages(job.pack.hits) }}
+</section>
 {% endif %}
 <script defer src="{{ app_file("draft.js") }}"></script>
 {% endblock %}

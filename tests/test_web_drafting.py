@@ -100,7 +100,7 @@ def test_tests_are_drafted_with_the_focus_that_was_previewed(client, paid):  # n
 def test_tests_need_an_approved_ac(client, paid):  # noqa: F811
     assert 'href="/draft/test/AC-0066"' not in client.get("/items/AC-0066").text
     page = client.get("/draft/test/AC-0066").text
-    assert "APPROVED ACs only" in page and 'id="draft"' not in page
+    assert "only from an approved criterion" in page and 'id="draft"' not in page
     assert client.post("/draft/test/AC-0066", data={"seen": 0}).status_code == 409
     assert paid == []
 
@@ -109,3 +109,12 @@ def test_scoring_runs_do_not_count_as_a_newer_run(client, conn, paid):  # noqa: 
     opened = seen(client.get("/draft/test/AC-0092").text)
     generated(conn, status="EVAL")
     assert client.post("/draft/test/AC-0092", data={"seen": opened}).status_code == 303
+
+
+def test_draft_hub_lists_uncovered_approved_acs_and_draft_acs(client):  # noqa: F811
+    hub = client.get("/draft").text
+    assert "Draft with AI" in hub
+    assert 'href="/draft/test/' in hub
+    assert 'href="/draft/ac/' in hub
+    go = client.get("/draft/go", params={"kind": "ac", "ac": "AC-0044"})
+    assert go.status_code == 303 and go.headers["location"] == "/draft/ac/AC-0044"

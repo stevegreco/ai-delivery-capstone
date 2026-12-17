@@ -5,6 +5,8 @@ test or defect, come from traceability.py; this module only adds the record itse
 the few neighbours the chain queries don't show (a test's runs, a run's test).
 """
 
+from collections.abc import Iterable
+
 from sqlalchemy import Connection, text
 
 # ID prefix -> table. A fixed list, so the table name in the SQL below is never user input.
@@ -112,3 +114,34 @@ def test_defects(conn: Connection, test: str, project: str) -> list[dict]:
 
 
 test_defects.__test__ = False
+
+
+# ID prefix -> (table, human-readable text column). Used to show names alongside bare IDs.
+TITLE_COLUMNS = {
+    "REQ": ("requirement", "title"),
+    "AC": ("acceptance_criterion", "criterion"),
+    "TC": ("test_case", "title"),
+    "DEF": ("defect", "summary"),
+}
+
+
+def titles(conn: Connection, external_ids: Iterable[str], project: str) -> dict[str, str]:
+    """Look up a short human title or summary for any REQ, AC, TC or DEF IDs."""
+    by_kind: dict[str, list[str]] = {}
+    for ext_id in external_ids:
+        kind = kind_of(ext_id) if ext_id else None
+        if kind in TITLE_COLUMNS:
+            by_kind.setdefault(kind, []).append(ext_id)
+    found: dict[str, str] = {}
+    for kind, ids in by_kind.items():
+        table, col = TITLE_COLUMNS[kind]
+        rows = conn.execute(text(f"""
+            SELECT x.external_id, x.{col} AS title
+            FROM {table} x
+            JOIN project p ON p.id = x.project_id AND p.key = :project
+            WHERE x.external_id = ANY(:ids)"""),
+            {"project": project, "ids": sorted(set(ids))}).mappings()
+        for row in rows:
+            if row["title"]:
+                found[row["external_id"]] = row["title"]
+    return found

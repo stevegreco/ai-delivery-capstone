@@ -1,9 +1,31 @@
 {% extends "base.html" %}
-{% from "macros.html" import decision_list, review_tabs %}
-{% block title %}Review history{% endblock %}
+{% from "macros.html" import id_link, review_tabs, count %}
+{% block title %}Decision history{% endblock %}
 {% block content %}
-<h1>Review history</h1>
-<p class="muted">Every approval, edit and rejection, newest first. Decisions are never changed or deleted. Reviewer names are as typed, or from git when the command line was used.</p>
-{{ review_tabs("/review/history") }}
-{{ decision_list(rows, with_item=true) }}
+<h1>Decision history</h1>
+<p>{{ count(total, "decision") }}
+  {%- if total %}: {% for action, name in [("APPROVE", "approved"), ("REJECT", "rejected"), ("EDIT", "edited")] if counts[action] %}{{ counts[action] }} {{ name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
+<p class="muted small">Decisions are never changed or deleted. Names are as typed, or from git when the command line was used.</p>
+{{ review_tabs("/review/history", site.stale) }}
+
+{% for day, rows in days %}
+<h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="muted small">({{ rows | length }})</span></h2>
+<ul class="rows folded">
+  {% for d in rows %}
+  {% set test = d.test_candidate_id is not none %}
+  {% set ref = "T%d" | format(d.test_candidate_id) if test else d.candidate_id %}
+  <li><details>
+    <summary class="split"><span><span class="row-title">{{ (d.headline[:1] | upper ~ d.headline[1:] if d.headline else "No text kept") | gaps }}</span>
+      <span class="small muted">{{ "Test" if test else "Criterion" }} <span class="id">{{ ref }}</span> · {{ d.reviewer }} · {{ d.decided_at.strftime("%H:%M") }} UTC</span></span>
+      <ds-badge variant="{{ badge(d.action) }}">{{ label(d.action) }}</ds-badge></summary>
+    <div class="fold-body">
+      {% if d.note %}<p>{{ d.note }}</p>{% elif not d.diff %}<p class="muted">No note.</p>{% endif %}
+      {% if d.diff %}<h3>What was edited</h3><pre class="diff small">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
+      <p class="small"><ds-link href="/review/{{ ref }}">Read the draft</ds-link>{% if d.external_id %} · now {{ id_link(d.external_id) }}{% endif %}
+        <span class="muted">· for {{ d.requirement }} v{{ d.requirement_version }} · checks {{ label(d.check_status) | lower }} · decision #{{ d.id }}</span></p>
+    </div>
+  </details></li>
+  {% endfor %}
+</ul>
+{% else %}<p>Nothing has been decided yet.</p>{% endfor %}
 {% endblock %}

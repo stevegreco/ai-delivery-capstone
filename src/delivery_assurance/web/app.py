@@ -7,7 +7,6 @@ from the @taproot-ds web components and tokens, served as static files from ui/.
 
 from collections import Counter
 from dataclasses import dataclass
-from itertools import groupby
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -17,13 +16,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance.golden_match import load_runs
 from delivery_assurance.grounding import Grounded, build_pack, ground
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import drafting, golden_pages, items, reviews, runs
+from delivery_assurance.web import drafting, explore, golden_pages, items, reasons, reviews, runs
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -32,6 +30,7 @@ app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_stati
 # pnpm links packages through symlinks; mount the real folders so StaticFiles serves them.
 for package in ("tokens", "web-components"):
     app.mount(taproot_url(package), StaticFiles(directory=(TAPROOT / package).resolve()), name=package)
+app.include_router(explore.router)
 app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
@@ -69,7 +68,7 @@ def home(request: Request, conn: Connection = Depends(db)):
         counts = Counter(r["impact"] for r in result.reasons)
         releases.append({**row, "decision": result.decision, "counts": counts})
     return page(request, "home.html", conn, release="", releases=releases,
-                unchecked=sum(len(run.items) - run.checked for run in load_runs(conn)))
+                todo=explore.criteria_to_work_on(conn))
 
 
 @dataclass(frozen=True)
@@ -77,25 +76,29 @@ class Rule:
     """How one readiness rule is shown. Display only: the SQL decides."""
     impact: str
     sql: str      # its file in sql/readiness/
+    title: str    # plain-English name for the rule
     check: str    # what must be true for it to pass
 
 
 IMPACTS = ("BLOCKED", "REVIEW_REQUIRED", "INFO")   # worst first
 
 RULES = {
-    "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "No requirement in scope has an open S1 defect"),
-    "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects",
-                           "No requirement in scope has an open S2 defect (no risk acceptance is on record)"),
-    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered",
+    "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "Open S1 defect",
+                           "No requirement in scope has an open S1 (critical) defect"),
+    "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects", "Open S2 defect",
+                           "No requirement in scope has an open S2 (high) defect without a recorded waiver"),
+    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (blocking)",
                                "Every release-blocking or P0 requirement has an active test"),
-    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Every other P1 requirement has an active test"),
-    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs",
+    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Missing active test (P1)",
+                         "Every other P1 requirement has an active test"),
+    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run failed",
                             "No P0 or P1 test failed its latest run in this release"),
-    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "latest_runs",
+    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run blocked",
                                "No P0 or P1 test was blocked in its latest run in this release"),
-    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "latest_runs",
+    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "latest_runs", "Test not run in this release",
                                "Every P0 and P1 test has been run in this release"),
-    "OPEN_MINOR_DEFECT": Rule("INFO", "open_defects", "No requirement in scope has an open S3 or S4 defect"),
+    "OPEN_MINOR_DEFECT": Rule("INFO", "open_defects", "Open minor defect",
+                              "No requirement in scope has an open S3 or S4 defect"),
 }
 
 
@@ -107,17 +110,6 @@ def rule_results(result: Readiness) -> list[dict]:
             for name, rule in RULES.items()]
 
 
-def release_header(conn: Connection, result: Readiness) -> dict:
-    """What the top of both release pages shows: the scope, and how many reasons of each kind."""
-    scope = next(r for r in run_sql(conn, "releases", project=PROJECT)
-                 if r["release"] == result.release)
-    rules = Counter(r["rule"] for r in result.reasons)
-    return {"release": result.release, "result": result, "scope": scope,
-            "impacts": Counter(r["impact"] for r in result.reasons),
-            "stats": {"uncovered": rules["UNCOVERED_BLOCKING"],
-                      "defects": rules["OPEN_S1_DEFECT"] + rules["OPEN_S2_DEFECT"]}}
-
-
 def release_or_404(conn: Connection, release: str) -> Readiness:
     try:
         return assess(conn, release, PROJECT)
@@ -127,25 +119,36 @@ def release_or_404(conn: Connection, release: str) -> Readiness:
 
 @app.get("/releases/{release}", response_class=HTMLResponse)
 def release_readiness(request: Request, release: str, conn: Connection = Depends(db)):
-    """The decision, the rules that fired, and every reason with links to its evidence."""
+    """What blocks the release, then what needs review, each with its next step."""
     result = release_or_404(conn, release)
-    by_impact = {impact: list(group)
-                 for impact, group in groupby(result.reasons, key=lambda r: r["impact"])}
-    return page(request, "readiness.html", conn, **release_header(conn, result), rules=rule_results(result),
-                by_impact=by_impact, tab="readiness")
+    scope = next(r for r in run_sql(conn, "releases", project=PROJECT) if r["release"] == release)
+    return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
+                scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
+                rules=rule_results(result))
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
 def release_coverage(request: Request, release: str, conn: Connection = Depends(db)):
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
+    # Which gaps block is the readiness rule's answer, not a second definition here.
+    blocking = {r["requirement"] for r in result.reasons if r["rule"] == "UNCOVERED_BLOCKING"}
+    gaps = requirement_gaps(conn, release, PROJECT)
+    by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
+                                         for g in gaps)}
+                   for p in run_sql(conn, "coverage_by_priority", release=release, project=PROJECT)]
     acs = ac_gaps(conn, release, PROJECT)
-    return page(request, "coverage.html", conn, **release_header(conn, result), tab="coverage",
-                by_priority=run_sql(conn, "coverage_by_priority", release=release, project=PROJECT),
-                req_gaps=requirement_gaps(conn, release, PROJECT),
-                ac_gap_rows=[a for a in acs if a["category"] == "GAP"],
-                drafts=[a for a in acs if a["category"] == "NOT_READY"],
-                hygiene=test_hygiene(conn, PROJECT))
+    hygiene = test_hygiene(conn, PROJECT)
+    return page(request, "coverage.html", conn, release=release, result=result, tab="coverage",
+                by_priority=by_priority,
+                blocking=reasons.gap_rows(conn, [g for g in gaps if g["requirement"] in blocking]),
+                others=reasons.gap_rows(conn, [g for g in gaps if g["requirement"] not in blocking]),
+                approved=reasons.criteria_by_requirement(
+                    conn, [a for a in acs if a["category"] == "GAP"], "test"),
+                drafts=reasons.criteria_by_requirement(
+                    conn, [a for a in acs if a["category"] == "NOT_READY"], "ac"),
+                inactive=[t for t in hygiene if t["issue"] == "NOT_ACTIVE_LINKED"],
+                orphans=[t for t in hygiene if t["issue"] == "ORPHAN"])
 
 
 def reasons_naming(conn: Connection, item: str) -> list[dict]:
@@ -165,8 +168,10 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         raise HTTPException(404, f"unknown item {item}")
     kind = rec["kind"]
     context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
-               "reasons": reasons_naming(conn, item)}
+               "reasons": reasons_naming(conn, item), "rules_map": RULES}
     if context["reasons"]:
+        context["effects"] = [(r, reasons.reason_rows(conn, r["release"], [r])[r["rule"]][0])
+                              for r in context["reasons"]]
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
                                                       IMPACTS.index(r["impact"])))
@@ -179,6 +184,8 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         runs = {r["test"]: r for r in requirement_evidence(conn, item, PROJECT)}
         context["trace"] = [row | runs.get(row["test"], {})
                             for row in requirement_chain(conn, item, PROJECT)]
+        context["step"] = next((row for r, row in context.get("effects", ())
+                                if r["rule"].startswith("UNCOVERED") and row.href != f"/items/{item}"), None)
     if kind == "AC":
         # The requirement's coverage path, cut down to this AC; an untested AC has one empty row.
         context["tests"] = [row for parent in context["related"]
@@ -189,6 +196,11 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if kind == "TC":
         context |= {"runs": items.test_runs(conn, item, PROJECT),
                     "defects": items.test_defects(conn, item, PROJECT)}
+    title_ids = [r["item"] for r in context["related"]]
+    if "trace" in context:
+        title_ids += [t["ac"] for t in context["trace"] if t.get("ac")]
+        title_ids += [t["test"] for t in context["trace"] if t.get("test")]
+    context["item_titles"] = items.titles(conn, title_ids, PROJECT)
     return page(request, "item.html", conn, **context)
 
 

@@ -15,7 +15,8 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web.app import app
 from delivery_assurance.review_queue import decisions
-from delivery_assurance.web.core import db, writer
+from delivery_assurance.web.core import db, mark_gaps, writer
+from delivery_assurance.web.reviews import load_draft, waiting
 from test_golden_match import scored
 from test_review import candidate
 from test_review_tests import generated
@@ -46,14 +47,57 @@ def client(conn):
     app.dependency_overrides.clear()
 
 
-def test_queue_lists_both_kinds_and_says_what_each_needs(client, conn):
-    test, ac = generated(conn, check="FLAGGED"), candidate(conn)
+def test_queue_splits_the_two_jobs_and_says_what_each_draft_needs(client, conn):
+    test = generated(conn, check="FLAGGED")
+    broken = generated(conn, source_ac="AC-0185", requirement="REQ-059", expected_result="returns <code>")
+    ac = candidate(conn)
     page = client.get("/review").text
-    assert f'href="/review/T{test}"' in page and f'href="/review/{ac}"' in page
-    only_flagged_tests = client.get("/review?type=test&check=FLAGGED&ac=AC-0092").text
-    assert f'href="/review/T{test}?type=test' in only_flagged_tests      # the filters go along
-    assert f'href="/review/{ac}' not in only_flagged_tests
-    assert "add a note" in only_flagged_tests
+    criteria, tests = page.split('id="job-test"')
+    assert f'href="/review/{ac}"' in criteria and f'href="/review/T{test}"' in tests
+    assert f'href="/review/T{broken}"' in tests and "returns <code>" not in page
+    assert "The expected result has a placeholder" in tests and "Needs a fix" in tests
+
+    one_ac = client.get("/review?type=test&ac=AC-0092").text      # where a drafting run leads
+    assert f'href="/review/T{test}?type=test&amp;ac=AC-0092"' in one_ac       # the filters go along
+    assert f'href="/review/{ac}' not in one_ac and 'href="/review">Show all' in one_ac
+
+
+def test_drafts_that_can_unblock_a_release_come_first(client, conn):
+    conn.execute(text("DELETE FROM trace_link WHERE origin <> 'HUMAN'"))
+    generated(conn)                                                         # REQ-030 has an active test
+    test = generated(conn, requirement="REQ-059", source_ac="AC-0185")      # REQ-059 blocks R26.10
+    drafts = [d for d in waiting(conn) if d.kind == "test"]
+    blocking = [bool(d.standing["blocks"]) for d in drafts]
+    assert blocking == sorted(blocking, reverse=True)
+    assert next(d for d in drafts if d.ref == f"T{test}").standing["blocks"] == ["R26.10"]
+    tests = client.get("/review").text.split('id="job-test"')[1]
+    assert "Start here:" in tests and "REQ-059" in tests.split("Pick from")[0]
+
+
+@pytest.mark.parametrize("made, verdict", [
+    (dict(), "ready"),
+    (dict(check="FLAGGED", questions=["Which code?"]), "ready"),
+    (dict(expected_result="returns <code>"), "fix"),
+    (dict(check="BLOCKED", problems=[{"problem": "UNSOURCED_NUMBER", "detail": "9"}]), "fix"),
+    (dict(check="BLOCKED", problems=[{"problem": "NO_CITATION", "detail": "x"}]), "reject"),
+])
+def test_the_page_offers_only_what_the_rules_allow(client, conn, made, verdict):
+    d = load_draft(conn, f"T{generated(conn, **made)}")
+    assert d.verdict == verdict and (verdict == "ready") == (not d.state.blockers())
+    page = client.get(f"/review/{d.ref}").text
+    assert ('value="approve"' in page) == (verdict == "ready")
+    assert ("editing=1" in page) == (verdict != "reject")
+    assert 'value="reject"' in page
+
+
+def test_the_page_names_a_reason_whenever_a_note_is_needed(conn):
+    for d in [load_draft(conn, f"T{generated(conn)}"), load_draft(conn, str(candidate(conn))),
+              load_draft(conn, f"T{generated(conn, check='FLAGGED')}"),
+              load_draft(conn, f"T{generated(conn, preconditions='a <card> exists')}"),
+              load_draft(conn, f"T{generated(conn, questions=['Which code?'])}"),
+              load_draft(conn, str(candidate(conn, check="FLAGGED"))),
+              load_draft(conn, str(candidate(conn, label="AMBIGUOUS"))), *waiting(conn)]:
+        assert bool(d.look_at(None)) == bool(d.state.note_reasons()), d.ref
 
 
 def test_golden_scoring_drafts_stay_out_of_the_queue(client, conn):
@@ -90,34 +134,34 @@ def test_approving_records_the_reviewer_and_creates_the_test(client, conn):
     assert 'value="Ana Ruiz"' in client.get(f"/review/{candidate(conn)}").text   # remembered
 
 
-def test_a_decision_opens_the_next_draft_and_the_queue_after_the_last(client, conn):
+def test_a_decision_opens_the_next_draft_of_its_kind_and_the_queue_after_the_last(client, conn):
     only = "type=test&ac=AC-0092"
     generated(conn), generated(conn)                # an older run: replaced by the one below
     test = generated(conn)
+    generated(conn, requirement="REQ-059", source_ac="AC-0185")
     ac = candidate(conn)
     queue = client.get("/review").text
-    order = re.findall(r'href="/review/(T?\d+)">Read', queue)
-    here = order.index(f"T{test}")
-    following = (order[here + 1:] + order[:here])[0]
-    page = client.get(f"/review/T{test}").text
-    assert f"<strong>{here + 1} of {len(order)}</strong>" in page
-    assert f'href="/review/{following}">Skip' in page
+    for ref, kind in ((f"T{test}", r"T\d+"), (str(ac), r"\d+")):
+        order = re.findall(rf'<li><a href="/review/({kind})">', queue)
+        here = order.index(ref)
+        following = (order[here + 1:] + order[:here] + [None])[0]
+        page = client.get(f"/review/{ref}").text
+        assert f"{here + 1} of {len(order)}</strong>" in page
+        if following:
+            assert f'href="/review/{following}">Next<' in page
+        response = post(client, ref, action="reject", note="dup")
+        assert response.headers["location"].startswith(
+            f"/review/{following}?recorded=" if following else "/review?recorded=")
+        assert f"Recorded for {ref}" in client.get(response.headers["location"]).text
 
-    # Under filters, only drafts that match come next, and this is the only one that does.
+    # Working through one AC, only its drafts come next, and this is the only one.
+    test = generated(conn)
     page = client.get(f"/review/T{test}?{only}").text
-    assert "<strong>1 of 1</strong>" in page and "Skip to" not in page
+    assert "1 of 1</strong>" in page and ">Next<" not in page
     last = client.post(f"/review/T{test}/decide?{only}",
                        data={"seen": 0, "reviewer": "Ana Ruiz", "action": "reject", "note": "dup"})
     assert last.headers["location"].startswith(f"/review?{only}&recorded=")
-    page = client.get(last.headers["location"]).text
-    assert f"Recorded for T{test}" in page and "last one matching" in page
-
-    order.remove(f"T{test}")
-    here = order.index(str(ac))
-    following = (order[here + 1:] + order[:here])[0]
-    response = post(client, ac, action="reject", note="dup")
-    assert response.headers["location"].startswith(f"/review/{following}?recorded=")
-    assert f"Recorded for {ac}" in client.get(response.headers["location"]).text
+    assert "That was the last one here" in client.get(last.headers["location"]).text
 
 
 def test_an_edit_stays_on_its_draft(client, conn):
@@ -199,7 +243,7 @@ def test_golden_run_shows_both_results_and_records_a_verdict(client, conn):
     done = judge(client, call, 2, verdict="DISPUTE", reason="never times out", test="none")
     assert done.status_code == 303
     page = client.get(f"/review/golden/{call}").text
-    assert "After checking 1 of 2" in page and "never times out" in page and ">FAIL<" in page
+    assert "After checking 1 of 2" in page and "never times out" in page and ">Fail<" in page
     moved = judge(client, call, 1, verdict="REASSIGN", reason="clearer", test=f"T{tests[2]}")
     assert moved.status_code == 303
 
@@ -218,9 +262,11 @@ def test_golden_refusals_show_why_and_keep_the_reason(client, conn):
 
 def test_every_form_says_the_name_is_not_proof(client, conn):
     call, tests = scored(conn)
-    for url in (f"/review/T{tests[0]}", f"/review/golden/{call}"):
+    draft = generated(conn)
+    for url, forms in ((f"/review/T{draft}", 1), (f"/review/T{draft}?editing=1", 2),
+                       (f"/review/golden/{call}", 2)):
         page = client.get(url).text
-        assert page.count('name="reviewer"') == page.count("isn't proof of who you are") == 2
+        assert page.count('name="reviewer"') == page.count("isn't proof of who you are") == forms
 
 
 def test_an_approval_turns_stale_when_its_requirement_changes(client, conn):
@@ -241,3 +287,32 @@ def test_the_review_pages_link_to_each_other(client):
         page = client.get(path).text
         assert f'<a href="{path}" aria-current="page">' in page
         assert 'href="/review/stale"' in page
+
+
+def test_the_forms_and_the_edit_link_lead_back_to_their_draft(client, conn):
+    ref = f"T{generated(conn)}"
+    page = client.get(f"/review/{ref}?ac=AC-0092").text
+    assert f'action="/review/{ref}/decide?ac=AC-0092"' in page
+    assert f'href="/review/{ref}?ac=AC-0092&amp;editing=1#draft"' in page
+    assert f'action="/review/{ref}/edit"' in client.get(f"/review/{ref}?editing=1").text
+
+
+def test_marking_a_placeholder_escapes_the_rest():
+    assert mark_gaps("<b>1</b> & <max retries>") == ('<mark class="gap">&lt;b&gt;</mark>1&lt;/b&gt; &amp; '
+                                                     '<mark class="gap">&lt;max retries&gt;</mark>')
+
+
+def test_open_questions_are_in_plain_view_beside_the_decision(client, conn):
+    asked = ["Which code is returned?", "What timeout applies?"]
+    for ref in (f"T{generated(conn, questions=asked)}", str(candidate(conn, questions=asked))):
+        page = client.get(f"/review/{ref}").text
+        decide = page[page.index('id="decide"'):]
+        assert page.count(asked[0]) == 1 and all(q in decide for q in asked)
+        assert 'id="questions"' in decide and '<ds-link href="#questions">2 questions are still open</ds-link>' in decide
+    none = client.get(f"/review/T{generated(conn)}").text
+    assert "#questions" not in none and 'id="questions"' not in none
+
+
+def test_a_closed_draft_keeps_its_questions_with_the_evidence(client, conn):
+    page = client.get(f"/review/T{generated(conn, questions=['What timeout applies?'], status='REJECTED')}").text
+    assert "What timeout applies?" in page and 'id="questions"' not in page

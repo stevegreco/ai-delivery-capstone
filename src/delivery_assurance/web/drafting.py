@@ -25,10 +25,11 @@ from sqlalchemy import Connection, text
 from delivery_assurance.ac_generation import Generation, Target, build_target_pack, load_target, run_one
 from delivery_assurance.grounding import EvidencePack
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, test_rows
+from delivery_assurance.review_queue import ac_rows, requirement_standing, test_rows
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
 from delivery_assurance.test_generation import TestRun, run_tests
-from delivery_assurance.web.core import PROJECT, db, engine, page, read_form, writer
+from delivery_assurance.web.core import PROJECT, chosen_release, db, engine, page, read_form, writer
+from delivery_assurance.web.reasons import criteria_by_requirement
 
 router = APIRouter(prefix="/draft")
 log = logging.getLogger(__name__)
@@ -124,6 +125,68 @@ def only_run(kind: Kind, ac: str) -> Iterator[None]:
     finally:
         with running_lock:
             running.discard(key)
+
+
+@router.get("", response_class=HTMLResponse)
+def hub(request: Request, release: str | None = None, q: str = "", conn: Connection = Depends(db)):
+    """Starting point for drafting: approved ACs missing a test, draft ACs to rewrite, and a picker."""
+    ensure_review_tables(conn)
+    valid_releases = [r[0] for r in conn.execute(text(
+        "SELECT rel.external_id FROM release rel JOIN project p ON p.id = rel.project_id "
+        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": PROJECT})]
+    if release == "all":
+        active_release = ""
+    elif release in valid_releases:
+        active_release = release
+    else:
+        fallback = chosen_release(request)
+        active_release = fallback if (release is None and fallback in valid_releases) else ""
+
+    rel = active_release or None
+    rows = conn.execute(text("""
+        SELECT a.external_id AS ac, a.criterion, a.status,
+               r.external_id AS requirement, r.title AS requirement_title, r.priority,
+               count(DISTINCT t.id) FILTER (WHERE t.status = 'ACTIVE' AND l.status = 'ACTIVE') AS active_tests
+        FROM acceptance_criterion a
+        JOIN requirement r ON r.id = a.requirement_id
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        LEFT JOIN trace_link l ON l.acceptance_criterion_id = a.id
+        LEFT JOIN test_case t ON t.id = l.test_case_id
+        WHERE CAST(:release AS text) IS NULL
+           OR EXISTS (
+               SELECT 1 FROM release_scope rs2
+               JOIN release rel2 ON rel2.id = rs2.release_id
+               WHERE rs2.requirement_id = r.id AND rs2.in_scope AND rel2.external_id = :release
+           )
+        GROUP BY a.id, r.id
+        ORDER BY r.priority, r.external_id, a.external_id
+    """), {"project": PROJECT, "release": rel}).mappings().all()
+
+    needle = q.strip().lower()
+    all_acs = [row for row in rows if not needle or any(
+        needle in (row[k] or "").lower() for k in ("ac", "criterion", "requirement", "requirement_title"))]
+    standing = requirement_standing(conn, PROJECT)
+
+    def job(kind: str, acs: list) -> dict:
+        """Its criteria by requirement: first those that keep a release blocked, then the rest."""
+        groups = [g | {"blocks": standing[g["requirement"]]["blocks"]}
+                  for g in criteria_by_requirement(conn, acs, kind)]
+        return {"total": len(acs), "cost": KINDS[kind].cost, "first": [g for g in groups if g["blocks"]],
+                "rest": [g for g in groups if not g["blocks"]]}
+
+    return page(request, "draft_hub.html", conn, active_release=active_release, q=q.strip(), all_acs=all_acs,
+                clarify=job("ac", [a for a in all_acs if a["status"] == "DRAFT"]),
+                tests=job("test", [a for a in all_acs if a["status"] == "APPROVED" and not a["active_tests"]]))
+
+
+@router.get("/go")
+def go(kind: str = "test", ac: str = ""):
+    """Jump from the 'Draft from any criterion' picker straight to its free preview page."""
+    k = kind_of(kind)
+    ac = ac.strip()
+    if not ac:
+        return RedirectResponse("/draft", status_code=303)
+    return RedirectResponse(f"/draft/{k.key}/{ac}", status_code=303)
 
 
 @router.get("/{kind}/{ac}", response_class=HTMLResponse)

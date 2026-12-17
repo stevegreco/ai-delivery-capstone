@@ -11,7 +11,7 @@ There are two review tasks:
 | Who | Someone who knows the requirement | Someone who didn't write or tune the prompt |
 | If skipped | The draft never enters the graph | The score may be wrong, and nobody knows |
 | Recorded in | `review_decision` (append-only) | `golden_verdict` (append-only) |
-| In the app | **Review drafts** | **Golden matches** |
+| In the app | **Review queue** | **Golden matches** |
 | In the terminal | `uv run review` | None |
 
 To use the app, run `uv run serve` and open http://localhost:8000.
@@ -29,7 +29,9 @@ To use the app, run `uv run serve` and open http://localhost:8000.
 
 ## A. Review a draft
 
-1. **Pick one:** open **Review drafts**. The Needs column says "A note" or "Edit or reject". (Terminal: `uv run review list`.)
+There are two kinds of decision, and the queue keeps them apart. **Agree what it should do** is for criteria: approve one if it says what the system should do. **Check the tests** is for tests: approve one if passing it would prove its criterion. Drafts for a requirement that blocks a release come first, then by priority.
+
+1. **Pick one:** open **Review queue** and choose the button on either step to start with its first draft, or open the list below it to pick. Each draft is ready for your decision, needs a fix, or can only be rejected. (Terminal: `uv run review list`.)
 2. **Read it:** open the draft. (Terminal: `uv run review show T72`.) Read the AC it verifies first, then the test, then the open questions.
 3. **Ask, in this order:**
    1. Does it test what the AC says, and not a neighbouring topic?
@@ -45,7 +47,7 @@ To use the app, run `uv run serve` and open http://localhost:8000.
    | Edit, then approve | The idea is right and the wording isn't | `uv run review edit T72 --expected "..."` |
    | Reject | Wrong topic, duplicate, or the documents can't support it | `uv run review reject T72 --note "..."` |
 
-   In the app, choose the decision on the right of the draft and enter your name. **Edit the text** is under the draft. If a decision is refused, the page says why and keeps what you typed. Once it is recorded, the next waiting draft opens, within the filters you chose in the queue. **Skip to the next draft** leaves one undecided; it comes up again at the end.
+   In the app, the decision is below the draft and its evidence; **Go to decision** jumps to it. Enter your name the first time. **Edit the text** is under the draft. If a decision is refused, the page says why and keeps what you typed. Once it is recorded, the next draft of the same kind opens. **Next** leaves one undecided; it comes up again at the end.
 
 5. **Write the note for the next reader:** what you checked, and what would make you look again.
 
