@@ -5,6 +5,8 @@
 {% set job = "Check the tests" if test else "Agree what it should do" %}
 {% set waiting = s.status == "DRAFT" %}
 {% set draft_url = "/review/" ~ d.ref %}
+{# While there is a choice to make, the questions sit beside the form. Otherwise they are evidence. #}
+{% set ask = s.open_questions and waiting and d.verdict != "reject" %}
 {% block title %}Review {{ d.ref }}{% endblock %}
 
 {% block content %}
@@ -120,9 +122,9 @@
     <blockquote class="small">{{ passage }}</blockquote></details>
   {% else %}<p>This draft cites no source.</p>{% endfor %}
 
-  {% if s.open_questions %}
+  {% if s.open_questions and not ask %}
   <details class="source"><summary><strong>Open questions</strong> <span class="muted small">({{ s.open_questions | length }})</span></summary>
-    <p class="muted small">The AI asked these while drafting. If one changes your answer, ask the requirement owner first.</p>
+    <p class="muted small">The AI asked these for the whole run, so some may not be about this {{ noun }}.</p>
     <ul>{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ul></details>
   {% endif %}
 </section>
@@ -140,16 +142,23 @@
     {%- else %}Is this what the system should do?{% endif -%}
   </h2>
   <div class="decide-split">
-  {% if d.verdict == "ready" %}
+  {% if d.verdict == "ready" or ask %}
   <div class="checklist">
+    {% if d.verdict == "ready" %}
     <h3>Before you decide</h3>
     <ol>
       <li>{% if test %}Does it test what the criterion says, and not a neighboring topic?{% else %}Does it keep what the original means, and not a neighboring topic?{% endif %}</li>
       <li>Could two testers disagree on pass or fail?</li>
       <li>Do the cited sources say what the {{ "expected result" if test else "draft" }} claims?</li>
       <li>Could it pass for the wrong reason?</li>
-      <li>Does an open question change the answer?</li>
+      {% if ask %}<li>Does an <ds-link href="#questions">open question</ds-link> change the answer?</li>{% endif %}
     </ol>
+    {% endif %}
+    {% if ask %}
+    <h3 id="questions">Open questions <span class="muted small">({{ s.open_questions | length }})</span></h3>
+    <p class="small">For the requirement owner, not you. The AI asked them for every {{ noun }} in the same run, so some may not be about this one. If one would change your answer, ask the owner before you approve. If none would, say so in your note.</p>
+    <ol>{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ol>
+    {% endif %}
   </div>
   {% endif %}
   <div>
@@ -157,7 +166,7 @@
     <ds-alert variant="{{ "danger" if d.verdict == "reject" else "warning" }}" label="{{ "Can't be approved" if d.verdict == "reject" else "Can't be approved yet" }}">{{ d.in_the_way | join(". ") }}{{ ", and editing can't change that" if d.verdict == "reject" }}.</ds-alert>
     {% elif look_at %}
     <p><strong>Look at these first</strong></p>
-    <ul>{% for why in look_at %}<li>{{ why }}</li>{% endfor %}</ul>
+    <ul>{% for why in look_at %}<li>{% if ask and loop.last %}<ds-link href="#questions">{{ why }}</ds-link>{% else %}{{ why }}{% endif %}</li>{% endfor %}</ul>
     {% endif %}
 
     {% if d.verdict == "fix" %}

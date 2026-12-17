@@ -945,7 +945,7 @@ summary.split > span {
   grid-area: 1 / 2;
 }
 
-.checklist h3 {
+.checklist > h3:first-child {
   margin-top: 0;
 }
 
@@ -962,7 +962,7 @@ summary.split > span {
   padding-inline-start: var(--ds-primitives-space-6);
 }
 
-#draft, #decide {
+#draft, #decide, #questions {
   scroll-margin-top: var(--ds-primitives-space-6);
 }
 

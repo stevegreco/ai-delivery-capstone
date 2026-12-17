@@ -300,3 +300,19 @@ def test_the_forms_and_the_edit_link_lead_back_to_their_draft(client, conn):
 def test_marking_a_placeholder_escapes_the_rest():
     assert mark_gaps("<b>1</b> & <max retries>") == ('<mark class="gap">&lt;b&gt;</mark>1&lt;/b&gt; &amp; '
                                                      '<mark class="gap">&lt;max retries&gt;</mark>')
+
+
+def test_open_questions_are_in_plain_view_beside_the_decision(client, conn):
+    asked = ["Which code is returned?", "What timeout applies?"]
+    for ref in (f"T{generated(conn, questions=asked)}", str(candidate(conn, questions=asked))):
+        page = client.get(f"/review/{ref}").text
+        decide = page[page.index('id="decide"'):]
+        assert page.count(asked[0]) == 1 and all(q in decide for q in asked)
+        assert 'id="questions"' in decide and '<ds-link href="#questions">2 questions are still open</ds-link>' in decide
+    none = client.get(f"/review/T{generated(conn)}").text
+    assert "#questions" not in none and 'id="questions"' not in none
+
+
+def test_a_closed_draft_keeps_its_questions_with_the_evidence(client, conn):
+    page = client.get(f"/review/T{generated(conn, questions=['What timeout applies?'], status='REJECTED')}").text
+    assert "What timeout applies?" in page and 'id="questions"' not in page

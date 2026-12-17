@@ -117,7 +117,7 @@ class Draft:
                          else "the AI didn't rate how clear it is")
         if self.kind == "test" and has_placeholder("\n".join([s.current["preconditions"], *s.current["steps"]])):
             found.append("the setup or steps have a placeholder")
-        if n := len(s.open_questions):
+        if n := len(s.open_questions):       # last: the draft page links this one to the questions
             found.append(f"{n} question{'s are' if n > 1 else ' is'} still open")
         return found
 
