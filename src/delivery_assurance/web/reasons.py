@@ -1,0 +1,155 @@
+"""Readiness reasons and coverage gaps as rows a person can act on: what is wrong, who or
+where, and one link to the next step.
+
+Display only. The readiness SQL decides which rows exist; this looks up the records they
+name, so a row can say more than the rule's own `detail` line.
+"""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+
+from sqlalchemy import Connection, text
+
+from delivery_assurance.review_queue import ac_rows, item_ref, test_rows
+from delivery_assurance.web import items
+from delivery_assurance.web.core import PROJECT, label
+
+SEVERITY = {"S1": "Critical", "S2": "High-severity", "S3": "Medium-severity", "S4": "Low-severity"}
+OUTCOME = {"FAIL": "Latest run failed", "BLOCKED": "Latest run was blocked", "NOT_RUN": "Marked as not run"}
+
+
+@dataclass
+class Row:
+    requirement: str
+    title: str
+    priority: str
+    what: str            # what is wrong
+    more: str            # who owns it, or where it happened
+    action: str          # an item ID, or a verb
+    href: str
+    anchor: str = ""     # the first row of a rule, so other pages can link to the rule
+
+
+def count(n: int, one: str, many: str | None = None) -> str:
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
+def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str, list[Row]]:
+    """Every reason as a row, by rule."""
+    titles = items.titles(conn, [r["requirement"] for r in reasons], PROJECT)
+    ids = [e for r in reasons for e in r["evidence"]]
+    defects = {d["id"]: d for d in conn.execute(text("""
+        SELECT d.external_id AS id, d.severity, d.status, d.owner_team, r.domain, rel.external_id AS logged
+        FROM defect d
+        JOIN requirement r ON r.id = d.requirement_id
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        JOIN release rel ON rel.id = d.release_id
+        WHERE d.external_id = ANY(:ids)"""), {"project": PROJECT, "ids": ids}).mappings()}
+    runs = {e["id"]: e for e in conn.execute(text("""
+        SELECT e.external_id AS id, e.outcome, e.environment, e.build_id
+        FROM test_execution e
+        JOIN test_case t ON t.id = e.test_case_id
+        JOIN project p ON p.id = t.project_id AND p.key = :project
+        WHERE e.external_id = ANY(:ids)"""), {"project": PROJECT, "ids": ids}).mappings()}
+    gaps = {g.requirement: g for g in gap_rows(
+        conn, [r for r in reasons if r["rule"].startswith("UNCOVERED")])}
+
+    def row(reason: dict) -> Row:
+        req = reason["requirement"]
+        if req in gaps and reason["rule"].startswith("UNCOVERED"):
+            return gaps[req]
+        about = reason["evidence"][0]        # the defect or the test this reason is about
+        if d := defects.get(about):
+            area = f" {d['domain'].lower()}" if d["domain"] else ""
+            state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
+            what = f"{SEVERITY.get(d['severity'], d['severity'])}{area} defect, {state}"
+            more = [d["owner_team"], f"logged in {d['logged']}" if d["logged"] != release else None]
+        elif run := next((runs[e] for e in reason["evidence"] if e in runs), None):
+            what = OUTCOME.get(run["outcome"], label(run["outcome"]))
+            more = [run["environment"], run["build_id"]]
+        elif reason["rule"].startswith("LATEST_RUN"):
+            what, more = "No run recorded", ["in this release"]
+        else:                                # a rule this page doesn't know: show its own words
+            what, more = reason["detail"], []
+        return Row(req, titles.get(req, req), reason["priority"], what,
+                   " · ".join(m for m in more if m), about, f"/items/{about}")
+
+    found: dict[str, list[Row]] = defaultdict(list)
+    for reason in reasons:
+        r = row(reason)
+        if not found[reason["rule"]]:
+            r.anchor = f"{reason['impact']}-{reason['rule']}"
+        found[reason["rule"]].append(r)
+    return dict(found)
+
+
+def gap_rows(conn: Connection, gaps: list[dict]) -> list[Row]:
+    """Requirements with no active test, each with the nearest next step: review the AI drafts
+    that already wait, look at the tests that aren't active, draft one, or clarify the criteria."""
+    reqs = [g["requirement"] for g in gaps]
+    titles = items.titles(conn, reqs, PROJECT)
+    tests, criteria = defaultdict(list), defaultdict(list)
+    for r in conn.execute(text("""
+            SELECT DISTINCT r.external_id AS requirement, t.external_id AS id, t.status
+            FROM requirement r
+            JOIN project p ON p.id = r.project_id AND p.key = :project
+            JOIN trace_link l ON l.requirement_id = r.id
+            JOIN test_case t ON t.id = l.test_case_id
+            WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": PROJECT, "reqs": reqs}).mappings():
+        tests[r["requirement"]].append(r)
+    for r in conn.execute(text("""
+            SELECT r.external_id AS requirement, a.external_id AS id, a.status
+            FROM requirement r
+            JOIN project p ON p.id = r.project_id AND p.key = :project
+            JOIN acceptance_criterion a ON a.requirement_id = r.id
+            WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": PROJECT, "reqs": reqs}).mappings():
+        criteria[r["requirement"]].append(r)
+    drafts = {kind: defaultdict(list) for kind in ("test", "ac")}
+    for kind, rows in (("test", test_rows(conn)), ("ac", ac_rows(conn))):
+        for r in rows:
+            drafts[kind][r["source_ac"]].append(item_ref(kind, r["id"]))
+
+    def step(req: str) -> tuple[str, str, str, str]:
+        """what, more, action, href"""
+        linked, acs = tests[req], criteria[req]
+        names = " and ".join(t["id"] for t in linked) if len(linked) < 3 else count(len(linked), "test")
+        if all(t["status"] == "NEEDS_REVIEW" for t in linked):
+            not_active = f"{names} still {'needs' if len(linked) == 1 else 'need'} review"
+        else:
+            not_active = f"{names}: " + ", ".join(sorted({label(t["status"]).lower() for t in linked}))
+        if waiting := [ref for a in acs for ref in drafts["test"][a["id"]]]:
+            return (count(len(waiting), "AI-drafted test") + " to review",
+                    not_active if linked else "No other test is written",
+                    "Review drafts" if len(waiting) > 1 else "Review draft", f"/review/{waiting[0]}")
+        if linked:
+            none = {1: "not active", 2: "neither active"}.get(len(linked), "none active")
+            return (f"{count(len(linked), 'test')} written, {none}", not_active,
+                    "See tests" if len(linked) > 1 else "See test", f"/items/{req}")
+        if approved := sum(a["status"] == "APPROVED" for a in acs):
+            return ("No test written", count(approved, "approved criterion is", "approved criteria are")
+                    + " ready for one", "Draft tests", f"/draft?q={req}#tests")
+        if waiting := [ref for a in acs for ref in drafts["ac"][a["id"]]]:
+            return ("No test written", count(len(waiting), "clearer criterion", "clearer criteria")
+                    + " to review first", "Review drafts", f"/review/{waiting[0]}")
+        if acs:
+            return ("No test written", ("Its criterion is still a draft" if len(acs) == 1 else
+                    f"Its {len(acs)} criteria are still drafts") + ", so start there",
+                    "Clarify criteria", f"/draft?q={req}#criteria")
+        return "No test written", "It has no acceptance criteria either", "See requirement", f"/items/{req}"
+
+    return [Row(g["requirement"], titles.get(g["requirement"], g["requirement"]), g["priority"],
+                *step(g["requirement"])) for g in gaps]
+
+
+def criteria_by_requirement(conn: Connection, rows: list[dict], kind: str) -> list[dict]:
+    """Criteria from ac_gaps, grouped by requirement, worst priority first. `kind` says which
+    AI drafts to count as already waiting for each: "test" or "ac"."""
+    words = items.titles(conn, [r["ac"] for r in rows] + [r["requirement"] for r in rows], PROJECT)
+    waiting = Counter(r["source_ac"] for r in (test_rows if kind == "test" else ac_rows)(conn))
+    groups: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: (r["priority"], r["requirement"])):
+        group = groups.setdefault(r["requirement"], {
+            "requirement": r["requirement"], "priority": r["priority"],
+            "title": words.get(r["requirement"], r["requirement"]), "criteria": []})
+        group["criteria"].append({**r, "text": words.get(r["ac"], ""), "waiting": waiting[r["ac"]]})
+    return list(groups.values())
