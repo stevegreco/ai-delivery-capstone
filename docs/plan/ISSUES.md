@@ -233,6 +233,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 **Status:** Remaining, 2nd · core
 - **Learn:** Rules make the decision and the LLM explains it, which keeps it safe and auditable.
 - **Do:** Add stale tests (W6-01) to the readiness rules, and a documented risk acceptance that lets an open S2 defect or an uncovered P0 give READY_WITH_RISK instead of BLOCKED, with the acceptance shown as a reason (§16, Doc 05 §4 and §7). Then feed the readiness result to the LLM to produce a cited summary for a release manager. The summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs. The LLM may not change the decision.
+- **Decide first:** goldens G-022 to G-026 expect closed or S3/S4 defects to need review, while Doc 05 §4 and the readiness rules treat S3/S4 as information and ignore closed defects. Change the rule or record the goldens as wrong ([ADR 0006](../adr/0006-golden-scoring.md) D4, left open there).
 - **Done when:** The RELEASE and DELIVERY_READINESS scenarios pass, and every sentence in the summary cites evidence.
 - **Check yourself:** How would you catch the LLM softening a BLOCKED decision?
 
