@@ -80,6 +80,29 @@ W8-05 (review workspace) is added and in scope, in the **supporting** tier. Revi
 
 W8-06 (generate drafts and stale approvals in the app) is added after it, also **supporting**, and comes before W6-01. W6-01 then decides what else makes an approval stale.
 
+### Dec 17: agentic test execution back in scope
+W8-04 moves from stretch into scope. It is the only planned way to record new run results, and readiness can't change without them: every release is BLOCKED or REVIEW_REQUIRED on defects, coverage and runs that come from the read-only dataset. W8-03 stays stretch.
+
+**Decide first** (at the start of W8-04):
+- The depth tier, and whether v2 (Managed Agents) is in scope or stays stretch.
+- How the mock runner picks an outcome, and whether its runs count as readiness evidence or are labelled apart from real runs.
+- Which rule wins when the contract says a run needs no confirmation and the issue says a person approves every run.
+- Whether waivers and risk acceptance (Doc 05 §4, §7) come with it. Without them, open S2 defects keep every release BLOCKED even when every run passes.
+
+**Order for the remaining work.** Re-reviewed against the use case (§26, §27, §1N, §1P). §24 calls agentic validation optional, so it comes after the work the end-to-end scenario and the defense questions depend on:
+
+| # | Issue | Why it's here |
+|---|---|---|
+| 1 | W6-01 Change impact and stale tests | The end-to-end scenario (§26) is the first project acceptance item. Stale tests are a readiness input (§3.6) |
+| 2 | W6-02 Readiness explanation | Answers §17 with evidence. Add risk acceptance and a READY_WITH_RISK state (§16, Doc 05 §4), so a release can reach a defensible non-blocked state |
+| 3 | W7-02 Set A (Jira) adapter | §1N Stage 2; defense questions 10 and 13 |
+| 4 | W7-03 Sets B and C | §1N Stages 3–4; defense questions 11–13 |
+| 5 | W6-03 Model comparison and ADR 0007 | §21 |
+| 6 | W8-04 Agentic test execution | §24, optional. In scope, but after the work above |
+| 7 | W8-02 Final evaluation and defense prep | Closes the project |
+
+W8-03 stays stretch.
+
 | Week | Dates | Theme | You'll be able to explain… |
 |---|---|---|---|
 | 1 | Oct 19 – Oct 25 | Orientation & domain | What "delivery assurance" means, and how requirements, ACs, tests, runs and defects relate |

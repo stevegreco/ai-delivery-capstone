@@ -274,6 +274,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 `week-8` `build` `stretch`
 > **Scope change (Nov 24):** kept, focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API with an approval gate driven by the contract's risk levels. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
 > **Scope change (Dec 8):** both v1 and v2 are stretch goals, built after W8-02. v1 moves from the core tier to stretch.
+> **Scope change (Dec 17):** back in scope, no longer stretch. The tier, v2 and the open decisions are listed in [ROADMAP.md](ROADMAP.md) under "Dec 17".
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
 - **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.
