@@ -229,7 +229,10 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
 def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
-    return page(request, "review_history.html", conn, rows=decisions(conn))
+    rows = decisions(conn)
+    days = [(day, list(group)) for day, group in groupby(rows, key=lambda r: r["decided_at"].date())]
+    return page(request, "review_history.html", conn, days=days, total=len(rows),
+                counts=Counter(r["action"] for r in rows))
 
 
 @router.get("/stale", response_class=HTMLResponse)

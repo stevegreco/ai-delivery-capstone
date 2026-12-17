@@ -93,7 +93,8 @@ def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence
     kind, id_ = item or (None, None)
     return conn.execute(text("""
         SELECT id, decided_at, action, reviewer, check_status, note, diff, external_id,
-               requirement, requirement_version, candidate_id, test_candidate_id
+               requirement, requirement_version, candidate_id, test_candidate_id,
+               coalesce(before->>'title', before->>'then') AS headline
         FROM review_decision
         WHERE CAST(:id AS integer) IS NULL
            OR (:kind = 'ac' AND candidate_id = :id) OR (:kind = 'test' AND test_candidate_id = :id)

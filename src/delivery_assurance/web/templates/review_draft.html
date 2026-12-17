@@ -1,20 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link, decision_list, recorded %}
+{% from "macros.html" import id_link, decision_list, recorded, reviewer_field %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
 {% set job = "Check the tests" if test else "Agree what it should do" %}
 {% set waiting = s.status == "DRAFT" %}
 {% set draft_url = "/review/" ~ d.ref %}
 {% block title %}Review {{ d.ref }}{% endblock %}
-
-{# The name goes on record. Once given, it is one line, with the field behind "Change name". #}
-{% macro reviewer_field() %}
-{% set field %}<ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
-  hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>{% endset %}
-{% if reviewer %}
-<details class="signed small"><summary><span class="muted">Recorded as</span> {{ reviewer }} <span class="change">Change name</span></summary>{{ field }}</details>
-{% else %}{{ field }}{% endif %}
-{% endmacro %}
 
 {% block content %}
 <div class="place small">
@@ -72,7 +63,7 @@
     {% endfor %}
     {% endif %}
     <ds-text-area label="Why you changed it" hint="Optional." name="note" rows="2" value="{{ form.get("note", "") }}"></ds-text-area>
-    {{ reviewer_field() }}
+    {{ reviewer_field(reviewer) }}
     <div class="buttons">
       <ds-button type="submit" variant="primary">Save and check again</ds-button>
       <ds-link href="{{ filters.url(draft_url) }}">Cancel</ds-link>
@@ -182,7 +173,7 @@
       <ds-text-area label="Note" name="note" rows="6"{% if look_at or d.in_the_way %} required{% endif %}
         hint="{% if d.in_the_way %}Why it should be closed for good.{% else %}What you checked, and what would make you look again.{% if not look_at %} Needed only to reject.{% endif %}{% endif %}"
         value="{{ form.get("note", "") if not editing else "" }}"></ds-text-area>
-      {{ reviewer_field() }}
+      {{ reviewer_field(reviewer) }}
       <div class="buttons">
         {% if not d.in_the_way %}<button class="action-btn solid" type="submit" name="action" value="approve">Approve {{ d.ref }}</button>{% endif %}
         <button class="action-btn {{ "secondary" if d.verdict != "reject" else "solid" }}" type="submit" name="action" value="reject">Reject{{ " " ~ d.ref if d.in_the_way }}</button>

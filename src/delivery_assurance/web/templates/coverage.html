@@ -1,5 +1,5 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import reason_list, fold_title, count %}
+{% from "macros.html" import reason_list, criteria, fold_title, count %}
 
 {% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
 {% set missing = blocking | length + others | length %}
@@ -9,23 +9,6 @@
   {%- if missing %} Of the {{ missing }} without one, {{ blocking | length or "none" }} block{{ "s" if blocking | length == 1 }} the release.{% endif %}</p>
 <p class="small muted by-rule">Only active tests count. Tests still waiting for review don't. <ds-link href="/explore?release={{ result.release }}">Browse every requirement</ds-link></p>
 {% endblock %}
-
-{% macro criteria(groups, href, action) %}
-<ul class="rows folded">
-  {% for g in groups %}
-  {% set tested = g.criteria | selectattr("active_tests") | list | length %}
-  <li><details>
-    <summary>{{ g.title }} <span class="small muted"><span class="id">{{ g.requirement }}</span> · {{ g.priority }} · {{ count(g.criteria | length, "criterion", "criteria") }}{% if tested %}, {{ tested }} with a test{% endif %}</span></summary>
-    <ul>
-      {% for c in g.criteria %}
-      <li><span class="small"><a class="id" href="/items/{{ c.ac }}">{{ c.ac }}</a>{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}<br>{{ c.text }}</span>
-        <ds-link href="{{ href }}{{ c.ac }}">{{ action }}</ds-link></li>
-      {% endfor %}
-    </ul>
-  </details></li>
-  {% endfor %}
-</ul>
-{% endmacro %}
 
 {% macro tests(rows) %}
 <ul class="rows wide">
