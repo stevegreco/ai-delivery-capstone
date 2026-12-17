@@ -18,7 +18,7 @@ All 18 newly approved ACs sit on in-scope requirements (`REQ-014`, `REQ-016`, `R
 
 | Draft | Rewrites | Req | Decision | Resulting AC | One-line reason |
 |---|---|---|---|---|---|
-| 78 | AC-0044 | REQ-014 | Undecided | - | Uses the 800 ms checkout p95 target, which CR-027 tightened without a new value; left for Steve Greco |
+| 78 | AC-0044 | REQ-014 | Undecided | - | Uses the 800 ms checkout p95 target; whether CR-027 (Platform NFR on REQ-114, R27.01) affects REQ-014 (R26.10) is an open question; left for Steve Greco |
 | 79 | AC-0044 | REQ-014 | Edit, approve | AC-0044-G2 | Dropped unsupported "no order is created"; field guidance, association and error summary match DOC-01§2, DOC-04-T1 and DOC-04§4 |
 | 80 | AC-0044 | REQ-014 | Approve | AC-0044-G1 | Accessible names, keyboard operability, visible focus, error association and accessibility scan match DOC-04§4 and DOC-04§5 |
 | 82 | AC-0066 | REQ-021 | Edit, approve | AC-0066-G2 | Dropped unsourced authorization p95 latency placeholder; duplicate-submit outcome and single charge match DOC-02§2 and DOC-04-T1 |
@@ -52,4 +52,12 @@ All 18 newly approved ACs sit on in-scope requirements (`REQ-014`, `REQ-016`, `R
 
 ## Undecided
 
-- **Candidate 78 (`AC-0044`, `REQ-014`):** Left in `DRAFT` for Steve Greco. It asserts the 800 ms checkout API p95 target from `DOC-06-T1`, while `DOC-07-T1` records that CR-027 tightened the p95 target without stating a new value.
+- **Candidate 78 (`AC-0044`, `REQ-014`):** Left in `DRAFT` for Steve Greco. It asserts the 800 ms checkout API p95 target from `DOC-06-T1`. `DOC-07-T1` lists `CR-027` as a Platform NFR p95 tightening with no new value, and `requirement_change` records `CR-027` as an `APPROVED` `NFR_CHANGE` on `REQ-114` for `R27.01`. Nothing links `CR-027` to checkout or to `REQ-014` (`R26.10`), so whether it affects the 800 ms target is an open question rather than a fact.
+
+## Concerns found after the review
+
+These six approvals still stand in the database because the app cannot withdraw an approval. Do not draft tests from these six ACs until the concerns below are settled.
+
+1. **`AC-0077-G1` (draft 84, `REQ-025`).** Asserts payment status p95 latency <= 500 ms on `REQ-025`. `CR-021` is an `APPROVED` `NFR_CHANGE` on `REQ-025` for `R26.11` ("Tighten latency, resiliency, or observability target for release readiness.") with no new value. The 500 ms target may be out of date, so this draft should have been held.
+2. **`AC-0069-G1` (draft 733, `REQ-022`).** Requires "exactly one authorization/charge" after a gateway timeout. If the first attempt never went through, there may be none. Draft 734 (`AC-0069-G3`) was corrected for the same problem; this one was not.
+3. **`AC-0066-G3`, `AC-0077-G2`, `AC-0132-G1`, `AC-0052-G2` (drafts 83, 85, 88, 102).** Removing "or imply" during editing made these four ACs weaker than `DOC-04-T1` ("Do not imply transaction failed"). A vague message such as "something went wrong" could pass as written.
