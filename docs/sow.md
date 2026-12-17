@@ -39,7 +39,7 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 | Keep humans in control | No generated AC or test becomes `ACTIVE` without an approval record |
 | Know the cost of every call | Model, tokens, latency and cost logged per call; at least two models compared |
 | Generalize beyond the reference data | Sets A (Jira), B (Kanban) and C (Mobile Banking) run through adapters and config without editing core logic |
-| Understand it all | ADRs for each major choice, a weekly journal, and a final walkthrough |
+| Understand it all | ADRs for each major choice, a checkpoint lesson per stage, and a final walkthrough |
 
 ## Scope
 
@@ -92,7 +92,6 @@ Each deliverable maps to an issue in [ISSUES.md](plan/ISSUES.md) and lands throu
 | 7 | Before/after TokenOps table, adapter contract and onboarding of Sets A, B and C | W7-01, W7-02, W7-03 |
 | 8 | Coverage and readiness view, review workspace, drafting in the app, agentic test execution, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02, W8-04, W8-05, W8-06 (W8-03 stretch) |
 
-Every week also produces a journal entry in `docs/journal/week-NN.md`.
 
 ## Schedule and milestones
 
@@ -107,8 +106,8 @@ The build order is deliberate: domain first, then the deterministic core, then A
 - **Cite or block.** Every AI output cites document, section or row IDs, or is marked unsupported.
 - **Human gates.** Generated ACs and tests stay `DRAFT` until approved, with reviewer, time and diff recorded.
 - **Decisions are written down.** Steve makes every design decision; the assistant drafts the ADR (`docs/adr/NNNN-title.md`) from it and Steve edits and approves it.
-- **Weekly rhythm.** Start: read the week's issues and pick what to cut. During: one issue per branch and PR. End: journal entry and baseline update.
-- **Agentic build, human architect.** The assistant (Claude Code) writes the code. It lays out each design choice with options and a recommendation, Steve decides, the assistant builds the issue one commit per piece, and then walks Steve through the result in a lesson page. Manual baselines and journals stay Steve's own work.
+- **Weekly rhythm.** Start: read the week's issues and pick what to cut. During: one issue per branch and PR. End: update the checkpoint lesson and the evaluation baseline.
+- **Agentic build, human architect.** The assistant (Claude Code) writes the code. It lays out each design choice with options and a recommendation, Steve decides, the assistant builds the issue one commit per piece, and then walks Steve through the result in a lesson page. Manual baselines stay Steve's own work.
 
 ## Assumptions, constraints and risks
 

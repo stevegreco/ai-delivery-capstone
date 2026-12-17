@@ -26,7 +26,7 @@ The project is built agentically: the agent writes the code. The user decides ev
 7. **Then build the issue.** Build its pieces in sequence without stopping for checks between them. Each piece covers one concept and is its own commit with a clear message.
 8. **One issue, one branch and PR.** The PR description has a **Plan** section: the approach, the riskiest step, and the options considered and rejected. Update it if the work changes course.
 9. **Walk through it afterward.** When the issue is built, explain the result in one go in its checkpoint lesson (see Project conventions): what was built, the decisions, results, pointers to the code and gotchas. Don't ask the user to explain pieces back along the way.
-10. **Questions at the end.** Close the issue with 2–3 architect-style questions and a suggested journal prompt.
+10. **Questions at the end.** Close the issue with 2–3 architect-style questions.
 
 ### Depth tiers
 Each remaining issue is tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-tiers) as **core** or **supporting**:
@@ -35,7 +35,6 @@ Each remaining issue is tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-tiers)
 
 ### Work that stays human
 - **Manual baselines** (W1-03 golden scenarios, W3-02 AC labels) are the user's own judgment. The agent doesn't help produce them and doesn't build the feature they measure until they exist.
-- **Journals** are written by the user. The agent may suggest prompts.
 - **ADR decisions and review approvals** are the user's. When the user delegates a review, the agent records it under its own name, never the user's, and says it isn't independent ([review-process.md](docs/review-process.md)).
 
 ### Change mode on request
@@ -54,8 +53,7 @@ Each remaining issue is tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-tiers)
 ## Project conventions
 
 - **Decisions** go in `docs/adr/NNNN-title.md` (context, options, decision, consequences). The user makes the decision in the session first. Then the agent drafts the ADR from it, and the user edits and approves it. The agent never drafts a decision the user hasn't stated.
-- **Learning journal** goes in `docs/journal/week-NN.md`: what I learned, what confused me, open questions.
-- **Lessons** live under `learn/` as published artifact pages, made with the `create-lesson` skill (`plugins/learning-project/skills/create-lesson/`). **Checkpoint lessons** (`learn/checkpoints/NN-topic.html`), one per checkpoint in the roadmap, cover what was built and why, the options and the one chosen, results, pointers to the code, **gotchas** (what surprised us, with evidence) and 5–6 architect-style questions. **Concept lessons** (`learn/lessons/NN-topic.html`) each teach one idea hands-on. A living **system overview** (`learn/checkpoints/00-system-overview.html`) holds the architecture, principles, stack, the end-to-end scenario and the defense-question tracker, and is updated with each checkpoint. One index page (`learn/lessons/index.html`) lists all of them. When an issue finishes, the agent adds its decisions, results and gotchas to its checkpoint lesson. The user answers the questions in a session, and the answers feed the journal.
+- **Lessons** live under `learn/` as published artifact pages, made with the `create-lesson` skill (`plugins/learning-project/skills/create-lesson/`). **Checkpoint lessons** (`learn/checkpoints/NN-topic.html`), one per checkpoint in the roadmap, cover what was built and why, the options and the one chosen, results, pointers to the code, **gotchas** (what surprised us, with evidence) and 5–6 architect-style questions. **Concept lessons** (`learn/lessons/NN-topic.html`) each teach one idea hands-on. A living **system overview** (`learn/checkpoints/00-system-overview.html`) holds the architecture, principles, stack, the end-to-end scenario and the defense-question tracker, and is updated with each checkpoint. One index page (`learn/lessons/index.html`) lists all of them. When an issue finishes, the agent adds its decisions, results and gotchas to its checkpoint lesson. The user answers the questions in a session.
 - **LLM provider isolation** ([ADR 0003](docs/adr/0003-llm-provider.md)): only the provider adapter imports a provider SDK. Everything else uses the project's own types (results, usage, citations), so swapping providers means writing a new adapter, with no changes to core logic.
 - Keep deterministic logic (traceability, coverage, readiness rules) separate from LLM logic. Don't use an LLM for anything a query can answer.
 - Every AI output must cite its sources (document ID, section, row ID) or be marked unsupported.

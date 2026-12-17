@@ -46,7 +46,7 @@ Each issue is built at one of two depths (the rules are in the repo's `AGENTS.md
 - **Core:** the decisions a reviewer will question. Design choices are laid out and decided one at a time, and the walkthrough goes deeper.
 - **Supporting:** plumbing and presentation. Design choices are approved in one pass, and the build comes in larger pieces.
 
-Work that stays human: the W3-02 labels, journals, ADR decisions and W8-02 defense prep.
+Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 
 ## Revision history
 
