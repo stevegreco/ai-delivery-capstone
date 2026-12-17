@@ -82,7 +82,7 @@ def test_errors_are_pages_with_a_way_back():
 
 def test_ac_page_links_its_tests():
     assert 'href="/items/TC-0014"' in client.get("/items/AC-0028").text
-    assert "No test is linked to this AC." in client.get("/items/AC-0043").text
+    assert "No test is linked to this criterion." in client.get("/items/AC-0043").text
 
 
 def test_ask_finds_evidence_without_a_model_call():
@@ -190,7 +190,7 @@ def test_sidebar_separates_release_work_from_ai_audit():
 def test_item_page_folds_technical_details_and_explains_the_rule():
     text = client.get("/items/DEF-0010").text
     assert "How this rule works" in text
-    assert "Technical details: exact SQL rule and raw stored fields" in text
+    assert "the exact SQL rule and every stored field" in text
 
 
 def test_ask_page_shows_numbered_steps_without_cli_jargon():
@@ -295,3 +295,24 @@ def test_release_pages_when_nothing_blocks():
         finally:
             app.dependency_overrides.clear()
             tx.rollback()
+
+
+def test_an_answer_shows_its_claims_and_links_each_citation_to_its_passage(monkeypatch):
+    """The paid step with a stand-in for the model, so nothing is spent."""
+    from types import SimpleNamespace as Made
+
+    from delivery_assurance.web import app as web
+
+    call = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=None, call_id=1, prompt_version="p@v1")
+    def fake(pack, *args, **kwargs):
+        claim = Made(text="A timeout does not prove failure.", cites=[1])
+        return Made(status="FLAGGED", pack=pack, error=None, output_id=7, answer_call=call, judge_call=None,
+                    answer=Made(claims=[claim], not_covered=["Refund timing"]), problems=[],
+                    verdicts=[Made(claim=1, verdict="PARTIAL", reason="Half of it.")])
+
+    monkeypatch.setattr(web, "ground", fake)
+    page = client.post("/ask", data={"q": "What happens after a payment timeout?"},
+                       headers={"origin": "http://localhost"})
+    assert page.status_code == 200, page.text
+    assert 'href="#pack-1"' in page.text and 'id="pack-1"' in page.text
+    assert "Check it before you rely on it" in page.text and "Refund timing" in page.text

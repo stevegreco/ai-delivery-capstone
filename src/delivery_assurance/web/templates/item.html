@@ -1,8 +1,22 @@
 {% extends "base.html" %}
-{% from "macros.html" import table, id_link %}
+{% from "macros.html" import table, id_link, branch_head, run_result %}
 {% set kinds = {"REQ": "Requirement", "AC": "Acceptance criterion", "TC": "Test case",
                 "DEF": "Defect", "EX": "Test run", "TR": "Trace link"} %}
 {% block title %}{{ item }}{% endblock %}
+
+{% macro traced(tests) %}
+{% if tests | selectattr("test") | list %}
+<ul>
+  {% for t in tests if t.test %}
+  <li>{{ item_titles.get(t.test, t.test) }}
+    <span class="small muted">{{ id_link(t.test) }} · {{ label(t.test_status) | lower }}{% if t.link_status != "ACTIVE" %} · its link {{ id_link(t.link) }} is {{ label(t.link_status) | lower }}{% endif %} ·
+      {% if t.latest_run %}{{ run_result(t.latest_outcome) }} in {{ id_link(t.latest_run) }}, {{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(", ") }}{% else %}never run{% endif %}</span>
+    {% if t.defects %}<span class="small muted">Defects: {% for d in t.defects.split(", ") %}{% set id, severity, status = d.split(" ") %}{{ id_link(id) }} {{ severity }} {{ label(status) | lower }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
+    {% if t.latest_evidence %}<span class="small muted">Evidence: <code>{{ t.latest_evidence }}</code></span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}<p class="small muted">No test yet.</p>{% endif %}
+{% endmacro %}
 {% block content %}
 {% set f = rec.fields %}
 <nav class="crumbs small" aria-label="Breadcrumb">
@@ -27,9 +41,10 @@
     {# Only a title is short enough to be the heading; a criterion or a summary is a sentence. #}
     {% if f.title %}<h1>{{ f.title }}</h1>{% else %}<h1><span class="id">{{ item }}</span></h1>{% endif %}
     {% for body in (f.description, f.summary, f.criterion) if body %}<p>{{ body }}</p>{% endfor %}
-    {% for r in reasons if r.impact == "BLOCKED" %}
-    <p class="danger small"><strong>Blocks {{ r.release }}:</strong> {{ r.detail }}</p>
+    {% for r, row in effects or [] if r.impact == "BLOCKED" %}
+    <p class="danger"><strong>Blocks {{ r.release }}:</strong> {% if r.rule.startswith("UNCOVERED") %}no active test{% else %}{{ row.what[:1] | lower }}{{ row.what[1:] }}{% endif %}</p>
     {% endfor %}
+    {% if step %}<p><a class="action-btn solid" href="{{ step.href }}">{{ step.action }}</a></p>{% endif %}
   </section>
   <aside class="panel">
     <h2 class="eyebrow">Source and links</h2>
@@ -43,58 +58,43 @@
   </aside>
 </div>
 
-{% if reasons %}
-<h2>Why it matters to a release</h2>
-<p class="muted small">Readiness findings about this {{ kinds[rec.kind] | lower }}, or that point to it as evidence.</p>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th scope="col">Release</th><th scope="col">Impact</th><th scope="col">Rule</th><th scope="col">What happened</th></tr></thead>
-    <tbody>
-    {% for r in reasons %}
-      <tr>
-        <td><ds-link href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}"><span class="id">{{ r.release }}</span></ds-link></td>
-        <td data-label="Impact"><ds-badge variant="{{ badge(r.impact) }}">{{ label(r.impact) }}</ds-badge></td>
-        <td data-label="Rule">{{ rules_map[r.rule].title if r.rule in rules_map else r.rule }}</td>
-        <td>{{ r.detail }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% if effects %}
+<h2>What it does to a release</h2>
+<ul class="rows wide">
+  {% for r, row in effects %}
+  <li><a href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}">
+    <span><strong>{{ r.release }}</strong> <ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></span>
+    <span>{% if r.rule.startswith("UNCOVERED") %}No active test<span class="small muted">{{ row.what }}{{ " · " if row.more }}{% else %}{{ row.what }}<span class="small muted">{% endif %}{% if row.action.startswith(("DEF", "TC")) and row.action != item %}<span class="id">{{ row.action }}</span>{{ " · " if row.more }}{% endif %}{{ row.more }}</span></span>
+    <span class="row-action">See release <span aria-hidden="true">→</span></span>
+  </a></li>
+  {% endfor %}
+</ul>
 {% endif %}
 
 {% if rec.kind == "REQ" %}
-<h2>Trace: criterion, test, latest run, defect</h2>
-<p class="muted small">Shows each acceptance criterion, its linked tests, and the latest recorded test run from any release. Fixed rules decide what counts.</p>
-<div class="table-wrap">
-  <table class="reasons">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Test</th><th scope="col">Latest run</th><th scope="col">Outcome</th><th scope="col">Defects</th><th scope="col">Evidence file</th></tr></thead>
-    <tbody>
-    {% for t in trace %}
-      <tr>
-        <td data-label="Acceptance criterion">{{ id_link(t.ac) }} <span class="small muted">{{ label(t.ac_status) if t.ac_status else "" }}</span>{% if item_titles.get(t.ac) %}<br><span class="small muted">{{ shorten(item_titles[t.ac], 80) }}</span>{% endif %}</td>
-        <td data-label="Test">{% if t.test %}{{ id_link(t.test) }} <span class="small muted">{{ label(t.test_status) }}, via {{ id_link(t.link) }} ({{ label(t.link_status) | lower }})</span>{% if item_titles.get(t.test) %}<br><span class="small muted">{{ shorten(item_titles[t.test], 70) }}</span>{% endif %}{% else %}No test{% if t.ac %} · {% if t.ac_status == "APPROVED" %}<ds-link href="/draft/test/{{ t.ac }}">Draft tests</ds-link>{% else %}<ds-link href="/draft/ac/{{ t.ac }}">Draft clearer criteria</ds-link>{% endif %}{% endif %}{% endif %}</td>
-        <td data-label="Latest run">{% if t.latest_run %}{{ id_link(t.latest_run) }} <span class="small muted">{{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(" · ") }}</span>{% else %}{{ "Never run" if t.test else "-" }}{% endif %}</td>
-        <td data-label="Outcome">{% if t.latest_outcome %}<ds-badge variant="{{ badge(t.latest_outcome) }}">{{ label(t.latest_outcome) }}</ds-badge>{% else %}<ds-badge variant="danger">{{ "No run" if t.test else "No test" }}</ds-badge>{% endif %}</td>
-        <td data-label="Defects">{{ t.defects or "None" }}</td>
-        <td data-label="Evidence file">{% if t.latest_evidence %}<code>{{ t.latest_evidence }}</code>{% else %}-{% endif %}</td>
-      </tr>
-    {% else %}
-      <tr><td colspan="6">No acceptance criteria or links.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<h2>Its criteria and tests</h2>
+<p class="muted">Each acceptance criterion, the tests linked to it, and their latest run in any release.</p>
+<div class="panel">
+{% for ac, tests in trace | groupby("ac", default="") if ac %}
+<section class="branch">
+  {{ branch_head(ac, tests[0].ac_status, item_titles.get(ac, "")) }}
+  {{ traced(tests) }}
+</section>
+{% endfor %}
+{% set direct = trace | rejectattr("ac") | selectattr("test") | list %}
+{% if direct %}<section class="branch"><h3>Linked to the requirement itself</h3>{{ traced(direct) }}</section>{% endif %}
+{% if not trace | selectattr("ac") | list and not direct %}<p>It has no acceptance criteria or tests.</p>{% endif %}
 </div>
 {% endif %}
 
 {% if rec.kind == "AC" %}
 <section class="panel draft-cta">
-  <h2 class="eyebrow by-model">Draft with AI</h2>
-  <p class="small muted">Preview the matching project documents and estimated cost for free. Drafts go to the <ds-link href="/review">Review queue</ds-link> and do not count until a person approves them.</p>
+  <h2>Draft with AI</h2>
+  <p>The preview is free. Drafts go to the <ds-link href="/review">Review queue</ds-link> and don't count until a person approves them.</p>
   <ul class="inline-list">
-    <li><a class="action-btn secondary" href="/draft/ac/{{ item }}">Draft clearer criteria</a></li>
+    <li><a class="action-btn secondary" href="/draft/ac/{{ item }}">Clarify this criterion</a></li>
     {% if f.status == "APPROVED" %}
-    <li><a class="action-btn primary" href="/draft/test/{{ item }}">Draft tests</a></li>
+    <li><a class="action-btn solid" href="/draft/test/{{ item }}">Draft tests</a></li>
     {% else %}
     <li><span class="muted small">Tests can be drafted once this acceptance criterion is approved.</span></li>
     {% endif %}
@@ -105,7 +105,7 @@
 <p class="muted small">Only an active test on an active trace link counts as coverage.</p>
 {{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
          link_cols=("test", "link"), label_cols=("test_status", "link_status"),
-         empty="No test is linked to this AC.") }}
+         empty="No test is linked to this criterion.") }}
 {% endif %}
 
 {% if rec.kind == "TC" %}
@@ -121,21 +121,21 @@
 
 {% if upstream is defined %}
 <h2>What it affects</h2>
-<p class="muted small">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement and is flagged as an orphan.</p>
-{{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "AC"),
+<p class="muted small">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement.</p>
+{{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "Criterion"),
                     ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
          link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",)) }}
 {% endif %}
 
+<div class="folds">
 {% if query %}
-<section class="panel">
-  <h2 class="eyebrow by-rule">How this rule works</h2>
+<details>
+  <summary><h2>How this rule works</h2></summary>
   <p><strong>{{ rules_map[lead.rule].title if lead.rule in rules_map else lead.rule }}:</strong> {{ rules_map[lead.rule].check if lead.rule in rules_map else "" }}. Fixed rules run directly against project records, so the same data always gives the same answer.</p>
-</section>
+</details>
 {% endif %}
-
-<details class="panel sunken tech-details">
-  <summary>{{ "Technical details: exact SQL rule and raw stored fields" if query else "Technical details: raw stored fields" }}</summary>
+<details>
+  <summary><h2>Technical details</h2> <span class="muted">{{ "the exact SQL rule and every stored field" if query else "every stored field" }}</span></summary>
   <div class="{{ "lead" if query }}">
     {% if query %}
     <div>
@@ -153,4 +153,5 @@
     </div>
   </div>
 </details>
+</div>
 {% endblock %}

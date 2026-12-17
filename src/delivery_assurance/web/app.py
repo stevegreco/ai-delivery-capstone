@@ -170,6 +170,8 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
                "reasons": reasons_naming(conn, item), "rules_map": RULES}
     if context["reasons"]:
+        context["effects"] = [(r, reasons.reason_rows(conn, r["release"], [r])[r["rule"]][0])
+                              for r in context["reasons"]]
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
                                                       IMPACTS.index(r["impact"])))
@@ -182,6 +184,8 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         runs = {r["test"]: r for r in requirement_evidence(conn, item, PROJECT)}
         context["trace"] = [row | runs.get(row["test"], {})
                             for row in requirement_chain(conn, item, PROJECT)]
+        context["step"] = next((row for r, row in context.get("effects", ())
+                                if r["rule"].startswith("UNCOVERED") and row.href != f"/items/{item}"), None)
     if kind == "AC":
         # The requirement's coverage path, cut down to this AC; an untested AC has one empty row.
         context["tests"] = [row for parent in context["related"]

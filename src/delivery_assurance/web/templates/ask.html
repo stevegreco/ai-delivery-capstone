@@ -1,25 +1,25 @@
 {% extends "base.html" %}
+{% from "macros.html" import passages %}
 {% block title %}Ask the documents{% endblock %}
 {% block content %}
 <h1>Ask the documents</h1>
-<p class="muted">Answers happen in three visible steps. Step 1 searches the project documents for free. Step 2 asks AI to write an answer using only those passages. Step 3 runs an independent fact-check on every claim.</p>
+<p>First a free search finds the matching passages. Then, if you want, AI writes an answer from only those passages, and a second AI call fact-checks each claim.</p>
 
-<section class="panel">
-  <h2 class="eyebrow by-rule">Step 1: Search the documents (free)</h2>
-  <form method="get" action="/ask" class="stack">
-    <ds-text-area label="Question" name="q" rows="3" required
-      hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
-    <ds-checkbox name="archived" value="true" label="Include archived documents (for history questions only)"
-      {% if archived %}checked{% endif %}></ds-checkbox>
-    <ds-button type="submit" variant="secondary">Find evidence</ds-button>
-  </form>
-</section>
+<form method="get" action="/ask" class="panel stack">
+  <h2>Step 1: Search the documents (free)</h2>
+  <ds-text-area label="Question" name="q" rows="3" required
+    hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
+  <ds-checkbox name="archived" value="true" label="Include archived documents (for history questions only)"
+    {% if archived %}checked{% endif %}></ds-checkbox>
+  <ds-button type="submit" variant="{{ "secondary" if pack else "primary" }}">Find evidence</ds-button>
+</form>
 
 {% if grounded %}
 <section class="panel">
-  <p class="eyebrow by-model">Step 2 &amp; 3: Cited answer and independent fact-check</p>
   <h2>Answer <ds-badge variant="{{ badge(grounded.status) }}">{{ label(grounded.status) }}</ds-badge></h2>
-  <p class="muted small">Passed: every claim cites the passages below and the fact-check found it supported. Flagged: a claim isn't fully backed by the passages. Blocked: a citation is missing or invalid, so the answer is withheld.</p>
+  <p>{{ {"OK": "Every claim cites a passage below, and the fact-check found it supported.",
+         "FLAGGED": "At least one claim isn't fully backed by the passages. Check it before you rely on it.",
+         "BLOCKED": "A citation is missing or wrong, so the answer is withheld."}.get(grounded.status, "") }}</p>
   {% if grounded.answer %}
   <ol class="stack">
     {% for c in grounded.answer.claims %}
@@ -65,32 +65,22 @@
 {% endif %}
 
 {% if pack %}
+{% if not grounded and pack.hits %}
 <section class="panel">
-  {% if not grounded %}
-  <h2 class="eyebrow by-model">Step 2: Write a cited answer (uses AI)</h2>
-  <p class="muted small">Makes 1–2 paid AI calls (usually a few cents) to write an answer from these passages and fact-check each claim. Every answer is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
+  <h2>Step 2: Write a cited answer (uses AI)</h2>
+  <p>Makes 1 or 2 paid calls, usually a few cents. Each one is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
   <form method="post" action="/ask">
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
     <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
   </form>
-  {% endif %}
+</section>
+{% endif %}
 
-  <h2>Evidence pack <span class="muted small">({{ pack.hits | length }} matching passages{% if pack.include_archived %}, including archived{% endif %})</span></h2>
-  <p class="muted small">AI may only use what is in these passages and cites them by number. Fixed code verifies every citation against this list, so AI cannot invent a source.</p>
-  <ol class="stack pack">
-    {% for h in pack.hits %}
-    <li id="pack-{{ loop.index }}">
-      <p><strong>[{{ loop.index }}]</strong> <code>{{ h.citation }}</code>
-        {% if h.status != "CURRENT" %}<ds-badge variant="warning">{{ label(h.status) }}</ds-badge>{% endif %}
-        <span class="small muted">relevance {{ "%.2f" | format(h.score) }}</span></p>
-      <p class="small">{{ h.section_title }}</p>
-      <blockquote class="small">{{ h.body }}</blockquote>
-    </li>
-    {% else %}
-    <li>The search found no matching passages.</li>
-    {% endfor %}
-  </ol>
+<section class="panel">
+  <h2>{{ "What AI could use" if grounded else "What the search found" }} <span class="muted small">({{ pack.hits | length }} passages{% if pack.include_archived %}, including archived{% endif %})</span></h2>
+  <p>AI may use only these and cites them by number. Fixed code checks every citation against this list, so it can't invent a source.</p>
+  {{ passages(pack.hits) }}
 </section>
 {% endif %}
 {% endblock %}
