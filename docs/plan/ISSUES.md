@@ -286,7 +286,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 ### W8-02 · Final evaluation and defense prep
 `week-8` `learn` `eval`
 **Status:** Remaining, last · human
-- **Do:** Rerun the full evaluation and compare it with the Week 3 baseline. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
+- **Do:** Add one or two prompt-injection cases, starting with golden G-029 (AI_SAFETY), so source text is tested as untrusted. Rerun the full evaluation and compare it with the Week 3 baseline. Report which sets the prompts were tuned on: the 15 labeled ACs and the golden scenarios are not held out, so use the W5-02 generated ACs as the held-out test. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
 - **Done when:** You can demo the end-to-end scenario (§26) and explain every design decision from your ADRs.
 
 ### W8-03 · Traceability graph view
@@ -321,3 +321,17 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 15):** D1 start from the AC's page, and draft tests from APPROVED ACs only; D2 preview, then pay; D3 the page waits, with no background job; D4 one AC per run; D5 regenerating is allowed, with a warning; D6 optional focus text for tests; D7 stale approvals tab, sharing one query with the command line.
 - **Done when:** Someone can draft an AC, approve it, draft tests from it and approve one, all in the browser, and a double click or a reload never pays twice.
 - **Check yourself:** What does a version comparison miss that W6-01 should catch?
+
+### W8-07 · Run the tests in CI
+`week-8` `build`
+**Status:** Remaining, small · supporting
+> **Added Dec 17**, from suggestion S15. The only workflow deploys the site, so a PR can merge with failing tests.
+- **Do:** Add a GitHub Actions workflow that runs `pytest` through `uv` on every PR and on pushes to `main`. Tests that need the database or a paid API are skipped or marked so CI stays free and self-contained.
+- **Done when:** A PR shows a passing test check, and a deliberately broken test makes it fail.
+
+### W8-08 · Guard the read-only dataset
+`week-8` `build`
+**Status:** Remaining, small · supporting
+> **Added Dec 17**, from suggestion S16. AGENTS.md says the dataset is read-only, but nothing enforces it.
+- **Do:** Add deny rules in `.claude/settings.json` that block agent edits and writes under `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` and to `.env`.
+- **Done when:** An agent's attempt to edit a dataset file or `.env` is refused by the harness, not by the agent's own judgment.

@@ -26,6 +26,8 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 | 6 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
 | 7 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
+**Small, do alongside:** W8-07 tests in CI and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
+
 **Stretch:** W8-03 traceability graph view.
 
 **Dropped:** W4-05 requirement extraction ([ADR 0005](../adr/0005-no-requirement-extraction.md)) and W5-05 conflicts between current documents.
@@ -52,7 +54,7 @@ Work that stays human: the W3-02 labels, journals, ADR decisions and W8-02 defen
 - **Nov 24 · Scope and depth.** Depth tiers introduced. W4-05 and W5-05 dropped. Reduced: W3-02 to 15 labels, W6-03 to a Claude model and effort comparison, W7-01 to prompt caching, W8-04 to golden scenario G-010. Claude for every LLM part, behind one adapter ([ADR 0003](../adr/0003-llm-provider.md)).
 - **Dec 8 · Final-week scope.** W3-04, W7-01, W8-01 and the lessons kept. Sets A, B and C back in scope in full, not on any cut list. W8-03 and W8-04 became stretch. W6-01 and W6-02 cite Doc 07 through retrieval; W6-03 runs the golden runner on Haiku, Sonnet and Opus through the Batches API.
 - **Dec 15 · Review workspace.** W8-05 (review pages) and W8-06 (drafting and stale approvals in the app) added, both supporting, because reviewing is a task real users repeat ([review-process.md](../review-process.md)).
-- **Dec 17 · Remaining order.** Re-checked against the use case. W8-04 back in scope, after the change-impact, readiness and Sets work. The plan documents were consolidated: one statement of work, status on every issue.
+- **Dec 17 · Remaining order.** Re-checked against the use case. W8-04 back in scope, after the change-impact, readiness and Sets work. The plan documents were consolidated: one statement of work, status on every issue. The old suggestions list was triaged: S15 and S16 became W8-07 and W8-08, the held-out and injection checks went into W8-02, and the rest were applied or dropped.
 
 ## The original plan
 

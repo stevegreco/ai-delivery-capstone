@@ -73,5 +73,5 @@ Rules:
 
 **Open questions** (decided later, not here)
 - Embedding provider (W4-03). Anthropic may not offer an embedding model, so this could be the one non-Claude piece.
-- Whether document `classification` limits which documents can be sent to the provider (see suggestions in [SUGGESTIONS.md](../plan/SUGGESTIONS.md)).
+- Whether document `classification` limits which documents can be sent to the provider (considered on Dec 17 and dropped: the data is synthetic and there is one provider).
 - Default model and effort per task: decided by the W6-03 comparison.
