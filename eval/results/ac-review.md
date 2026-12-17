@@ -1,6 +1,6 @@
 # AC draft review (2026-12-17)
 
-Delegated review of 26 waiting AI-drafted acceptance criteria in `ac_candidate`, recorded via `uv run review` under reviewer `Claude (delegated by Steve Greco)`. Candidate 78 was left undecided for Steve Greco.
+Delegated review of 26 waiting AI-drafted acceptance criteria in `ac_candidate`, recorded via `uv run review` under reviewer `Claude (delegated by Steve Greco)`. The delegated review left candidate 78 for Steve Greco, who approved it the same day.
 
 **Limits of this review.** This is not an independent review. Claude models wrote, judged and classified the original drafts, and an agent proposed the triage list before another agent checked every cited `doc_chunk` passage and recorded the decisions. Edited text was rechecked only by the deterministic checks (non-empty citations, existing chunks and sourced numbers), not by the LLM judge or classifier.
 
@@ -9,16 +9,16 @@ Delegated review of 26 waiting AI-drafted acceptance criteria in `ac_candidate`,
 - **Approved as written:** 5 (candidates 80, 84, 92, 733, 735)
 - **Edited, then approved:** 13 (candidates 79, 82, 83, 85, 86, 88, 89, 91, 95, 101, 102, 103, 734)
 - **Rejected:** 8 (candidates 87, 90, 93, 94, 96, 98, 99, 100)
-- **Undecided:** 1 (candidate 78)
-- **Total decisions written by this reviewer:** 39 (`review_decision` rows #1516 to #1554: 18 approvals, 13 edits, 8 rejections)
+- **Left for Steve Greco, then approved by him:** 1 (candidate 78, `review_decision` #1555)
+- **Total decisions written by the delegated reviewer:** 39 (`review_decision` rows #1516 to #1554: 18 approvals, 13 edits, 8 rejections)
 
-All 18 newly approved ACs sit on in-scope requirements (`REQ-014`, `REQ-016`, `REQ-021`, `REQ-022`, `REQ-025`, `REQ-041`, `REQ-071`) and have no tests yet, so they will show as coverage gaps until tests are linked.
+All 19 newly approved ACs sit on in-scope requirements (`REQ-014`, `REQ-016`, `REQ-021`, `REQ-022`, `REQ-025`, `REQ-041`, `REQ-071`) and have no tests yet, so they will show as coverage gaps until tests are linked.
 
 ## Decisions
 
 | Draft | Rewrites | Req | Decision | Resulting AC | One-line reason |
 |---|---|---|---|---|---|
-| 78 | AC-0044 | REQ-014 | Undecided | - | Uses the 800 ms checkout p95 target; whether CR-027 (Platform NFR on REQ-114, R27.01) affects REQ-014 (R26.10) is an open question; left for Steve Greco |
+| 78 | AC-0044 | REQ-014 | Approve (Steve Greco) | AC-0044-G3 | Checkout p95 <= 800 ms matches DOC-06-T1; nothing links CR-027 (Platform NFR on REQ-114, R27.01) to REQ-014 (R26.10) |
 | 79 | AC-0044 | REQ-014 | Edit, approve | AC-0044-G2 | Dropped unsupported "no order is created"; field guidance, association and error summary match DOC-01§2, DOC-04-T1 and DOC-04§4 |
 | 80 | AC-0044 | REQ-014 | Approve | AC-0044-G1 | Accessible names, keyboard operability, visible focus, error association and accessibility scan match DOC-04§4 and DOC-04§5 |
 | 82 | AC-0066 | REQ-021 | Edit, approve | AC-0066-G2 | Dropped unsourced authorization p95 latency placeholder; duplicate-submit outcome and single charge match DOC-02§2 and DOC-04-T1 |
@@ -50,9 +50,9 @@ All 18 newly approved ACs sit on in-scope requirements (`REQ-014`, `REQ-016`, `R
 
 - **Candidate 734 (`AC-0069-G3`, `REQ-022`):** The proposal kept `"exactly one business transaction exists for the order's idempotency key after retries finish"`. Reading `DOC-06§3` ("Retries must be bounded and should not create duplicate business transactions. Dependency timeouts should produce observable telemetry and a recoverable business state.") showed two problems with `"exactly one"`. First, `Given` states only that a dependent service times out during authorization, never that a later retry succeeds (unlike candidate 95, which explicitly says the call succeeds on a later attempt). Second, if every retry times out, zero business transactions exist and two testers would disagree unless they assumed a retry succeeded. Changing that clause to `"no duplicate business transaction is created for the order's idempotency key after retries finish"` stays strictly inside `DOC-06§3` and gives the same verdict whether a retry succeeds or retries exhaust.
 
-## Undecided
+## Decided by Steve Greco
 
-- **Candidate 78 (`AC-0044`, `REQ-014`):** Left in `DRAFT` for Steve Greco. It asserts the 800 ms checkout API p95 target from `DOC-06-T1`. `DOC-07-T1` lists `CR-027` as a Platform NFR p95 tightening with no new value, and `requirement_change` records `CR-027` as an `APPROVED` `NFR_CHANGE` on `REQ-114` for `R27.01`. Nothing links `CR-027` to checkout or to `REQ-014` (`R26.10`), so whether it affects the 800 ms target is an open question rather than a fact.
+- **Candidate 78 (`AC-0044`, `REQ-014`):** The delegated review left this one in `DRAFT`. Steve Greco approved it as `AC-0044-G3` (`review_decision` #1555). It asserts the 800 ms checkout API p95 target from `DOC-06-T1`. `DOC-07-T1` lists `CR-027` as a Platform NFR p95 tightening with no new value, and `requirement_change` records `CR-027` as an `APPROVED` `NFR_CHANGE` on `REQ-114` for `R27.01`. Nothing links `CR-027` to checkout or to `REQ-014` (`R26.10`), so the approval takes the 800 ms target as current. Look again if `CR-027` is confirmed to cover checkout. The load mix still needs defining for test setup. Claude recommended the approval and drafted its note; the decision was Steve Greco's.
 
 ## Concerns found after the review
 
