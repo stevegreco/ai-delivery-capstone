@@ -39,7 +39,7 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 
 ### Depth tiers
 
-Each issue is built at one of two depths (see [AGENTS.md](../../AGENTS.md)):
+Each issue is built at one of two depths (the rules are in the repo's `AGENTS.md`):
 
 - **Core:** the decisions a reviewer will question. Design choices are laid out and decided one at a time, and the walkthrough goes deeper.
 - **Supporting:** plumbing and presentation. Design choices are approved in one pass, and the build comes in larger pieces.
