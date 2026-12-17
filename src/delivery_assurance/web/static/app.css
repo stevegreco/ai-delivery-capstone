@@ -604,14 +604,30 @@ details summary h2 {
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   gap: var(--ds-primitives-space-4);
   margin-block: var(--ds-primitives-space-6);
 }
 
 .filters ds-select, .filters ds-text-field {
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
   width: auto;
+}
+
+/* Taproot has no field with a button, and a hint makes one field taller than the next. So the
+   row lines up at the top, and the button starts one label (and its gap) down, at the control. */
+.filters > ds-button {
+  margin-top: calc(1lh + var(--ds-primitives-space-1));
+  font-size: var(--ds-semantic-typography-label-md-font-size);
+  line-height: var(--ds-semantic-typography-label-md-line-height);
+}
+
+/* Too narrow for one row: the button goes under the fields. */
+@media (max-width: 44rem) {
+  .filters > ds-button {
+    flex: 1 1 100%;
+    margin-top: 0;
+  }
 }
 
 .diff {
