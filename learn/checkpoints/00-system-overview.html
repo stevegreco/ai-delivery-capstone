@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 15 after W7-01 and W8-06</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 17 after the redesign and the plan revision</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -171,10 +171,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
       <tr class="bad"><td>Change impact, readiness story, model comparison</td><td>W6-01 to W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
-      <tr><td>Reviewer view, review workspace, drafting in the app</td><td>W8-01, W8-05, W8-06</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
+      <tr><td>Reviewer view, review workspace, drafting in the app, plain-language redesign</td><td>W8-01, W8-05, W8-06, #47, #51</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
-      <tr><td>Out of scope</td><td>Requirement extraction, document conflicts, Sets A/B/C adapters</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
+      <tr class="bad"><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Planned (back in scope Dec 8)</td><td>Roadmap</td></tr>
+      <tr class="bad"><td>Agentic test execution against the mock runner</td><td>W8-04</td><td>Planned (out of stretch Dec 17); decisions first</td><td>Roadmap</td></tr>
+      <tr><td>Out of scope</td><td>Requirement extraction, document conflicts</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -214,8 +216,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>7</td><td>How do you decide whether a test is stale?</td><td>W6-01</td><td>Planned</td></tr>
       <tr><td>8</td><td>How do you combine functional, API, security and NFR evidence?</td><td>Readiness rules v0 (Checkpoint 01); W6-02</td><td>Partly</td></tr>
       <tr><td>9</td><td>How do you stop AI-generated tests silently redefining business intent?</td><td>Checkpoint 04 (approved ACs only, value origins checked by code, no placeholder in an approved expected result, review gate)</td><td>Ready</td></tr>
-      <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td>Out of scope since Nov 24. The answer is the adapter design in ADR 0002, untested</td><td>Not built</td></tr>
-      <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>As above</td><td>Not built</td></tr>
+      <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td>W7-02 (Set A, Jira) and W7-03 (Sets B and C). Today only the adapter design in ADR 0002</td><td>Planned</td></tr>
+      <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>As above</td><td>Planned</td></tr>
       <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01)</td><td>Partly</td></tr>
       <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; final re-run in W8-02</td><td>Partly</td></tr>
     </tbody>
@@ -234,7 +236,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>8 not scored yet; 5 fails are a known goldens-vs-Doc 05 disagreement, the sixth is G-009 (no expired-session test)</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
-      <tr><td>Automated tests</td><td class="num">220</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Automated tests</td><td class="num">267</td><td>LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -245,7 +247,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li><b>The corpus is thin and templated.</b> Several answers stop at "the documents don't say", and that's the correct output (Checkpoint 04's document gaps).</li>
     <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 AC-generation targets, 6 test-generation targets. Tuning on them means the numbers describe fit.</li>
     <li><b>The judge has no answer key of its own,</b> and a different judge model judges differently.</li>
-    <li><b>One source project.</b> The adapter design for other formats is on paper only.</li>
+    <li><b>One source project so far.</b> The adapters for Sets A, B and C are next in the plan (W7-02, W7-03); until they exist the design is on paper only.</li>
+    <li><b>Explore repeats the readiness rules.</b> Every other page takes its verdicts from the rules; Explore labels requirements with its own Python and can disagree (Checkpoint 06, ADR 0008 amendment).</li>
   </ul>
 </section>
 

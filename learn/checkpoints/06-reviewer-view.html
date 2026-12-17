@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Checkpoint 06: Reviewer View</title>
-<meta name="claude:search" content="Checkpoint lesson on the reviewer web app (W8-01): FastAPI pages over the existing readiness and traceability functions, a two-click path from BLOCKED to the defect, why not Streamlit or React, gotchas from the browser check, and architect review questions. One reading column in the teal and amber lesson-series style.">
+<meta name="claude:search" content="Checkpoint lesson on the reviewer web app: FastAPI pages over the existing readiness and traceability functions, a two-click path from BLOCKED to the defect, reviewing and drafting in the browser, the plain-language redesign, why not Streamlit or React, gotchas, and architect review questions. One reading column in the teal and amber lesson-series style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
@@ -71,9 +71,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06 and W7-01 so far · updated Dec 15</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01 and the redesign · updated Dec 17</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
-  <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The final evaluation (W8-02) joins this page when it finishes.</p>
+  <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The redesign (#47, #51) then rebuilt the pages for people who don't know the data model. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
 </header>
 
@@ -122,6 +122,19 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   </table></div>
   <h3>Drafting from the app (W8-06)</h3>
   <p>An AC's page now starts the drafting that only <code>gen-ac</code> and <code>gen-tests</code> could do. <code>/draft/ac/AC-0069</code> and <code>/draft/test/AC-0069</code> show the evidence, the cost and any undecided drafts a run would replace, all free. A second button pays for one run and opens its drafts in the queue. So drafting, reviewing and approving can all happen in the browser.</p>
+  <h3>The plain-language redesign (#47, #51)</h3>
+  <p>The first version assumed a reader who knew the rule names and the tables. The redesign assumes a release manager or a requirement owner: plain labels, grouped navigation, and each page built around what to do next. Rule names, IDs and model calls are folded under the plain text, not removed.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>What changed</th><th>Where the content comes from</th></tr></thead>
+    <tbody>
+      <tr><td>/ and /releases/R26.10</td><td>Each readiness reason is a row that says what is wrong, where, and links to the one next step</td><td><code>readiness.assess()</code>, laid out by <code>web/reasons.py</code></td></tr>
+      <tr><td>/releases/R26.10/coverage</td><td>Gaps as rows with a next step</td><td>The same coverage queries</td></tr>
+      <tr><td>/explore</td><td>New: the whole graph as a tree, covered and passing items as well as gaps, with drafting links where a gap appears</td><td><code>web/explore.py</code> (see Gotchas)</td></tr>
+      <tr><td>/draft</td><td>New: a Draft with AI hub that groups drafting work by requirement, release blockers first</td><td><code>review_queue.requirement_standing()</code>, which calls the readiness rule</td></tr>
+      <tr><td>/review</td><td>Two steps: agree what criteria should say, then check the tests. Drafts for release-blocking requirements come first</td><td><code>review_queue.py</code></td></tr>
+      <tr><td>/review/T72</td><td>Full-width decision below the evidence, with the open questions beside it. The page says which problems an edit can't fix</td><td><code>NOT_EDITABLE</code> in <code>review.py</code> and <code>review_tests.py</code></td></tr>
+    </tbody>
+  </table></div>
   <h3>Prompt caching (W7-01)</h3>
   <p>Every call sends the same instructions and output schema, then a different input. <code>complete()</code> now marks the end of the instructions, so Claude stores everything up to there for 5 minutes and charges later calls 5% of the input price to read it. Callers didn't change.</p>
 </section>
@@ -146,6 +159,10 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Drafting again (D5)</td><td>Allowed, with a warning</td><td>Blocked until the older drafts are decided</td><td>A poor run shouldn't have to be reviewed before it can be replaced</td></tr>
       <tr><td>What to cache (W7-01)</td><td>The instructions, with the schema that comes along with them</td><td>Claude's automatic mode, which also caches the input</td><td>Writing to the cache costs 25% extra. The input differs on every call, so we'd pay that for text nobody reads back</td></tr>
       <tr><td>Where caching is switched on</td><td>In the adapter, for every call</td><td>An option each caller sets</td><td>A one-off call wastes about $0.001, and no caller has to know how Claude caches</td></tr>
+      <tr><td>Who the pages are for (redesign)</td><td>Someone who doesn't know the data model: plain labels, technical detail folded</td><td>Pages for the person who built it</td><td>The users who repeat these tasks are release managers and requirement owners, and the evidence is still one click away</td></tr>
+      <tr><td>How a reason is shown (redesign)</td><td>A row with what is wrong, where, and one next step</td><td>The rule's own <code>detail</code> line in a table</td><td>A reviewer needs to know what to do, not only which rule fired. The rows are display only; the rules decide which rows exist</td></tr>
+      <tr><td>Review order (redesign)</td><td>Criteria before tests, release blockers first</td><td>One list in ID order</td><td>Tests are drafted from approved criteria, and a blocker's draft is worth more than any other</td></tr>
+      <tr><td>Taproot versions (redesign)</td><td>Web components 0.4 and tokens 0.5, exempted from pnpm's minimum release age</td><td>Waiting for the age to pass</td><td>Both were published the same day; remove the exemption once they are old enough</td></tr>
       <tr><td>How long the cache lasts</td><td>5 minutes</td><td>1 hour, at twice the input price to write</td><td>123 of the 129 logged calls on the current classifier prompt came within 5 minutes of the one before</td></tr>
     </tbody>
   </table></div>
@@ -191,6 +208,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <div class="limit"><b>What it doesn't show:</b> that the model got better, since one label in 45 is ordinary run-to-run variation. Only the classifier was measured. The other prompts are long enough to cache, but no run has confirmed it.</div>
+  <h3>The redesign (#47, #51)</h3>
+  <p>Checked on Dec 17: 267 automated tests pass, 1 skipped (220 at the end of W8-05).</p>
+  <div class="limit"><b>What it doesn't show:</b> that the plain labels work for someone new. Nobody outside the project has tried the pages, and this update was not rechecked in a browser. It also doesn't show that Explore agrees with the readiness rules; see Gotchas.</div>
 </section>
 
 <section id="code">
@@ -212,6 +232,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Decision record</td><td class="mono">docs/adr/0008-ui-stack.md</td></tr>
       <tr><td>Prompt caching</td><td class="mono">cached_system() in src/delivery_assurance/llm/claude.py</td></tr>
       <tr><td>Caching before and after</td><td class="mono">eval/results/prompt-caching.md</td></tr>
+      <tr><td>Reasons and gaps as rows with a next step</td><td class="mono">src/delivery_assurance/web/reasons.py</td></tr>
+      <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
+      <tr><td>Draft with AI hub</td><td class="mono">templates/draft_hub.html, review_queue.requirement_standing()</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -290,6 +313,18 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: the classifier's instructions are 678 tokens, but the run cached 1,130. The grounding judge is 345 tokens alone and 812 with its schema.</p>
     <p class="now"><b>Now:</b> the cached tokens in <code>llm_call</code> are the proof. A prompt that shows 0 across repeated calls isn't being cached.</p>
   </div>
+  <div class="gotcha">
+    <h3>Explore has its own copy of the rules</h3>
+    <p>Every other page takes its verdicts from the readiness rules. Explore labels each requirement Blocked, Needs attention or Covered and passing with its own Python, so the two can disagree.</p>
+    <p class="ev">Evidence: <code>explore.py</code> marks a requirement release-blocking if it blocks in any release, not only the chosen one, and flags an uncovered P2 or P3, which the rules ignore. The Draft hub doesn't have this problem: <code>requirement_standing()</code> calls the readiness rule itself.</p>
+    <p class="now"><b>Now:</b> unchanged, recorded in the ADR 0008 amendment. Explore should take its labels from the rule rows. A "the UI decides nothing" rule needs a test that compares pages with the rules, not only a docstring.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The package manager refused a same-day release</h3>
+    <p>pnpm holds back packages younger than a minimum age, a guard against a poisoned release. The new Taproot versions were published the day they were needed.</p>
+    <p class="ev">Evidence: <code>ui/pnpm-workspace.yaml</code> lists both packages under <code>minimumReleaseAgeExclude</code>.</p>
+    <p class="now"><b>Now:</b> exempted by name and version. Remove the exemption once the age has passed, or the guard stays off for those two.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -305,6 +340,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>A human verdict turns a golden from FAIL to PASS. Why keep both results, and which one would you report?</li>
     <li>Caching cut the input cost by 83% and the total by 30%. Why the gap, and what would you change next?</li>
     <li>Someone adds today's date to the top of the instructions. What happens to the cache, and where would you see it?</li>
+    <li>Explore and the release page can label the same requirement differently. Which one is right, and what test would stop it happening again?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>
