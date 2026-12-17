@@ -8,8 +8,9 @@ from sqlalchemy import text
 
 from delivery_assurance.readiness import assess
 from delivery_assurance.review_decision import ensure_review_tables
+from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
-from delivery_assurance.web.core import db, engine, taproot_url
+from delivery_assurance.web.core import PROJECT, db, engine, taproot_url
 from delivery_assurance.web.reasons import gap_rows, reason_rows
 from test_review_tests import generated
 
@@ -53,7 +54,9 @@ def test_unknown_release_is_404():
 def test_coverage_page_shows_priorities_and_gaps():
     text = client.get("/releases/R26.10/coverage").text
     assert "Coverage by priority" in text
-    assert 'href="/items/REQ-005"' in text  # release-blocking P1 with no active test
+    with engine().connect() as conn:
+        gaps = [g["requirement"] for g in requirement_gaps(conn, "R26.10", PROJECT)]
+    assert gaps and all(f'<span class="id">{req}</span>' in text for req in gaps)
 
 
 def test_defect_page_traces_up_to_requirement():
