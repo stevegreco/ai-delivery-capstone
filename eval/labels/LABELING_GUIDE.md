@@ -13,10 +13,12 @@ not 15. Repeated rows let W3-03 check whether the model labels identical text th
 ## Context
 
 Each AC was judged together with its parent requirement. The requirement is used to
-interpret the AC's terms (which area, which actor, which kind of error). It is not used
-to judge whether the AC fits the requirement: an AC that tests the wrong thing can still
-be testable. Relevance is a coverage question, handled when requirements without a
-fitting AC are found (W5-02).
+interpret the AC's terms (which area, which actor, which kind of error) and to decide
+which outcomes matter (pattern 2: the requirement asks for clear error outcomes, so
+"handles the failure" is an outcome that matters). An AC is not marked down for testing
+something other than its requirement: an AC that tests the wrong thing can still be
+testable. Relevance is a coverage question, handled when requirements without a fitting
+AC are found (W5-02).
 
 ## Core test
 
@@ -25,6 +27,23 @@ Can a tester observe a pass or fail outcome without guessing what the AC means?
 Functional ACs rarely have metrics. They have observable outcomes: a field is present,
 a duplicate is not created, a code is returned. Performance ACs need a threshold to have
 an observable outcome. Both kinds are judged by the same test.
+
+### Outcomes and qualifiers
+
+Judge each outcome the AC names, not the AC as a whole:
+
+- **Every outcome that matters must be observable.** One observable check does not make
+  the AC `TESTABLE` if another outcome it names cannot be observed (pattern 2: "no
+  duplicate" is observable, "handles the failure" is not, so `AMBIGUOUS`).
+- **A qualifier that sets a required property of an outcome is part of that outcome**, and
+  must be observable too: a "stable" result code, an "actionable" message, a "fast"
+  response (patterns 3 and 5, `AMBIGUOUS`).
+- **A phrase that only says why the listed items exist adds no outcome** and does not
+  change the label: "sufficient for delivery assurance evidence" (pattern 4, `TESTABLE`).
+
+To tell the last two apart, ask: could a tester fail the AC on that phrase alone? A
+result code that changes between calls fails "stable". Once the five attributes are
+present, nothing is left to fail "sufficient for delivery assurance evidence" on.
 
 ## Labels
 
@@ -77,6 +96,16 @@ reader should know:
 - Claude drafted the tie-break rule, the Context wording and the pattern 4 reason, and the
   labeler approved them. Agreement on patterns 1, 2 and 4 is therefore not independent
   evidence of model quality.
+
+**Context fix (2026-12-08).** The second revision's Context wording said the requirement
+was used *only* to interpret terms. That contradicted pattern 2's reason, which uses the
+requirement to decide which outcomes matter, and putting it in the prompt (`ac-classifier@v2`)
+turned pattern 2 to `TESTABLE`. The Context section now names both uses. Drafted by Claude
+at the labeler's request.
+
+**Third revision (2026-12-08).** No labels changed. The outcomes-and-qualifiers rule
+states as one general rule what the borderline cases for patterns 2 to 5 already applied
+case by case. Claude drafted it at the labeler's request, and the labeler approved it.
 
 ## Columns
 

@@ -1,8 +1,8 @@
 # Statement of Work: AI Delivery Assurance Copilot
 
-Oct 27, 2026 · Steve Greco
+Oct 27, 2026 · Steve Greco · revised Dec 17, 2026
 
-This SOW commits to delivering a working, evaluated AI delivery-assurance copilot over 8 weeks (Oct 19 to Dec 13, 2026), built from the weekly plan in `docs/plan/ROADMAP.md`.
+This SOW commits to delivering a working, evaluated AI delivery-assurance copilot, started Oct 19, 2026 and built from the plan in [ROADMAP.md](plan/ROADMAP.md). It is the single statement of work for the project; the current order of the remaining issues is in the roadmap.
 
 ## How to read this SOW
 
@@ -39,7 +39,7 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 | Keep humans in control | No generated AC or test becomes `ACTIVE` without an approval record |
 | Know the cost of every call | Model, tokens, latency and cost logged per call; at least two models compared |
 | Generalize beyond the reference data | Sets A (Jira), B (Kanban) and C (Mobile Banking) run through adapters and config without editing core logic |
-| Understand it all | ADRs for each major choice, a weekly journal, and a final walkthrough |
+| Understand it all | ADRs for each major choice, a checkpoint lesson per stage, and a final walkthrough |
 
 ## Scope
 
@@ -52,22 +52,23 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 - A golden-scenario evaluation harness with saved baselines
 - Ingestion of the 8 PDFs, chunking with metadata, hybrid and version-aware retrieval
 - Grounded generation of ACs and test cases with citations and unsupported-claim checks
-- A human review gate and conflict detection across current documents
+- A human review gate, with review pages in the app
 - Change impact and stale-test detection, plus an LLM explanation of the readiness decision
 - Comparison of at least two models, caching and context minimization
 - Onboarding Sets A (Jira), B (Kanban) and C (Mobile Banking) through adapters
 - A minimal coverage and readiness view with drill-down to evidence
+- Agentic test execution with approval gates, through the mock test runner contract
 
-**Cut order, if behind**
+**Stretch**
 
-1. Traceability graph view
-2. Agentic test execution with approval gates
+- Traceability graph view (W8-03)
 
-Onboarding Sets A, B and C is not on the cut list.
+Onboarding Sets A, B and C is not stretch.
 
-Requirement extraction from PDFs (W4-05) is also stretch, cut as soon as Week 4 runs long.
+**Dropped from scope**
 
-Without W4-05, requirements come from the supplied `requirements.csv`, and the schema-validated AC quality classifier (W3-03) covers the brief's structured-output requirement.
+- Requirement extraction from PDFs (W4-05). Requirements come from the supplied `requirements.csv` ([ADR 0005](adr/0005-no-requirement-extraction.md)), and the schema-validated AC quality classifier (W3-03) covers the brief's structured-output requirement.
+- Conflict detection between current documents (W5-05).
 
 **Out of scope**
 
@@ -78,26 +79,23 @@ Without W4-05, requirements come from the supplied `requirements.csv`, and the s
 
 ## Deliverables
 
-Each deliverable maps to an issue in `docs/plan/ISSUES.md` and lands through its own branch and PR.
+Each deliverable maps to an issue in [ISSUES.md](plan/ISSUES.md) and lands through its own branch and PR. The issue list shows which are done.
 
 | Week | Deliverable | Issues |
 | --- | --- | --- |
-| 1 | Glossary and concept diagram, data profile, manual baseline for 5 golden scenarios, stack ADR | W1-01 to W1-04 |
+| 1 | Glossary and concept diagram, data profile, manual baseline for 3 golden scenarios, stack ADR | W1-01 to W1-04 |
 | 2 | Delivery model ADR, one-command CSV loader with data-quality report, traceability and coverage gap report, readiness rules v0 | W2-01 to W2-04 |
-| 3 | LLM wrapper with TokenOps log, 30 hand-labeled ACs, AC quality classifier, evaluation runner with baseline scorecard | W3-01 to W3-04 |
-| 4 | Structured PDF extraction, chunking ADR, hybrid search with recall@k table, version-aware retrieval | W4-01 to W4-04 (W4-05 stretch) |
-| 5 | Citation and unsupported-claim checks, generated ACs and test cases, review queue, conflict report | W5-01 to W5-05 |
+| 3 | LLM wrapper with TokenOps log, 15 hand-labeled ACs, AC quality classifier, evaluation runner with baseline scorecard | W3-01 to W3-04 |
+| 4 | Structured PDF extraction, chunking ADR, hybrid search with recall@k table, version-aware retrieval | W4-01 to W4-04 |
+| 5 | Citation and unsupported-claim checks, generated ACs and test cases, review queue | W5-01 to W5-04 |
 | 6 | Change impact and stale-test lists, cited readiness summary, model comparison ADR | W6-01 to W6-03 |
 | 7 | Before/after TokenOps table, adapter contract and onboarding of Sets A, B and C | W7-01, W7-02, W7-03 |
-| 8 | Coverage and readiness view, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02 (W8-03, W8-04 stretch) |
+| 8 | Coverage and readiness view, review workspace, drafting in the app, agentic test execution, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02, W8-04, W8-05, W8-06 (W8-03 stretch) |
 
-Every week also produces a journal entry in `docs/journal/week-NN.md`.
 
 ## Schedule and milestones
 
-![Capstone schedule: 8 weeks, 2 checkpoints, final defense](sow-schedule.png)
-
-Each week is one milestone. The checkpoints at the end of Weeks 2 and 4 are where stretch work gets cut, early rather than late, and the Week 6 buffer for Thanksgiving comes from cutting stretch work at the Week 4 checkpoint.
+The project started as eight weekly milestones (Oct 19 to Dec 13), with scope checkpoints at the end of Weeks 2 and 4. Scope and order were revised several times since; [ROADMAP.md](plan/ROADMAP.md) records each revision and the current order of the remaining issues.
 
 ## Approach and working agreements
 
@@ -108,8 +106,8 @@ The build order is deliberate: domain first, then the deterministic core, then A
 - **Cite or block.** Every AI output cites document, section or row IDs, or is marked unsupported.
 - **Human gates.** Generated ACs and tests stay `DRAFT` until approved, with reviewer, time and diff recorded.
 - **Decisions are written down.** Steve makes every design decision; the assistant drafts the ADR (`docs/adr/NNNN-title.md`) from it and Steve edits and approves it.
-- **Weekly rhythm.** Start: read the week's issues and pick what to cut. During: one issue per branch and PR. End: journal entry and baseline update.
-- **Agentic build, human architect.** The assistant (Claude Code) writes the code in small pieces, explaining each concept and its options first. Steve makes the decisions, runs and reviews each piece, and must be able to explain it before the next one starts. Manual baselines and journals stay Steve's own work.
+- **Weekly rhythm.** Start: read the week's issues and pick what to cut. During: one issue per branch and PR. End: update the checkpoint lesson and the evaluation baseline.
+- **Agentic build, human architect.** The assistant (Claude Code) writes the code. It lays out each design choice with options and a recommendation, Steve decides, the assistant builds the issue one commit per piece, and then walks Steve through the result in a lesson page. Manual baselines stay Steve's own work.
 
 ## Assumptions, constraints and risks
 
@@ -139,7 +137,7 @@ The build order is deliberate: domain first, then the deterministic core, then A
 
 ## Acceptance and sign-off
 
-Each issue is accepted when its "Done when" criteria in `ISSUES.md` are met and its PR is merged. The project as a whole is accepted when:
+Each issue is accepted when its "Done when" criteria in [ISSUES.md](plan/ISSUES.md) are met and its PR is merged. The project as a whole is accepted when:
 
 - [ ] The end-to-end scenario (§26 of the use-case definition) can be demoed
 - [ ] The final evaluation is rerun and compared with the Week 3 baseline and the Week 1 manual baseline
@@ -147,7 +145,7 @@ Each issue is accepted when its "Done when" criteria in `ISSUES.md` are met and 
 - [ ] Every major design choice has an ADR Steve can explain and defend
 - [ ] The §1P questions ("What the team should be able to explain") have prepared answers
 
-**Checkpoints:** scope review at the end of Week 2 (Nov 1, 2026) and Week 4 (Nov 15, 2026); final defense by Dec 13, 2026.
+**Checkpoints:** scope reviews at the end of Week 2 (Nov 1, 2026) and Week 4 (Nov 15, 2026), and at each plan revision in the roadmap.
 
 **Sign-off:** Steve, as project owner.
 

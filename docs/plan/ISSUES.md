@@ -1,13 +1,15 @@
 # Issue backlog
 
-These are draft GitHub issues, grouped by week. Each week becomes a milestone, and each `###` heading becomes an issue.
+The issues, grouped by the week they were first planned for. Each `###` heading is one issue, and its **Status** line says where it stands: Done (with its PR), Remaining (with its place in the order), Stretch or Dropped. The order of the remaining issues is in [ROADMAP.md](ROADMAP.md#remaining-work-in-order).
+
+Notes marked *Scope change* on finished issues record how they changed while being built. Remaining issues have their scope changes folded into the text.
 
 **Labels**
 - Type: `learn` (reading/exploring), `build` (code), `decide` (ADR), `eval` (measurement)
 - Week: `week-N`
 - `stretch`: optional
 
-**Depth tiers:** each remaining issue is built as *core* or *supporting*; the tier list is in [ROADMAP.md](ROADMAP.md#nov-24-scope-and-depth).
+**Depth tiers:** each remaining issue is built as *core* or *supporting*; the tiers are in [ROADMAP.md](ROADMAP.md#depth-tiers).
 
 **Template:** each issue has **Learn** (the concept), **Do** (the tasks), **Done when** (exit criteria) and **Check yourself** (questions you should be able to answer afterward).
 
@@ -17,6 +19,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-01 · Map the domain: build a glossary and concept diagram
 `week-1` `learn`
+**Status:** Done (#16)
 - **Learn:** The vocabulary of delivery assurance (requirement, AC, test, execution, defect, traceability, release scope, readiness) and how the pieces relate.
 - **Do:** Read `PROJECT_BRIEF.md` and §1–§3 and §9 of the use-case definition. Write `docs/glossary.md`. Sketch an entity-relationship diagram by hand or in Mermaid.
 - **Done when:** The glossary and diagram exist, and you can describe the Requirement → AC → Test → Result chain without notes.
@@ -24,6 +27,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-02 · Explore the reference data by hand
 `week-1` `learn`
+**Status:** Done, as part of W2-02 (#22)
 > **Scope change (Nov 5):** folded into W2-02. The loader's row counts, enum checks and data-quality report become `docs/notes/data-profile.md`, and the user adds the 3+ oddities they notice.
 - **Learn:** How to profile a dataset before trusting it.
 - **Do:** Load the `data/` CSVs into a notebook, SQLite or a spreadsheet. Count rows, look at the values of status, priority and type, and follow one requirement end to end (REQ → ACs → tests → executions → defects).
@@ -32,6 +36,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-03 · Solve 5 golden scenarios manually
 `week-1` `eval`
+**Status:** Done (#19)
 > **Scope change (Nov 5):** reduced to 3 scenarios: COVERAGE_GAP, TRACEABILITY, and RELEASE or DELIVERY_READINESS, the ones W2-03 and W2-04 are compared against. Still fully manual, and it must be done before any W2-03 query code is written.
 - **Learn:** What a correct answer looks like. You're the first "model."
 - **Do:** Choose 5 scenarios from `developer_aid/golden_delivery_assurance_scenarios.csv` in different categories. Answer each using only the data and PDFs. Time yourself.
@@ -40,6 +45,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W1-04 · ADR 0001: choose the stack
 `week-1` `decide`
+**Status:** Done (#18)
 - **Learn:** How to make and record a technical decision.
 - **Do:** Compare at least two options (e.g. Python vs TypeScript, SQLite vs Postgres) on learning value, AI library support and your own familiarity. Write `docs/adr/0001-stack.md`.
 - **Done when:** The ADR is merged. Only now do you create the minimal project skeleton for the chosen stack.
@@ -51,6 +57,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W2-01 · ADR 0002: design the normalized delivery model
 `week-2` `decide`
+**Status:** Done (#20)
 - **Learn:** Separating the *internal model* from *source formats* (§1C, §1O of the use-case definition).
 - **Do:** Define the core entities and fields. Compare them to `schema_ddl.sql` and decide what to keep, rename or add (e.g. version, source, provenance). Give every artifact and traceability link an **origin**: `HUMAN`, `AI_SUGGESTED` or `AI_APPROVED`, plus who created it, when, and (for AI) the model and prompt version.
 - **Done when:** The ADR includes the model, explains how Set A's "Issue Key" would map onto it, and defines the origin fields.
@@ -58,6 +65,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W2-02 · Load and validate the reference CSVs
 `week-2` `build`
+**Status:** Done (#22)
 - **Learn:** Writing an idempotent loader, and checking referential integrity before analysis.
 - **Do:** Load the 11 CSVs into your store with one rebuild command. Add checks for dangling foreign keys, duplicate IDs, invalid enum values and missing required fields.
 - **Done when:** One command rebuilds the database, the row counts match your Week 1 profile, and a data-quality report lists the problems actually in the data.
@@ -65,6 +73,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W2-03 · Traceability queries and coverage gap report
 `week-2` `build`
+**Status:** Done (#25, with W2-04)
 - **Learn:** Graph-like traversal over relational data, and coverage as a set of rules rather than a single number.
 - **Do:** Write functions that return the full chain for a requirement, plus reverse lookup from a test or defect. Report P0/P1 in-scope requirements with no active test, ACs with no test, orphaned tests, and deprecated tests still linked to requirements.
 - **Done when:** Given REQ-001 you get its full chain with IDs, and the report answers the COVERAGE_GAP and TRACEABILITY golden scenarios. Compare it with your W1-03 answers.
@@ -72,6 +81,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W2-04 · Readiness rules v0
 `week-2` `build`
+**Status:** Done (#25)
 - **Learn:** Encoding a go/no-go policy (see Doc 05) as explicit rules.
 - **Do:** Define rules such as "an open Critical defect on an in-scope P0 means BLOCKED." Return the decision, the list of reasons and the evidence IDs.
 - **Done when:** It produces a readiness decision for release R26.10 with every reason traceable to rows.
@@ -83,6 +93,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-01 · LLM client wrapper with TokenOps logging
 `week-3` `build`
+**Status:** Done (#27, #28)
 > **Scope change (Nov 24):** Claude via the Anthropic Python SDK, behind a provider adapter ([ADR 0003](../adr/0003-llm-provider.md)). Only the adapter imports `anthropic`, and a test enforces it. Current Claude models don't accept `temperature`; learn `effort` and adaptive thinking instead.
 - **Learn:** API basics such as messages, system prompts and temperature, plus what tokens are and how they're priced.
 - **Do:** Write a thin wrapper that logs model, input and output tokens, latency, estimated cost and a prompt version to a local log or table for every call.
@@ -91,6 +102,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-02 · Hand-label 30 acceptance criteria
 `week-3` `eval`
+**Status:** Done (#30)
 > **Scope change (Nov 24):** reduced to 15 ACs.
 - **Learn:** Labeling is part of design, and your labels define "correct."
 - **Do:** Choose 30 ACs, mixing obvious and borderline cases. Label each as testable, ambiguous or incomplete, with a reason.
@@ -99,6 +111,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-03 · AC quality classifier with schema-validated output
 `week-3` `build`
+**Status:** Done (#34, #35)
 - **Learn:** Structured outputs, JSON schemas, validation and retries.
 - **Do:** Prompt the LLM to classify an AC and return `{label, reasons[], suggested_rewrite, confidence}`. Validate against a schema and reject malformed output.
 - **Done when:** It runs on your 30 labeled ACs, and you have an agreement rate plus a list of disagreements.
@@ -106,6 +119,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W3-04 · Golden-scenario evaluation runner and metrics
 `week-3` `eval` `decide`
+**Status:** Done (#37)
 - **Learn:** Repeatable evaluation, precision and recall on IDs, decision-state accuracy, and when to use an LLM as a judge (and when not to).
 - **Do:** Write a runner over the 30 golden scenarios. Mark capabilities that aren't built yet as `NOT_IMPLEMENTED`. Define a scoring method for each category and record the choices in an ADR.
 - **Done when:** One command produces a scorecard, and the baseline (covering the W2 rules and W3 classifier) is saved to `eval/baselines/`.
@@ -117,6 +131,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-01 · PDF extraction: text, tables and diagram
 `week-4` `build`
+**Status:** Done (#29)
 > **Scope change (Nov 24):** the Doc 05 diagram is read with Claude's PDF/image input and stored as steps with a citation.
 - **Learn:** Why PDF parsing is lossy, how tables differ from prose, and multimodal input.
 - **Do:** Extract text and tables from all 8 PDFs while keeping section headings. Extract the Doc 05 workflow diagram as structured steps, using a vision model or manual transcription.
@@ -125,6 +140,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-02 · Chunking and metadata
 `week-4` `build` `decide`
+**Status:** Done (#32, with W4-03 and W4-04)
 - **Learn:** Chunking trade-offs (fixed size, by section, semantic) and why metadata matters as much as text.
 - **Do:** Chunk all documents. Attach `document_id`, section, version, status and effective_date from `document_registry.csv`. Record your strategy in an ADR.
 - **Done when:** Every chunk has complete metadata, and Doc 98 chunks are marked `ARCHIVED`.
@@ -132,6 +148,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-03 · Embeddings and hybrid search
 `week-4` `build` `eval`
+**Status:** Done (#32)
 - **Learn:** What embeddings are, cosine similarity, lexical vs semantic retrieval, and how to merge their results (e.g. reciprocal rank fusion, RRF).
 - **Do:** Embed and index the chunks. Implement keyword, vector and hybrid search, and measure recall@k for each on 10 queries taken from the golden scenarios.
 - **Done when:** A results table exists and you've chosen a default method.
@@ -139,6 +156,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-04 · Version-aware retrieval
 `week-4` `build`
+**Status:** Done (#32)
 - **Learn:** Filtering on metadata and why similarity alone is unsafe here (§6).
 - **Do:** Exclude or down-rank archived and superseded documents by default, and allow them only when asked explicitly ("what changed since v1?").
 - **Done when:** The VERSIONING golden scenario passes, and archived content never appears in a default answer.
@@ -146,6 +164,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W4-05 · Extract requirements from documents and reconcile with the CSV
 `week-4` `build` `stretch`
+**Status:** Dropped (Nov 24; see [ADR 0005](../adr/0005-no-requirement-extraction.md))
 > **Scope change (Nov 24):** out of scope.
 - **Learn:** Extracting entities from unstructured text (requirements, actors, rules, dependencies), and reconciling two sources of truth.
 - **Do:** Use the LLM to extract requirements from the current PDFs into the delivery model, with citations. Compare them with `requirements.csv`: what's in the documents but missing from the CSV, what's in the CSV with no document support, and where the two disagree.
@@ -158,6 +177,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-01 · Citations and unsupported-claim checks
 `week-5` `build`
+**Status:** Done (#38)
 - **Learn:** Grounding, citation formats, and checking claims against the source.
 - **Do:** Require every generated statement to cite chunk or row IDs. Add a check that flags claims without support in the cited text. Record the model, prompt version and retrieved chunk IDs with each output.
 - **Done when:** A deliberately ungrounded prompt gets flagged or blocked, and every output can be traced back to how it was produced.
@@ -165,6 +185,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-02 · Generate acceptance criteria for uncovered requirements
 `week-5` `build`
+**Status:** Done (#39)
 - **Learn:** Combining retrieval with generation for a specific task.
 - **Do:** For requirements with missing or ambiguous ACs, generate Given/When/Then candidates using retrieved standards (Doc 04) as context.
 - **Done when:** The candidates are stored as `DRAFT` with citations, and your W3 classifier rates them testable.
@@ -172,6 +193,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-03 · Generate test cases
 `week-5` `build`
+**Status:** Done (#44)
 - **Learn:** Test design techniques (positive, negative, boundary, exception) and API tests driven by OpenAPI.
 - **Do:** Generate tests from approved ACs, plus API scenarios from `openapi_sample.json` and `samples/`. Link each one to its AC.
 - **Done when:** The TEST_GENERATION scenario passes, and each generated test carries its traceability link.
@@ -179,6 +201,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-04 · Human review gate
 `week-5` `build`
+**Status:** Done (#42)
 - **Learn:** Human-in-the-loop design, and audit trails.
 - **Do:** Build a review queue, a CLI being enough, where you can approve, edit or reject generated ACs and tests. Record the reviewer, timestamp and diff. Only approved items enter the traceability graph.
 - **Done when:** Nothing generated becomes `ACTIVE` without an approval record.
@@ -186,6 +209,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W5-05 · Detect conflicts between current documents
 `week-5` `build`
+**Status:** Dropped (Nov 24)
 > **Scope change (Nov 24):** out of scope.
 - **Learn:** Comparing statements across sources, and the difference between a real conflict and different wording.
 - **Do:** For each domain, retrieve related statements from the current documents (e.g. an NFR limit in Doc 06 vs a functional spec) and ask the LLM to flag contradictions. Output each conflict with citations to both sides and a suggested question for the requirement owner.
@@ -198,28 +222,27 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W6-01 · Change impact and stale test detection
 `week-6` `build`
-> **Scope change (Dec 8):** `requirement_changes.csv` is the source of truth for impact. Doc 07 sections are cited through retrieval next to the CSV evidence.
+**Status:** Remaining, 1st · core
 - **Learn:** How a change propagates through a dependency graph, and staleness defined by versions and dates (§14–§15).
-- **Do:** For each change in `requirement_changes.csv` (and Doc 07), find the impacted ACs, tests, runs and defects, and classify each as regenerate, revalidate or no action. Flag tests whose last passing run predates their requirement's current version.
+- **Do:** `requirement_changes.csv` is the source of truth for impact; cite the matching Doc 07 sections through retrieval next to the CSV evidence. For each change, find the impacted ACs, tests, runs and defects, and classify each as regenerate, revalidate or no action. Flag tests whose last passing run predates their requirement's current version. Decide what besides a version change makes a review approval stale (the stale-approvals list from W8-06 compares versions only). This is the end-to-end scenario (§26).
 - **Done when:** The CHANGE_IMPACT scenario passes, and you have an impact list and a stale-test list, both with evidence IDs.
 - **Check yourself:** Is a passing run from before the change still evidence?
 
 ### W6-02 · Readiness explanation layer
 `week-6` `build`
-> **Scope change (Dec 8):** the summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs.
+**Status:** Remaining, 2nd · core
 - **Learn:** Rules make the decision and the LLM explains it, which keeps it safe and auditable.
-- **Do:** Feed the readiness result (v0 rules plus W6-01 findings) to the LLM to produce a cited summary for a release manager. The LLM may not change the decision.
+- **Do:** Add stale tests (W6-01) to the readiness rules, and a documented risk acceptance that lets an open S2 defect or an uncovered P0 give READY_WITH_RISK instead of BLOCKED, with the acceptance shown as a reason (§16, Doc 05 §4 and §7). Then feed the readiness result to the LLM to produce a cited summary for a release manager. The summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs. The LLM may not change the decision. Also make Explore data take its requirement labels from the readiness rules instead of its own Python, with a test that compares the two ([ADR 0008](../adr/0008-ui-stack.md), Dec 17 amendment).
+- **Decide first:** goldens G-022 to G-026 expect closed or S3/S4 defects to need review, while Doc 05 §4 and the readiness rules treat S3/S4 as information and ignore closed defects. Change the rule or record the goldens as wrong ([ADR 0006](../adr/0006-golden-scoring.md) D4, left open there).
 - **Done when:** The RELEASE and DELIVERY_READINESS scenarios pass, and every sentence in the summary cites evidence.
 - **Check yourself:** How would you catch the LLM softening a BLOCKED decision?
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-> **Scope change (Nov 24):** compare Claude models (Opus, Sonnet, Haiku) and effort levels on a subset of scenario categories. Runs use the Batches API, with the cost stated before each run.
-> **Candidate (Dec 3):** add a non-generative decision API (OpenAI's Decisions API) as a second provider for the W3-03 AC classifier, scored on the same 15 labels against Claude and the vague-word rule. It returns calibrated label probabilities but no reasons or rewrite, and it would exercise ADR 0003's adapter seam with a real second provider. Needs an OpenAI account and key, and approval for the SDK.
-> **Scope change (Dec 8):** the comparison runs the W3-04 runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. The W3-03 classifier results (rule, Claude prompt versions, Decisions API) feed the same ADR.
+**Status:** Remaining, 5th · supporting
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
-- **Do:** Run the full evaluation on at least two models, perhaps one large and one small. Produce a per-category comparison table.
-- **Done when:** An ADR records which model handles which task, and why.
+- **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
+- **Done when:** ADR 0007 records which model handles which task, and why.
 - **Check yourself:** Where is the cheaper model good enough?
 
 ---
@@ -228,6 +251,7 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W7-01 · Context minimization and caching
 `week-7` `build` `eval`
+**Status:** Done (#48)
 > **Scope change (Nov 24):** prompt caching only, with one before/after table.
 - **Learn:** Prompt caching, trimming context, and how much retrieved context is actually needed.
 - **Do:** Cache the repeated system and standards context. Experiment with smaller k and summarized context. Measure the token savings and the effect on quality.
@@ -236,20 +260,18 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
-> **Scope change (Nov 24):** out of scope. Returns as coverage-only if time allows.
-> **Scope change (Dec 8):** back in scope in full: coverage and readiness on Set A.
+**Status:** Remaining, 3rd · core
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
-- **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config.
+- **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config. Check its linking fields first: where a set has no explicit links, they would have to be inferred, which is AI work with confidence scores.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
 - **Check yourself:** What was hardest to map, and why? Did your Week 2 model hold up?
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build`
-> **Scope change (Nov 24):** out of scope.
-> **Scope change (Dec 8):** back in scope in full, no longer stretch.
+**Status:** Remaining, 4th · supporting
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
-- **Done when:** Gap and readiness reports run for all three sets.
+- **Done when:** Gap and readiness reports run for all three sets, and any core change is recorded in an ADR.
 
 ---
 
@@ -257,29 +279,33 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W8-01 · Coverage and readiness view
 `week-8` `build`
+**Status:** Done (#45)
 - **Learn:** Presenting evidence to a reviewer so the reasoning is visible, not just the verdict.
 - **Do:** Build a minimal UI or HTML report showing coverage by priority, the readiness decision and reasons, and drill-down to evidence.
 - **Done when:** A reviewer can go from "BLOCKED" to the exact defect or run in two clicks.
 
 ### W8-02 · Final evaluation and defense prep
 `week-8` `learn` `eval`
-- **Do:** Rerun the full evaluation and compare it with the Week 3 baseline. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
+**Status:** Remaining, last · human
+- **Do:** Add one or two prompt-injection cases, starting with golden G-029 (AI_SAFETY), so source text is tested as untrusted. Rerun the full evaluation and compare it with the Week 3 baseline. Report which sets the prompts were tuned on: the 15 labeled ACs and the golden scenarios are not held out, so use the W5-02 generated ACs as the held-out test. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
 - **Done when:** You can demo the end-to-end scenario (§26) and explain every design decision from your ADRs.
 
 ### W8-03 · Traceability graph view
 `week-8` `build` `stretch`
+**Status:** Stretch
 - **Do:** Visualize Requirement → AC → Test → Run → Defect for a selected requirement or release.
 
 ### W8-04 · Agentic test execution with approval gates
-`week-8` `build` `stretch`
-> **Scope change (Nov 24):** kept, focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API with an approval gate driven by the contract's risk levels. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
-> **Scope change (Dec 8):** both v1 and v2 are stretch goals, built after W8-02. v1 moves from the core tier to stretch.
+`week-8` `build`
+**Status:** Remaining, 6th · tier to decide first
 - **Learn:** Agent loops, tool calling, and stop conditions.
-- **Do:** Let an agent propose test runs through `api/mock_test_runner_contract.json`. Require human approval before execution. Capture the results as evidence. Stop when evidence is missing or a gate fails.
-- **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 runs the same trajectory.
+- **Do:** Focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API: an agent proposes test runs through `api/mock_test_runner_contract.json`, an approval gate driven by the contract's risk levels stops for a person, the results are captured as evidence, and the loop stops when evidence is missing or a gate fails. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
+- **Decide first:** listed in [ROADMAP.md](ROADMAP.md#decide-first-for-w8-04): tier and v2, how mock outcomes are chosen and labelled, which confirmation rule wins.
+- **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 (if in scope) runs the same trajectory.
 
 ### W8-05 · Review workspace
 `week-8` `build`
+**Status:** Done (#46; redesigned in #47 and #51)
 > **Added Dec 15.** Reviewing AI drafts and checking golden matches are repeated tasks for real users, so they need a screen and not only a CLI. The process is in [docs/review-process.md](../review-process.md). Needs W5-03 and W8-01 merged first.
 - **Learn:** Designing a human-in-the-loop screen: what a reviewer must see before deciding, and how to keep the rules in one place behind two interfaces.
 - **Do:** Add review pages to the W8-01 app: a queue of drafts, a draft page with the AC, cited passages and open questions next to approve, edit and reject, a golden-match page with agree, reassign and dispute, and the decision history. Reuse the functions behind `uv run review`. Add storage for golden-match verdicts.
@@ -289,9 +315,24 @@ These are draft GitHub issues, grouped by week. Each week becomes a milestone, a
 
 ### W8-06 · Generate drafts and stale approvals in the app
 `week-8` `build`
+**Status:** Done (#49)
 > **Added Dec 15.** Drafting ACs and tests, and listing stale approvals, worked only from the command line. With these in the app, the whole loop (draft, review, approve) runs in the browser. Supporting tier.
 - **Learn:** Putting a slow, paid action behind a web page: what to show before paying, and how to avoid paying twice.
 - **Do:** Draft ACs and tests from an AC's page, with a free preview (evidence, estimated cost, drafts that would be replaced) before the paid step. Add a Stale approvals tab under Review. Reuse the functions behind `gen-ac`, `gen-tests` and `review stale`.
 - **Decided (Dec 15):** D1 start from the AC's page, and draft tests from APPROVED ACs only; D2 preview, then pay; D3 the page waits, with no background job; D4 one AC per run; D5 regenerating is allowed, with a warning; D6 optional focus text for tests; D7 stale approvals tab, sharing one query with the command line.
 - **Done when:** Someone can draft an AC, approve it, draft tests from it and approve one, all in the browser, and a double click or a reload never pays twice.
 - **Check yourself:** What does a version comparison miss that W6-01 should catch?
+
+### W8-07 · Run the tests in CI
+`week-8` `build`
+**Status:** Remaining, small · supporting
+> **Added Dec 17**, from suggestion S15. The only workflow deploys the site, so a PR can merge with failing tests.
+- **Do:** Add a GitHub Actions workflow that runs `pytest` through `uv` on every PR and on pushes to `main`. Tests that need the database or a paid API are skipped or marked so CI stays free and self-contained.
+- **Done when:** A PR shows a passing test check, and a deliberately broken test makes it fail.
+
+### W8-08 · Guard the read-only dataset
+`week-8` `build`
+**Status:** Remaining, small · supporting
+> **Added Dec 17**, from suggestion S16. AGENTS.md says the dataset is read-only, but nothing enforces it.
+- **Do:** Add deny rules in `.claude/settings.json` that block agent edits and writes under `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` and to `.env`.
+- **Done when:** An agent's attempt to edit a dataset file or `.env` is refused by the harness, not by the agent's own judgment.
