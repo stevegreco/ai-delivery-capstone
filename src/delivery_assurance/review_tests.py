@@ -106,6 +106,11 @@ def test_diff(before: dict, after: dict) -> str | None:
 test_diff.__test__ = False  # not a pytest test, despite the name
 
 
+# What recheck finds that new wording can't clear: citations and the status code aren't
+# editable. UNKNOWN_ENDPOINT is left out, because it can also come from a path in the steps.
+NOT_EDITABLE = frozenset({"NO_CITATION", "SOURCE_MISSING", "NOT_IN_PACK", "UNKNOWN_STATUS"})
+
+
 def recheck(conn: Connection, state: TestState, after: dict) -> list[dict]:
     """The free checks, on edited text. A value the first check accepted as DERIVED stays
     accepted. The endpoint, status code and citations aren't editable, so a problem with

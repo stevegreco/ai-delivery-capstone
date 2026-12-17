@@ -13,6 +13,8 @@ from collections.abc import Sequence
 
 from sqlalchemy import Connection, RowMapping, text
 
+from delivery_assurance.traceability import run_sql
+
 ITEM = re.compile(r"([Tt]?)(\d{1,9})")
 
 
@@ -64,6 +66,26 @@ def ac_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
           AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
         ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
         {"all_runs": all_runs, "status": status, "ac": ac}).mappings().all()
+
+
+def requirement_standing(conn: Connection, project: str) -> dict[str, dict]:
+    """Each requirement's title, priority and releases, and the releases it blocks because it
+    has no active test. The last part is the readiness rule itself (W2-04), not a copy of it."""
+    rows = conn.execute(text("""
+        SELECT r.external_id, r.title, r.priority,
+               coalesce(array_agg(rel.external_id ORDER BY rel.external_id)
+                        FILTER (WHERE rs.in_scope), '{}') AS releases
+        FROM requirement r
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        LEFT JOIN release_scope rs ON rs.requirement_id = r.id
+        LEFT JOIN release rel ON rel.id = rs.release_id
+        GROUP BY r.external_id, r.title, r.priority"""), {"project": project}).mappings()
+    standing = {r["external_id"]: {**r, "blocks": []} for r in rows}
+    for release in run_sql(conn, "releases", project=project):
+        for gap in run_sql(conn, "readiness/uncovered", release=release["release"], project=project):
+            if gap["rule"] == "UNCOVERED_BLOCKING":
+                standing[gap["requirement"]]["blocks"].append(release["release"])
+    return standing
 
 
 def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence[RowMapping]:
