@@ -4,7 +4,15 @@ ADAPTERS is the order rebuild-db loads projects in. REFERENCE stays first, so it
 the same ids they had before other projects existed.
 """
 
+from pathlib import Path
+
 from delivery_assurance.adapters.contract import Adapter
 from delivery_assurance.adapters.reference import ReferenceAdapter
+from delivery_assurance.adapters.tabular import TabularAdapter
 
-ADAPTERS: list[Adapter] = [ReferenceAdapter()]
+HERE = Path(__file__).parent
+
+ADAPTERS: list[Adapter] = [
+    ReferenceAdapter(),
+    TabularAdapter(HERE / "set_a.toml"),
+]

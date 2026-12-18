@@ -1,0 +1,78 @@
+# Set A (Jira product delivery) -> the canonical staging tables (W7-02, ADR 0011).
+# Read by delivery_assurance.adapters.tabular; the format is described there.
+
+[project]
+key = "SET_A"
+name = "Set A: Jira product delivery"
+dir = "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/Set_A_Jira_Product_Delivery"
+
+[files]
+issues = "jira_issues.csv"       # Epics, Stories and Bugs in one export
+links = "jira_issue_links.csv"   # Story implements Epic; Bug blocks Story
+tests = "test_cases.xlsx"        # each test names its Story
+scope = "release_scope.csv"      # release scope per Epic, with P0/P1 criticality
+
+# D3: a Story is the requirement. Its Epic is kept as epic_id (a grouping).
+[tables.requirements]
+from = "issues"
+where = { "Issue Type" = "Story" }
+columns = { requirement_id = "Issue Key", epic_id = "Parent", title = "Summary", description = "Description", priority = "Priority", release = "Fix Version", owner = "Assignee" }
+# D4c: Jira status is delivery progress, not approval, and no rule reads these two
+# columns. Stories in release scope are taken as approved; the Jira status stays in
+# source_payload as jira_status.
+constants = { status = "APPROVED", approval_status = "APPROVED" }
+extra = { jira_status = "Status" }
+# D4a: the Story's own Jira priority.
+values.priority = { Highest = "P0", High = "P1", Medium = "P2" }
+
+# Scope is set per Epic; each Story in an in-scope Epic is in scope (one row per Story).
+[tables.release_scope]
+from = "issues"
+where = { "Issue Type" = "Story" }
+columns = { release = "scope.Release", requirement_id = "Issue Key", in_scope = "scope.In Scope", release_blocking = "scope.Criticality" }
+extra = { epic_id = "Parent", criticality = "scope.Criticality" }
+values.in_scope = { Y = "YES", N = "NO" }
+# D4a: the Epic's release criticality. A P0 Epic makes its Stories release-blocking.
+values.release_blocking = { P0 = "YES", P1 = "NO" }
+
+[[tables.release_scope.join]]
+as = "scope"
+file = "scope"
+on = "Parent"
+key = "Epic Key"
+required = true   # a Story whose Epic is not in release scope is not in scope
+
+[tables.test_cases]
+from = "tests"
+columns = { test_case_id = "Test ID", requirement_id = "Linked Story", title = "Title", test_type = "Type", expected_result = "Expected Result", automation_status = "Automation", status = "Status" }
+values.test_type = { Functional = "FUNCTIONAL", API = "API" }
+values.automation_status = { Y = "AUTOMATED", N = "MANUAL" }
+values.status = { Active = "ACTIVE" }
+
+# Coverage reads trace links, and Set A states the link on the test itself: one VERIFIES
+# link per test, to its Story. There are no ACs, so the link names none.
+[tables.traceability_links]
+from = "tests"
+columns = { requirement_id = "Linked Story", test_case_id = "Test ID" }
+templates = { link_id = "TL-{Test ID}" }
+constants = { link_type = "VERIFIES", status = "ACTIVE" }
+
+# A Bug is a defect, against the Story it blocks.
+[tables.defects]
+from = "issues"
+where = { "Issue Type" = "Bug" }
+columns = { defect_id = "Issue Key", requirement_id = "blocks.Target Key", release = "Fix Version", severity = "Priority", status = "Status", summary = "Summary" }
+extra = { epic_id = "Parent" }
+# D4b: Jira Bugs have no severity, so priority stands in for it. Priority is urgency and
+# severity is impact; treating one as the other is a stated assumption (ADR 0011).
+values.severity = { Highest = "S1", High = "S2", Medium = "S3" }
+# D4c: Done is FIXED, not CLOSED: a Jira status is not proof the fix was verified.
+values.status = { "To Do" = "OPEN", "In Progress" = "IN_PROGRESS", Done = "FIXED" }
+
+[[tables.defects.join]]
+as = "blocks"
+file = "links"
+on = "Issue Key"
+key = "Source Key"
+where = { "Link Type" = "blocks" }
+required = false   # a Bug that blocks nothing is still a defect, loaded without a requirement
