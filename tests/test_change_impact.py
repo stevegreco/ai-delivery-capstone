@@ -3,8 +3,9 @@
 from collections import Counter
 
 from conftest import loaded_only
+from sqlalchemy import text
 
-from delivery_assurance.change_impact import impacted_items
+from delivery_assurance.change_impact import doc07_conflicts, impacted_items
 
 
 def items(change: str, scope: str | None = None) -> dict[str, set[str]]:
@@ -60,3 +61,44 @@ def test_what_if_covers_the_whole_domain():
     assert kinds[("DIRECT", "REQUIREMENT")] == 20
     assert kinds[("POSSIBLE", "ENDPOINT")] == 2
     assert {r["change_id"] for r in rows} == {"WHAT-IF"}
+
+
+def actions(change: str) -> dict[tuple[str, str], str]:
+    with loaded_only() as conn:
+        return {(r["item_type"], r["item_id"]): r["action"] for r in impacted_items(conn, [change])}
+
+
+def test_action_table_api_change():
+    # D5: API changes regenerate ACs and tests; widened items are revalidated; runs get none.
+    a = actions("CR-011")
+    assert a[("AC", "AC-0111")] == a[("TEST", "TC-0051")] == "REGENERATE"
+    assert a[("ENDPOINT", "API-003")] == "REVALIDATE"
+    assert a[("DEFECT", "DEF-0035")] == "NO_ACTION"        # CLOSED: evidence only
+    assert {v for (k, _), v in a.items() if k == "RUN"} == {"NO_ACTION"}
+
+
+def test_rule_change_needs_a_new_test():
+    a = actions("CR-007")                                   # RULE_CHANGE on REQ-004
+    assert a[("REQUIREMENT", "REQ-004")] == "NEW_TEST_REQUIRED"
+
+
+def test_every_item_gets_an_action():
+    with loaded_only() as conn:
+        assert all(r["action"] for r in impacted_items(conn))
+
+
+def test_proposed_changes_are_forecasts():
+    with loaded_only() as conn:
+        rows = impacted_items(conn, ["CR-002", "CR-001"])  # PROPOSED, APPROVED
+    assert {(r["change_id"], r["forecast"]) for r in rows} == {("CR-002", True), ("CR-001", False)}
+
+
+def test_doc07_disagrees_with_the_csv_on_three_of_four_changes():
+    # D1: the CSV wins; Doc 07's table is reported row by row.
+    with loaded_only() as conn:
+        rows = doc07_conflicts(conn)
+        t1 = conn.execute(text("SELECT body FROM doc_chunk WHERE chunk_id = 'DOC-07-T1'")).scalar()
+    assert {r["change_id"]: r["agrees"] for r in rows} == {
+        "CR-011": False, "CR-019": False, "CR-027": True, "CR-034": False}
+    # The transcription in doc07_conflicts.sql must match the indexed table.
+    assert all(r["change_id"] in t1 for r in rows)

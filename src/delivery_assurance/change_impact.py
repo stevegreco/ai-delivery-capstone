@@ -18,3 +18,8 @@ def impacted_items(conn: Connection, change_ids: list[str] | None = None,
     wi_type, wi_domain = what_if or (None, None)
     return run_sql(conn, "impact/impacted_items", project=project, change_ids=change_ids,
                    what_if_type=wi_type, what_if_domain=wi_domain)
+
+
+def doc07_conflicts(conn: Connection, project: str = "REFERENCE") -> list[dict]:
+    """Doc 07's impact table row by row against the CSV; agrees=False is a data conflict (D1)."""
+    return run_sql(conn, "impact/doc07_conflicts", project=project)

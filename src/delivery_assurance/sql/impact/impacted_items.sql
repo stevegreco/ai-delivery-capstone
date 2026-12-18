@@ -97,9 +97,54 @@ items AS (
     JOIN test_case t ON t.requirement_id = other.id
     WHERE req.change_type = 'API_CHANGE'
       AND t.id NOT IN (SELECT dt.test_id FROM direct_tests dt WHERE dt.change_id = req.change_id)
+),
+-- The action table (D5): change type x item type -> action. Sources:
+--   RULE      Doc 07 §3 (positive, negative, boundary, regression), use case §26 (new boundary cases)
+--   API       Doc 07 §5 ("regenerate/repair affected tests")
+--   NFR       Doc 07 §4 (the SLO is the test oracle: update it and rerun)
+--   SECURITY  Doc 07 §5 ("add negative and authorization tests")
+--   SCOPE     a new segment needs new ACs and tests; existing ones still hold for the old one
+-- NEW_TEST_REQUIRED sits on the REQUIREMENT row: the requirement needs a test that doesn't exist yet.
+action_table (change_type, item_type, action) AS (
+    VALUES ('RULE_CHANGE',     'REQUIREMENT', 'NEW_TEST_REQUIRED'),
+           ('RULE_CHANGE',     'AC',          'REGENERATE'),
+           ('RULE_CHANGE',     'TEST',        'REGENERATE'),
+           ('RULE_CHANGE',     'STORY',       'REVALIDATE'),
+           ('API_CHANGE',      'REQUIREMENT', 'NO_ACTION'),
+           ('API_CHANGE',      'AC',          'REGENERATE'),
+           ('API_CHANGE',      'TEST',        'REGENERATE'),
+           ('API_CHANGE',      'STORY',       'REVALIDATE'),
+           ('NFR_CHANGE',      'REQUIREMENT', 'NO_ACTION'),
+           ('NFR_CHANGE',      'AC',          'REVALIDATE'),
+           ('NFR_CHANGE',      'TEST',        'REVALIDATE'),
+           ('NFR_CHANGE',      'STORY',       'NO_ACTION'),
+           ('SECURITY_CHANGE', 'REQUIREMENT', 'NEW_TEST_REQUIRED'),
+           ('SECURITY_CHANGE', 'AC',          'REVALIDATE'),
+           ('SECURITY_CHANGE', 'TEST',        'REVALIDATE'),
+           ('SECURITY_CHANGE', 'STORY',       'REVALIDATE'),
+           ('SCOPE_CHANGE',    'REQUIREMENT', 'NEW_TEST_REQUIRED'),
+           ('SCOPE_CHANGE',    'AC',          'REGENERATE'),
+           ('SCOPE_CHANGE',    'TEST',        'REVALIDATE'),
+           ('SCOPE_CHANGE',    'STORY',       'REGENERATE')
 )
 SELECT DISTINCT chg.change_id, chg.change_type, chg.change_status, chg.target_release,
        chg.requested_date, items.requirement, items.item_type, items.item_id,
-       items.item_status, items.scope, items.detail
-FROM items JOIN chg ON chg.change_id = items.change_id
+       items.item_status, items.scope, items.detail,
+       CASE
+           WHEN items.item_status = 'MISSING' THEN 'NO_ACTION'
+           -- Runs have no action of their own: whether one is still evidence is the stale rule (D4).
+           WHEN items.item_type = 'RUN' THEN 'NO_ACTION'
+           -- Closed defects stay listed as evidence; open ones need reassessing (use case §3.5).
+           WHEN items.item_type = 'DEFECT' THEN
+               CASE WHEN items.item_status IN ('OPEN', 'IN_PROGRESS') THEN 'REVALIDATE'
+                    ELSE 'NO_ACTION' END
+           -- Widened items are only possibly affected: check them, don't rewrite them.
+           WHEN items.scope = 'POSSIBLE' THEN 'REVALIDATE'
+           ELSE a.action
+       END AS action,
+       -- D3: a PROPOSED change is a forecast. It shows what's coming but makes nothing stale.
+       chg.change_status = 'PROPOSED' AS forecast
+FROM items
+JOIN chg ON chg.change_id = items.change_id
+LEFT JOIN action_table a ON a.change_type = chg.change_type AND a.item_type = items.item_type
 ORDER BY chg.change_id, items.scope, items.item_type, items.item_id, items.requirement;
