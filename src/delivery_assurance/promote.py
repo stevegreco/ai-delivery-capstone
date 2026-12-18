@@ -203,7 +203,8 @@ def record_refs_emptied(conn: Connection, params: dict) -> None:
                    c.external_id, '{column}', c.source_payload->>'{column}',
                    'target was kept out of core; loaded empty'
             FROM {core} c
-            WHERE coalesce(c.source_payload->>'{column}', '') <> '' AND c.{column} IS NULL
+            WHERE c.project_id = :project_id
+              AND coalesce(c.source_payload->>'{column}', '') <> '' AND c.{column} IS NULL
               AND NOT EXISTS (SELECT 1 FROM dq_issue x
                   WHERE x.ingestion_run_id = :run_id AND x.table_name = '{staging}'
                     AND x.source_row = c.source_row AND x.column_name = '{column}')"""),
@@ -225,9 +226,8 @@ def record_parent_rejected(conn: Connection, core: str, staging: str, params: di
         params)
 
 
-def promote(conn: Connection) -> None:
-    run_id, project_id = conn.execute(text(
-        "SELECT id, project_id FROM ingestion_run ORDER BY id DESC LIMIT 1")).one()
+def promote(conn: Connection, run_id: int, project_id: int) -> None:
+    """Copy one project's clean staging rows into core, recording what was kept out."""
     params = {"run_id": run_id, "project_id": project_id}
     conn.execute(text(RELEASES), params)
     for core, staging, sql in STEPS:
@@ -236,13 +236,17 @@ def promote(conn: Connection) -> None:
     record_refs_emptied(conn, params)
 
 
-def print_counts(conn: Connection) -> None:
-    """Staging rows vs rows in core vs rows kept out by an ERROR."""
+def print_counts(conn: Connection, run_id: int, project_id: int, schema: str = "staging") -> None:
+    """One project: staging rows vs its rows in core vs rows kept out by an ERROR."""
     print(f"{'core table':<22}{'staging':>8}{'core':>6}{'kept out':>10}")
     for core, staging, _ in STEPS:
+        # release_scope is keyed by release, so it reaches its project through release.
+        in_project = ("release_id IN (SELECT id FROM release WHERE project_id = :p)"
+                      if core == "release_scope" else "project_id = :p")
         n_stg, n_core, n_out = conn.execute(text(f"""
-            SELECT (SELECT count(*) FROM staging."{staging}"), (SELECT count(*) FROM {core}),
+            SELECT (SELECT count(*) FROM "{schema}"."{staging}"),
+                   (SELECT count(*) FROM {core} WHERE {in_project}),
                    (SELECT count(DISTINCT source_row) FROM dq_issue
-                    WHERE table_name = '{staging}' AND severity = 'ERROR')""")).one()
+                    WHERE ingestion_run_id = :r AND table_name = '{staging}'
+                      AND severity = 'ERROR')"""), {"p": project_id, "r": run_id}).one()
         print(f"{core:<22}{n_stg:>8}{n_core:>6}{n_out:>10}")
-

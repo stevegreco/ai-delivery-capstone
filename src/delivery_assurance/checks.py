@@ -196,9 +196,12 @@ def all_checks() -> list[Check]:
             + dangling_reference_checks() + requirement_mismatch_checks())
 
 
-def run_checks(conn: Connection) -> None:
-    """Run every check for the latest ingestion run and store its findings."""
-    run_id = conn.execute(text("SELECT max(id) FROM ingestion_run")).scalar_one()
+def run_checks(conn: Connection, run_id: int) -> None:
+    """Run every check on what is in staging now, and store the findings under run_id.
+
+    The run is named, not taken as the latest one: rebuild-db loads several projects
+    (W7-02), and each project's findings belong to its own run.
+    """
     conn.execute(text("DELETE FROM dq_issue WHERE ingestion_run_id = :r"), {"r": run_id})
     for check in all_checks():
         conn.execute(text(f"""
@@ -208,16 +211,22 @@ def run_checks(conn: Connection) -> None:
             {"run_id": run_id, "name": check.name, "severity": check.severity})
 
 
-def print_summary(conn: Connection) -> None:
+def print_summary(conn: Connection, run_id: int) -> None:
     rows = conn.execute(text("""
         SELECT check_name, severity, table_name, count(*) FROM dq_issue
-        GROUP BY 1, 2, 3 ORDER BY 2, 1, 3""")).all()
+        WHERE ingestion_run_id = :r GROUP BY 1, 2, 3 ORDER BY 2, 1, 3"""), {"r": run_id}).all()
     print(f"{len(all_checks())} check queries run; " + (f"{sum(r[3] for r in rows)} issue(s):" if rows else "no issues."))
     for name, severity, table, n in rows:
         print(f"  {severity:<8}{name:<22}{table:<22}{n:>5}")
 
 
 if __name__ == "__main__":
-    with get_engine().begin() as conn:
-        run_checks(conn)
-        print_summary(conn)
+    # Stages the reference project and checks it, then rolls back: the database is untouched.
+    from delivery_assurance.staging import load_staging
+
+    with get_engine().connect() as conn:
+        with conn.begin() as tx:
+            _, run_id, _ = load_staging(conn)
+            run_checks(conn, run_id)
+            print_summary(conn, run_id)
+            tx.rollback()
