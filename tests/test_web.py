@@ -347,3 +347,36 @@ def test_an_accepted_risk_is_shown_apart_with_who_and_why():
         finally:
             app.dependency_overrides.clear()
             tx.rollback()
+
+
+def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of_date():
+    """W6-02 D7: a stored summary, written straight to the table in a transaction that is undone."""
+    from delivery_assurance.llm.usage import LlmCall, UsageBase
+    from delivery_assurance.readiness_summary import ReadinessSummary, fingerprint
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        UsageBase.metadata.create_all(conn, checkfirst=True)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            call = conn.execute(LlmCall.__table__.insert().values(
+                provider="test", model="m", prompt_version="p", prompt_hash="h", input_tokens=1,
+                output_tokens=1, cache_read_tokens=0, cache_write_tokens=0, latency_ms=1
+            ).returning(LlmCall.id)).scalar_one()
+            claims = {"blocking": [{"text": "An S2 defect blocks it.", "cites": [1]}], "needs_review": [],
+                      "accepted_risk": [], "covered": [], "not_covered": ["No owners."]}
+            row = dict(project=PROJECT, release="R27.01", fingerprint=fingerprint(assess(conn, "R27.01")),
+                       decision="BLOCKED", pack=[{"kind": "REASON", "text": "t", "ids": ["DEF-0038"]}],
+                       info_count=2, prompt_version="p", answer_call_id=call, summary=claims,
+                       problems=[], verdicts=[{"claim": 1, "verdict": "PARTIAL", "softens": True, "reason": "says less"}],
+                       status="FLAGGED")
+            conn.execute(ReadinessSummary.__table__.insert().values(**row))
+            page = client.get("/releases/R27.01").text
+            assert "AI summary" in page and "An S2 defect blocks it." in page
+            assert 'href="/items/DEF-0038"' in page and "Judge: Partially supported, softens" in page
+            assert "Out of date" not in page and "Ambiguity: not assessed" in page
+            conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
+            assert "Out of date" in client.get("/releases/R27.01").text
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()

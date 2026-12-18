@@ -39,6 +39,33 @@
 {% endif %}
 
 <div class="folds">
+<details class="ai-summary">
+  {% if summary %}
+  {{ fold_title("AI summary", summary.sections | map(attribute="claims") | map("length") | sum,
+                "written " ~ summary.created_at.strftime("%Y-%m-%d %H:%M") ~ (", out of date" if summary.out_of_date else "") ~ (", " ~ summary.flags ~ " flagged by the judge" if summary.flags else "")) }}
+  <p class="muted">An AI model explains the rules' decision; it cannot change it. Every sentence cites the evidence it rests on, and code checks that nothing blocking is left out or filed under the wrong heading.</p>
+  {% if summary.out_of_date %}<ds-alert variant="warning" label="Out of date">The reasons have changed since this summary was written (it explained a {{ label(summary.decision) | lower }} decision). Run <code>uv run readiness-summary {{ result.release }}</code> for a new one.</ds-alert>{% endif %}
+  {% if summary.status in ("BLOCKED", "ERROR") %}
+  <ds-alert variant="danger" label="Summary withheld">The latest summary was withheld ({{ label(summary.status) | lower }}): {% for p in summary.problems %}{{ p.detail }}{{ "; " if not loop.last }}{% else %}{{ summary.error }}{% endfor %}. The decision and reasons above stand on their own.</ds-alert>
+  {% else %}
+  {% for s in summary.sections %}
+  <h3>{{ s.heading }}</h3>
+  {% if s.claims %}<ul class="claims">
+    {% for c in s.claims %}<li>{{ c.text }}
+      <span class="small muted">{% for i, href in c.ids %}{% if href %}<a class="id" href="{{ href }}">{{ i }}</a>{% else %}<span class="id">{{ i }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</span>
+      {% if c.flag %}<ds-badge variant="warning">Judge: {{ label(c.flag.verdict) }}{{ ", softens" if c.flag.softens }}</ds-badge> <span class="small muted">{{ c.flag.reason }}</span>{% endif %}
+    </li>{% endfor %}
+  </ul>{% else %}<p class="muted">None.</p>{% endif %}
+  {% endfor %}
+  <h3>Not in this summary</h3>
+  <ul class="claims"><li>{{ ambiguity }}</li><li>{{ summary.info_count }} minor defect reasons, for information only.</li>
+  {% for line in summary.not_covered %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% else %}
+  {{ fold_title("AI summary", 0, "none yet") }}
+  <p class="muted">No AI summary has been written for this release. Run <code>uv run readiness-summary {{ result.release }}</code> (about $0.13) to write one; it will show here.</p>
+  {% endif %}
+</details>
 {% if accepted %}
 <details{% if not blocking and not review %} open{% endif %}>
   {{ fold_title("Accepted risks", accepted | length, "documented risk acceptances; they no longer block") }}

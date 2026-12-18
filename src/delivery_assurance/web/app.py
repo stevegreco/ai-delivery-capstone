@@ -17,6 +17,7 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
+from delivery_assurance import readiness_summary
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
@@ -124,6 +125,36 @@ def release_or_404(conn: Connection, release: str) -> Readiness:
         raise HTTPException(404, str(e)) from e
 
 
+def stored_summary(conn: Connection, result: Readiness) -> dict | None:
+    """The latest AI summary for the release, shaped for the page (W6-02 D7). Display only:
+    generating one is `uv run readiness-summary`, and the decision shown is always the rules'.
+    out_of_date: the reasons changed since it was written, so it explains another decision."""
+    stored = readiness_summary.latest(conn, result.release, PROJECT)
+    if stored is None:
+        return None
+    view = {"status": stored["status"], "created_at": stored["created_at"],
+            "decision": stored["decision"], "problems": stored["problems"], "error": stored["error"],
+            "out_of_date": stored["fingerprint"] != readiness_summary.fingerprint(result),
+            "info_count": stored["info_count"], "sections": [], "not_covered": [], "flags": 0}
+    if stored["summary"] is None or stored["status"] == "BLOCKED":
+        return view
+    flags = {v["claim"]: v for v in stored["verdicts"] if v["verdict"] != "SUPPORTED" or v["softens"]}
+    n = 0
+    for key, heading in readiness_summary.HEADINGS.items():
+        claims = []
+        for claim in stored["summary"][key]:
+            n += 1
+            ids = readiness_summary.resolve(claim["cites"], stored["pack"])
+            # Rows have item pages; a release links to its page; chunk, change and RA IDs are text.
+            claims.append({"text": claim["text"], "flag": flags.get(n), "ids": [
+                (i, f"/items/{i}" if items.kind_of(i) else f"/releases/{i}" if i == result.release else None)
+                for i in ids]})
+        view["sections"].append({"heading": heading, "claims": claims})
+    view["not_covered"] = stored["summary"]["not_covered"]
+    view["flags"] = len(flags)
+    return view
+
+
 @app.get("/releases/{release}", response_class=HTMLResponse)
 def release_readiness(request: Request, release: str, conn: Connection = Depends(db)):
     """What blocks the release, then what needs review, each with its next step."""
@@ -131,7 +162,8 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     scope = next(r for r in run_sql(conn, "releases", project=PROJECT) if r["release"] == release)
     return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
                 scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
-                rules=rule_results(result))
+                rules=rule_results(result), summary=stored_summary(conn, result),
+                ambiguity=readiness_summary.AMBIGUITY_LINE)
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
