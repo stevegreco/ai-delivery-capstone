@@ -10,7 +10,7 @@ The order is deliberate:
 
 ## Where things stand (Dec 17)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W7-01 caching, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W7-01 caching, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
 ### Remaining work, in order
 
@@ -18,13 +18,12 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
-| 1 | W6-01 Change impact and stale tests | Core | The end-to-end scenario (§26) is the first project acceptance item. Stale tests are a readiness input (§3.6) |
-| 2 | W6-02 Readiness explanation | Core | Answers §17 with evidence. Adds risk acceptance and a READY_WITH_RISK state (§16, Doc 05 §4), so a release can reach a defensible non-blocked state |
-| 3 | W7-02 Set A (Jira) adapter | Core | §1N Stage 2; defense questions 10 and 13 |
-| 4 | W7-03 Sets B and C | Supporting | §1N Stages 3–4; defense questions 11–13 |
-| 5 | W6-03 Model comparison and ADR 0007 | Supporting | §21 |
-| 6 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
-| 7 | W8-02 Final evaluation and defense prep | Human | Closes the project |
+| 1 | W6-02 Readiness explanation | Core | Answers §17 with evidence. Adds risk acceptance and a READY_WITH_RISK state (§16, Doc 05 §4), so a release can reach a defensible non-blocked state |
+| 2 | W7-02 Set A (Jira) adapter | Core | §1N Stage 2; defense questions 10 and 13 |
+| 3 | W7-03 Sets B and C | Supporting | §1N Stages 3–4; defense questions 11–13 |
+| 4 | W6-03 Model comparison and ADR 0007 | Supporting | §21 |
+| 5 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
+| 6 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
 **Small, do alongside:** W8-07 tests in CI and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
 
