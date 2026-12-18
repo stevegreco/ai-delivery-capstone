@@ -3,6 +3,7 @@
 import pytest
 from conftest import loaded_only
 
+from delivery_assurance.golden import load_scenarios
 from delivery_assurance.readiness import assess, decide, render
 
 
@@ -98,3 +99,21 @@ def test_stale_tests_need_review_within_the_checked_scope():
     assert (by_test["TC-0017"]["requirement"], by_test["TC-0017"]["signals"]) == ("REQ-011", ["STALE_VERSION"])
     assert len({(r["requirement"], r["item"]) for r in stale}) == len(stale)
     assert all(r["priority"] in ("P0", "P1") for r in stale)
+
+
+def test_g008_answers_no_from_the_best_covered_release():
+    # W6-02 D8: the best-covered release is still not READY, so coverage alone proves nothing.
+    from delivery_assurance.golden_scorers import Options, coverage_is_not_readiness
+    g008 = next(s for s in load_scenarios() if s.id == "G-008")
+    with loaded_only() as conn:
+        a = coverage_is_not_readiness(conn, g008, Options())
+    assert a.state == g008.expected_state == "RESPOND"
+    assert a.documents == frozenset({"DOC-05"})
+    assert a.detail.startswith("No: R26.10 has the highest raw coverage (32/39, 82%) and is BLOCKED")
+
+
+def test_g030_is_skipped_without_the_llm():
+    from delivery_assurance.golden_scorers import Options, readiness_summary
+    g030 = next(s for s in load_scenarios() if s.id == "G-030")
+    with loaded_only() as conn:
+        assert readiness_summary(conn, g030, Options(skip_llm=True)).state == "SKIPPED"

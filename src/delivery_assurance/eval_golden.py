@@ -38,9 +38,11 @@ OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
 BASELINES = ROOT / "eval" / "baselines"
 EST_COST_PER_AC = Decimal("0.014")   # measured in W3-03: 15 ACs ~ $0.21 on Opus 5.5
 EST_COST_PER_MATCH = Decimal("0.03")  # W5-03, estimated
+EST_COST_SUMMARY = Decimal("0.13")  # W6-02: G-030, one summary + judge, measured $0.13 on Opus 5.5
 KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
-                          "Readiness v0 follows Doc 05 §4: S3/S4 are INFO and closed defects don't "
-                          "count. Left failing on purpose (D4)."}
+                          "The rules follow Doc 05 §4: S3/S4 are INFO and closed defects don't count. "
+                          "W6-02 D1 (Steve, 2026-12-17): the governing document wins; these goldens "
+                          "are recorded as wrong and stay failing."}
 
 
 def precision_recall(got: frozenset[str], expected: frozenset[str]) -> tuple[float, float]:
@@ -143,9 +145,10 @@ def main() -> None:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
         acs = 0 if args.reuse_tests else sum(len(a) for a in GOLDEN_ACS.values())
         cost = (n * EST_COST_PER_AC + acs * Decimal(str(EST_COST_PER_TEST_AC))
-                + len(GOLDEN_ACS) * EST_COST_PER_MATCH)
+                + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY)
         print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs, "
-              f"{len(GOLDEN_ACS)} test matches. Estimated ${cost:.2f}. Use --skip-llm for a free run.")
+              f"{len(GOLDEN_ACS)} test matches, one readiness summary. Estimated ${cost:.2f}. "
+              "Use --skip-llm for a free run.")
     rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
