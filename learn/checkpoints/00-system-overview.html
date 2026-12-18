@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 17 after the redesign and the plan revision</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 17 after W6-01 (change impact)</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -96,7 +96,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
         <rect x="460" y="180" width="135" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/>
         <rect x="610" y="180" width="140" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4">
-          <rect x="10" y="310" width="135" height="56" rx="6"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/>
+          <rect x="10" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/>
         </g>
         <rect x="610" y="310" width="140" height="56" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g font-size="13" font-weight="600">
@@ -170,7 +170,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>LLM calls and evaluation</td><td>W3-01 to W3-04</td><td>Built</td><td><a href="https://claude.ai/artifact/FHNCwDhZnKKNtcFVBA15ZP">Checkpoint 02</a></td></tr>
       <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
-      <tr class="bad"><td>Change impact, readiness story, model comparison</td><td>W6-01 to W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
+      <tr><td>Change impact and stale tests</td><td>W6-01</td><td>Built (ADR 0009 proposed)</td><td><a href="https://claude.ai/artifact/Vv8eMBZXWQccdbhR8FiwbY">Checkpoint 05</a></td></tr>
+      <tr class="bad"><td>Readiness story, model comparison</td><td>W6-02, W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
       <tr><td>Reviewer view, review workspace, drafting in the app, plain-language redesign</td><td>W8-01, W8-05, W8-06, #47, #51</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
@@ -187,13 +188,13 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="scroll"><table>
     <thead><tr><th>#</th><th>Step</th><th>Handled by</th><th>State</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td>Detect the changed business rule</td><td><code>requirement_change</code> + Doc 07 via retrieval (W6-01)</td><td>Planned</td></tr>
-      <tr><td>2</td><td>Find related user stories</td><td><code>user_story</code> table (loaded) + a query</td><td>Data loaded</td></tr>
+      <tr><td>1</td><td>Detect the changed business rule</td><td><code>change-impact</code>: CR-017 (refund rule) cites Doc 07 §3 through retrieval (W6-01)</td><td>Built</td></tr>
+      <tr><td>2</td><td>Find related user stories</td><td><code>impacted_items.sql</code> (W6-01)</td><td>Built</td></tr>
       <tr><td>3</td><td>Find related acceptance criteria</td><td><code>requirement_chain</code></td><td>Built</td></tr>
-      <tr><td>4</td><td>Find tests that assume a single 30-day rule</td><td><code>requirement_chain</code> for links; text match planned (W6-01)</td><td>Partly</td></tr>
-      <tr><td>5</td><td>Mark those tests potentially stale</td><td>Staleness rule (W6-01)</td><td>Planned</td></tr>
+      <tr><td>4</td><td>Find tests that assume a single 30-day rule</td><td><code>impacted_items.sql</code>: every linked test, with an action (W6-01). By links, not by reading the test text</td><td>Built</td></tr>
+      <tr><td>5</td><td>Mark those tests potentially stale</td><td><code>stale_tests.sql</code>: STALE_VERSION and STALE_CHANGE (W6-01). TC-0072 is stale on both</td><td>Built</td></tr>
       <tr><td>6</td><td>Recommend new boundary cases</td><td><code>gen-tests</code> from approved ACs (W5-03); not run on the refund rule yet</td><td>Partly</td></tr>
-      <tr><td>7</td><td>Find affected API tests</td><td>Endpoints are evidence for new tests (W5-03); finding affected existing tests is still to build</td><td>Partly</td></tr>
+      <tr><td>7</td><td>Find affected API tests</td><td>API changes widen to the domain's endpoints and tests, marked POSSIBLE (W6-01). Endpoints link only by domain</td><td>Built</td></tr>
       <tr><td>8</td><td>Check whether the release scope includes it</td><td><code>release_scope</code></td><td>Built</td></tr>
       <tr><td>9</td><td>Reassess coverage</td><td><code>requirement_gaps</code>, <code>ac_gaps</code>, readiness rules</td><td>Built</td></tr>
       <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Reviewer view links each reason to its evidence (W8-01); written story with citations planned (W6-02)</td><td>Partly</td></tr>
@@ -213,7 +214,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>4</td><td>How do you preserve source provenance?</td><td>Checkpoint 01 (<code>source_payload</code>); Checkpoint 04 (<code>grounded_output</code>)</td><td>Ready</td></tr>
       <tr><td>5</td><td>How do you handle current vs archived documents?</td><td>Checkpoint 03; ADR 0004</td><td>Ready</td></tr>
       <tr><td>6</td><td>How do you represent traceability?</td><td>Checkpoint 01 (<code>trace_link</code>, the SQL queries)</td><td>Ready</td></tr>
-      <tr><td>7</td><td>How do you decide whether a test is stale?</td><td>W6-01</td><td>Planned</td></tr>
+      <tr><td>7</td><td>How do you decide whether a test is stale?</td><td>W6-01, Checkpoint 05</td><td>Built</td></tr>
       <tr><td>8</td><td>How do you combine functional, API, security and NFR evidence?</td><td>Readiness rules v0 (Checkpoint 01); W6-02</td><td>Partly</td></tr>
       <tr><td>9</td><td>How do you stop AI-generated tests silently redefining business intent?</td><td>Checkpoint 04 (approved ACs only, value origins checked by code, no placeholder in an approved expected result, review gate)</td><td>Ready</td></tr>
       <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td>W7-02 (Set A, Jira) and W7-03 (Sets B and C). Today only the adapter design in ADR 0002</td><td>Planned</td></tr>
