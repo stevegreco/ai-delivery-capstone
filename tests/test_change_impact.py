@@ -5,7 +5,8 @@ from collections import Counter
 from conftest import loaded_only
 from sqlalchemy import text
 
-from delivery_assurance.change_impact import doc07_conflicts, impacted_items, stale_tests
+from delivery_assurance.change_impact import (DOC07_SECTION, doc07_citations, doc07_conflicts,
+                                              impacted_items, stale_tests)
 
 
 def items(change: str, scope: str | None = None) -> dict[str, set[str]]:
@@ -136,3 +137,24 @@ def test_proposed_changes_make_nothing_stale():
 def test_stale_tests_by_release():
     s = stale("R27.01")
     assert (len(s["STALE_VERSION"]), len(s["STALE_CHANGE"])) == (20, 3)
+
+
+def test_each_change_type_cites_its_doc07_section():
+    # D2: retrieval must land every change on its type's section (API §2, rule §3, NFR §4).
+    with loaded_only() as conn:
+        changes = conn.execute(text(
+            "SELECT DISTINCT change_type, change_description FROM requirement_change")).all()
+        for change_type, description in changes:
+            cites = doc07_citations(conn, change_type, description)
+            if change_type in DOC07_SECTION:
+                assert [c["chunk_id"] for c in cites] == [f"DOC-07§{DOC07_SECTION[change_type]}"]
+                assert cites[0]["type_specific"]
+            else:
+                assert [c["chunk_id"] for c in cites] == ["DOC-07§1", "DOC-07§5"]
+                assert not any(c["type_specific"] for c in cites)
+
+
+def test_citations_never_use_the_conflicting_table():
+    with loaded_only() as conn:
+        cites = doc07_citations(conn, "NFR_CHANGE", "p95 target tightened")
+    assert cites[0]["chunk_id"] != "DOC-07-T1"
