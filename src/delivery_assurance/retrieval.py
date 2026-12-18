@@ -41,7 +41,9 @@ _SELECT = """
              ORDER BY cur.effective_date DESC LIMIT 1) AS superseded_by,
            {score} AS score
     FROM doc_chunk c JOIN source_document d ON d.external_id = c.document_id
-    WHERE (:include_archived OR d.status = 'CURRENT') {extra}
+    WHERE (:include_archived OR d.status = 'CURRENT')
+      AND (CAST(:document_id AS text) IS NULL OR c.document_id = :document_id)
+      AND (CAST(:kind AS text) IS NULL OR c.kind = :kind) {extra}
     ORDER BY score {order}, c.chunk_id LIMIT :limit  -- chunk_id breaks ties, so ranks repeat
 """
 
@@ -71,12 +73,13 @@ class Hit:
 
 def _run(conn: Connection, score: str, order: str, params: dict, extra: str = "") -> list[Hit]:
     sql = _SELECT.format(score=score, order=order, extra=extra)
+    params = {"document_id": None, "kind": None, **params}
     return [Hit(*row) for row in conn.execute(text(sql), params)]
 
 
 def keyword_search(conn: Connection, query: str, k: int = CANDIDATES,
-                   include_archived: bool = False) -> list[Hit]:
-    base = {"include_archived": include_archived, "limit": k}
+                   include_archived: bool = False, **within) -> list[Hit]:
+    base = {"include_archived": include_archived, "limit": k, **within}
     ids = ID_PATTERN.findall(query)
     exact = _run(conn, "1000.0", "DESC", {**base, "ids": ids},
                  "AND c.search_text ~ ANY(SELECT '\\m' || unnest(CAST(:ids AS text[])) || '\\M')"
@@ -103,19 +106,19 @@ def check_index_model(conn: Connection) -> None:
 
 
 def vector_search(conn: Connection, query: str, k: int = CANDIDATES,
-                  include_archived: bool = False) -> list[Hit]:
+                  include_archived: bool = False, **within) -> list[Hit]:
     check_index_model(conn)
     vec = str(embed_query(query))
     # <=> is cosine DISTANCE (0 = same direction); report similarity = 1 - distance.
     hits = _run(conn, "(c.embedding <=> CAST(:vec AS vector))", "ASC",
-                {"include_archived": include_archived, "limit": k, "vec": vec})
+                {"include_archived": include_archived, "limit": k, "vec": vec, **within})
     return [Hit(**{**h.__dict__, "score": 1 - h.score}) for h in hits]
 
 
 def hybrid_search(conn: Connection, query: str, k: int = 5,
-                  include_archived: bool = False) -> list[Hit]:
-    lists = [keyword_search(conn, query, CANDIDATES, include_archived),
-             vector_search(conn, query, CANDIDATES, include_archived)]
+                  include_archived: bool = False, **within) -> list[Hit]:
+    lists = [keyword_search(conn, query, CANDIDATES, include_archived, **within),
+             vector_search(conn, query, CANDIDATES, include_archived, **within)]
     votes: dict[str, float] = {}
     by_id: dict[str, Hit] = {}
     for hits in lists:
@@ -130,6 +133,10 @@ METHODS = {"keyword": keyword_search, "vector": vector_search, "hybrid": hybrid_
 
 
 def search(conn: Connection, query: str, k: int = 5, method: str = "hybrid",
-           include_archived: bool = False) -> list[Hit]:
-    """The default entry point. Hybrid + current documents only unless asked otherwise."""
-    return METHODS[method](conn, query, k=k, include_archived=include_archived)
+           include_archived: bool = False, document_id: str | None = None,
+           kind: str | None = None) -> list[Hit]:
+    """The default entry point. Hybrid + current documents only unless asked otherwise.
+    document_id / kind narrow the search to one document or chunk kind ('prose', 'table')
+    before ranking, like the archive filter (W6-01 cites Doc 07 prose this way)."""
+    return METHODS[method](conn, query, k=k, include_archived=include_archived,
+                           document_id=document_id, kind=kind)

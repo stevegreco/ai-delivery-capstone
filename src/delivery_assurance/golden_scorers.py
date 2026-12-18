@@ -4,16 +4,17 @@ A scorer runs the real capability (SQL rules, classifier, retrieval) and maps it
 native output to the golden decision states with a fixed table (D3), never fuzzy
 matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
 Scenarios with no scorer are NOT_IMPLEMENTED (D1); they gain one as later issues land
-(W6 change impact and readiness summary, W8 execution).
+(W6-02 readiness summary, W8 execution).
 """
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance import readiness, retrieval, traceability
+from delivery_assurance import change_impact, readiness, retrieval, traceability
 from delivery_assurance.ac_classifier import MalformedOutput, classify_ac
 from delivery_assurance.golden import Answer, Scenario
 from delivery_assurance.golden_tests import test_generation
@@ -133,11 +134,39 @@ def versioned_retrieval(conn: Connection, s: Scenario, opts: Options) -> Answer:
                              or "none"))
 
 
+def change_what_if(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-004, a mandatory field added to checkout submit. No CSV change matches (no checkout
+    API change exists), so the impact code runs a what-if API change on the checkout domain
+    (W6-01, D8). Documents: Doc 07 cited through retrieval, plus retrieval on the request."""
+    what_if = ("API_CHANGE", "checkout")
+    rows = change_impact.impacted_items(conn, what_if=what_if)
+    cites = change_impact.doc07_citations(conn, *what_if)
+    docs = {"DOC-07"} | {h.document_id for h in retrieval.search(conn, s.request, k=5)}
+    count = Counter(r["item_type"] for r in rows if r["action"] != "NO_ACTION")
+    tests = sorted({r["item_id"] for r in rows if r["item_type"] == "TEST"})
+    return Answer("IMPACT_ANALYSIS" if rows else "NO_IMPACT", documents=frozenset(docs),
+                  detail=f"what-if API_CHANGE on checkout (no CSV change matches): "
+                         + ", ".join(f"{n} {k}" for k, n in sorted(count.items()))
+                         + f"; tests {tests[0]}..{tests[-1]}; " + "; ".join(c["citation"] for c in cites))
+
+
+def stale_coverage(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-028, a requirement changed but its old test still passes: a passing test whose last
+    PASS predates an agreed change is stale and needs review, not counted as coverage (W6-01, D4)."""
+    stale = [r for r in change_impact.stale_tests(conn) if r["rule"] == "STALE_CHANGE"]
+    docs = frozenset(h.document_id for h in retrieval.search(conn, s.request, k=5))
+    example = f"; e.g. {stale[0]['detail']}" if stale else ""
+    return Answer("REVIEW_REQUIRED" if stale else "COVERED", documents=docs,
+                  detail=f"{len({r['test'] for r in stale})} tests passed only before an agreed "
+                         f"change{example}")
+
+
 CATEGORY_SCORERS: dict[str, Scorer] = {
     "COVERAGE_GAP": coverage_gap, "AMBIGUITY": ambiguity, "DEFECT_IMPACT": defect_impact}
 SCENARIO_SCORERS: dict[str, Scorer] = {
     "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release,
-    "G-005": test_generation, "G-009": test_generation}
+    "G-005": test_generation, "G-009": test_generation,
+    "G-004": change_what_if, "G-028": stale_coverage}
 
 
 def scorer_for(s: Scenario) -> Scorer | None:

@@ -11,7 +11,7 @@ An AC candidate is a number (78); a generated test is T and a number (T12).
     uv run review show T12                # approve, reject and edit take T12 too
     uv run review edit T12 --expected "..." [--title/--preconditions "..."] [--step "..." --step "..."]
     uv run review log                     # every decision, newest first
-    uv run review stale                   # approvals whose requirement version changed (D8)
+    uv run review stale                   # approvals whose requirement changed since (D8, W6-01 D7)
 
 The reviewer is `git config user.name` unless --reviewer is given. No LLM calls.
 """
@@ -174,9 +174,14 @@ def history(conn: Connection, item: tuple[str, int] | None) -> None:
 def cmd_stale(conn: Connection, args) -> None:
     rows = stale_approvals(conn)
     for r in rows:
-        now = f"v{r['current_version']}" if r["current_version"] else "missing"
-        print(f"#{r['id']} {r['external_id']}: approved on {r['requirement']} "
-              f"v{r['requirement_version']}, now {now}")
+        why = []
+        if r["version_changed"]:
+            now = f"v{r['current_version']}" if r["current_version"] else "missing"
+            why.append(f"approved on v{r['requirement_version']}, now {now}")
+        if r["change_id"]:
+            why.append(f"{r['change_id']} ({r['change_type']}, {r['change_status']}) "
+                       f"requested {r['change_requested']}, after the approval")
+        print(f"#{r['id']} {r['external_id']} on {r['requirement']}: " + "; ".join(why))
     print(f"{len(rows)} stale approval(s)")
 
 

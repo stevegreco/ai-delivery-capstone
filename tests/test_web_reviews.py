@@ -14,7 +14,7 @@ from delivery_assurance.review import approve
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web.app import app
-from delivery_assurance.review_queue import decisions
+from delivery_assurance.review_queue import decisions, stale_approvals
 from delivery_assurance.web.core import db, mark_gaps, writer
 from delivery_assurance.web.reviews import load_draft, waiting
 from test_golden_match import scored
@@ -280,6 +280,23 @@ def test_an_approval_turns_stale_when_its_requirement_changes(client, conn):
     for item, requirement in made.items():
         assert f'href="/items/{item}"' in page and f'href="/items/{requirement}"' in page
     assert "v9.9" in page and f'href="/review/{ac}"' in page and f'href="/review/T{test}"' in page
+
+
+def test_an_approval_turns_stale_when_a_change_comes_after_it(client, conn):
+    # W6-01 D7: an agreed change requested on or after the approval day flags it, without
+    # a version change. The dataset's changes predate every real approval, so one is moved.
+    ac = candidate(conn)
+    item = approve(conn, ac, "Ana Ruiz")[1]                  # on REQ-014
+    assert item not in client.get("/review/stale").text
+    conn.execute(text("""UPDATE requirement_change SET status = 'PROPOSED', requested_date = current_date,
+                         requirement_id = (SELECT id FROM requirement WHERE external_id = 'REQ-014')
+                         WHERE external_id = 'CR-001'"""))
+    assert item not in client.get("/review/stale").text     # PROPOSED changes don't count (D3)
+    conn.execute(text("UPDATE requirement_change SET status = 'APPROVED' WHERE external_id = 'CR-001'"))
+    page = client.get("/review/stale").text
+    assert f'href="/items/{item}"' in page and "CR-001 requested" in page
+    stale = [r for r in stale_approvals(conn) if r["external_id"] == item]
+    assert [(r["version_changed"], r["change_id"]) for r in stale] == [(False, "CR-001")]
 
 
 def test_the_review_pages_link_to_each_other(client):
