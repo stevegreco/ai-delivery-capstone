@@ -102,17 +102,35 @@ def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence
 
 
 def stale_approvals(conn: Connection) -> Sequence[RowMapping]:
-    """Approvals whose requirement has a different version now (W5-04, D8). current_version is
-    None when the requirement is gone. Only versions are compared: whether a recorded change
-    should also count, and what to do about a stale approval, is W6-01's decision."""
+    """Approvals that may no longer match their requirement, for one of two reasons:
+
+    - version_changed: the requirement has a different version now (W5-04, D8).
+      current_version is None when the requirement is gone.
+    - change_id: an APPROVED or IMPLEMENTING change on the requirement was requested on or
+      after the approval day (W6-01, D7). The reviewer can't have judged the item against
+      it. The latest such change is shown. PROPOSED changes don't count (D3).
+
+    Stale approvals are flagged, never revoked: the item still counts as coverage until a
+    reviewer acts (review-process.md)."""
     return conn.execute(text("""
         SELECT d.id, d.external_id, d.candidate_id, d.test_candidate_id, d.requirement,
-               d.requirement_version, r.version AS current_version, d.reviewer, d.decided_at
+               d.requirement_version, r.version AS current_version, d.reviewer, d.decided_at,
+               r.version IS DISTINCT FROM d.requirement_version AS version_changed,
+               ch.external_id AS change_id, ch.change_type, ch.status AS change_status,
+               ch.requested_date AS change_requested
         FROM review_decision d
         LEFT JOIN ac_candidate c ON c.id = d.candidate_id
         LEFT JOIN test_candidate t ON t.id = d.test_candidate_id
         JOIN project p ON p.key = coalesce(c.project, t.project)
         LEFT JOIN requirement r ON r.project_id = p.id AND r.external_id = d.requirement
+        LEFT JOIN LATERAL (
+            SELECT rc.external_id, rc.change_type, rc.status, rc.requested_date
+            FROM requirement_change rc
+            WHERE rc.requirement_id = r.id AND rc.status IN ('APPROVED', 'IMPLEMENTING')
+              AND rc.requested_date >= CAST(d.decided_at AS date)
+            ORDER BY rc.requested_date DESC, rc.external_id DESC
+            LIMIT 1
+        ) ch ON true
         WHERE d.action = 'APPROVE'
-          AND r.version IS DISTINCT FROM d.requirement_version
+          AND (r.version IS DISTINCT FROM d.requirement_version OR ch.external_id IS NOT NULL)
         ORDER BY d.id""")).mappings().all()

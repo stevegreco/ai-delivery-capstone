@@ -5,7 +5,7 @@
 <h1>Stale approvals</h1>
 {% if rows %}<p>{{ count(rows | length, "approved item") }} may no longer match {{ "its requirement" if rows | length == 1 else "their requirements" }}. Read each one again.</p>
 {% else %}<p>Nothing to check again. Every approved item still matches its requirement's current version.</p>{% endif %}
-<p class="muted small">An approval is for one version of a requirement. When the version changes, the item is listed here, but it still counts as coverage until someone changes it. Only version numbers are compared, so a change that kept the version isn't caught.</p>
+<p class="muted small">An approval is for one version of a requirement. An item is listed here when the version has changed since, or when an approved or in-progress change request on the requirement came on or after the approval day. It still counts as coverage until someone changes it.</p>
 {{ review_tabs("/review/stale", site.stale) }}
 {% if rows %}
 <ul class="rows wide">
@@ -14,7 +14,7 @@
   <li><div class="row">
     <span>{{ shorten(item_titles.get(r.external_id, "No longer in the project"), 160) }}
       <span class="small muted">{{ id_link(r.external_id) }} · approved by {{ r.reviewer }} on {{ r.decided_at.strftime("%Y-%m-%d") }}</span></span>
-    <span>{% if r.current_version %}Approved on v{{ r.requirement_version }}, now v{{ r.current_version }}{% else %}Its requirement is gone{% endif %}
+    <span>{% if not r.current_version %}Its requirement is gone{% elif r.version_changed %}Approved on v{{ r.requirement_version }}, now v{{ r.current_version }}{% endif %}{% if r.change_id %}{% if r.version_changed or not r.current_version %} · {% endif %}{{ r.change_id }} requested {{ r.change_requested }}, after the approval{% endif %}
       <span class="small muted">{{ id_link(r.requirement) }}{% if item_titles.get(r.requirement) %} · {{ shorten(item_titles[r.requirement], 75) }}{% endif %}</span></span>
     <span class="row-action"><ds-link href="/review/{{ ref }}">Read {{ ref }}</ds-link></span>
   </div></li>
