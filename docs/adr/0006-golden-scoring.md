@@ -59,3 +59,7 @@ G-005 and G-009 list in prose what the generated tests should cover. Generated w
 - **Each scoring run's matches are saved**, with the LLM's reasons, so they can be checked in the app.
 - **The corrected result sits beside the original and never replaces it.** Code works it out with the same rule: every item needs a test, and every test an `APPROVED` AC. Items nobody has checked keep the LLM's match.
 - **The scorecard still reports the LLM's result.** Read it together with the Golden matches page.
+
+## Amendment, 2026-12-18: D4 closed (W6-02)
+
+D4 left open whether to change the defect rule or the goldens. [ADR 0010](0010-readiness-explanation.md) D1 closes it: the rule stays, because Doc 05 §4 governs and names only S1 and S2. G-022 to G-026 are recorded as wrong goldens and stay failing in the scorecard, with that reason.

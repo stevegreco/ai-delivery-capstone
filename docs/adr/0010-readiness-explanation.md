@@ -1,6 +1,6 @@
 # ADR 0010: Readiness explanation, risk acceptance and stale tests in readiness
 
-- **Status:** Proposed, 2026-12-17 (drafted by Claude from Steve's decisions D1–D9; awaiting Steve's approval)
+- **Status:** Accepted, 2026-12-18 (drafted by Claude from Steve's decisions D1–D9; approved by Steve with the build choices below)
 - **Date:** 2026-12-17
 - **Decider:** Steve Greco
 - **Issue:** W6-02 (readiness explanation layer)
@@ -30,8 +30,8 @@ The SOW says rules decide readiness and an LLM only explains it. Before W6-02 th
 | D8 | Scoring G-008 and G-030 | G-008 from the data, no LLM: the best-covered release (82%) is still BLOCKED → RESPOND. G-030 runs the real summary and passes on structure plus citing the coverage facts and Doc 05; judge flags are shown, not failed | G-008 through grounded Q&A; G-030 failing on a judge flag |
 | D9 | Explore labels | Explore labels each requirement with the worst impact the readiness rules give it in the chosen release: Blocked, Needs attention, Risk accepted, or "No issues found by the rules". No label across all releases | Worst label across releases; dropping "All releases" |
 
-Choices made while building, within these decisions (for Steve to confirm):
-- A P0 that is also release-blocking counts as `UNCOVERED_P0`, so it can be accepted (T1's waiver is written for P0). REQ-090 is the only case.
+Choices made while building, within these decisions (confirmed by Steve on 2026-12-18):
+- A P0 that is also release-blocking counts as `UNCOVERED_P0`, so it can be accepted (T1's waiver is written for P0). REQ-090 is the only case. The PR #55 review asked whether Doc 05 §2, which offers no waiver for release-blocking requirements, should win over T1 here. Steve kept T1.
 - Acceptances are applied in Python after the SQL rules run, matched on release, rule and item. Every rule row now names its `item` (defect, requirement or test). An acceptance that matches no current reason is listed in the notes as not applying.
 - `accept-risk` refuses an acceptance unless the rules give that reason now, unaccepted.
 - `STALE_TEST` reuses W6-01's stale query, so "stale" has one definition. Its scope comes from `sql/readiness/checked_tests.sql`, which mirrors the run rule's scope.
@@ -48,3 +48,5 @@ Choices made while building, within these decisions (for Steve to confirm):
 - **G-008 and G-030 pass** (G-030 costs a paid call; `--skip-llm` marks it SKIPPED). G-022 to G-026 still fail, now by decision.
 - **ADR 0006 D4 and the ADR 0008 Explore deviation are resolved here.** Each of those ADRs should get a one-line amendment pointing to this one, once Steve approves.
 - **For W8-04:** risk acceptance exists, so passing runs can move a release past open S2s once a person accepts them.
+
+*Approved by Steve, 2026-12-18. Records W6-02 decisions D1–D9 and the build choices above.*

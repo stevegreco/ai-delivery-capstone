@@ -189,7 +189,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>Four smaller choices were made while building and are listed in ADR 0009, and Steve confirmed them with it: <code>NEW_TEST_REQUIRED</code> sits on the requirement row; POSSIBLE items get <code>REVALIDATE</code>; a PASS on the same day counts as current; citations search Doc 07's prose only.</p>
 
   <h3 id="decisions-w602">W6-02</h3>
-  <p>All nine are Steve's, taken one at a time on Dec 17. ADR 0010 (<code>docs/adr/0010-readiness-explanation.md</code>) records them. <span class="open">open: ADR 0010 awaits Steve's approval</span></p>
+  <p>All nine are Steve's, taken one at a time on Dec 17. ADR 0010 (<code>docs/adr/0010-readiness-explanation.md</code>) records them. Steve approved it on Dec 18.</p>
   <div class="scroll"><table>
     <thead><tr><th>#</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
     <tbody>
@@ -204,7 +204,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>D9</td><td>Explore labels = worst rule impact in the chosen release; none across all</td><td>Worst across releases</td><td>One source of truth; readiness only exists per release</td></tr>
     </tbody>
   </table></div>
-  <p>Seven smaller choices were made while building and are listed in ADR 0010 for Steve to confirm. The ones a reviewer will ask about: a P0 that is also release-blocking counts as <code>UNCOVERED_P0</code> (only REQ-090), and acceptances are applied in Python after the SQL rules, matched on release, rule and item.</p>
+  <p>Seven smaller choices were made while building and are listed in ADR 0010, and Steve confirmed them on Dec 18. The ones a reviewer will ask about: a P0 that is also release-blocking counts as <code>UNCOVERED_P0</code> (only REQ-090; the PR review asked whether Doc 05 §2 should win, and Steve kept T1's waiver), and acceptances are applied in Python after the SQL rules, matched on release, rule and item.</p>
 </section>
 
 <section id="results">
