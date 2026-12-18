@@ -107,6 +107,7 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
 # Impact or decision -> ds-badge variant. The badge text always names the state,
 # so meaning never rests on color alone (component.badge#not-color-alone).
 BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info",
+         "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "info",
          # grounded-answer status (W5-01) and the judge's per-claim verdict
          "OK": "success", "FLAGGED": "warning", "ERROR": "danger",
          "SUPPORTED": "success", "PARTIAL": "warning", "UNSUPPORTED": "danger",
@@ -126,6 +127,8 @@ LABEL = {
     "BLOCKED": "Blocked",
     "REVIEW_REQUIRED": "Needs review",
     "READY": "Ready",
+    "READY_WITH_RISK": "Ready with accepted risk",
+    "ACCEPTED_RISK": "Risk accepted",
     "INFO": "For information",
     "PASS": "Pass",
     "FAIL": "Fail",

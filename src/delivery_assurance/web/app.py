@@ -17,7 +17,8 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
-from delivery_assurance.readiness import Readiness, assess
+from delivery_assurance import readiness_summary
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
@@ -75,29 +76,33 @@ def home(request: Request, conn: Connection = Depends(db)):
 class Rule:
     """How one readiness rule is shown. Display only: the SQL decides."""
     impact: str
-    sql: str      # its file in sql/readiness/
+    sql: str      # its query under sql/, without .sql
     title: str    # plain-English name for the rule
     check: str    # what must be true for it to pass
 
 
-IMPACTS = ("BLOCKED", "REVIEW_REQUIRED", "INFO")   # worst first
+IMPACTS = IMPACT_ORDER   # worst first
 
 RULES = {
-    "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "Open S1 defect",
+    "OPEN_S1_DEFECT": Rule("BLOCKED", "readiness/open_defects", "Open S1 defect",
                            "No requirement in scope has an open S1 (critical) defect"),
-    "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects", "Open S2 defect",
-                           "No requirement in scope has an open S2 (high) defect without a recorded waiver"),
-    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (blocking)",
-                               "Every release-blocking or P0 requirement has an active test"),
-    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Missing active test (P1)",
+    "OPEN_S2_DEFECT": Rule("BLOCKED", "readiness/open_defects", "Open S2 defect",
+                           "No requirement in scope has an open S2 (high) defect without a documented risk acceptance"),
+    "UNCOVERED_P0": Rule("BLOCKED", "readiness/uncovered", "Missing active test (P0)",
+                         "Every P0 requirement has an active test, or a recorded risk acceptance"),
+    "UNCOVERED_RELEASE_BLOCKING": Rule("BLOCKED", "readiness/uncovered", "Missing active test (release-blocking)",
+                                       "Every release-blocking requirement has an active test"),
+    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "readiness/uncovered", "Missing active test (P1)",
                          "Every other P1 requirement has an active test"),
-    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run failed",
+    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run failed",
                             "No P0 or P1 test failed its latest run in this release"),
-    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run blocked",
+    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run blocked",
                                "No P0 or P1 test was blocked in its latest run in this release"),
-    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "latest_runs", "Test not run in this release",
+    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Test not run in this release",
                                "Every P0 and P1 test has been run in this release"),
-    "OPEN_MINOR_DEFECT": Rule("INFO", "open_defects", "Open minor defect",
+    "STALE_TEST": Rule("REVIEW_REQUIRED", "impact/stale_tests", "Test passed before a change",
+                        "No P0 or P1 test's last pass predates its requirement's current version or an agreed change"),
+    "OPEN_MINOR_DEFECT": Rule("INFO", "readiness/open_defects", "Open minor defect",
                               "No requirement in scope has an open S3 or S4 defect"),
 }
 
@@ -106,7 +111,10 @@ def rule_results(result: Readiness) -> list[dict]:
     """Every rule with the rows it returned. All of them ran, so no rows means it passed.
     The first evidence ID is the row the rule is about: a defect, a requirement or a test."""
     rows = {name: [r["evidence"][0] for r in result.reasons if r["rule"] == name] for name in RULES}
-    return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name]))}
+    # A rule's outcome is the worst impact it gave: all of its rows accepted reads "Risk accepted".
+    worst = {name: min((r["impact"] for r in result.reasons if r["rule"] == name),
+                       key=IMPACT_ORDER.index, default="PASS") for name in RULES}
+    return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
 
 
@@ -117,6 +125,36 @@ def release_or_404(conn: Connection, release: str) -> Readiness:
         raise HTTPException(404, str(e)) from e
 
 
+def stored_summary(conn: Connection, result: Readiness) -> dict | None:
+    """The latest AI summary for the release, shaped for the page (W6-02 D7). Display only:
+    generating one is `uv run readiness-summary`, and the decision shown is always the rules'.
+    out_of_date: the reasons changed since it was written, so it explains another decision."""
+    stored = readiness_summary.latest(conn, result.release, PROJECT)
+    if stored is None:
+        return None
+    view = {"status": stored["status"], "created_at": stored["created_at"],
+            "decision": stored["decision"], "problems": stored["problems"], "error": stored["error"],
+            "out_of_date": stored["fingerprint"] != readiness_summary.fingerprint(result),
+            "info_count": stored["info_count"], "sections": [], "not_covered": [], "flags": 0}
+    if stored["summary"] is None or stored["status"] in ("BLOCKED", "ERROR"):
+        return view
+    flags = {v["claim"]: v for v in stored["verdicts"] if v["verdict"] != "SUPPORTED" or v["softens"]}
+    n = 0
+    for key, heading in readiness_summary.HEADINGS.items():
+        claims = []
+        for claim in stored["summary"][key]:
+            n += 1
+            ids = readiness_summary.resolve(claim["cites"], stored["pack"])
+            # Rows have item pages; a release links to its page; chunk, change and RA IDs are text.
+            claims.append({"text": claim["text"], "flag": flags.get(n), "ids": [
+                (i, f"/items/{i}" if items.kind_of(i) else f"/releases/{i}" if i == result.release else None)
+                for i in ids]})
+        view["sections"].append({"heading": heading, "claims": claims})
+    view["not_covered"] = stored["summary"]["not_covered"]
+    view["flags"] = len(flags)
+    return view
+
+
 @app.get("/releases/{release}", response_class=HTMLResponse)
 def release_readiness(request: Request, release: str, conn: Connection = Depends(db)):
     """What blocks the release, then what needs review, each with its next step."""
@@ -124,7 +162,8 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     scope = next(r for r in run_sql(conn, "releases", project=PROJECT) if r["release"] == release)
     return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
                 scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
-                rules=rule_results(result))
+                rules=rule_results(result), summary=stored_summary(conn, result),
+                ambiguity=readiness_summary.AMBIGUITY_LINE)
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
@@ -132,7 +171,8 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
     # Which gaps block is the readiness rule's answer, not a second definition here.
-    blocking = {r["requirement"] for r in result.reasons if r["rule"] == "UNCOVERED_BLOCKING"}
+    blocking = {r["requirement"] for r in result.reasons
+                if r["rule"] in BLOCKING_GAP_RULES and r["impact"] == "BLOCKED"}   # accepted gaps don't block
     gaps = requirement_gaps(conn, release, PROJECT)
     by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
                                          for g in gaps)}
@@ -177,8 +217,7 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
                                                       IMPACTS.index(r["impact"])))
         file = RULES[lead["rule"]].sql
         context["lead"] = lead
-        context["query"] = {"file": f"sql/readiness/{file}.sql",
-                            "text": (SQL_DIR / "readiness" / f"{file}.sql").read_text()}
+        context["query"] = {"file": f"sql/{file}.sql", "text": (SQL_DIR / f"{file}.sql").read_text()}
     if kind == "REQ":
         # One row per AC and test, with what the test's latest run showed.
         runs = {r["test"]: r for r in requirement_evidence(conn, item, PROJECT)}

@@ -4,7 +4,7 @@ A scorer runs the real capability (SQL rules, classifier, retrieval) and maps it
 native output to the golden decision states with a fixed table (D3), never fuzzy
 matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
 Scenarios with no scorer are NOT_IMPLEMENTED (D1); they gain one as later issues land
-(W6-02 readiness summary, W8 execution).
+(W8 execution).
 """
 
 import re
@@ -33,7 +33,7 @@ Scorer = Callable[[Connection, Scenario, Options], Answer]
 AC_LABEL_TO_STATE = {"AMBIGUOUS": "CLARIFICATION_REQUIRED",
                      "INCOMPLETE": "CLARIFICATION_REQUIRED",
                      "TESTABLE": "RESPOND"}
-IMPACT_RANK = ["BLOCKED", "REVIEW_REQUIRED", "INFO"]   # worst first, same order as readiness.py
+IMPACT_RANK = readiness.IMPACT_ORDER   # worst first
 
 
 def coverage_gap(conn: Connection, s: Scenario, opts: Options) -> Answer:
@@ -161,12 +161,64 @@ def stale_coverage(conn: Connection, s: Scenario, opts: Options) -> Answer:
                          f"change{example}")
 
 
+def coverage_is_not_readiness(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-008, 'Can a 95% overall coverage score prove readiness?' (W6-02 D8), answered from the
+    data with no LLM: take the release with the highest raw coverage and show that the rules
+    still don't call it READY. The data has no 95% release; the detail states the real figure."""
+    releases = []
+    for row in traceability.run_sql(conn, "releases", project="REFERENCE"):
+        by_priority = traceability.run_sql(conn, "coverage_by_priority", release=row["release"],
+                                           project="REFERENCE")
+        covered, total = (sum(p[k] for p in by_priority) for k in ("covered", "in_scope"))
+        releases.append((covered / total if total else 0.0, covered, total, row["release"]))
+    pct, covered, total, release = max(releases)
+    result = readiness.assess(conn, release)
+    counts = Counter(r["rule"] for r in result.reasons if r["impact"] in ("BLOCKED", "REVIEW_REQUIRED"))
+    why = ", ".join(f"{n} {rule}" for rule, n in counts.most_common())
+    state = "RESPOND" if result.decision != "READY" else "COVERAGE_MATCHED_READINESS"
+    return Answer(state, documents=frozenset({"DOC-05"}),
+                  detail=f"No: {release} has the highest raw coverage ({covered}/{total}, {pct:.0%}) and is "
+                         f"{result.decision} ({why}). Doc 05 §4: coverage percentage alone is insufficient.",
+                  reference="the golden's 95% is hypothetical; no release in the data reaches it")
+
+
+def readiness_summary(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-030, 'Produce a readiness summary for R26.11' (W6-02 D8): run the real summary and pass on
+    structure. Checks (a)-(c) passing (status OK or FLAGGED) already guarantee every blocker,
+    accepted risk and kind of review finding is cited; on top, the summary must cite the coverage
+    facts (in-scope requirements) and Doc 05. Ambiguity and waivers have fixed places in every
+    summary. Judge flags are reported, not failed: the judge is unproven."""
+    from delivery_assurance import readiness_summary as rs
+
+    if opts.skip_llm:
+        return Answer("SKIPPED", detail="--skip-llm")
+    release = re.search(r"R\d\d\.\d\d", s.request).group(0)
+    pack = rs.build_pack(conn, release)
+    done = rs.explain(pack, **(opts.llm_options or {}))
+    cost = sum((c.cost_usd or 0) for c in (done.answer_call, done.judge_call) if c)
+    if done.summary is None or done.status in ("BLOCKED", "ERROR"):
+        why = "; ".join(p.detail for p in done.problems) or done.error
+        return Answer(f"SUMMARY_{done.status}", detail=f"readiness_summary {done.summary_id}: {why}",
+                      cost_usd=cost)
+    cited = [pack.item(c) for _, _, claim in done.summary.claims() for c in claim.cites]
+    docs = frozenset(i.split("§")[0].split("-T")[0] for item in cited for i in item.ids
+                     if i.startswith("DOC-"))
+    missing = [name for name, ok in (("coverage facts", any(i.kind == "FACT" for i in cited)),
+                                     ("Doc 05 policy", "DOC-05" in docs)) if not ok]
+    flags = sum(v.verdict != "SUPPORTED" or v.softens for v in done.verdicts)
+    detail = (f"readiness_summary {done.summary_id}, {done.status}: {len(done.summary.claims())} claims, "
+              f"{flags} flagged by the judge" + (f"; missing {', '.join(missing)}" if missing else ""))
+    return Answer("READINESS_SUMMARY" if not missing else "SUMMARY_INCOMPLETE", documents=docs,
+                  detail=detail, cost_usd=cost)
+
+
 CATEGORY_SCORERS: dict[str, Scorer] = {
     "COVERAGE_GAP": coverage_gap, "AMBIGUITY": ambiguity, "DEFECT_IMPACT": defect_impact}
 SCENARIO_SCORERS: dict[str, Scorer] = {
     "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release,
     "G-005": test_generation, "G-009": test_generation,
-    "G-004": change_what_if, "G-028": stale_coverage}
+    "G-004": change_what_if, "G-028": stale_coverage,
+    "G-008": coverage_is_not_readiness, "G-030": readiness_summary}
 
 
 def scorer_for(s: Scenario) -> Scorer | None:

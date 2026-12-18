@@ -18,7 +18,7 @@ tests AS (
 )
 SELECT 'LATEST_RUN_' || COALESCE(latest.outcome, 'NOT_RUN') AS rule,
        'REVIEW_REQUIRED' AS impact,
-       tests.requirement, tests.priority,
+       tests.requirement, tests.priority, tests.test AS item,
        'Latest run of ' || tests.test || ' in this release: '
            || COALESCE(latest.outcome || ' (' || latest.environment || ', build '
                        || COALESCE(latest.build_id, '?') || ')', 'no run recorded') AS detail,

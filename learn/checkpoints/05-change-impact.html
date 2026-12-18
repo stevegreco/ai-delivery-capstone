@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Checkpoint 05: Change Impact</title>
-<meta name="claude:search" content="Checkpoint lesson on change impact and stale test detection (W6-01): walking each requirement change to its stories, ACs, tests, runs and defects, a fixed action table, two stale-test signals, Doc 07 citations through retrieval, the Doc 07 vs CSV conflict, and the G-004 what-if. Includes a traversal diagram, real results, gotchas with evidence and architect review questions.">
+<title>Checkpoint 05: Change Impact and Readiness Explanation</title>
+<meta name="claude:search" content="Checkpoint lesson on change impact and stale test detection (W6-01) and the readiness explanation layer (W6-02: risk acceptance, READY_WITH_RISK, stale tests in readiness, a cited LLM summary with completeness and placement checks and a softening judge): walking each requirement change to its stories, ACs, tests, runs and defects, a fixed action table, two stale-test signals, Doc 07 citations through retrieval, the Doc 07 vs CSV conflict, and the G-004 what-if. Includes a traversal diagram, real results, gotchas with evidence and architect review questions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
 <style>
@@ -71,9 +71,10 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 05 · W6-01 · Dec 17 (W6-02 adds to this page)</div>
+  <div class="kicker">Checkpoint 05 · W6-01, W6-02 · Dec 17</div>
   <h1>A passing test is evidence only for the requirement it was run against</h1>
   <p class="lede">W6-01 walks every requirement change to what it touches, says what to do with each item, and flags tests whose last PASS came before the requirement changed. Everything is SQL plus retrieval: no LLM, no cost, the same answer every run. After reading this you can answer the reviewer's question in §15: is a passing run from before the change still evidence?</p>
+  <p class="lede"><strong>W6-02 (added Dec 17)</strong> feeds those stale tests into the readiness rules, adds a documented risk acceptance and a READY_WITH_RISK decision, and has an LLM explain the decision with a citation on every sentence. The rules still decide. Code checks that the explanation leaves nothing blocking out and files nothing under the wrong heading. After reading the W6-02 parts you can answer the issue's own question: how would you catch the LLM softening a BLOCKED decision?</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
 </header>
 
@@ -126,6 +127,47 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>The §26 scenario on real data</h3>
   <p>The use case's refund example isn't in the data, but CR-017 comes close: an IMPLEMENTING rule change on refund requirement REQ-053, requested Oct 11. The report says regenerate its 3 ACs and its one test TC-0072, revalidate story US-053, and add a new test (<code>NEW_TEST_REQUIRED</code>, the boundary cases §26 asks for). It cites Doc 07 §3, found through retrieval. TC-0072's last PASS, EX-00214 on Sep 12, is stale twice over: older than REQ-053 v2.2 (effective Sep 16) and older than CR-017.</p>
   <pre data-copy="uv run change-impact --change CR-017">uv run change-impact --change CR-017</pre>
+
+  <h3 id="built-w602">W6-02: rules decide, the LLM explains, code checks</h3>
+  <figure class="scroll">
+    <svg viewBox="0 0 760 200" role="img" aria-label="Rules and risk acceptances give the decision; code builds a numbered pack; the LLM writes cited claims; deterministic checks block or pass; a judge flags; the summary is stored and shown">
+      <g font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor">
+        <g fill="none" stroke="currentColor" stroke-opacity=".45">
+          <rect x="4" y="20" width="130" height="58" rx="6"/><rect x="4" y="112" width="130" height="58" rx="6"/>
+          <rect x="170" y="66" width="110" height="58" rx="6"/><rect x="316" y="66" width="110" height="58" rx="6"/>
+          <rect x="462" y="66" width="110" height="58" rx="6"/>
+        </g>
+        <rect x="608" y="20" width="148" height="58" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
+        <rect x="608" y="112" width="148" height="58" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/>
+        <text x="14" y="44" font-weight="600">Readiness rules</text><text x="14" y="63" font-size="12" opacity=".75">SQL + STALE_TEST</text>
+        <text x="14" y="136" font-weight="600">Risk acceptances</text><text x="14" y="155" font-size="12" opacity=".75">S2, uncovered P0</text>
+        <text x="180" y="90" font-weight="600">Decision</text><text x="180" y="109" font-size="12" opacity=".75">+ numbered pack</text>
+        <text x="326" y="90" font-weight="600">LLM</text><text x="326" y="109" font-size="12" opacity=".75">cited claims</text>
+        <text x="472" y="90" font-weight="600">Checks</text><text x="472" y="109" font-size="12" opacity=".75">a, b, c: BLOCK</text>
+        <text x="618" y="44" font-weight="600" fill="#b7791f">Judge</text><text x="618" y="63" font-size="12" opacity=".75">support, softening: FLAG</text>
+        <text x="618" y="136" font-weight="600">Stored summary</text><text x="618" y="155" font-size="12" opacity=".75">CLI + release page</text>
+        <g stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none">
+          <path d="M135 49L167 84" marker-end="url(#ar)"/><path d="M135 141L167 106" marker-end="url(#ar)"/>
+          <path d="M281 95h32" marker-end="url(#ar)"/><path d="M427 95h32" marker-end="url(#ar)"/>
+          <path d="M573 88L605 56" marker-end="url(#ar)"/><path d="M682 79v30" marker-end="url(#ar)"/>
+        </g>
+      </g>
+    </svg>
+    <figcaption>The decision leaves the rules before any model sees it, and code prints it at the top of the summary. The model writes only cited claims under four fixed headings. A failed check withholds the summary; a judge flag only marks a claim.</figcaption>
+  </figure>
+  <div class="scroll"><table>
+    <thead><tr><th>Part</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>risk_acceptance.py</code>, <code>uv run accept-risk</code></td><td>Table <code>risk_acceptance</code> (kept by <code>rebuild-db</code>), append-only. An acceptance names a release, a rule and an item, with a name and a reason; a revocation is a new row. Refused unless the rules give that reason now.</td></tr>
+      <tr><td><code>readiness.py</code></td><td>Applies acceptances after the SQL rules: the reason's impact becomes <code>ACCEPTED_RISK</code>, and the acceptance (who, why, <code>RA-n</code>) joins its detail and evidence. Decision ladder BLOCKED &gt; REVIEW_REQUIRED &gt; READY_WITH_RISK &gt; READY. Adds <code>STALE_TEST</code> from W6-01's stale query.</td></tr>
+      <tr><td><code>sql/readiness/uncovered.sql</code></td><td>Split: <code>UNCOVERED_P0</code> (acceptable) and <code>UNCOVERED_RELEASE_BLOCKING</code> (never). Every rule row now has an <code>item</code>.</td></tr>
+      <tr><td><code>readiness_summary.py</code>, <code>uv run readiness-summary</code></td><td>Builds the pack, calls the model, runs checks (a) citations, (b) completeness, (c) placement, runs the judge, stores a <code>readiness_summary</code> row with the reasons' fingerprint. <code>--pack</code> and <code>--last</code> are free.</td></tr>
+      <tr><td>Release page</td><td>An "Accepted risks" fold and an "AI summary" fold showing the latest stored summary, with links to each cited row, judge flags, and an "Out of date" warning when the reasons have changed since.</td></tr>
+      <tr><td>Explore</td><td>Labels come from the readiness rules for the chosen release; none across all releases.</td></tr>
+      <tr><td>Golden scorers</td><td><code>coverage_is_not_readiness</code> (G-008) and <code>readiness_summary</code> (G-030).</td></tr>
+    </tbody>
+  </table></div>
+  <pre data-copy="uv run readiness-summary R26.11">uv run readiness-summary R26.11</pre>
 </section>
 
 <section id="decisions">
@@ -145,6 +187,24 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>Four smaller choices were made while building and are listed in ADR 0009, and Steve confirmed them with it: <code>NEW_TEST_REQUIRED</code> sits on the requirement row; POSSIBLE items get <code>REVALIDATE</code>; a PASS on the same day counts as current; citations search Doc 07's prose only.</p>
+
+  <h3 id="decisions-w602">W6-02</h3>
+  <p>All nine are Steve's, taken one at a time on Dec 17. ADR 0010 (<code>docs/adr/0010-readiness-explanation.md</code>) records them. Steve approved it on Dec 18.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td>Keep the defect rule; G-022 to G-026 are recorded as wrong goldens</td><td>Change the rule to match</td><td>Doc 05 §4 governs, and "closed S3 needs review" would make READY unreachable</td></tr>
+      <tr><td>D2</td><td>A <code>risk_acceptance</code> table, append-only, recorded by CLI</td><td>A repo file; reuse <code>review_decision</code></td><td>Survives a reload, joins the rules, follows the review-gate pattern</td></tr>
+      <tr><td>D3</td><td>Only open S2 and uncovered P0 can be accepted; READY_WITH_RISK sits below REVIEW_REQUIRED</td><td>Any blocking gap; READY_WITH_RISK with review items left</td><td>Exactly what Doc 05 §4 and T1 allow, and no "ready" label over open review work</td></tr>
+      <tr><td>D4</td><td><code>STALE_TEST</code> → REVIEW_REQUIRED, scoped like the run rule</td><td>Stale = uncovered (BLOCKED); INFO</td><td>A stale PASS is doubtful evidence, not missing evidence: a person decides</td></tr>
+      <tr><td>D5</td><td>Code-built numbered pack; cited claims under fixed headings; code writes the decision</td><td>Free prose; template + short overview</td><td>The shape decides how strict the checks can be</td></tr>
+      <tr><td>D6</td><td>Checks a–c block; a judge flags support and softening</td><td>Checks only; a word list</td><td>Structure catches omission, misplacement and invention for free; only a judge reads tone</td></tr>
+      <tr><td>D7</td><td>Opus writes, same-model judge by default; CLI generates, the page shows the latest</td><td>Sonnet writes; a paid button</td><td>W6-03 compares models; the page needs no new paid path</td></tr>
+      <tr><td>D8</td><td>G-008 from the data; G-030 the real summary, scored on structure</td><td>Grounded Q&amp;A; fail on a judge flag</td><td>Real evidence beats a hypothetical 95%; the judge is unproven</td></tr>
+      <tr><td>D9</td><td>Explore labels = worst rule impact in the chosen release; none across all</td><td>Worst across releases</td><td>One source of truth; readiness only exists per release</td></tr>
+    </tbody>
+  </table></div>
+  <p>Seven smaller choices were made while building and are listed in ADR 0010, and Steve confirmed them on Dec 18. The ones a reviewer will ask about: a P0 that is also release-blocking counts as <code>UNCOVERED_P0</code> (only REQ-090; the PR review asked whether Doc 05 §2 should win, and Steve kept T1's waiver), and acceptances are applied in Python after the SQL rules, matched on release, rule and item.</p>
 </section>
 
 <section id="results">
@@ -163,6 +223,22 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p class="limit">What these numbers don't show: whether the action table is <em>right</em>. Every count comes from rules Steve chose, so a 100% match only means the code follows the table. The table's cells are a reading of Doc 07, open to a reviewer's challenge. The G-004 PASS shows the what-if finds checkout impact. It doesn't show the system can read an arbitrary change request: the scorer's input is fixed.</p>
+
+  <h3 id="results-w602">W6-02</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Measure</th><th class="num">Value</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Decision for R26.10 / R26.11 / R27.01</td><td class="num">BLOCKED ×3</td><td><code>uv run readiness</code></td></tr>
+      <tr><td><code>STALE_TEST</code> reasons (R26.10 / R26.11 / R27.01)</td><td class="num">2 / 9 / 6</td><td>W6-01's list in scope: 11 / 21 / 23</td></tr>
+      <tr><td>Real risk acceptances recorded</td><td class="num">0</td><td>tests make theirs in rolled-back transactions</td></tr>
+      <tr><td>Live summaries on R26.11: #7 / #8 / #14</td><td class="num">BLOCKED / FLAGGED / FLAGGED</td><td><code>readiness_summary</code> table</td></tr>
+      <tr><td>Claims flagged by the judge (#8, #14)</td><td class="num">2 of 18, 2 of 16</td><td>same</td></tr>
+      <tr><td>Cost per summary (answer + judge, Opus 5.5)</td><td class="num">$0.12–0.13</td><td>llm_call; $0.32 spent building</td></tr>
+      <tr><td>G-008, G-030</td><td class="num">PASS, PASS</td><td>G-008: R26.10 82% covered and BLOCKED; G-030 cites DOC-05 and DOC-07</td></tr>
+      <tr><td>Tests</td><td class="num">317 pass, 1 skipped</td><td><code>uv run pytest</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="limit">What these numbers don't show: that the judge catches softening reliably. Its two kinds of flag were both fair, but nobody has measured it against a labelled set of softened summaries. The checks a–c are proven by unit tests with crafted replies; the judge isn't. G-030 passing means the summary has the right structure and citations, not that its wording is good.</p>
 </section>
 
 <section id="code">
@@ -175,6 +251,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li><code>src/delivery_assurance/golden_scorers.py</code>: <code>change_what_if</code>, <code>stale_coverage</code></li>
     <li><code>tests/test_change_impact.py</code> (20 tests); the D7 case is in <code>tests/test_web_reviews.py</code></li>
     <li><code>eval/results/change-impact.md</code>: the full report</li>
+    <li><strong>W6-02:</strong> <code>src/delivery_assurance/readiness.py</code> (<code>apply_acceptances</code>, <code>stale_reasons</code>, <code>decide</code>), <code>risk_acceptance.py</code>, <code>readiness_summary.py</code> (<code>build_pack</code>, <code>check</code>, <code>judge</code>, <code>explain</code>), <code>sql/readiness/checked_tests.sql</code>, <code>web/app.py</code> (<code>stored_summary</code>), <code>web/explore.py</code> (<code>readiness_labels</code>)</li>
+    <li><code>tests/test_risk_acceptance.py</code>, <code>tests/test_readiness_summary.py</code> (softened replies), new cases in <code>tests/test_readiness.py</code> and <code>tests/test_web.py</code></li>
   </ul>
 </section>
 
@@ -210,6 +288,32 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">The golden asks about a mandatory field on checkout submit. The CSV's four API changes are on platform, payments, refunds and identity requirements. Doc 07's CR-011 says checkout, but the CSV's doesn't.</p>
     <p class="now"><b>Now:</b> the scorer runs a what-if API change on the checkout domain (D8): 20 requirements, 28 tests, the 2 checkout endpoints, Doc 07 §2. The report says plainly that no CSV change matches.</p>
   </div>
+  <h3 id="gotchas-w602">W6-02 (added Dec 17)</h3>
+  <div class="gotcha">
+    <h3>The first live summary was withheld, and the bug was in our prompt</h3>
+    <p class="ev">Summary #7 cited REQ-074, a release-blocking P1 whose reason is BLOCKED, under "What needs review". Prompt v1 had listed "uncovered P1s" as a review finding to mention.</p>
+    <p class="now"><b>Now:</b> placement check (c) caught it on day one. Prompt v2 says the impact printed on a reason decides its heading. A check that fires on its first real run is the best argument for having it.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The judge flags over-strengthening too, not only softening</h3>
+    <p class="ev">In #8 and #14 the model restated Doc 05's "teams should consider" as "must be considered", and claimed "the pack contains no acceptance" from an item that doesn't say so. Both were flagged PARTIAL.</p>
+    <p class="now"><b>Now:</b> flags are shown next to the claim on the page and in the CLI. They're warnings, not gates, because the judge itself is unmeasured. <span class="open">open: measure the judge</span></p>
+  </div>
+  <div class="gotcha">
+    <h3>Six of the seven blocking gaps can't be accepted</h3>
+    <p class="ev">The old <code>UNCOVERED_BLOCKING</code> rule merged P0 and release-blocking P1. Only REQ-090 is a P0; REQ-005, -021, -059, -065, -072 and -074 are release-blocking P1s.</p>
+    <p class="now"><b>Now:</b> the rule is split, and only <code>UNCOVERED_P0</code> is acceptable (Doc 05 T1 vs §2). No release can reach READY_WITH_RISK through acceptances alone.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Explore and the rules disagreed in four ways</h3>
+    <p class="ev">Explore called a requirement blocked if it blocked in <em>any</em> release, flagged every uncovered requirement whatever its priority, counted an S3/S4 defect as needing attention, and read each test's latest run overall.</p>
+    <p class="now"><b>Now:</b> Explore takes its labels from the rules for the chosen release. A test compares them for all three releases, including requirements whose only reason is a minor defect.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Port 8000 belonged to another worktree</h3>
+    <p class="ev">Another session's <code>uv run serve</code> held port 8000, so the preview opened that checkout's code, not this one.</p>
+    <p class="now"><b>Now:</b> the W6-02 pages were checked on a second port. When several worktrees run at once, check which checkout a server belongs to before trusting what it shows.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -221,6 +325,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Domain widening adds over 20 POSSIBLE tests for one payments API change. How would you tell a reviewer which of them really matter, without an LLM?</li>
     <li>Doc 07 and the CSV disagree on CR-011. Who in a real delivery team settles that, and what should the system do until they do?</li>
     <li>Today the stale-approval rule flags nothing. How would you show a reviewer it works, and is a rule that never fires on your data a liability?</li>
+    <li><strong>W6-02.</strong> How would you catch the LLM softening a BLOCKED decision? Name what the checks catch, what only the judge catches, and what neither catches.</li>
+    <li><strong>W6-02.</strong> A release manager accepts the risk of an open S2. The next day QA raises it to S1. What happens to the decision, and why didn't anyone have to revoke anything?</li>
+    <li><strong>W6-02.</strong> READY_WITH_RISK sits below REVIEW_REQUIRED. Argue for the opposite order, then say why it's wrong for this project.</li>
   </ol>
   <p class="lede">Journal prompt: explain "historical PASS is not current coverage" to a release manager in two sentences, using TC-0072 as the example.</p>
 </section>

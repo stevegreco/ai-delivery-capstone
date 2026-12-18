@@ -39,3 +39,4 @@ def test_missing_scorer_skip_and_error():
     assert score(scenario(), None)["status"] == "NOT_IMPLEMENTED"
     assert score(scenario(), Answer("SKIPPED"))["status"] == "SKIPPED"
     assert score(scenario(), None, error="boom")["status"] == "ERROR"
+

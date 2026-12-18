@@ -13,6 +13,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import Connection, RowMapping, text
 
+from delivery_assurance.readiness import BLOCKING_GAP_RULES
 from delivery_assurance.traceability import run_sql
 
 ITEM = re.compile(r"([Tt]?)(\d{1,9})")
@@ -83,7 +84,7 @@ def requirement_standing(conn: Connection, project: str) -> dict[str, dict]:
     standing = {r["external_id"]: {**r, "blocks": []} for r in rows}
     for release in run_sql(conn, "releases", project=project):
         for gap in run_sql(conn, "readiness/uncovered", release=release["release"], project=project):
-            if gap["rule"] == "UNCOVERED_BLOCKING":
+            if gap["rule"] in BLOCKING_GAP_RULES:
                 standing[gap["requirement"]]["blocks"].append(release["release"])
     return standing
 

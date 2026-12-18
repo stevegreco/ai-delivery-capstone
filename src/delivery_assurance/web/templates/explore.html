@@ -34,6 +34,9 @@
   <ds-button type="submit" variant="secondary">Apply</ds-button>
 </form>
 
+{% if active_view in ("tree", "requirements") and not active_release %}
+<p class="muted small">Readiness is decided per release, so requirements show no status here. Pick a release to see which ones the rules mark Blocked or Needs attention.</p>
+{% endif %}
 {% if active_view == "tree" %}
 <p class="muted small">Open a requirement to see its criteria, the tests for each, their latest run, and any defects.</p>
 {% if reqs %}
@@ -42,7 +45,7 @@
 <li><details{% if reqs | length <= 3 %} open{% endif %}>
   <summary class="split"><span><strong>{{ req.title }}</strong>
     <span class="small muted"><span class="id">{{ req.external_id }}</span> · {{ req.priority }}{% if req.release_blocking %} · release-blocking{% endif %} · {{ count(req.ac_count, "criterion", "criteria") }} · {{ count(req.active_tests, "active test") }}{% if req.open_defects %} · {{ count(req.open_defects, "open defect") }}{% endif %}</span></span>
-    <ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge></summary>
+    {% if req.health_label %}<ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge>{% endif %}</summary>
   <div class="fold-body">
     {% if req.description %}<p>{{ shorten(req.description, 220) }}</p>{% endif %}
     <p class="small muted">{% if req.releases %}In {{ req.releases | join(", ") }}{% else %}Not in a release{% endif %}{% if req.domain %} · {{ req.domain }}{% endif %} · <ds-link href="/items/{{ req.external_id }}">Open {{ req.external_id }}</ds-link></p>
@@ -92,7 +95,7 @@
         <td data-label="Criteria">{{ req.ac_count }}</td>
         <td data-label="Active tests">{{ req.active_tests }}</td>
         <td data-label="Open defects">{{ req.open_defects }}</td>
-        <td data-label="Status"><ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge></td>
+        <td data-label="Status">{% if req.health_label %}<ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge>{% else %}<span class="muted">Pick a release</span>{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="7">No requirements match these filters.</td></tr>

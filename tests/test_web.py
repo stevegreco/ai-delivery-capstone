@@ -6,7 +6,7 @@ from collections import Counter
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from delivery_assurance.readiness import assess
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
@@ -140,7 +140,7 @@ def test_item_page_leads_with_the_release_you_came_from():
     new = browser()
     new.get("/releases/R27.01")
     crumbs = new.get("/items/REQ-117").text
-    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_BLOCKING)" in crumbs
+    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_RELEASE_BLOCKING)" in crumbs
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -212,8 +212,35 @@ def test_explore_shows_all_views_and_connects_requirements_acs_and_tests():
         assert resp.status_code == 200, view
     filtered = client.get("/explore", params={"q": "DEF-0010"}).text
     assert "REQ-009" in filtered
-    healthy = client.get("/explore", params={"health": "healthy"}).text
-    assert "Covered and passing" in healthy
+    healthy = client.get("/explore", params={"health": "healthy", "release": "R26.10"}).text
+    assert "No issues found by the rules" in healthy
+
+
+def test_explore_labels_are_the_readiness_rules_answer_per_release():
+    """W6-02 D9: Explore's label for each requirement is the worst non-INFO impact the rules give
+    it in that release, and nothing else (the ADR 0008 Dec 17 deviation, fixed)."""
+    from delivery_assurance.web.explore import LABELS, load_explorer
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            worst = {}
+            for r in assess(conn, release).reasons:
+                if r["impact"] != "INFO" and (r["requirement"] not in worst or r["impact"] == "BLOCKED"
+                                              or (r["impact"] == "REVIEW_REQUIRED" and worst[r["requirement"]] == "ACCEPTED_RISK")):
+                    worst[r["requirement"]] = r["impact"]
+            for req in load_explorer(conn, release)["requirements"]:
+                assert req["health_label"] == LABELS[worst.get(req["external_id"])][1], (release, req["external_id"])
+            # A requirement whose only reason is an open S3/S4 defect has no issue (the old
+            # Explore code called it "Needs attention").
+            minor_only = {r["requirement"] for r in assess(conn, release).reasons
+                          if r["impact"] == "INFO"} - set(worst)
+            labels = {q["external_id"]: q["health_label"] for q in load_explorer(conn, release)["requirements"]}
+            assert minor_only and all(labels[q] == "No issues found by the rules" for q in minor_only)
+
+
+def test_explore_shows_no_readiness_label_across_all_releases():
+    page = client.get("/explore", params={"release": "all", "view": "requirements"}).text
+    assert "Readiness is decided per release" in page and "Pick a release" in page
+    assert ">Blocked<" not in page and "No issues found by the rules" not in page
 
 
 def test_coverage_tables_link_straight_to_drafting():
@@ -268,7 +295,8 @@ def test_a_gap_leads_to_its_nearest_next_step():
 def test_coverage_agrees_with_the_rule_about_what_blocks():
     with engine().connect() as conn:
         for release in ("R26.10", "R26.11", "R27.01"):
-            blocking = [r for r in assess(conn, release).reasons if r["rule"] == "UNCOVERED_BLOCKING"]
+            blocking = [r for r in assess(conn, release).reasons
+                        if r["rule"] in BLOCKING_GAP_RULES and r["impact"] == "BLOCKED"]
             text = client.get(f"/releases/{release}/coverage").text
             group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
             assert group.count('<span class="row-action">') == len(blocking)
@@ -287,7 +315,7 @@ def test_release_pages_when_nothing_blocks():
                               "WHERE r.id = requirement_id AND r.external_id IN "
                               "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
             page = client.get("/releases/R26.10").text
-            assert "Nothing blocks this release, but 14 things need a person" in page
+            assert "Nothing blocks this release, but 16 things need a person" in page   # 14 + 2 stale (W6-02)
             assert "<details open>" in page and "What's blocking it" not in page
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 
@@ -319,3 +347,107 @@ def test_an_answer_shows_its_claims_and_links_each_citation_to_its_passage(monke
     assert page.status_code == 200, page.text
     assert 'href="#pack-1"' in page.text and 'id="pack-1"' in page.text
     assert "Check it before you rely on it" in page.text and "Refund timing" in page.text
+
+
+def test_an_accepted_risk_is_shown_apart_with_who_and_why():
+    """W6-02: one S2 accepted, in a transaction that is undone."""
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            ra = record(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038",
+                        accepted_by="Test Fixture", reason="workaround in runbook")
+            page = client.get("/releases/R27.01").text
+            assert "Accepted risks" in page and f"accepted by Test Fixture (RA-{ra}): workaround in runbook" in page
+            blocking = page[page.index("What's blocking it"):page.index("Accepted risks")]
+            assert "DEF-0038" not in blocking and "DEF-0042" in blocking
+            # Cut the release down to that one defect: ready, with the risk named.
+            conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id <> 'DEF-0038'"))
+            conn.execute(text("UPDATE release_scope SET in_scope = false FROM requirement r "
+                              "WHERE r.id = requirement_id AND r.external_id <> 'REQ-038'"))
+            # A P2 isn't checked for tests or runs; its open S2 defect still counts.
+            conn.execute(text("UPDATE requirement SET priority = 'P2' WHERE external_id = 'REQ-038'"))
+            conn.execute(text("UPDATE release_scope SET release_blocking = false"))
+            page = client.get("/releases/R27.01").text
+            assert "Ready with accepted risk" in page and "ready with 1 accepted risk" in page
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of_date():
+    """W6-02 D7: a stored summary, written straight to the table in a transaction that is undone."""
+    from delivery_assurance.llm.usage import LlmCall, UsageBase
+    from delivery_assurance.readiness_summary import ReadinessSummary, fingerprint
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        UsageBase.metadata.create_all(conn, checkfirst=True)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            call = conn.execute(LlmCall.__table__.insert().values(
+                provider="test", model="m", prompt_version="p", prompt_hash="h", input_tokens=1,
+                output_tokens=1, cache_read_tokens=0, cache_write_tokens=0, latency_ms=1
+            ).returning(LlmCall.id)).scalar_one()
+            claims = {"blocking": [{"text": "An S2 defect blocks it.", "cites": [1]}], "needs_review": [],
+                      "accepted_risk": [], "covered": [], "not_covered": ["No owners."]}
+            row = dict(project=PROJECT, release="R27.01", fingerprint=fingerprint(assess(conn, "R27.01")),
+                       decision="BLOCKED", pack=[{"kind": "REASON", "text": "t", "ids": ["DEF-0038"]}],
+                       info_count=2, prompt_version="p", answer_call_id=call, summary=claims,
+                       problems=[], verdicts=[{"claim": 1, "verdict": "PARTIAL", "softens": True, "reason": "says less"}],
+                       status="FLAGGED")
+            conn.execute(ReadinessSummary.__table__.insert().values(**row))
+            page = client.get("/releases/R27.01").text
+            assert "AI summary" in page and "An S2 defect blocks it." in page
+            assert 'href="/items/DEF-0038"' in page and "Judge: Partially supported, softens" in page
+            assert "Out of date" not in page and "Ambiguity: not assessed" in page
+            conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
+            assert "Out of date" in client.get("/releases/R27.01").text
+            # A summary whose judge call failed is withheld, and its fold counts no claims.
+            conn.execute(ReadinessSummary.__table__.insert().values(**{**row, "status": "ERROR", "verdicts": [],
+                                                                       "error": "MalformedOutput: judge"}))
+            page = client.get("/releases/R27.01").text
+            assert "Summary withheld" in page and "An S2 defect blocks it." not in page
+            assert re.search(r"AI summary <span class=\"muted small\">\(0\)", page)
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_an_accepted_p0_gap_keeps_its_words_and_stops_blocking_on_every_page():
+    """PR #55 review: an accepted UNCOVERED_P0 (REQ-090) next to a still-blocking S2 in R26.11."""
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            ra = record(conn, "R26.11", "UNCOVERED_P0", "REQ-090", accepted_by="Test Fixture", reason="manual check")
+            [row] = reason_rows(conn, "R26.11", [r for r in assess(conn, "R26.11").reasons
+                                                 if r["item"] == "REQ-090" and r["rule"] == "UNCOVERED_P0"])["UNCOVERED_P0"]
+            assert row.more.count("accepted by Test Fixture") == 1 and f"(RA-{ra})" in row.more
+            assert "Risk accepted by" not in row.what and "TC-0119" in row.what + row.more
+            page = client.get("/releases/R26.11").text
+            # Each section's first row carries its anchor, and the rules table links to it.
+            assert 'id="ACCEPTED_RISK-UNCOVERED_P0"' in page and 'href="#ACCEPTED_RISK-UNCOVERED_P0"' in page
+            # The coverage page agrees: REQ-090 no longer blocks, REQ-074 still does.
+            coverage = client.get("/releases/R26.11/coverage").text
+            group = coverage[coverage.index("Requirements with no active test"):].split("</ul>")[0]
+            assert "REQ-074" in group and "REQ-090" not in group
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_a_rule_with_accepted_and_blocking_rows_anchors_both_sections():
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        try:
+            record(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038", accepted_by="Test Fixture", reason="r")
+            rows = reason_rows(conn, "R27.01", assess(conn, "R27.01").reasons)["OPEN_S2_DEFECT"]
+            assert {r.anchor for r in rows if r.anchor} == {"BLOCKED-OPEN_S2_DEFECT", "ACCEPTED_RISK-OPEN_S2_DEFECT"}
+        finally:
+            tx.rollback()
