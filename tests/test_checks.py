@@ -45,12 +45,15 @@ CASES = {
 }
 
 
+RUN = {}  # the run the fixture staged: run_id and project_id
+
+
 @pytest.fixture
 def conn():
     """Fresh staging inside a transaction that is always rolled back."""
     with get_engine().connect() as c:
         tx = c.begin()
-        load_staging(c)
+        RUN["project_id"], RUN["run_id"], _ = load_staging(c)
         yield c
         tx.rollback()
 
@@ -61,14 +64,14 @@ def issues(conn) -> set[tuple]:
 
 
 def test_clean_data_has_no_issues(conn):
-    run_checks(conn)
+    run_checks(conn, RUN["run_id"])
     assert issues(conn) == set()
 
 
 @pytest.mark.parametrize("plant, expected", CASES.values(), ids=CASES.keys())
 def test_check_fires_on_planted_row(conn, plant, expected):
     conn.execute(text(plant))
-    run_checks(conn)
+    run_checks(conn, RUN["run_id"])
     assert expected in issues(conn)
 
 
@@ -76,8 +79,8 @@ def test_rejected_test_case_cascades(conn):
     """TC-0001 rejected: its runs and link stay out, its defects load with a warning."""
     conn.execute(text("UPDATE staging.test_cases SET status = 'RETIRED' "
                       "WHERE test_case_id = 'TC-0001'"))
-    run_checks(conn)
-    promote(conn)
+    run_checks(conn, RUN["run_id"])
+    promote(conn, RUN["run_id"], RUN["project_id"])
 
     def count(sql: str) -> int:
         return conn.execute(text(sql)).scalar_one()

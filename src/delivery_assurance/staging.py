@@ -1,8 +1,9 @@
-"""Staging load: copy each reference CSV, unchanged, into staging.<file name>.
+"""Staging: each project's source rows, as text, in staging.<canonical table>.
 
 Every column is text, so nothing is rejected here. Validation runs on the
 staging tables later (W2-02 option A). Each row keeps source_file_id and
-source_row so any value can be traced back to its file and line.
+source_row so any value can be traced back to its file and line. What goes in
+staging is up to each project's adapter (W7-02, delivery_assurance.adapters).
 """
 
 import csv
@@ -10,15 +11,13 @@ import hashlib
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Column, Connection, Integer, MetaData, Table, Text, text
+from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
-from delivery_assurance.db import get_engine
-from delivery_assurance.models import Base, IngestionRun, Project, SourceFile
+from delivery_assurance.models import Base, IngestionRun, Project
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = REPO_ROOT / "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset" / "data"
-LOADER_VERSION = "0.1.0"
+LOADER_VERSION = "0.2.0"  # 0.2.0: adapters (W7-02)
 
 
 def sha256_of(path: Path) -> str:
@@ -31,62 +30,43 @@ def read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
         return list(reader.fieldnames or []), list(reader)
 
 
-def stage_file(session: Session, path: Path, source_file_id: int, rows, header) -> None:
-    """Create staging.<name> with one text column per CSV header, then insert."""
-    table = Table(
-        path.stem, MetaData(schema="staging"),
-        Column("source_file_id", Integer, nullable=False),
-        Column("source_row", Integer, nullable=False),  # 1 = first data row
-        *[Column(name, Text) for name in header],
-    )
-    table.create(session.connection())
-    session.execute(table.insert(), [
-        {"source_file_id": source_file_id, "source_row": i, **row}
-        for i, row in enumerate(rows, start=1)
-    ])
+def parked_schema(project_key: str) -> str:
+    """Where a project's staging is kept once the next project needs `staging`."""
+    return f"staging_{project_key.lower()}"
 
 
-def load_staging(conn: Connection) -> None:
-    """Rebuild bookkeeping + staging from scratch, inside the caller's transaction.
-
-    finished_at is left empty; the rebuild sets it once checks and promotion are done.
-    """
-    session = Session(bind=conn)  # joins the caller's transaction; never commits itself
-    conn.execute(text("DROP SCHEMA IF EXISTS staging CASCADE"))
-    conn.execute(text("CREATE SCHEMA staging"))
+def reset(conn: Connection) -> None:
+    """Drop every staging schema and recreate the core tables, empty."""
+    for (schema,) in conn.execute(text(
+            "SELECT schema_name FROM information_schema.schemata "
+            "WHERE schema_name = 'staging' OR schema_name LIKE 'staging\\_%'")).all():
+        conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
     Base.metadata.drop_all(conn)
     Base.metadata.create_all(conn)
 
-    project = Project(key="REFERENCE", name="Reference CSVs")
+
+def start_run(conn: Connection, key: str, name: str, adapter: str) -> tuple[int, int]:
+    """Add the project and its ingestion run, and an empty staging schema.
+    Returns (project_id, run_id). finished_at is set once the whole rebuild is done."""
+    session = Session(bind=conn)  # joins the caller's transaction; never commits itself
+    project = Project(key=key, name=name)
     session.add(project)
     session.flush()  # assigns project.id
-    run = IngestionRun(project_id=project.id, adapter="reference_csv",
+    run = IngestionRun(project_id=project.id, adapter=adapter,
                        loader_version=LOADER_VERSION, started_at=datetime.now(UTC))
     session.add(run)
     session.flush()
-
-    for path in sorted(DATA_DIR.glob("*.csv")):
-        header, rows = read_csv(path)
-        source_file = SourceFile(ingestion_run_id=run.id,
-                                 path=str(path.relative_to(REPO_ROOT)),
-                                 sha256=sha256_of(path), row_count=len(rows))
-        session.add(source_file)
-        session.flush()
-        stage_file(session, path, source_file.id, rows, header)
+    conn.execute(text("CREATE SCHEMA staging"))
+    return project.id, run.id
 
 
-def print_counts(conn: Connection) -> None:
-    """Count rows in the database (not in memory) and compare with source_file."""
-    for name, expected in conn.execute(text(
-        "SELECT path, row_count FROM source_file ORDER BY path")):
-        table = Path(name).stem
-        actual = conn.execute(text(f'SELECT count(*) FROM staging."{table}"')).scalar_one()
-        flag = "" if actual == expected else "  <-- MISMATCH"
-        print(f"{table:<22}{actual:>5}{flag}")
+def load_staging(conn: Connection, adapter=None):
+    """Reset, then stage one project (the reference one by default), inside the caller's
+    transaction. Returns (project_id, run_id, Staged). Used by tests and checks' __main__."""
+    from delivery_assurance.adapters.reference import ReferenceAdapter
 
-
-if __name__ == "__main__":
-    # Staging only; `uv run rebuild-db` runs the whole pipeline.
-    with get_engine().begin() as conn:
-        load_staging(conn)
-        print_counts(conn)
+    adapter = adapter or ReferenceAdapter()
+    reset(conn)
+    project_id, run_id = start_run(conn, adapter.key, adapter.name, adapter.kind)
+    staged = adapter.stage(Session(bind=conn), run_id)
+    return project_id, run_id, staged
