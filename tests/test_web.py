@@ -287,7 +287,7 @@ def test_release_pages_when_nothing_blocks():
                               "WHERE r.id = requirement_id AND r.external_id IN "
                               "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
             page = client.get("/releases/R26.10").text
-            assert "Nothing blocks this release, but 14 things need a person" in page
+            assert "Nothing blocks this release, but 16 things need a person" in page   # 14 + 2 stale (W6-02)
             assert "<details open>" in page and "What's blocking it" not in page
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 

@@ -60,7 +60,10 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
         if req in gaps and reason["rule"].startswith("UNCOVERED") and not reason.get("acceptance"):
             return gaps[req]
         about = reason["evidence"][0]        # the defect or the test this reason is about
-        if d := defects.get(about):
+        if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
+            what = "Last pass predates a requirement change"
+            more = [reason["detail"].split(" is stale: ", 1)[-1]]
+        elif d := defects.get(about):
             area = f" {d['domain'].lower()}" if d["domain"] else ""
             state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
             what = f"{SEVERITY.get(d['severity'], d['severity'])}{area} defect, {state}"

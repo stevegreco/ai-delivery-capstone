@@ -7,7 +7,8 @@
 {% set blocking = serious | length + gaps | length %}
 {% set unreviewed = rows.get("UNCOVERED_P1", []) %}
 {% set failed, stuck, not_run = rows.get("LATEST_RUN_FAIL", []), rows.get("LATEST_RUN_BLOCKED", []), rows.get("LATEST_RUN_NOT_RUN", []) %}
-{% set review = unreviewed | length + failed | length + stuck | length + not_run | length %}
+{% set stale = rows.get("STALE_TEST", []) %}
+{% set review = unreviewed | length + failed | length + stuck | length + not_run | length + stale | length %}
 {% set minor = rows.get("OPEN_MINOR_DEFECT", []) %}
 
 {% block summary %}
@@ -47,14 +48,15 @@
 {% endif %}
 {% if review %}
 {% set parts = [] %}
-{% for list, name in [(unreviewed, "with no active test"), (failed, "failed"), (stuck, "blocked"), (not_run, "not run")] if list %}{% set _ = parts.append(list | length ~ " " ~ name) %}{% endfor %}
+{% for list, name in [(unreviewed, "with no active test"), (failed, "failed"), (stuck, "blocked"), (not_run, "not run"), (stale, "stale")] if list %}{% set _ = parts.append(list | length ~ " " ~ name) %}{% endfor %}
 <details{% if not blocking %} open{% endif %}>
   {{ fold_title("To review", review, parts | join(", ")) }}
   {% for list, title, about in [
       (unreviewed, count(unreviewed | length, "P1 requirement has", "P1 requirements have") ~ " no active test", "Not release-blocking, but a person has to accept the gap."),
       (failed, count(failed | length, "test") ~ " failed", "A P0 or P1 test failed its latest run in this release."),
       (stuck, count(stuck | length, "test was", "tests were") ~ " blocked", "The latest run could not finish."),
-      (not_run, count(not_run | length, "test has", "tests have") ~ " not been run", "Every P0 and P1 test should run in this release.")] if list %}
+      (not_run, count(not_run | length, "test has", "tests have") ~ " not been run", "Every P0 and P1 test should run in this release."),
+      (stale, count(stale | length, "test passed", "tests passed") ~ " before a change", "Its last pass is older than its requirement's current version or an agreed change, so a person must decide whether it still holds.")] if list %}
   <h3>{{ title }}</h3>
   <p class="muted">{{ about }}</p>
   {{ reason_list(list) }}

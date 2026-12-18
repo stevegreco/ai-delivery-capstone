@@ -82,3 +82,19 @@ def test_r26_10_is_blocked_and_every_reason_cites_rows():
     assert result.decision == "BLOCKED"
     assert all(r["evidence"] for r in result.reasons)
     assert render(result).startswith("# Readiness: R26.10\n\n**Decision: BLOCKED**")
+
+
+def test_stale_tests_need_review_within_the_checked_scope():
+    # W6-02 D4: W6-01's stale list cut to active P0/P1 tests on active links, one reason
+    # per (requirement, test). TC-0149's last pass (EX-00458) predates CR-010, an agreed
+    # change to REQ-110; TC-0017's predates REQ-011's current version.
+    with loaded_only() as conn:
+        result = assess(conn, "R26.11")
+    stale = [r for r in result.reasons if r["rule"] == "STALE_TEST"]
+    assert {r["impact"] for r in stale} == {"REVIEW_REQUIRED"}
+    by_test = {r["item"]: r for r in stale}
+    assert by_test["TC-0149"]["signals"] == ["STALE_CHANGE"]
+    assert by_test["TC-0149"]["evidence"] == ["TC-0149", "EX-00458", "REQ-110", "CR-010"]
+    assert (by_test["TC-0017"]["requirement"], by_test["TC-0017"]["signals"]) == ("REQ-011", ["STALE_VERSION"])
+    assert len({(r["requirement"], r["item"]) for r in stale}) == len(stale)
+    assert all(r["priority"] in ("P0", "P1") for r in stale)
