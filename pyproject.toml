@@ -22,6 +22,7 @@ dependencies = [
 rebuild-db = "delivery_assurance.rebuild:main"
 coverage-report = "delivery_assurance.report:main"
 readiness = "delivery_assurance.readiness:main"
+accept-risk = "delivery_assurance.risk_acceptance:main"
 extract-pdfs = "delivery_assurance.pdf_extract:main"
 read-diagram = "delivery_assurance.diagram:main"
 index-docs = "delivery_assurance.index_docs:main"

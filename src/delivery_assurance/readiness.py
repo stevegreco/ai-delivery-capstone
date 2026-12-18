@@ -4,7 +4,16 @@ Each rule is one SQL file in sql/readiness/ that returns reason rows:
     rule, impact, requirement, priority, item, detail, evidence (list of row IDs)
 `item` is what the reason is about (a defect, requirement or test): the key a risk acceptance
 names (W6-02).
-Python only collects the reasons and takes the worst impact (decision R6).
+Python only collects the reasons, applies documented risk acceptances (W6-02) and takes the
+worst impact (decision R6).
+
+W6-02 ladder (D3), worst first:
+    BLOCKED          any BLOCKED reason
+    REVIEW_REQUIRED  any REVIEW_REQUIRED reason
+    READY_WITH_RISK  nothing blocks or needs review, but at least one risk was accepted
+    READY            none of the above (INFO reasons never count)
+An accepted reason keeps its rule and evidence; its impact becomes ACCEPTED_RISK and the
+acceptance (who, why, when, RA-n) is added to it, so it is shown as a reason, not dropped.
 No LLM here: the decision must be reproducible and auditable (an LLM may explain it later, W6-02).
 """
 
@@ -12,10 +21,15 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import Connection, text
 
+from delivery_assurance import risk_acceptance
 from delivery_assurance.traceability import run_sql
 
 # Worst first. INFO reasons are listed but never change the decision (R1).
-IMPACT_ORDER = ("BLOCKED", "REVIEW_REQUIRED", "INFO")
+IMPACT_ORDER = ("BLOCKED", "REVIEW_REQUIRED", "ACCEPTED_RISK", "INFO")
+# The decision each impact leads to, worst first (D3).
+DECISION_FOR = {"BLOCKED": "BLOCKED", "REVIEW_REQUIRED": "REVIEW_REQUIRED",
+                "ACCEPTED_RISK": "READY_WITH_RISK"}
+DECISIONS = ("BLOCKED", "REVIEW_REQUIRED", "READY_WITH_RISK", "READY")
 
 # One entry per SQL file in sql/readiness/, in the order reasons are reported.
 RULE_FILES = ["open_defects", "uncovered", "latest_runs"]
@@ -28,18 +42,37 @@ BLOCKING_GAP_RULES = ("UNCOVERED_P0", "UNCOVERED_RELEASE_BLOCKING")
 @dataclass
 class Readiness:
     release: str
-    decision: str                      # BLOCKED, REVIEW_REQUIRED or READY
+    decision: str                      # one of DECISIONS
     reasons: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
 def decide(reasons: list[dict]) -> str:
-    """The worst impact among the reasons; READY when nothing blocks or needs review."""
+    """The decision for the worst impact among the reasons; READY when only INFO is left."""
     impacts = {r["impact"] for r in reasons}
-    for impact in IMPACT_ORDER[:2]:
-        if impact in impacts:
-            return impact
-    return "READY"
+    return next((DECISION_FOR[i] for i in IMPACT_ORDER if i in impacts and i in DECISION_FOR),
+                "READY")
+
+
+def apply_acceptances(reasons: list[dict], accepted: dict[tuple[str, str], dict]) -> list[str]:
+    """Mark each reason a documented acceptance covers as ACCEPTED_RISK, in place.
+    Returns notes on acceptances that matched no reason (the defect was closed, the gap
+    covered, or the severity changed): recorded, but not in force for this decision."""
+    used = set()
+    for r in reasons:
+        key = (r["rule"], r["item"])
+        if key in accepted and r["rule"] in risk_acceptance.ACCEPTABLE_RULES:
+            a = accepted[key]
+            ra = risk_acceptance.evidence_id(a["id"])
+            r["impact"] = "ACCEPTED_RISK"
+            r["acceptance"] = {"id": ra, "accepted_by": a["accepted_by"], "reason": a["reason"],
+                               "recorded_at": a["recorded_at"]}
+            r["detail"] += (f" | Risk accepted by {a['accepted_by']} on "
+                            f"{a['recorded_at']:%Y-%m-%d} ({ra}): {a['reason']}")
+            r["evidence"] = [*r["evidence"], ra]
+            used.add(key)
+    return [f"{risk_acceptance.evidence_id(a['id'])} ({rule} {item}) matches no current reason, "
+            "so it doesn't apply." for (rule, item), a in accepted.items() if (rule, item) not in used]
 
 
 def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readiness:
@@ -53,9 +86,13 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     reasons = []
     for name in RULE_FILES:
         reasons += run_sql(conn, f"readiness/{name}", release=release, project=project)
+    accepted = risk_acceptance.current(conn, release, project)
+    notes = apply_acceptances(reasons, accepted)
     reasons.sort(key=lambda r: IMPACT_ORDER.index(r["impact"]))  # stable: keeps rule order
-    return Readiness(release, decide(reasons), reasons,
-                     notes=["No waiver or risk-acceptance data exists, so no reason is waived (v0)."])
+    n = len(accepted) - len(notes)
+    notes.insert(0, f"{n} documented risk acceptance{'' if n == 1 else 's'} applied."
+                 if n else "No documented risk acceptance applies to this release.")
+    return Readiness(release, decide(reasons), reasons, notes=notes)
 
 
 def render(result: Readiness) -> str:

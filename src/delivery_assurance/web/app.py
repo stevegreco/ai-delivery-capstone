@@ -17,7 +17,7 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
-from delivery_assurance.readiness import BLOCKING_GAP_RULES, Readiness, assess
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
@@ -80,13 +80,13 @@ class Rule:
     check: str    # what must be true for it to pass
 
 
-IMPACTS = ("BLOCKED", "REVIEW_REQUIRED", "INFO")   # worst first
+IMPACTS = IMPACT_ORDER   # worst first
 
 RULES = {
     "OPEN_S1_DEFECT": Rule("BLOCKED", "open_defects", "Open S1 defect",
                            "No requirement in scope has an open S1 (critical) defect"),
     "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects", "Open S2 defect",
-                           "No requirement in scope has an open S2 (high) defect without a recorded waiver"),
+                           "No requirement in scope has an open S2 (high) defect without a documented risk acceptance"),
     "UNCOVERED_P0": Rule("BLOCKED", "uncovered", "Missing active test (P0)",
                          "Every P0 requirement has an active test, or a recorded risk acceptance"),
     "UNCOVERED_RELEASE_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (release-blocking)",
@@ -108,7 +108,10 @@ def rule_results(result: Readiness) -> list[dict]:
     """Every rule with the rows it returned. All of them ran, so no rows means it passed.
     The first evidence ID is the row the rule is about: a defect, a requirement or a test."""
     rows = {name: [r["evidence"][0] for r in result.reasons if r["rule"] == name] for name in RULES}
-    return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name]))}
+    # A rule's outcome is the worst impact it gave: all of its rows accepted reads "Risk accepted".
+    worst = {name: min((r["impact"] for r in result.reasons if r["rule"] == name),
+                       key=IMPACT_ORDER.index, default="PASS") for name in RULES}
+    return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
 
 

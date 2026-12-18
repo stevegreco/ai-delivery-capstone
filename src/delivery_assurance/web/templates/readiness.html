@@ -1,8 +1,9 @@
 {% extends "release_base.html" %}
 {% from "macros.html" import reason_list, fold_title, count %}
 
-{% set serious = rows.get("OPEN_S1_DEFECT", []) + rows.get("OPEN_S2_DEFECT", []) %}
-{% set gaps = rows.get("UNCOVERED_P0", []) + rows.get("UNCOVERED_RELEASE_BLOCKING", []) %}
+{% set serious = (rows.get("OPEN_S1_DEFECT", []) + rows.get("OPEN_S2_DEFECT", [])) | rejectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
+{% set gaps = (rows.get("UNCOVERED_P0", []) + rows.get("UNCOVERED_RELEASE_BLOCKING", [])) | rejectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
+{% set accepted = (rows.get("OPEN_S2_DEFECT", []) + rows.get("UNCOVERED_P0", [])) | selectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
 {% set blocking = serious | length + gaps | length %}
 {% set unreviewed = rows.get("UNCOVERED_P1", []) %}
 {% set failed, stuck, not_run = rows.get("LATEST_RUN_FAIL", []), rows.get("LATEST_RUN_BLOCKED", []), rows.get("LATEST_RUN_NOT_RUN", []) %}
@@ -14,6 +15,7 @@
 <p>{{ blocking }} thing{{ " blocks" if blocking == 1 else "s block" }} this release:
   {% if serious %}{{ count(serious | length, "serious defect") }}{% endif %}{{ " and " if serious and gaps }}{% if gaps %}{{ count(gaps | length, "requirement") }} with no active test{% endif %}.</p>
 {% elif review %}<p>Nothing blocks this release, but {{ count(review, "thing") }} need{{ "s" if review == 1 }} a person to look first.</p>
+{% elif accepted %}<p>Nothing blocks this release or needs review. It is ready with {{ count(accepted | length, "accepted risk") }}.</p>
 {% else %}<p>Nothing blocks this release or needs review.</p>{% endif %}
 <p class="small muted by-rule">Decided by fixed rules, with no AI involved. <ds-link href="/explore?release={{ result.release }}">{{ scope.in_scope }} requirements in scope</ds-link>, {{ scope.release_blocking }} of them release-blocking.</p>
 {% endblock %}
@@ -36,6 +38,13 @@
 {% endif %}
 
 <div class="folds">
+{% if accepted %}
+<details{% if not blocking and not review %} open{% endif %}>
+  {{ fold_title("Accepted risks", accepted | length, "documented risk acceptances; they no longer block") }}
+  <p class="muted">A person accepted each of these with a reason (Doc 05 §4). Revoke one with <code>uv run accept-risk --revoke</code>.</p>
+  {{ reason_list(accepted) }}
+</details>
+{% endif %}
 {% if review %}
 {% set parts = [] %}
 {% for list, name in [(unreviewed, "with no active test"), (failed, "failed"), (stuck, "blocked"), (not_run, "not run")] if list %}{% set _ = parts.append(list | length ~ " " ~ name) %}{% endfor %}
@@ -60,9 +69,9 @@
 {% endif %}
 <details>
   {% set outcomes = [] %}
-  {% for r in rules %}{% set _ = outcomes.append(r.rule.impact if r.rows else "PASS") %}{% endfor %}
+  {% for r in rules %}{% set _ = outcomes.append(r.outcome) %}{% endfor %}
   {% set tally = [] %}
-  {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("INFO", "for information"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
+  {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
   {{ fold_title("All rules", rules | length, tally | join(", ")) }}
   <div class="table-wrap">
     <table class="reasons">
@@ -71,7 +80,7 @@
       {% for r in rules %}
         <tr>
           <td><strong>{{ r.rule.title }}</strong><br><span class="small muted">{{ r.rule.check }}</span></td>
-          {% set outcome = r.rule.impact if r.rows else "PASS" %}
+          {% set outcome = r.outcome %}
           <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ label(outcome) }}</ds-badge></td>
           <td data-label="Affected items"><span class="id">{{ r.rows[:2] | join(", ") or "None" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
           <td data-label="Details">{% if r.rows %}<ds-link href="#{{ r.rule.impact }}-{{ r.name }}">See reasons</ds-link>{% else %}-{% endif %}</td>

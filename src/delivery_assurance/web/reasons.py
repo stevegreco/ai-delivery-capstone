@@ -28,6 +28,7 @@ class Row:
     action: str          # an item ID, or a verb
     href: str
     anchor: str = ""     # the first row of a rule, so other pages can link to the rule
+    impact: str = ""     # the reason's impact; ACCEPTED_RISK rows are shown apart (W6-02)
 
 
 def count(n: int, one: str, many: str | None = None) -> str:
@@ -56,7 +57,7 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
 
     def row(reason: dict) -> Row:
         req = reason["requirement"]
-        if req in gaps and reason["rule"].startswith("UNCOVERED"):
+        if req in gaps and reason["rule"].startswith("UNCOVERED") and not reason.get("acceptance"):
             return gaps[req]
         about = reason["evidence"][0]        # the defect or the test this reason is about
         if d := defects.get(about):
@@ -71,12 +72,15 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             what, more = "No run recorded", ["in this release"]
         else:                                # a rule this page doesn't know: show its own words
             what, more = reason["detail"], []
+        if a := reason.get("acceptance"):     # W6-02: who accepted the risk, and why
+            more = [f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}", *more]
         return Row(req, titles.get(req, req), reason["priority"], what,
                    " · ".join(m for m in more if m), about, f"/items/{about}")
 
     found: dict[str, list[Row]] = defaultdict(list)
     for reason in reasons:
         r = row(reason)
+        r.impact = reason["impact"]
         if not found[reason["rule"]]:
             r.anchor = f"{reason['impact']}-{reason['rule']}"
         found[reason["rule"]].append(r)

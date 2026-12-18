@@ -33,7 +33,7 @@ Scorer = Callable[[Connection, Scenario, Options], Answer]
 AC_LABEL_TO_STATE = {"AMBIGUOUS": "CLARIFICATION_REQUIRED",
                      "INCOMPLETE": "CLARIFICATION_REQUIRED",
                      "TESTABLE": "RESPOND"}
-IMPACT_RANK = ["BLOCKED", "REVIEW_REQUIRED", "INFO"]   # worst first, same order as readiness.py
+IMPACT_RANK = readiness.IMPACT_ORDER   # worst first
 
 
 def coverage_gap(conn: Connection, s: Scenario, opts: Options) -> Answer:

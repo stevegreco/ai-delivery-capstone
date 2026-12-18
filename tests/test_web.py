@@ -319,3 +319,31 @@ def test_an_answer_shows_its_claims_and_links_each_citation_to_its_passage(monke
     assert page.status_code == 200, page.text
     assert 'href="#pack-1"' in page.text and 'id="pack-1"' in page.text
     assert "Check it before you rely on it" in page.text and "Refund timing" in page.text
+
+
+def test_an_accepted_risk_is_shown_apart_with_who_and_why():
+    """W6-02: one S2 accepted, in a transaction that is undone."""
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            ra = record(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038",
+                        accepted_by="Test Fixture", reason="workaround in runbook")
+            page = client.get("/releases/R27.01").text
+            assert "Accepted risks" in page and f"accepted by Test Fixture (RA-{ra}): workaround in runbook" in page
+            blocking = page[page.index("What's blocking it"):page.index("Accepted risks")]
+            assert "DEF-0038" not in blocking and "DEF-0042" in blocking
+            # Cut the release down to that one defect: ready, with the risk named.
+            conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id <> 'DEF-0038'"))
+            conn.execute(text("UPDATE release_scope SET in_scope = false FROM requirement r "
+                              "WHERE r.id = requirement_id AND r.external_id <> 'REQ-038'"))
+            # A P2 isn't checked for tests or runs; its open S2 defect still counts.
+            conn.execute(text("UPDATE requirement SET priority = 'P2' WHERE external_id = 'REQ-038'"))
+            conn.execute(text("UPDATE release_scope SET release_blocking = false"))
+            page = client.get("/releases/R27.01").text
+            assert "Ready with accepted risk" in page and "ready with 1 accepted risk" in page
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
