@@ -222,7 +222,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-01 · Change impact and stale test detection
 `week-6` `build`
-**Status:** Remaining, 1st · core
+**Status:** Built, in review · core ([ADR 0009](../adr/0009-change-impact-and-stale-tests.md) proposed)
 - **Learn:** How a change propagates through a dependency graph, and staleness defined by versions and dates (§14–§15).
 - **Do:** `requirement_changes.csv` is the source of truth for impact; cite the matching Doc 07 sections through retrieval next to the CSV evidence. For each change, find the impacted ACs, tests, runs and defects, and classify each as regenerate, revalidate or no action. Flag tests whose last passing run predates their requirement's current version. Decide what besides a version change makes a review approval stale (the stale-approvals list from W8-06 compares versions only). This is the end-to-end scenario (§26).
 - **Done when:** The CHANGE_IMPACT scenario passes, and you have an impact list and a stale-test list, both with evidence IDs.
