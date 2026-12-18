@@ -5,7 +5,7 @@ from collections import Counter
 from conftest import loaded_only
 from sqlalchemy import text
 
-from delivery_assurance.change_impact import doc07_conflicts, impacted_items
+from delivery_assurance.change_impact import doc07_conflicts, impacted_items, stale_tests
 
 
 def items(change: str, scope: str | None = None) -> dict[str, set[str]]:
@@ -102,3 +102,37 @@ def test_doc07_disagrees_with_the_csv_on_three_of_four_changes():
         "CR-011": False, "CR-019": False, "CR-027": True, "CR-034": False}
     # The transcription in doc07_conflicts.sql must match the indexed table.
     assert all(r["change_id"] in t1 for r in rows)
+
+
+def stale(release: str | None = None) -> dict[str, set[str]]:
+    with loaded_only() as conn:
+        rows = stale_tests(conn, release)
+    out: dict[str, set[str]] = {}
+    for r in rows:
+        out.setdefault(r["rule"], set()).add(r["test"])
+    return out
+
+
+def test_stale_tests_two_signals():
+    # D4: counts measured from the CSVs when the decision was taken.
+    s = stale()
+    assert (len(s["STALE_VERSION"]), len(s["STALE_CHANGE"])) == (42, 13)
+    assert s["STALE_VERSION"] & s["STALE_CHANGE"] == {"TC-0072", "TC-0077"}
+
+
+def test_stale_change_cites_the_change_and_the_run():
+    with loaded_only() as conn:
+        row = next(r for r in stale_tests(conn) if r["rule"] == "STALE_CHANGE" and r["test"] == "TC-0007")
+    assert row["evidence"] == ["TC-0007", "EX-00018", "REQ-004", "CR-007"]
+
+
+def test_proposed_changes_make_nothing_stale():
+    # CR-002 (PROPOSED) is the only change on REQ-079.
+    with loaded_only() as conn:
+        rows = stale_tests(conn)
+    assert not any("CR-002" in r["evidence"] for r in rows)
+
+
+def test_stale_tests_by_release():
+    s = stale("R27.01")
+    assert (len(s["STALE_VERSION"]), len(s["STALE_CHANGE"])) == (20, 3)

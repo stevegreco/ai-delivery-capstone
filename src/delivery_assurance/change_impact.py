@@ -23,3 +23,9 @@ def impacted_items(conn: Connection, change_ids: list[str] | None = None,
 def doc07_conflicts(conn: Connection, project: str = "REFERENCE") -> list[dict]:
     """Doc 07's impact table row by row against the CSV; agrees=False is a data conflict (D1)."""
     return run_sql(conn, "impact/doc07_conflicts", project=project)
+
+
+def stale_tests(conn: Connection, release: str | None = None,
+                project: str = "REFERENCE") -> list[dict]:
+    """Tests whose last PASS predates their requirement's version or an agreed change (D4)."""
+    return run_sql(conn, "impact/stale_tests", project=project, release=release)
