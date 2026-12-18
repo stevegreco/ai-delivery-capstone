@@ -1,6 +1,7 @@
 """Coverage report (W2-03, decision D6): the traceability queries as one Markdown page.
 
 `uv run coverage-report` prints every release; `--release R26.10` prints one.
+`--project SET_A` reports another project (W7-02); the default is REFERENCE.
 Formatting only: every number here comes from a query in traceability.py.
 """
 
@@ -24,13 +25,14 @@ def by_release(rows: list[dict]) -> dict[str, list[dict]]:
     return {rel: list(group) for rel, group in groupby(rows, key=lambda r: r["release"])}
 
 
-def render(release: str | None) -> str:
+def render(release: str | None, project: str = "REFERENCE") -> str:
     with get_engine().connect() as conn:
-        req_rows = requirement_gaps(conn, release)
-        ac_rows = ac_gaps(conn, release)
-        hygiene = test_hygiene(conn)
+        req_rows = requirement_gaps(conn, release, project)
+        ac_rows = ac_gaps(conn, release, project)
+        hygiene = test_hygiene(conn, project)
 
-    out = [f"# Coverage report: {release or 'all releases'}", "",
+    title = f"{release or 'all releases'}" + ("" if project == "REFERENCE" else f" ({project})")
+    out = [f"# Coverage report: {title}", "",
            "Covered means at least one ACTIVE test linked by an ACTIVE trace link.", ""]
     req_by_rel, ac_by_rel = by_release(req_rows), by_release(ac_rows)
 
@@ -66,7 +68,9 @@ def render(release: str | None) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Print the coverage report as Markdown.")
     parser.add_argument("--release", help="one release, e.g. R26.10 (default: all)")
-    print(render(parser.parse_args().release), end="")
+    parser.add_argument("--project", default="REFERENCE", help="project key, e.g. SET_A")
+    args = parser.parse_args()
+    print(render(args.release, args.project), end="")
 
 
 if __name__ == "__main__":

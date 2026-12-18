@@ -150,9 +150,10 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Release readiness decision with reasons.")
     parser.add_argument("release", help="e.g. R26.10")
+    parser.add_argument("--project", default="REFERENCE", help="project key, e.g. SET_A (W7-02)")
     args = parser.parse_args()
     with get_engine().connect() as conn:
-        print(render(assess(conn, args.release)), end="")
+        print(render(assess(conn, args.release, args.project)), end="")
 
 
 if __name__ == "__main__":
