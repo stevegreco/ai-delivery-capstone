@@ -230,7 +230,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-02 · Readiness explanation layer
 `week-6` `build`
-**Status:** Remaining, 1st · core
+**Status:** Built, in review · core ([ADR 0010](../adr/0010-readiness-explanation.md) proposed)
 - **Learn:** Rules make the decision and the LLM explains it, which keeps it safe and auditable.
 - **Do:** Add stale tests (W6-01) to the readiness rules, and a documented risk acceptance that lets an open S2 defect or an uncovered P0 give READY_WITH_RISK instead of BLOCKED, with the acceptance shown as a reason (§16, Doc 05 §4 and §7). Then feed the readiness result to the LLM to produce a cited summary for a release manager. The summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs. The LLM may not change the decision. Also make Explore data take its requirement labels from the readiness rules instead of its own Python, with a test that compares the two ([ADR 0008](../adr/0008-ui-stack.md), Dec 17 amendment).
 - **Decide first:** goldens G-022 to G-026 expect closed or S3/S4 defects to need review, while Doc 05 §4 and the readiness rules treat S3/S4 as information and ignore closed defects. Change the rule or record the goldens as wrong ([ADR 0006](../adr/0006-golden-scoring.md) D4, left open there).
