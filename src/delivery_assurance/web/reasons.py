@@ -6,7 +6,7 @@ name, so a row can say more than the rule's own `detail` line.
 """
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import Connection, text
 
@@ -57,8 +57,13 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
 
     def row(reason: dict) -> Row:
         req = reason["requirement"]
-        if req in gaps and reason["rule"].startswith("UNCOVERED") and not reason.get("acceptance"):
-            return gaps[req]
+        a = reason.get("acceptance")
+        if req in gaps and reason["rule"].startswith("UNCOVERED"):
+            if not a:
+                return gaps[req]
+            # An accepted P0 gap keeps the gap's own words, with who accepted it first.
+            note = f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}"
+            return replace(gaps[req], more=" · ".join(m for m in (note, gaps[req].more) if m))
         about = reason["evidence"][0]        # the defect or the test this reason is about
         if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
             what = "Last pass predates a requirement change"
@@ -75,16 +80,19 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             what, more = "No run recorded", ["in this release"]
         else:                                # a rule this page doesn't know: show its own words
             what, more = reason["detail"], []
-        if a := reason.get("acceptance"):     # W6-02: who accepted the risk, and why
+        if a:                                # W6-02: who accepted the risk, and why
             more = [f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}", *more]
         return Row(req, titles.get(req, req), reason["priority"], what,
                    " · ".join(m for m in more if m), about, f"/items/{about}")
 
     found: dict[str, list[Row]] = defaultdict(list)
+    anchored: set[tuple[str, str]] = set()
     for reason in reasons:
         r = row(reason)
         r.impact = reason["impact"]
-        if not found[reason["rule"]]:
+        # One anchor per (impact, rule): a rule with accepted and blocking rows shows in two sections.
+        if (reason["impact"], reason["rule"]) not in anchored:
+            anchored.add((reason["impact"], reason["rule"]))
             r.anchor = f"{reason['impact']}-{reason['rule']}"
         found[reason["rule"]].append(r)
     return dict(found)

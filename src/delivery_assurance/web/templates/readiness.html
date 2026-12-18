@@ -112,7 +112,7 @@
           {% set outcome = r.outcome %}
           <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ label(outcome) }}</ds-badge></td>
           <td data-label="Affected items"><span class="id">{{ r.rows[:2] | join(", ") or "None" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
-          <td data-label="Details">{% if r.rows %}<ds-link href="#{{ r.rule.impact }}-{{ r.name }}">See reasons</ds-link>{% else %}-{% endif %}</td>
+          <td data-label="Details">{% if r.rows %}<ds-link href="#{{ r.outcome }}-{{ r.name }}">See reasons</ds-link>{% else %}-{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

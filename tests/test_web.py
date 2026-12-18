@@ -295,7 +295,8 @@ def test_a_gap_leads_to_its_nearest_next_step():
 def test_coverage_agrees_with_the_rule_about_what_blocks():
     with engine().connect() as conn:
         for release in ("R26.10", "R26.11", "R27.01"):
-            blocking = [r for r in assess(conn, release).reasons if r["rule"] in BLOCKING_GAP_RULES]
+            blocking = [r for r in assess(conn, release).reasons
+                        if r["rule"] in BLOCKING_GAP_RULES and r["impact"] == "BLOCKED"]
             text = client.get(f"/releases/{release}/coverage").text
             group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
             assert group.count('<span class="row-action">') == len(blocking)
@@ -404,6 +405,49 @@ def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of
             assert "Out of date" not in page and "Ambiguity: not assessed" in page
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
             assert "Out of date" in client.get("/releases/R27.01").text
+            # A summary whose judge call failed is withheld, and its fold counts no claims.
+            conn.execute(ReadinessSummary.__table__.insert().values(**{**row, "status": "ERROR", "verdicts": [],
+                                                                       "error": "MalformedOutput: judge"}))
+            page = client.get("/releases/R27.01").text
+            assert "Summary withheld" in page and "An S2 defect blocks it." not in page
+            assert re.search(r"AI summary <span class=\"muted small\">\(0\)", page)
         finally:
             app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_an_accepted_p0_gap_keeps_its_words_and_stops_blocking_on_every_page():
+    """PR #55 review: an accepted UNCOVERED_P0 (REQ-090) next to a still-blocking S2 in R26.11."""
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            ra = record(conn, "R26.11", "UNCOVERED_P0", "REQ-090", accepted_by="Test Fixture", reason="manual check")
+            [row] = reason_rows(conn, "R26.11", [r for r in assess(conn, "R26.11").reasons
+                                                 if r["item"] == "REQ-090" and r["rule"] == "UNCOVERED_P0"])["UNCOVERED_P0"]
+            assert row.more.count("accepted by Test Fixture") == 1 and f"(RA-{ra})" in row.more
+            assert "Risk accepted by" not in row.what and "TC-0119" in row.what + row.more
+            page = client.get("/releases/R26.11").text
+            # Each section's first row carries its anchor, and the rules table links to it.
+            assert 'id="ACCEPTED_RISK-UNCOVERED_P0"' in page and 'href="#ACCEPTED_RISK-UNCOVERED_P0"' in page
+            # The coverage page agrees: REQ-090 no longer blocks, REQ-074 still does.
+            coverage = client.get("/releases/R26.11/coverage").text
+            group = coverage[coverage.index("Requirements with no active test"):].split("</ul>")[0]
+            assert "REQ-074" in group and "REQ-090" not in group
+        finally:
+            app.dependency_overrides.clear()
+            tx.rollback()
+
+
+def test_a_rule_with_accepted_and_blocking_rows_anchors_both_sections():
+    from delivery_assurance.risk_acceptance import record
+    with engine().connect() as conn:
+        tx = conn.begin()
+        try:
+            record(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038", accepted_by="Test Fixture", reason="r")
+            rows = reason_rows(conn, "R27.01", assess(conn, "R27.01").reasons)["OPEN_S2_DEFECT"]
+            assert {r.anchor for r in rows if r.anchor} == {"BLOCKED-OPEN_S2_DEFECT", "ACCEPTED_RISK-OPEN_S2_DEFECT"}
+        finally:
             tx.rollback()

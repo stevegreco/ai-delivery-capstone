@@ -12,11 +12,11 @@
 
 <ul class="cards" id="releases">
   {% for r in releases %}
-  {% set blocking, review = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0) %}
+  {% set blocking, review, accepted = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0), r.counts.get("ACCEPTED_RISK", 0) %}
   <li>
     <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
       <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge>
-      <p>{% if blocking %}<strong>{{ blocking }} blocking</strong>{% else %}Nothing blocking{% endif %}, {{ review or "nothing" }} to review</p>
+      <p>{% if blocking %}<strong>{{ blocking }} blocking</strong>{% else %}Nothing blocking{% endif %}, {{ review or "nothing" }} to review{% if accepted %}, {{ accepted }} accepted risk{{ "s" if accepted != 1 }}{% endif %}</p>
       <p class="small">{{ r.in_scope }} requirements in scope</p>
     </ds-card>
   </li>
@@ -35,7 +35,7 @@
 <details class="how">
   <summary>How this app works</summary>
   <ol>
-    <li><strong>Check release readiness.</strong> Fixed rules decide whether each release is Ready, Needs review, or Blocked.</li>
+    <li><strong>Check release readiness.</strong> Fixed rules decide whether each release is Ready, Ready with accepted risk, Needs review, or Blocked. A risk counts as accepted only when a named person records it with a reason.</li>
     <li><strong>Explore how data connects.</strong> Browse every requirement, acceptance criterion, test, run, and defect in one connected tree.</li>
     <li><strong>Draft missing criteria and tests.</strong> Preview matching documents and cost for free, then let AI draft tests or clearer criteria.</li>
     <li><strong>Review and approve drafts.</strong> Nothing AI writes counts until a person checks its sources and approves it.</li>

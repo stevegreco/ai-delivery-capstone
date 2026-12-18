@@ -111,3 +111,21 @@ def test_accepting_the_last_blocker_gives_ready_with_risk():
         result = assess(conn, "R26.11")
     assert result.decision == "READY_WITH_RISK"
     assert [(r["rule"], r["impact"]) for r in result.reasons] == [("UNCOVERED_P0", "ACCEPTED_RISK")]
+
+
+def test_unknown_release_and_bad_action_are_acceptance_errors():
+    with undone() as conn:
+        with pytest.raises(AcceptanceError, match="unknown release"):
+            accept(conn, "R99.99", "OPEN_S2_DEFECT", "DEF-0038")
+        with pytest.raises(AcceptanceError, match="action must be"):
+            accept(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038", action="WAIVE")
+
+
+def test_accepting_again_after_a_revoke_changes_the_summary_fingerprint():
+    from delivery_assurance.readiness_summary import fingerprint
+    with undone() as conn:
+        accept(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038")
+        before = fingerprint(assess(conn, "R27.01"))
+        accept(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038", action="REVOKE")
+        accept(conn, "R27.01", "OPEN_S2_DEFECT", "DEF-0038")
+        assert fingerprint(assess(conn, "R27.01")) != before

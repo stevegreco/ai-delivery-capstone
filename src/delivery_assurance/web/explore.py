@@ -26,10 +26,11 @@ HEALTH_OPTIONS = (
     ("issues", "Blocked or needs attention"),
     ("gaps", "Missing active test"),
     ("defects", "Has open defects"),
+    ("accepted", "Risk accepted"),
     ("healthy", "No issues found by the rules"),
 )
 # Filters that read the readiness label, so they need one release.
-LABEL_FILTERS = ("issues", "healthy")
+LABEL_FILTERS = ("issues", "accepted", "healthy")
 
 # Worst readiness impact for a requirement -> (health, label, badge variant). INFO and no
 # reason at all read the same: the rules found nothing that changes the decision. That is
@@ -273,8 +274,8 @@ def _req_matches_health(req: dict, health: str) -> bool:
         return req["active_tests"] == 0 or any(ac["needs_tests"] for ac in req["acs"])
     if health == "defects":
         return req["open_defects"] > 0
-    if health == "healthy":
-        return req["health"] == "healthy"
+    if health in ("accepted", "healthy"):
+        return req["health"] == health
     return True
 
 

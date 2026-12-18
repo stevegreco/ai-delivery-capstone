@@ -136,7 +136,7 @@ def stored_summary(conn: Connection, result: Readiness) -> dict | None:
             "decision": stored["decision"], "problems": stored["problems"], "error": stored["error"],
             "out_of_date": stored["fingerprint"] != readiness_summary.fingerprint(result),
             "info_count": stored["info_count"], "sections": [], "not_covered": [], "flags": 0}
-    if stored["summary"] is None or stored["status"] == "BLOCKED":
+    if stored["summary"] is None or stored["status"] in ("BLOCKED", "ERROR"):
         return view
     flags = {v["claim"]: v for v in stored["verdicts"] if v["verdict"] != "SUPPORTED" or v["softens"]}
     n = 0
@@ -171,7 +171,8 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
     # Which gaps block is the readiness rule's answer, not a second definition here.
-    blocking = {r["requirement"] for r in result.reasons if r["rule"] in BLOCKING_GAP_RULES}
+    blocking = {r["requirement"] for r in result.reasons
+                if r["rule"] in BLOCKING_GAP_RULES and r["impact"] == "BLOCKED"}   # accepted gaps don't block
     gaps = requirement_gaps(conn, release, PROJECT)
     by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
                                          for g in gaps)}

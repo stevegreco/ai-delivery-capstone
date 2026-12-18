@@ -91,9 +91,11 @@ class SummaryPack:
 
 
 def fingerprint(result: Readiness) -> str:
-    """Changes when any reason's rule, item or impact changes: a stored summary with another
-    fingerprint explains a decision that no longer holds."""
-    keys = sorted(f"{r['rule']}|{r['item']}|{r['impact']}" for r in result.reasons)
+    """Changes when any reason's rule, item, impact or acceptance changes: a stored summary with
+    another fingerprint explains a decision that no longer holds. The acceptance ID is in the key,
+    so a risk revoked and accepted again (RA-1 -> RA-3) also makes the summary out of date."""
+    keys = sorted(f"{r['rule']}|{r['item']}|{r['impact']}|{r.get('acceptance', {}).get('id', '')}"
+                  for r in result.reasons)
     return hashlib.sha256("\n".join([result.decision, *keys]).encode()).hexdigest()[:16]
 
 
@@ -128,12 +130,13 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
         WHERE c.status IN ('APPROVED', 'IMPLEMENTING')   -- PROPOSED changes stale nothing (W6-01 D3)
         ORDER BY c.external_id"""), {"release": release, "project": project}).mappings().all()
     for ch in changes:
-        cite = doc07_citations(conn, ch["change_type"], ch["change_description"])[0]
-        body = _chunks(conn, [cite["chunk_id"]])
+        # No hit means Doc 07 isn't indexed yet (run index-docs); the change still goes in, uncited.
+        cite = next(iter(doc07_citations(conn, ch["change_type"], ch["change_description"])), None)
+        body = _chunks(conn, [cite["chunk_id"]]) if cite else []
         doc07 = f" Doc 07 guidance ({cite['citation']}): {body[0]['body']}" if body else ""
         items.append(PackItem("CHANGE", f"{ch['external_id']} {ch['change_type']} ({ch['status']}) on "
                               f"{ch['req']}: {ch['change_description'].rstrip('.')}.{doc07}",
-                              (ch["external_id"], ch["req"], cite["chunk_id"])))
+                              (ch["external_id"], ch["req"], *([cite["chunk_id"]] if cite else []))))
     for p in run_sql(conn, "coverage_by_priority", release=release, project=project):
         items.append(PackItem("FACT", f"{p['priority']}: {p['covered']} of {p['in_scope']} in-scope "
                               "requirements have an active test", (release,)))

@@ -86,6 +86,8 @@ def record(conn: Connection, release: str, rule: str, item: str, *, accepted_by:
     needs the readiness rules to give that reason now, unaccepted; a revoke needs it accepted."""
     from delivery_assurance.readiness import assess   # readiness imports this module
 
+    if action not in ACTIONS:
+        raise AcceptanceError(f"action must be one of {', '.join(ACTIONS)}")
     if rule not in ACCEPTABLE_RULES:
         raise AcceptanceError(f"{rule} can't be accepted; only {', '.join(ACCEPTABLE_RULES)} can "
                               "(Doc 05 §4 and T1)")
@@ -98,7 +100,11 @@ def record(conn: Connection, release: str, rule: str, item: str, *, accepted_by:
     if action == "ACCEPT":
         if in_force:
             raise AcceptanceError(f"{rule} {item} is already accepted in {release}")
-        given = {(r["rule"], r["item"]) for r in assess(conn, release, project).reasons}
+        try:
+            reasons = assess(conn, release, project).reasons
+        except ValueError as e:                        # an unknown release
+            raise AcceptanceError(str(e)) from e
+        given = {(r["rule"], r["item"]) for r in reasons}
         if (rule, item) not in given:
             raise AcceptanceError(f"the readiness rules give no {rule} reason for {item} in "
                                   f"{release}, so there is nothing to accept")
