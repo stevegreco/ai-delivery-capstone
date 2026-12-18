@@ -6,7 +6,7 @@ from conftest import loaded_only
 from sqlalchemy import text
 
 from delivery_assurance.change_impact import (DOC07_SECTION, doc07_citations, doc07_conflicts,
-                                              impacted_items, stale_tests)
+                                              impacted_items, render, stale_tests)
 
 
 def items(change: str, scope: str | None = None) -> dict[str, set[str]]:
@@ -158,3 +158,18 @@ def test_citations_never_use_the_conflicting_table():
     with loaded_only() as conn:
         cites = doc07_citations(conn, "NFR_CHANGE", "p95 target tightened")
     assert cites[0]["chunk_id"] != "DOC-07-T1"
+
+
+def test_report_lists_impact_and_stale_tests_with_evidence():
+    with loaded_only() as conn:
+        report = render(conn, ["CR-007"])
+    assert "### CR-007 · RULE_CHANGE · APPROVED" in report
+    assert "DOC-07§3" in report and "| CONFLICT |" in report
+    assert "| STALE_CHANGE | TC-0007 | REQ-004 |" in report and "EX-00018" in report
+
+
+def test_what_if_report_says_no_csv_change_matches():
+    with loaded_only() as conn:
+        report = render(conn, what_if=("API_CHANGE", "checkout"))
+    assert "No change in requirement_changes.csv is a API_CHANGE on checkout" in report
+    assert "DOC-07§2" in report and "## Stale tests" not in report

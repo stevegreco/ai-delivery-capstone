@@ -60,3 +60,117 @@ def doc07_citations(conn: Connection, change_type: str, description: str | None)
     hit = retrieval.search(conn, query, k=1, document_id="DOC-07", kind="prose")[0]
     return [{"chunk_id": hit.chunk_id, "citation": hit.citation,
              "type_specific": hit.section == DOC07_SECTION[change_type]}]
+
+
+ACTION_ORDER = ["NEW_TEST_REQUIRED", "REGENERATE", "REVALIDATE", "NO_ACTION"]
+
+
+def render(conn: Connection, change_ids: list[str] | None = None, release: str | None = None,
+           what_if: tuple[str, str] | None = None) -> str:
+    """The impact list and the stale-test list as Markdown. Formatting only: every row and
+    action comes from the queries above."""
+    from collections import Counter
+    from itertools import groupby
+
+    from delivery_assurance.report import table
+
+    rows = impacted_items(conn, change_ids, what_if)
+    if release:
+        rows = [r for r in rows if r["target_release"] == release]
+    stale = [] if what_if else stale_tests(conn, release)
+    if change_ids:   # stale tests on the changed requirements only, not on widened ones
+        changed = {r["item_id"] for r in rows if r["item_type"] == "REQUIREMENT"}
+        stale = [s for s in stale if s["requirement"] in changed]
+    scope = (f"what-if {what_if[0]} on {what_if[1]}" if what_if
+             else ", ".join(change_ids) if change_ids else release or "all changes")
+    changes = {r["change_id"]: r for r in rows}
+
+    out = [f"# Change impact: {scope}", "",
+           "Source of truth: requirement_changes.csv. Actions come from a fixed table per change type "
+           "and item type (sql/impact/impacted_items.sql). PROPOSED changes are forecasts: they show "
+           "what's coming and make nothing stale.", ""]
+    statuses = Counter(c["change_status"] for c in changes.values())
+    actions = Counter(r["action"] for r in rows if r["item_type"] != "RUN")
+    out += [f"- **Changes:** {len(changes)} ("
+            + ", ".join(f"{n} {s}" for s, n in sorted(statuses.items())) + ")",
+            "- **Actions:** " + ", ".join(f"{actions[a]} {a}" for a in ACTION_ORDER if actions[a]),
+            f"- **Stale tests:** {len({s['test'] for s in stale})} "
+            f"({', '.join(f'{n} {k}' for k, n in sorted(Counter(s['rule'] for s in stale).items()))})"
+            if stale else "- **Stale tests:** none", ""]
+
+    if what_if:
+        out += [f"No change in requirement_changes.csv is a {what_if[0]} on {what_if[1]}: this is a "
+                "hypothetical change applied to every requirement in the domain.", ""]
+    else:
+        conflicts = doc07_conflicts(conn)
+        out += ["## Doc 07 against the CSV", "",
+                "Doc 07's impact table (DOC-07-T1) names four changes. The CSV wins; a row that "
+                "describes a different change is a data conflict.", "",
+                table([{**c, "agrees": "yes" if c["agrees"] else "CONFLICT",
+                        "doc07": f"{c['doc07_type']} on {c['doc07_domain']}: {c['doc07_says']}",
+                        "csv": f"{c['csv_type']} on {c['csv_domain']} ({c['csv_requirement']})",
+                        "evidence": ", ".join(c["evidence"])} for c in conflicts],
+                      ["change_id", "agrees", "doc07", "csv", "evidence"]), ""]
+
+    out += ["## Impact list", ""]
+    for change_id, group in groupby(rows, key=lambda r: r["change_id"]):
+        group = list(group)
+        c = group[0]
+        cites = doc07_citations(conn, c["change_type"], _description(conn, change_id, what_if))
+        reqs = sorted({r["item_id"] for r in group if r["item_type"] == "REQUIREMENT" and r["item_id"]})
+        forecast = " · **forecast**" if c["forecast"] else ""
+        out += [f"### {change_id} · {c['change_type']} · {c['change_status']}{forecast}", "",
+                f"Requirement: {', '.join(reqs) or 'none in the data'} · target "
+                f"{c['target_release'] or '-'} · requested {c['requested_date'] or '-'}  ",
+                "Doc 07: " + "; ".join(x["citation"] for x in cites), ""]
+        items = [r for r in group if r["item_type"] not in ("RUN", "REQUIREMENT")
+                 or r["action"] != "NO_ACTION"]
+        items.sort(key=lambda r: (r["scope"], ACTION_ORDER.index(r["action"]), r["item_type"], r["item_id"]))
+        out += [table(items, ["scope", "action", "item_type", "item_id", "item_status",
+                              "requirement", "detail"]), ""]
+        runs = [r for r in group if r["item_type"] == "RUN"]
+        if runs:
+            out += [f"Runs (evidence, no action of their own): "
+                    + ", ".join(f"{r['item_id']} {r['item_status']}" for r in runs), ""]
+
+    if not what_if:
+        out += ["## Stale tests", "",
+                "STALE_VERSION: the last PASS is older than the requirement's effective date. "
+                "STALE_CHANGE: the last PASS is older than the latest approved or implementing "
+                "change on the requirement. A PASS from any release counts.", ""]
+        out += [table([{**s, "evidence": ", ".join(s["evidence"])} for s in stale],
+                      ["rule", "test", "requirement", "detail", "evidence"]) if stale else "None.", ""]
+    return "\n".join(out)
+
+
+def _description(conn: Connection, change_id: str, what_if: tuple[str, str] | None) -> str | None:
+    if what_if:
+        return f"{what_if[0]} on the {what_if[1]} domain"
+    return conn.execute(text("SELECT change_description FROM requirement_change "
+                             "WHERE external_id = :c"), {"c": change_id}).scalar()
+
+
+def main() -> None:
+    import argparse
+
+    from delivery_assurance.db import get_engine
+
+    parser = argparse.ArgumentParser(description="Change impact and stale tests (W6-01).")
+    parser.add_argument("--change", action="append", help="a change ID, e.g. CR-011 (repeatable)")
+    parser.add_argument("--release", help="only changes targeting this release, and stale tests "
+                                          "on requirements in its scope")
+    parser.add_argument("--what-if", nargs=2, metavar=("CHANGE_TYPE", "DOMAIN"),
+                        help="a hypothetical change on every requirement in a domain")
+    parser.add_argument("--out", help="write the report to this file instead of stdout")
+    args = parser.parse_args()
+    with get_engine().connect() as conn:
+        report = render(conn, args.change, args.release, tuple(args.what_if) if args.what_if else None)
+    if args.out:
+        with open(args.out, "w") as f:
+            f.write(report)
+    else:
+        print(report, end="")
+
+
+if __name__ == "__main__":
+    main()
