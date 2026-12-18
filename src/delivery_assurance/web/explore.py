@@ -1,6 +1,8 @@
 """Explore data: browse all requirements, acceptance criteria, tests and defects, and see how they connect.
 
-Display only: every decision still comes from readiness.py and traceability.py. This module lets a
+Display only: every decision still comes from readiness.py and traceability.py. A requirement's
+status label is the worst impact the readiness rules give it in the chosen release (W6-02 D9);
+with "All releases" there is no label, because readiness exists only per release. This module lets a
 person browse the full project graph (covered and passing items as well as gaps) and jump straight
 to drafting criteria or tests wherever a gap appears.
 """
@@ -12,6 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection, text
 
+from delivery_assurance.readiness import IMPACT_ORDER, assess
 from delivery_assurance.web.core import PROJECT, chosen_release, db, page
 
 router = APIRouter(prefix="/explore")
@@ -20,11 +23,36 @@ VIEWS = ("tree", "requirements", "acs", "tests", "defects")
 PRIORITIES = ("P0", "P1", "P2", "P3")
 HEALTH_OPTIONS = (
     ("all", "All statuses"),
-    ("issues", "Needs attention"),
+    ("issues", "Blocked or needs attention"),
     ("gaps", "Missing active test"),
     ("defects", "Has open defects"),
-    ("healthy", "Covered and passing"),
+    ("healthy", "No issues found by the rules"),
 )
+# Filters that read the readiness label, so they need one release.
+LABEL_FILTERS = ("issues", "healthy")
+
+# Worst readiness impact for a requirement -> (health, label, badge variant). INFO and no
+# reason at all read the same: the rules found nothing that changes the decision. That is
+# not "covered and passing": P2/P3 requirements aren't checked for tests or runs.
+LABELS = {
+    "BLOCKED": ("blocked", "Blocked", "danger"),
+    "REVIEW_REQUIRED": ("attention", "Needs attention", "warning"),
+    "ACCEPTED_RISK": ("accepted", "Risk accepted", "info"),
+    None: ("healthy", "No issues found by the rules", "success"),
+}
+
+
+def readiness_labels(conn: Connection, release: str) -> dict[str, str | None]:
+    """Each requirement with a non-INFO reason in the release -> its worst impact, straight from
+    the readiness rules. Requirements not listed have none."""
+    worst: dict[str, str] = {}
+    for r in assess(conn, release, PROJECT).reasons:
+        if r["impact"] == "INFO":
+            continue
+        current = worst.get(r["requirement"])
+        if current is None or IMPACT_ORDER.index(r["impact"]) < IMPACT_ORDER.index(current):
+            worst[r["requirement"]] = r["impact"]
+    return worst
 
 
 def _norm_release(release: str | None, valid: list[str], fallback: str) -> str:
@@ -164,6 +192,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
     # Summarize coverage, execution and defect health per AC and per requirement.
     all_reqs: list[dict] = []
     all_acs: list[dict] = []
+    labels = readiness_labels(conn, release) if release else {}
     for req in reqs_by_id.values():
         req["defects"] = defects_by_req.get(req["id"], [])
         open_defects = [d for d in req["defects"] if d["is_open"]]
@@ -200,18 +229,11 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
         req["failed_runs"] = len(failed_test_ids)
         req["not_run"] = len(not_run_test_ids)
 
-        if blocking_defects or ((req["release_blocking"] or req["priority"] == "P0") and req["active_tests"] == 0):
-            req["health"] = "blocked"
-            req["health_label"] = "Blocked"
-            req["health_variant"] = "danger"
-        elif req["active_tests"] == 0 or failed_test_ids or not_run_test_ids or open_defects:
-            req["health"] = "attention"
-            req["health_label"] = "Needs attention"
-            req["health_variant"] = "warning"
+        # The label is the readiness rules' answer for this release (D9), never a second rule here.
+        if release:
+            req["health"], req["health_label"], req["health_variant"] = LABELS[labels.get(req["external_id"])]
         else:
-            req["health"] = "healthy"
-            req["health_label"] = "Covered and passing"
-            req["health_variant"] = "success"
+            req["health"], req["health_label"], req["health_variant"] = None, "", ""
         all_reqs.append(req)
 
     return {
@@ -284,6 +306,9 @@ def explore_page(request: Request, view: str = "tree", release: str | None = Non
     view = view if view in VIEWS else "tree"
     priority = priority if priority in PRIORITIES else "all"
     health = health if health in dict(HEALTH_OPTIONS) else "all"
+    if not active_release and health in LABEL_FILTERS:
+        health = "all"
+    health_options = [o for o in HEALTH_OPTIONS if active_release or o[0] not in LABEL_FILTERS]
     needle = q.strip().lower()
 
     graph = load_explorer(conn, active_release)
@@ -326,5 +351,5 @@ def explore_page(request: Request, view: str = "tree", release: str | None = Non
     return page(request, "explore.html", conn,
                 active_view=view, view_url=view_url, active_release=active_release,
                 priority=priority, health=health, q=q.strip(),
-                priorities=PRIORITIES, health_options=HEALTH_OPTIONS,
+                priorities=PRIORITIES, health_options=health_options,
                 reqs=reqs, acs=acs, tests=tests, defects=defects, counts=counts)

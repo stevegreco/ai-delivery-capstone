@@ -212,8 +212,35 @@ def test_explore_shows_all_views_and_connects_requirements_acs_and_tests():
         assert resp.status_code == 200, view
     filtered = client.get("/explore", params={"q": "DEF-0010"}).text
     assert "REQ-009" in filtered
-    healthy = client.get("/explore", params={"health": "healthy"}).text
-    assert "Covered and passing" in healthy
+    healthy = client.get("/explore", params={"health": "healthy", "release": "R26.10"}).text
+    assert "No issues found by the rules" in healthy
+
+
+def test_explore_labels_are_the_readiness_rules_answer_per_release():
+    """W6-02 D9: Explore's label for each requirement is the worst non-INFO impact the rules give
+    it in that release, and nothing else (the ADR 0008 Dec 17 deviation, fixed)."""
+    from delivery_assurance.web.explore import LABELS, load_explorer
+    with engine().connect() as conn:
+        for release in ("R26.10", "R26.11", "R27.01"):
+            worst = {}
+            for r in assess(conn, release).reasons:
+                if r["impact"] != "INFO" and (r["requirement"] not in worst or r["impact"] == "BLOCKED"
+                                              or (r["impact"] == "REVIEW_REQUIRED" and worst[r["requirement"]] == "ACCEPTED_RISK")):
+                    worst[r["requirement"]] = r["impact"]
+            for req in load_explorer(conn, release)["requirements"]:
+                assert req["health_label"] == LABELS[worst.get(req["external_id"])][1], (release, req["external_id"])
+            # A requirement whose only reason is an open S3/S4 defect has no issue (the old
+            # Explore code called it "Needs attention").
+            minor_only = {r["requirement"] for r in assess(conn, release).reasons
+                          if r["impact"] == "INFO"} - set(worst)
+            labels = {q["external_id"]: q["health_label"] for q in load_explorer(conn, release)["requirements"]}
+            assert minor_only and all(labels[q] == "No issues found by the rules" for q in minor_only)
+
+
+def test_explore_shows_no_readiness_label_across_all_releases():
+    page = client.get("/explore", params={"release": "all", "view": "requirements"}).text
+    assert "Readiness is decided per release" in page and "Pick a release" in page
+    assert ">Blocked<" not in page and "No issues found by the rules" not in page
 
 
 def test_coverage_tables_link_straight_to_drafting():
