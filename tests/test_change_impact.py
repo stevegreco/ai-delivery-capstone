@@ -173,3 +173,17 @@ def test_what_if_report_says_no_csv_change_matches():
         report = render(conn, what_if=("API_CHANGE", "checkout"))
     assert "No change in requirement_changes.csv is a API_CHANGE on checkout" in report
     assert "DOC-07§2" in report and "## Stale tests" not in report
+
+
+def test_golden_g004_and_g028_pass():
+    # D8: G-004 through the what-if, G-028 through the stale-test reasons. No LLM.
+    from delivery_assurance.eval_golden import score
+    from delivery_assurance.golden import load_scenarios
+    from delivery_assurance.golden_scorers import Options, scorer_for
+
+    goldens = {s.id: s for s in load_scenarios()}
+    with loaded_only() as conn:
+        rows = {g: score(goldens[g], scorer_for(goldens[g])(conn, goldens[g], Options(skip_llm=True)))
+                for g in ("G-004", "G-028")}
+    assert {g: r["status"] for g, r in rows.items()} == {"G-004": "PASS", "G-028": "PASS"}
+    assert rows["G-004"]["doc_recall"] == rows["G-028"]["doc_recall"] == 1.0
