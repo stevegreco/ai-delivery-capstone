@@ -1,6 +1,6 @@
 # ADR 0009: Change impact and stale tests
 
-- **Status:** Proposed (draft by Claude from Steve's decisions on 2026-12-17; Steve to edit and approve)
+- **Status:** Accepted, 2026-12-17 (drafted by Claude from Steve's decisions; Steve approved it with the four build choices)
 - **Date:** 2026-12-17
 - **Decider:** Steve Greco
 - **Issue:** W6-01 (change impact and stale test detection)
@@ -30,7 +30,7 @@ The use case asks the system to find what a requirement change affects (ยง3.5, ย
 | D7 | Stale review approvals | An approval is also stale when an approved or implementing change on its requirement was requested on or after the approval day. Flagged, never revoked | Revoke automatically; versions only |
 | D8 | How G-004 passes | A G-004 scorer runs a what-if API change on the checkout domain through the same impact query. G-028 is scored from the `STALE_CHANGE` reasons | An LLM parses the question; leave G-004 unimplemented |
 
-Choices made while building, within these decisions (Steve to confirm):
+Choices made while building, within these decisions (Steve confirmed them on 2026-12-17):
 - `NEW_TEST_REQUIRED` sits on the requirement row, since the missing test doesn't exist yet.
 - Widened (`POSSIBLE`) items get `REVALIDATE`.
 - A PASS on the same day as the effective date or change request counts as current (dates are compared, not times).
