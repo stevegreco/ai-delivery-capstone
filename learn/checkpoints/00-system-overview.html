@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 17 after W6-01 (change impact)</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 17 after W6-02 (readiness explanation)</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -96,7 +96,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
         <rect x="460" y="180" width="135" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/>
         <rect x="610" y="180" width="140" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4">
-          <rect x="10" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6"/><rect x="460" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/>
+          <rect x="10" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="160" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="310" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/><rect x="460" y="310" width="135" height="56" rx="6" stroke-dasharray="none"/>
         </g>
         <rect x="610" y="310" width="140" height="56" rx="6" fill="none" stroke="#b7791f" stroke-width="2"/>
         <g font-size="13" font-weight="600">
@@ -171,7 +171,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Retrieval</td><td>W4-01 to W4-05</td><td>Built</td><td><a href="https://claude.ai/artifact/HYyg7GcjLi2X4dH5krUtEk">Checkpoint 03</a></td></tr>
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
       <tr><td>Change impact and stale tests</td><td>W6-01</td><td>Built (ADR 0009 accepted)</td><td><a href="https://claude.ai/artifact/Vv8eMBZXWQccdbhR8FiwbY">Checkpoint 05</a></td></tr>
-      <tr class="bad"><td>Readiness story, model comparison</td><td>W6-02, W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
+      <tr><td>Readiness explanation, risk acceptance, stale tests in readiness</td><td>W6-02</td><td>Built (ADR 0010 proposed)</td><td><a href="https://claude.ai/artifact/Vv8eMBZXWQccdbhR8FiwbY">Checkpoint 05</a></td></tr>
+      <tr class="bad"><td>Model comparison</td><td>W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
       <tr><td>Reviewer view, review workspace, drafting in the app, plain-language redesign</td><td>W8-01, W8-05, W8-06, #47, #51</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
@@ -197,7 +198,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>7</td><td>Find affected API tests</td><td>API changes widen to the domain's endpoints and tests, marked POSSIBLE (W6-01). Endpoints link only by domain</td><td>Built</td></tr>
       <tr><td>8</td><td>Check whether the release scope includes it</td><td><code>release_scope</code></td><td>Built</td></tr>
       <tr><td>9</td><td>Reassess coverage</td><td><code>requirement_gaps</code>, <code>ac_gaps</code>, readiness rules</td><td>Built</td></tr>
-      <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Reviewer view links each reason to its evidence (W8-01); written story with citations planned (W6-02)</td><td>Partly</td></tr>
+      <tr><td>10</td><td>Explain the impact with traceable evidence</td><td>Reviewer view links each reason to its evidence (W8-01); <code>readiness-summary</code> writes a cited explanation of the decision, checked for completeness and placement, on the release page (W6-02)</td><td>Built</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -215,11 +216,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>5</td><td>How do you handle current vs archived documents?</td><td>Checkpoint 03; ADR 0004</td><td>Ready</td></tr>
       <tr><td>6</td><td>How do you represent traceability?</td><td>Checkpoint 01 (<code>trace_link</code>, the SQL queries)</td><td>Ready</td></tr>
       <tr><td>7</td><td>How do you decide whether a test is stale?</td><td>W6-01, Checkpoint 05</td><td>Built</td></tr>
-      <tr><td>8</td><td>How do you combine functional, API, security and NFR evidence?</td><td>Readiness rules v0 (Checkpoint 01); W6-02</td><td>Partly</td></tr>
+      <tr><td>8</td><td>How do you combine functional, API, security and NFR evidence?</td><td>Readiness rules (Checkpoint 01) plus stale tests and risk acceptance (W6-02, Checkpoint 05). API, security and NFR evidence count only through requirement links</td><td>Partly</td></tr>
       <tr><td>9</td><td>How do you stop AI-generated tests silently redefining business intent?</td><td>Checkpoint 04 (approved ACs only, value origins checked by code, no placeholder in an approved expected result, review gate)</td><td>Ready</td></tr>
       <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td>W7-02 (Set A, Jira) and W7-03 (Sets B and C). Today only the adapter design in ADR 0002</td><td>Planned</td></tr>
       <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>As above</td><td>Planned</td></tr>
-      <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01)</td><td>Partly</td></tr>
+      <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01); G-008 and G-030 pass, G-022 to G-026 recorded as wrong goldens (W6-02)</td><td>Partly</td></tr>
       <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; final re-run in W8-02</td><td>Partly</td></tr>
     </tbody>
   </table></div>
@@ -234,10 +235,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Indexed chunks</td><td class="num">52</td><td>After cutting 179 copies of boilerplate</td></tr>
       <tr><td>Retrieval recall@5, hybrid</td><td class="num">0.95</td><td>10 golden questions</td></tr>
       <tr><td>AC classifier vs your labels</td><td class="num">42/45</td><td>Tuned on those 15 ACs: a fit, not a rate</td></tr>
-      <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>8 not scored yet; 5 fails are a known goldens-vs-Doc 05 disagreement, the sixth is G-009 (no expired-session test)</td></tr>
+      <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>Last full run. 5 fails are G-022 to G-026, recorded as wrong goldens (W6-02 D1); the sixth is G-009 (no expired-session test). G-008 and G-030 (W6-02) pass when run on their own; full re-run pending</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
-      <tr><td>Automated tests</td><td class="num">267</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Readiness summary cost</td><td class="num">$0.12–0.13</td><td>Answer + judge on Opus 5.5; 1 of 3 live runs withheld by the placement check</td></tr>
+      <tr><td>Automated tests</td><td class="num">317</td><td>LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -249,7 +251,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 AC-generation targets, 6 test-generation targets. Tuning on them means the numbers describe fit.</li>
     <li><b>The judge has no answer key of its own,</b> and a different judge model judges differently.</li>
     <li><b>One source project so far.</b> The adapters for Sets A, B and C are next in the plan (W7-02, W7-03); until they exist the design is on paper only.</li>
-    <li><b>Explore repeats the readiness rules.</b> Every other page takes its verdicts from the rules; Explore labels requirements with its own Python and can disagree (Checkpoint 06, ADR 0008 amendment).</li>
+    <li><b>The softening judge is unmeasured.</b> The structural checks are proven by tests with crafted replies; the judge's flags are warnings only (W6-02).</li>
+    <li><b>No real risk acceptance exists yet.</b> READY_WITH_RISK is shown only in tests; every release is still BLOCKED.</li>
   </ul>
 </section>
 
