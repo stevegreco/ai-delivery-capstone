@@ -17,7 +17,7 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
-from delivery_assurance.readiness import Readiness, assess
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
@@ -87,8 +87,10 @@ RULES = {
                            "No requirement in scope has an open S1 (critical) defect"),
     "OPEN_S2_DEFECT": Rule("BLOCKED", "open_defects", "Open S2 defect",
                            "No requirement in scope has an open S2 (high) defect without a recorded waiver"),
-    "UNCOVERED_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (blocking)",
-                               "Every release-blocking or P0 requirement has an active test"),
+    "UNCOVERED_P0": Rule("BLOCKED", "uncovered", "Missing active test (P0)",
+                         "Every P0 requirement has an active test, or a recorded risk acceptance"),
+    "UNCOVERED_RELEASE_BLOCKING": Rule("BLOCKED", "uncovered", "Missing active test (release-blocking)",
+                                       "Every release-blocking requirement has an active test"),
     "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "uncovered", "Missing active test (P1)",
                          "Every other P1 requirement has an active test"),
     "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "latest_runs", "Latest test run failed",
@@ -132,7 +134,7 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     """Coverage by priority, then the requirement and AC gaps behind the numbers."""
     result = release_or_404(conn, release)
     # Which gaps block is the readiness rule's answer, not a second definition here.
-    blocking = {r["requirement"] for r in result.reasons if r["rule"] == "UNCOVERED_BLOCKING"}
+    blocking = {r["requirement"] for r in result.reasons if r["rule"] in BLOCKING_GAP_RULES}
     gaps = requirement_gaps(conn, release, PROJECT)
     by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
                                          for g in gaps)}

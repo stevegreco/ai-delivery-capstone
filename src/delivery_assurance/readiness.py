@@ -1,7 +1,9 @@
 """Release readiness rules v0 (W2-04). Encodes Doc 05 §4 as explicit, deterministic rules.
 
 Each rule is one SQL file in sql/readiness/ that returns reason rows:
-    rule, impact, requirement, priority, detail, evidence (list of row IDs)
+    rule, impact, requirement, priority, item, detail, evidence (list of row IDs)
+`item` is what the reason is about (a defect, requirement or test): the key a risk acceptance
+names (W6-02).
 Python only collects the reasons and takes the worst impact (decision R6).
 No LLM here: the decision must be reproducible and auditable (an LLM may explain it later, W6-02).
 """
@@ -17,6 +19,10 @@ IMPACT_ORDER = ("BLOCKED", "REVIEW_REQUIRED", "INFO")
 
 # One entry per SQL file in sql/readiness/, in the order reasons are reported.
 RULE_FILES = ["open_defects", "uncovered", "latest_runs"]
+
+# Requirements with no active test that block the release (W6-02 D3 split the old
+# UNCOVERED_BLOCKING rule in two, so that only the P0 case can be accepted).
+BLOCKING_GAP_RULES = ("UNCOVERED_P0", "UNCOVERED_RELEASE_BLOCKING")
 
 
 @dataclass

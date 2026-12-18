@@ -6,7 +6,7 @@ from collections import Counter
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from delivery_assurance.readiness import assess
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
@@ -140,7 +140,7 @@ def test_item_page_leads_with_the_release_you_came_from():
     new = browser()
     new.get("/releases/R27.01")
     crumbs = new.get("/items/REQ-117").text
-    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_BLOCKING)" in crumbs
+    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_RELEASE_BLOCKING)" in crumbs
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -268,7 +268,7 @@ def test_a_gap_leads_to_its_nearest_next_step():
 def test_coverage_agrees_with_the_rule_about_what_blocks():
     with engine().connect() as conn:
         for release in ("R26.10", "R26.11", "R27.01"):
-            blocking = [r for r in assess(conn, release).reasons if r["rule"] == "UNCOVERED_BLOCKING"]
+            blocking = [r for r in assess(conn, release).reasons if r["rule"] in BLOCKING_GAP_RULES]
             text = client.get(f"/releases/{release}/coverage").text
             group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
             assert group.count('<span class="row-action">') == len(blocking)

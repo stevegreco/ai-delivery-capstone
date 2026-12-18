@@ -2,7 +2,7 @@
 {% from "macros.html" import reason_list, fold_title, count %}
 
 {% set serious = rows.get("OPEN_S1_DEFECT", []) + rows.get("OPEN_S2_DEFECT", []) %}
-{% set gaps = rows.get("UNCOVERED_BLOCKING", []) %}
+{% set gaps = rows.get("UNCOVERED_P0", []) + rows.get("UNCOVERED_RELEASE_BLOCKING", []) %}
 {% set blocking = serious | length + gaps | length %}
 {% set unreviewed = rows.get("UNCOVERED_P1", []) %}
 {% set failed, stuck, not_run = rows.get("LATEST_RUN_FAIL", []), rows.get("LATEST_RUN_BLOCKED", []), rows.get("LATEST_RUN_NOT_RUN", []) %}

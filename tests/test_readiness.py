@@ -39,13 +39,15 @@ def test_unknown_release_is_an_error():
 
 def test_uncovered_blocking_requirements_match_g002_per_release():
     # The G-002 baseline split by release. Each has no ACTIVE test on an ACTIVE link.
-    assert [r for r, _ in reasons("R26.10", "UNCOVERED_BLOCKING")] == [
+    # All five are release-blocking P1s, so none of them can be accepted (W6-02 D3).
+    assert [r for r, _ in reasons("R26.10", "UNCOVERED_RELEASE_BLOCKING")] == [
         "REQ-005", "REQ-021", "REQ-059", "REQ-065", "REQ-072"]
+    assert reasons("R26.10", "UNCOVERED_P0") == []
     with loaded_only() as conn:
         r26_11 = assess(conn, "R26.11").reasons
     req_090 = next(r for r in r26_11 if r["requirement"] == "REQ-090")
     # A P0 whose two tests are still NEEDS_REVIEW: evidence names them.
-    assert (req_090["rule"], req_090["evidence"]) == ("UNCOVERED_BLOCKING", ["REQ-090", "TC-0119", "TC-0120"])
+    assert (req_090["rule"], req_090["evidence"]) == ("UNCOVERED_P0", ["REQ-090", "TC-0119", "TC-0120"])
 
 
 def test_no_p1_review_gaps_in_reference_data():
@@ -61,6 +63,16 @@ def test_failing_latest_run_in_this_release_needs_review():
     assert ["TC-0131", "EX-00394"] in [r["evidence"] for r in fail]
     assert {r["impact"] for r in result.reasons if r["rule"].startswith("LATEST_RUN")} == {
         "REVIEW_REQUIRED"}
+
+
+def test_every_reason_names_its_item():
+    # item is the key a risk acceptance names: the defect, the requirement or the test.
+    with loaded_only() as conn:
+        result = assess(conn, "R26.10")
+    first = {r["rule"]: r for r in result.reasons}
+    assert first["OPEN_S1_DEFECT"]["item"] == "DEF-0010"
+    assert first["UNCOVERED_RELEASE_BLOCKING"]["item"] == first["UNCOVERED_RELEASE_BLOCKING"]["requirement"]
+    assert first["LATEST_RUN_FAIL"]["item"] == first["LATEST_RUN_FAIL"]["evidence"][0]
 
 
 def test_r26_10_is_blocked_and_every_reason_cites_rows():
