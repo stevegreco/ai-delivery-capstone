@@ -1,0 +1,20 @@
+"""Change impact and stale tests (W6-01): what a requirement change reaches, and what to do.
+
+requirement_changes.csv is the source of truth (D1). The traversal and its rules are
+hand-written SQL in sql/impact/ (ADR 0001); Python here only runs the queries and shapes
+the rows. No LLM: every answer here is a query.
+"""
+
+from sqlalchemy import Connection
+
+from delivery_assurance.traceability import run_sql
+
+
+def impacted_items(conn: Connection, change_ids: list[str] | None = None,
+                   what_if: tuple[str, str] | None = None,
+                   project: str = "REFERENCE") -> list[dict]:
+    """One row per (change, impacted item). what_if=(change_type, domain) analyses a
+    hypothetical change on every requirement in that domain instead of the table (D8)."""
+    wi_type, wi_domain = what_if or (None, None)
+    return run_sql(conn, "impact/impacted_items", project=project, change_ids=change_ids,
+                   what_if_type=wi_type, what_if_domain=wi_domain)
