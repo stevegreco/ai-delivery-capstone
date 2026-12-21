@@ -48,40 +48,50 @@ def record(conn: Connection, item: str, project: str) -> dict | None:
     return {"kind": kind, "fields": fields, "source_file": row["source_file"]}
 
 
-# The record's direct parents, as (label, external ID). One query per kind.
+# The record's direct parents, as (label, external ID). One query per kind; each finds the
+# record within the project first (CTE `x`), since external IDs are unique only per project.
+def _scoped(table: str) -> str:
+    return f"""WITH x AS (SELECT s.* FROM {table} s
+                         JOIN project p ON p.id = s.project_id AND p.key = :project
+                         WHERE s.external_id = :item)"""
+
+
 RELATED = {
-    "AC": """SELECT 'Requirement' AS label, r.external_id AS item
-             FROM acceptance_criterion a JOIN requirement r ON r.id = a.requirement_id
-             WHERE a.external_id = :item""",
-    "TC": """SELECT 'Requirement (as filed)' AS label, r.external_id AS item
-             FROM test_case t JOIN requirement r ON r.id = t.requirement_id
-             WHERE t.external_id = :item""",
-    "DEF": """SELECT 'Test' AS label, t.external_id AS item
-              FROM defect d JOIN test_case t ON t.id = d.test_case_id WHERE d.external_id = :item
+    "AC": _scoped("acceptance_criterion") + """
+             SELECT 'Requirement' AS label, r.external_id AS item
+             FROM x JOIN requirement r ON r.id = x.requirement_id""",
+    "TC": _scoped("test_case") + """
+             SELECT 'Requirement (as filed)' AS label, r.external_id AS item
+             FROM x JOIN requirement r ON r.id = x.requirement_id""",
+    "DEF": _scoped("defect") + """
+              SELECT 'Test' AS label, t.external_id AS item
+              FROM x JOIN test_case t ON t.id = x.test_case_id
               UNION ALL
               SELECT 'Logged in release', rel.external_id
-              FROM defect d JOIN release rel ON rel.id = d.release_id WHERE d.external_id = :item""",
-    "EX": """SELECT 'Test' AS label, t.external_id AS item
-             FROM test_execution e JOIN test_case t ON t.id = e.test_case_id WHERE e.external_id = :item
+              FROM x JOIN release rel ON rel.id = x.release_id""",
+    "EX": _scoped("test_execution") + """
+             SELECT 'Test' AS label, t.external_id AS item
+             FROM x JOIN test_case t ON t.id = x.test_case_id
              UNION ALL
              SELECT 'Release', rel.external_id
-             FROM test_execution e JOIN release rel ON rel.id = e.release_id WHERE e.external_id = :item""",
-    "TR": """SELECT 'Requirement' AS label, r.external_id AS item
-             FROM trace_link l JOIN requirement r ON r.id = l.requirement_id WHERE l.external_id = :item
+             FROM x JOIN release rel ON rel.id = x.release_id""",
+    "TR": _scoped("trace_link") + """
+             SELECT 'Requirement' AS label, r.external_id AS item
+             FROM x JOIN requirement r ON r.id = x.requirement_id
              UNION ALL
              SELECT 'Acceptance criterion', a.external_id
-             FROM trace_link l JOIN acceptance_criterion a ON a.id = l.acceptance_criterion_id
-             WHERE l.external_id = :item
+             FROM x JOIN acceptance_criterion a ON a.id = x.acceptance_criterion_id
              UNION ALL
              SELECT 'Test', t.external_id
-             FROM trace_link l JOIN test_case t ON t.id = l.test_case_id WHERE l.external_id = :item""",
+             FROM x JOIN test_case t ON t.id = x.test_case_id""",
 }
 
 
-def related(conn: Connection, item: str, kind: str) -> list[dict]:
+def related(conn: Connection, item: str, kind: str, project: str) -> list[dict]:
     if kind not in RELATED:
         return []
-    return [dict(r) for r in conn.execute(text(RELATED[kind]), {"item": item}).mappings()]
+    return [dict(r) for r in conn.execute(text(RELATED[kind]),
+                                          {"item": item, "project": project}).mappings()]
 
 
 def test_runs(conn: Connection, test: str, project: str) -> list[dict]:

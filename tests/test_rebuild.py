@@ -10,7 +10,8 @@ from delivery_assurance import models
 from delivery_assurance.checks import KEYS, REQUIRED, STAGING_OF
 from delivery_assurance.db import get_engine
 from delivery_assurance.promote import STEPS
-from delivery_assurance.rebuild import rebuild
+from delivery_assurance.adapters import ADAPTERS
+from delivery_assurance.rebuild import rebuild, staging_schema
 
 # Row counts recorded in docs/notes/data-profile.md.
 PROFILE_COUNTS = {
@@ -58,14 +59,24 @@ def test_staging_counts_match_profile(conn):
 
 
 def test_every_staging_row_is_in_core_or_rejected(conn):
-    # Loaded rows only: an approved AI row (W5-04) has no source file, so no staging row.
-    for core, staging, _ in STEPS:
-        n_staging, n_core, n_rejected = conn.execute(text(f"""
-            SELECT (SELECT count(*) FROM staging."{staging}"),
-                   (SELECT count(*) FROM {core} WHERE source_file_id IS NOT NULL),
-                   (SELECT count(DISTINCT source_row) FROM dq_issue
-                    WHERE table_name = '{staging}' AND severity = 'ERROR')""")).one()
-        assert n_staging == n_core + n_rejected, core
+    """For every project (W7-02): its staging schema, its core rows, its run's issues."""
+    projects = conn.execute(text("""SELECT p.key, p.id, r.id FROM project p
+        JOIN ingestion_run r ON r.project_id = p.id ORDER BY p.id""")).all()
+    assert [key for key, _, _ in projects] == [a.key for a in ADAPTERS]
+    for i, (key, project_id, run_id) in enumerate(projects):
+        schema = staging_schema(i, key)
+        for core, staging, _ in STEPS:
+            # Loaded rows only: an approved AI row (W5-04) has no source file, so no staging row.
+            in_project = ("release_id IN (SELECT id FROM release WHERE project_id = :p)"
+                          if core == "release_scope" else "project_id = :p")
+            n_staging, n_core, n_rejected = conn.execute(text(f"""
+                SELECT (SELECT count(*) FROM "{schema}"."{staging}"),
+                       (SELECT count(*) FROM {core}
+                        WHERE source_file_id IS NOT NULL AND {in_project}),
+                       (SELECT count(DISTINCT source_row) FROM dq_issue
+                        WHERE ingestion_run_id = :r AND table_name = '{staging}'
+                          AND severity = 'ERROR')"""), {"p": project_id, "r": run_id}).one()
+            assert n_staging == n_core + n_rejected, (key, core)
 
 
 def test_required_matches_not_null_columns():

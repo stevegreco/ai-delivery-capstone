@@ -207,7 +207,7 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if rec is None:
         raise HTTPException(404, f"unknown item {item}")
     kind = rec["kind"]
-    context = {"item": item, "rec": rec, "related": items.related(conn, item, kind),
+    context = {"item": item, "rec": rec, "related": items.related(conn, item, kind, PROJECT),
                "reasons": reasons_naming(conn, item), "rules_map": RULES}
     if context["reasons"]:
         context["effects"] = [(r, reasons.reason_rows(conn, r["release"], [r])[r["rule"]][0])

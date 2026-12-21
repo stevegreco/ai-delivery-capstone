@@ -230,7 +230,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-02 · Readiness explanation layer
 `week-6` `build`
-**Status:** Built, in review · core ([ADR 0010](../adr/0010-readiness-explanation.md))
+**Status:** Done (#55; [ADR 0010](../adr/0010-readiness-explanation.md))
 - **Learn:** Rules make the decision and the LLM explains it, which keeps it safe and auditable.
 - **Do:** Add stale tests (W6-01) to the readiness rules, and a documented risk acceptance that lets an open S2 defect or an uncovered P0 give READY_WITH_RISK instead of BLOCKED, with the acceptance shown as a reason (§16, Doc 05 §4 and §7). Then feed the readiness result to the LLM to produce a cited summary for a release manager. The summary may cite Doc 07 sections retrieved for the changes in the release, alongside row-level evidence IDs. The LLM may not change the decision. Also make Explore data take its requirement labels from the readiness rules instead of its own Python, with a test that compares the two ([ADR 0008](../adr/0008-ui-stack.md), Dec 17 amendment).
 - **Decide first:** goldens G-022 to G-026 expect closed or S3/S4 defects to need review, while Doc 05 §4 and the readiness rules treat S3/S4 as information and ignore closed defects. Change the rule or record the goldens as wrong ([ADR 0006](../adr/0006-golden-scoring.md) D4, left open there).
@@ -239,7 +239,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-**Status:** Remaining, 4th · supporting
+**Status:** Remaining, 3rd · supporting
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
 - **Done when:** ADR 0007 records which model handles which task, and why.
@@ -260,7 +260,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
-**Status:** Remaining, 2nd · core
+**Status:** Built, in review · core ([ADR 0011](../adr/0011-adapters-and-set-a.md), proposed)
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
 - **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config. Check its linking fields first: where a set has no explicit links, they would have to be inferred, which is AI work with confidence scores.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
@@ -268,7 +268,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build`
-**Status:** Remaining, 3rd · supporting
+**Status:** Remaining, 2nd · supporting
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets, and any core change is recorded in an ADR.
@@ -297,7 +297,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build`
-**Status:** Remaining, 5th · tier to decide first
+**Status:** Remaining, 4th · tier to decide first
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API: an agent proposes test runs through `api/mock_test_runner_contract.json`, an approval gate driven by the contract's risk levels stops for a person, the results are captured as evidence, and the loop stops when evidence is missing or a gate fails. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
 - **Decide first:** listed in [ROADMAP.md](ROADMAP.md#decide-first-for-w8-04): tier and v2, how mock outcomes are chosen and labelled, which confirmation rule wins.
