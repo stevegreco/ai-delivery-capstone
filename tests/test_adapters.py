@@ -5,7 +5,6 @@ Tests that rebuild or stage do it in a transaction that is rolled back.
 Run: `uv run pytest`
 """
 
-import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -166,13 +165,86 @@ def test_tables_the_config_omits_are_staged_empty():
     assert staged.unmapped_files == ["api_contract.json", "feature_requirements.pdf"]
 
 
-def test_config_tables_must_be_canonical(tmp_path):
-    config = tomllib.loads(SET_A_CONFIG.read_text())
-    path = tmp_path / "bad.toml"
-    path.write_text(SET_A_CONFIG.read_text() + '\n[tables.epics]\nfrom = "issues"\n')
-    assert "epics" not in config["tables"]
-    with rolled_back() as c, pytest.raises(ValueError, match="not canonical"):
+def config_with(tmp_path, old: str, new: str) -> Path:
+    """set_a.toml with one change, written to a temporary file."""
+    text_ = SET_A_CONFIG.read_text()
+    assert old in text_
+    path = tmp_path / "set_a.toml"
+    path.write_text(text_.replace(old, new))
+    return path
+
+
+TYPOS = {
+    "table": ('[tables.test_cases]', '[tables.test_case]', "not a canonical table"),
+    "column": ('expected_result = "Expected Result"', 'expected_results = "Expected Result"',
+               "not canonical columns"),
+    "constant": ('constants = { link_type', 'constants = { link_typ', "not canonical columns"),
+    "extra shadows canonical": ('extra = { jira_status = "Status" }',
+                                'extra = { jira_status = "Status", title = "Summary" }',
+                                "canonical or bookkeeping"),
+    "extra shadows bookkeeping": ('extra = { jira_status = "Status" }',
+                                  'extra = { jira_status = "Status", source_row = "Status" }',
+                                  "canonical or bookkeeping"),
+    "value map target": ('values.status = { Active = "ACTIVE" }',
+                         'values.statuss = { Active = "ACTIVE" }', "not target columns"),
+    "from file": ('[tables.test_cases]\nfrom = "tests"', '[tables.test_cases]\nfrom = "test"',
+                  "not in \\[files\\]"),
+}
+
+
+@pytest.mark.parametrize("old, new, message", TYPOS.values(), ids=TYPOS.keys())
+def test_config_typos_fail_when_loaded(tmp_path, old, new, message):
+    with pytest.raises(ValueError, match=message):
+        TabularAdapter(config_with(tmp_path, old, new))
+
+
+def test_template_can_use_a_joined_column(tmp_path):
+    """A template reads "{alias.Column}" as the joined column, not attribute access."""
+    path = config_with(tmp_path, 'extra = { epic_id = "Parent", criticality = "scope.Criticality" }',
+                       'extra = { epic_id = "Parent", criticality = "scope.Criticality" }\n'
+                       'templates = { business_owner = "{scope.Release}/{Parent}" }')
+    with rolled_back() as c:
         load_staging(c, TabularAdapter(path))
+        owner = c.execute(text("""SELECT business_owner FROM staging.release_scope
+                                  WHERE requirement_id = 'COM-106'""")).scalar_one()
+    assert owner == "R24.11/COM-101"
+
+
+def test_blank_join_key_matches_nothing():
+    rows = {"links": [{"Source Key": "", "Target Key": "S-1"}]}
+    join = [{"as": "blocks", "file": "links", "on": "Issue Key", "key": "Source Key",
+             "required": False}]
+    row = {"Issue Key": ""}
+    assert TabularAdapter.join(row, join, rows)
+    assert "blocks.Target Key" not in row
+    assert not TabularAdapter.join({"Issue Key": ""}, [{**join[0], "required": True}], rows)
+
+
+def test_xlsx_blank_rows_keep_row_numbers(tmp_path):
+    """A blank row mid-sheet is skipped without shifting the rows below it; trailing blank
+    rows are dropped; an empty sheet has no rows."""
+    from openpyxl import Workbook
+
+    from delivery_assurance.adapters.tabular import read_xlsx
+
+    wb = Workbook()
+    ws = wb.active
+    for row in (["Test ID", "Title"], ["T-1", "a"], [None, None], ["T-3", "c"], [None, None]):
+        ws.append(row)
+    path = tmp_path / "t.xlsx"
+    wb.save(path)
+    header, rows = read_xlsx(path)
+    assert header == ["Test ID", "Title"]
+    assert [r["Test ID"] for r in rows] == ["T-1", "", "T-3"]   # T-3 stays data row 3
+
+    adapter = TabularAdapter.__new__(TabularAdapter)
+    mapped = adapter.map_rows({"from": "t", "columns": {"test_case_id": "Test ID"}},
+                              {"t": rows}, file_id=1)
+    assert [(m["source_row"], m["test_case_id"]) for m in mapped] == [(1, "T-1"), (3, "T-3")]
+
+    empty = tmp_path / "empty.xlsx"
+    Workbook().save(empty)
+    assert read_xlsx(empty) == ([], [])
 
 
 def test_source_row_must_be_unique_within_a_table():
@@ -189,3 +261,19 @@ def test_join_must_be_many_to_one():
     join = [{"as": "blocks", "file": "links", "on": "Issue Key", "key": "Source Key"}]
     with pytest.raises(ValueError, match="many-to-one"):
         TabularAdapter.join({"Issue Key": "B-1"}, join, rows)
+
+
+def test_golden_g007_picks_a_reference_release(conn):
+    """Review of PR #56: with Set A loaded, R24.11 sorted first and G-007 errored."""
+    from delivery_assurance.golden_scorers import Options, open_s1_release
+
+    answer = open_s1_release(conn, None, Options(skip_llm=True))
+    assert answer.state == "BLOCKED" and answer.detail.startswith("R26.")
+
+
+def test_related_records_stay_in_their_project(conn):
+    from delivery_assurance.web.items import related
+
+    assert related(conn, "JTC-001", "TC", "SET_A") == [
+        {"label": "Requirement (as filed)", "item": "COM-107"}]
+    assert related(conn, "JTC-001", "TC", "REFERENCE") == []
