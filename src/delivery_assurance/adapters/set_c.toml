@@ -1,0 +1,84 @@
+# Set C (Mobile Banking feature portfolio) -> the canonical staging tables (W7-03, ADR 0012).
+# Read by delivery_assurance.adapters.tabular; the format is described there.
+#
+# Not read: product_feature_brief.pdf and nfr_and_security_requirements.pdf.
+
+[project]
+key = "SET_C"
+name = "Set C: Mobile Banking feature portfolio"
+dir = "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/Set_C_Feature_Portfolio_Mobile_Banking"
+
+[files]
+features = "feature_catalog.csv"
+stories = "user_story_export.json"   # each names its feature, with a list of acceptance hints
+tests = "regression_suite.csv"       # each names its feature and carries its last result
+scope = "release_scope.xlsx"         # Train-7 only
+changes = "change_requests.csv"      # no dates
+
+# D1: a feature is the requirement: tests, scope and changes all name the feature.
+[tables.requirements]
+from = "features"
+columns = { requirement_id = "Feature Code", title = "Capability", description = "Outcome", release = "Release Train", priority = "Business Priority", status = "Lifecycle", approval_status = "Lifecycle" }
+extra = { lifecycle = "Lifecycle" }
+values.status = { Committed = "APPROVED", Planned = "DRAFT" }
+values.approval_status = { Committed = "APPROVED", Planned = "PENDING_REVIEW" }
+
+[tables.release_scope]
+from = "scope"
+columns = { release = "Train", requirement_id = "Feature", release_blocking = "Gate", business_owner = "Owner" }
+constants = { in_scope = "YES" }
+# Kept, not checked: no file supplies the security review it asks for, and no rule looks (ADR 0012).
+extra = { required_evidence = "Required Evidence" }
+values.release_blocking = { "Must Pass" = "YES" }
+
+# D8: stories carry no status, so READY, the earliest one, is a stated assumption.
+[tables.user_stories]
+from = "stories"
+columns = { story_id = "storyRef", requirement_id = "featureRef", story = "intent" }
+constants = { status = "READY" }
+extra = { persona = "persona", acceptance_hints = "acceptanceHints" }
+
+# D4: a hint isn't an agreed criterion, so each one loads as DRAFT.
+[tables.acceptance_criteria]
+from = "stories"
+explode = "acceptanceHints"
+columns = { requirement_id = "featureRef", criterion = "acceptanceHints" }
+templates = { acceptance_criterion_id = "{storyRef}-AC{acceptanceHints.n}" }
+constants = { status = "DRAFT" }
+extra = { story_id = "storyRef" }
+
+[tables.test_cases]
+from = "tests"
+columns = { test_case_id = "Case", requirement_id = "Feature", title = "Scenario", automation_status = "Automation State" }
+constants = { test_type = "REGRESSION", status = "ACTIVE" }
+extra = { channel = "Channel" }
+values.automation_status = { Automated = "AUTOMATED", Manual = "MANUAL" }
+
+[tables.traceability_links]
+from = "tests"
+columns = { requirement_id = "Feature", test_case_id = "Case" }
+templates = { link_id = "TL-{Case}" }
+constants = { link_type = "VERIFIES", status = "ACTIVE" }
+
+# D5, D8: the suite gives each test's last result, with no date, build or release. It loads as
+# one undated run, counted toward the train of the test's feature.
+[tables.test_executions]
+from = "tests"
+columns = { test_case_id = "Case", release = "feature.Release Train", outcome = "Last Result" }
+templates = { execution_id = "{Case}-LAST" }
+extra = { channel = "Channel" }
+
+[[tables.test_executions.join]]
+as = "feature"
+file = "features"
+on = "Feature"
+key = "Feature Code"
+required = false   # an unknown feature leaves the release blank, which missing_required reports
+
+[tables.requirement_changes]
+from = "changes"
+columns = { change_id = "Change Ref", requirement_id = "Feature", change_type = "Reason", change_description = "Requested Change", target_release = "Target Train", status = "Decision" }
+extra = { reason = "Reason", decision = "Decision" }
+# D8: the source gives a reason, not a type. A change still in Review isn't agreed: PROPOSED.
+values.change_type = { "Security review" = "SECURITY_CHANGE", "Compliance request" = "RULE_CHANGE", "Customer feedback" = "RULE_CHANGE" }
+values.status = { Approved = "APPROVED", Review = "PROPOSED", Proposed = "PROPOSED" }
