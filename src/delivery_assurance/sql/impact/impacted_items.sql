@@ -69,7 +69,7 @@ items AS (
     FROM direct_tests dt
     UNION ALL
     SELECT dt.change_id, dt.requirement, 'RUN', e.external_id, e.outcome, 'DIRECT',
-           dt.test || ' in ' || rel.external_id || ' at ' || to_char(e.executed_at, 'YYYY-MM-DD HH24:MI')
+           dt.test || ' in ' || rel.external_id || ' at ' || coalesce(to_char(e.executed_at, 'YYYY-MM-DD HH24:MI'), 'an unknown date')
     FROM direct_tests dt
     JOIN test_execution e ON e.test_case_id = dt.test_id
     JOIN release rel ON rel.id = e.release_id

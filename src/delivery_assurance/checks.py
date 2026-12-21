@@ -37,7 +37,7 @@ REQUIRED = {
     "acceptance_criteria": ["acceptance_criterion_id", "requirement_id", "criterion", "status"],
     "test_cases": ["test_case_id", "requirement_id", "title", "status"],
     "traceability_links": ["link_id", "requirement_id", "test_case_id", "link_type", "status"],
-    "test_executions": ["execution_id", "test_case_id", "release", "executed_at", "outcome"],
+    "test_executions": ["execution_id", "test_case_id", "release", "outcome"],
     "defects": ["defect_id", "release", "severity", "status", "summary"],
     "release_scope": ["release", "requirement_id", "in_scope", "release_blocking"],
     "document_registry": ["document_id", "file_name", "status"],
@@ -133,6 +133,17 @@ def missing_required_checks() -> list[Check]:
         for table, columns in REQUIRED.items() for column in columns]
 
 
+def undated_run_checks() -> list[Check]:
+    """Runs with no date. They load (W7-03 D5), but nothing can show whether such a run is
+    recent, so each one is reported instead of passing silently."""
+    return [Check("undated_run", "WARNING", """
+        SELECT 'test_executions' AS table_name, source_row, execution_id AS external_id,
+               'executed_at' AS column_name, executed_at AS value,
+               'run has no date; loaded undated' AS message
+        FROM staging.test_executions
+        WHERE coalesce(trim(executed_at), '') = ''""")]
+
+
 def bad_value_query(table: str, column: str, condition: str, message: str) -> str:
     """Shared shape: non-blank values in table.column for which condition is true."""
     return f"""
@@ -192,6 +203,7 @@ def requirement_mismatch_checks() -> list[Check]:
 
 def all_checks() -> list[Check]:
     return (duplicate_id_checks() + missing_required_checks()
+            + undated_run_checks()
             + invalid_enum_checks() + unconvertible_checks()
             + dangling_reference_checks() + requirement_mismatch_checks())
 

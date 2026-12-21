@@ -104,7 +104,7 @@ def test_runs(conn: Connection, test: str, project: str) -> list[dict]:
         JOIN project p ON p.id = t.project_id AND p.key = :project
         JOIN release rel ON rel.id = e.release_id
         WHERE t.external_id = :test
-        ORDER BY e.executed_at DESC, e.external_id DESC"""),
+        ORDER BY e.executed_at DESC NULLS LAST, e.external_id DESC"""),
         {"test": test, "project": project}).mappings()]
 
 

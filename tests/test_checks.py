@@ -39,6 +39,8 @@ CASES = {
     "dangling_reference_warning": (
         "UPDATE staging.defects SET requirement_id = 'REQ-999' WHERE source_row = 3",
         ("dangling_reference", "WARNING", "defects", 3, "requirement_id")),
+    "undated_run": ("UPDATE staging.test_executions SET executed_at = '' WHERE source_row = 2",
+        ("undated_run", "WARNING", "test_executions", 2, "executed_at")),
     "requirement_mismatch": (
         "UPDATE staging.traceability_links SET requirement_id = 'REQ-099' WHERE source_row = 1",
         ("requirement_mismatch", "WARNING", "traceability_links", 1, "requirement_id")),

@@ -137,7 +137,8 @@ def render(conn: Connection, change_ids: list[str] | None = None, release: str |
         out += ["## Stale tests", "",
                 "STALE_VERSION: the last PASS is older than the requirement's effective date. "
                 "STALE_CHANGE: the last PASS is older than the latest approved or implementing "
-                "change on the requirement. A PASS from any release counts.", ""]
+                "change on the requirement. STALE_UNDATED: one of those dates is missing, so the PASS "
+                "can't be shown to be current. A PASS from any release counts.", ""]
         out += [table([{**s, "evidence": ", ".join(s["evidence"])} for s in stale],
                       ["rule", "test", "requirement", "detail", "evidence"]) if stale else "None.", ""]
     return "\n".join(out)

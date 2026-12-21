@@ -135,7 +135,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
             JOIN release rel ON rel.id = e.release_id
             WHERE e.test_case_id = t.id
               AND (CAST(:release AS text) IS NULL OR rel.external_id = :release)
-            ORDER BY e.executed_at DESC, e.external_id DESC
+            ORDER BY e.executed_at DESC NULLS LAST, e.external_id DESC
             LIMIT 1
         ) latest ON true
         WHERE (CAST(:release AS text) IS NULL)

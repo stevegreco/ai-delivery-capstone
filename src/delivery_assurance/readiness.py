@@ -2,7 +2,7 @@
 
 Each rule is one SQL file in sql/readiness/ that returns reason rows:
     rule, impact, requirement, priority, item, detail, evidence (list of row IDs)
-`item` is what the reason is about (a defect, requirement or test): the key a risk acceptance
+`item` is what the reason is about (a defect, requirement, test, or the release itself): the key a risk acceptance
 names (W6-02).
 Python only collects the reasons, applies documented risk acceptances (W6-02) and takes the
 worst impact (decision R6).
@@ -32,7 +32,7 @@ DECISION_FOR = {"BLOCKED": "BLOCKED", "REVIEW_REQUIRED": "REVIEW_REQUIRED",
 DECISIONS = ("BLOCKED", "REVIEW_REQUIRED", "READY_WITH_RISK", "READY")
 
 # One entry per SQL file in sql/readiness/, in the order reasons are reported.
-RULE_FILES = ["open_defects", "uncovered", "latest_runs"]
+RULE_FILES = ["no_scope", "open_defects", "uncovered", "latest_runs"]
 
 # Rules built in Python from other queries, after the SQL files (W6-02 D4).
 STALE_RULE = "STALE_TEST"
@@ -59,10 +59,11 @@ def decide(reasons: list[dict]) -> str:
 
 def stale_reasons(conn: Connection, release: str, project: str = "REFERENCE") -> list[dict]:
     """STALE_TEST (W6-02 D4): a checked test whose last PASS predates its requirement's current
-    version or an agreed change (W6-01's stale_tests query), so a person must decide whether the
-    old PASS still holds -> REVIEW_REQUIRED. One reason per (requirement, test); both W6-01
-    signals, when present, go in the detail and their IDs in the evidence. A test that also
-    has no run in this release is reported by LATEST_RUN_NOT_RUN as well: two different facts."""
+    version or an agreed change (W6-01's stale_tests query), or can't be dated against that change
+    (W7-03 D6), so a person must decide whether the old PASS still holds -> REVIEW_REQUIRED.
+    One reason per (requirement, test); every signal present goes in the detail and its IDs in
+    the evidence. A test that also has no run in this release is reported by
+    LATEST_RUN_NOT_RUN as well: two different facts."""
     from delivery_assurance.change_impact import stale_tests   # change_impact imports retrieval
 
     checked = {(r["requirement"], r["test"]): r["priority"]

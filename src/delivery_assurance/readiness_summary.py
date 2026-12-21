@@ -115,7 +115,7 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
     for r in result.reasons:
         if r["impact"] == "INFO":
             continue
-        items.append(PackItem("REASON", f"{r['rule']} on {r['requirement']} ({r['priority']}): "
+        items.append(PackItem("REASON", f"{r['rule']} on {r['requirement'] or r['item']} ({r['priority'] or 'release'}): "
                               f"{r['detail'].rstrip('.')}. Evidence: {', '.join(r['evidence'])}",
                               tuple(r["evidence"]), r["impact"], r["rule"]))
     for c in _chunks(conn, POLICY_CHUNKS):

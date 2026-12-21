@@ -132,7 +132,7 @@ STEPS = [
         duration_seconds, build_id, evidence_uri)
     SELECT :project_id, s.execution_id, s.source_file_id, s.source_row, {PAYLOAD},
         t.id, rl.id, nullif(s.environment, ''),
-        s.executed_at::timestamp AT TIME ZONE 'UTC',  -- source has no zone: read as UTC
+        nullif(trim(s.executed_at), '')::timestamp AT TIME ZONE 'UTC',  -- no zone in source: UTC
         s.outcome, nullif(s.duration_seconds, '')::int, nullif(s.build_id, ''),
         nullif(s.evidence_uri, '')
     FROM staging.test_executions s
