@@ -1,6 +1,6 @@
 # ADR 0012: Sets B (Kanban) and C (Mobile Banking), and undated evidence
 
-- **Status:** Proposed (drafted by Claude from Steve's decisions D1–D11 on 2026-12-21; waiting for Steve's edits and approval of the draft and the build choices below)
+- **Status:** Accepted, 2026-12-21 (drafted by Claude from Steve's decisions D1–D11; approved by Steve with the build choices below)
 - **Date:** 2026-12-21
 - **Decider:** Steve Greco
 - **Issue:** W7-03 (Sets B and C)
@@ -31,7 +31,7 @@ Set A showed that one config file can onboard a Jira export. Sets B and C test w
 | D10 | Adapter | **Extend `tabular`:** JSON files, `explode` (one row per list item), `distinct` (one row per key). No new dependency | One adapter class per set |
 | D11 | Left out | PDFs stay unmapped, as in Set A; no project switcher in the app | |
 
-Choices made while building, within these decisions (to confirm):
+Choices made while building, within these decisions (confirmed by Steve with the ADR):
 - **Each undated run is a data-quality WARNING** (`undated_run`). It used to be an ERROR for a run to have no date, so letting blanks through without a word would have weakened the check for the reference project.
 - **`STALE_UNDATED` also fires when the change is the undated side.** In Set C both are.
 - **Set C's lifecycle sets approval:** Committed → APPROVED; Planned → DRAFT and PENDING_REVIEW. No rule reads either column.

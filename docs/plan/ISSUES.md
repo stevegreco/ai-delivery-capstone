@@ -268,7 +268,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build`
-**Status:** Built, in review · supporting ([ADR 0012](../adr/0012-sets-b-and-c.md), proposed)
+**Status:** Built, in review · supporting ([ADR 0012](../adr/0012-sets-b-and-c.md))
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets, and any core change is recorded in an ADR.
