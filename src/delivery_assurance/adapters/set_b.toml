@@ -1,0 +1,65 @@
+# Set B (Kanban service modernization) -> the canonical staging tables (W7-03, ADR 0012).
+# Read by delivery_assurance.adapters.tabular; the format is described there.
+#
+# Not read: work_item_history.csv (D9: no rule uses it, and the flow policy §10 says to use
+# current board state), acceptance_and_flow_policy.pdf and release_notes.pdf.
+
+[project]
+key = "SET_B"
+name = "Set B: Kanban service modernization"
+dir = "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/Set_B_Kanban_Service_Modernization"
+
+[files]
+board = "kanban_board.xlsx"   # one row per card
+runs = "test_results.csv"     # runs, each naming a card and a suite; no dates
+defects = "defects.csv"       # each names its card
+
+# D1: every card is a requirement, Bug cards included: their runs and priority are evidence too.
+[tables.requirements]
+from = "board"
+columns = { requirement_id = "Card ID", epic_id = "Feature", domain = "Feature", title = "Card Title", priority = "Priority" }
+# As in Set A, no rule reads these two columns. Board state is progress, not approval, so it
+# stays in source_payload as board_state ("State is not evidence", flow policy §8).
+constants = { release = "RC-2026.10", status = "APPROVED", approval_status = "APPROVED" }
+extra = { work_type = "Work Type", lane = "Lane", board_state = "State", blocked = "Blocked", definition_of_done = "Definition of Done" }
+
+# D3: Set B has no scope file. release_notes.pdf §1 says RC-2026.10 includes changes to all four
+# features, so every card is in scope, whatever its state: §2 lists as a release risk an S1
+# whose card is still in Doing.
+[tables.release_scope]
+from = "board"
+columns = { requirement_id = "Card ID", release_blocking = "Priority" }
+constants = { release = "RC-2026.10", in_scope = "YES" }
+extra = { feature = "Feature", board_state = "State", blocked = "Blocked" }
+# D8: the board has no release-critical flag. P0 stands in for it: a stated assumption.
+values.release_blocking = { P0 = "YES", P1 = "NO", P2 = "NO" }
+
+# D2: Set B lists runs, not tests. A card's runs in one suite are runs of one test, so each
+# (card, suite) pair becomes a test. The source gives it no title, steps or status.
+[tables.test_cases]
+from = "runs"
+distinct = ["Card ID", "Suite"]
+columns = { requirement_id = "Card ID", test_type = "Suite" }
+templates = { test_case_id = "{Card ID}/{Suite}", title = "{Suite} suite on {Card ID}" }
+constants = { status = "ACTIVE" }
+values.test_type = { Regression = "REGRESSION" }
+
+[tables.traceability_links]
+from = "runs"
+distinct = ["Card ID", "Suite"]
+columns = { requirement_id = "Card ID" }
+templates = { link_id = "TL-{Card ID}/{Suite}", test_case_id = "{Card ID}/{Suite}" }
+constants = { link_type = "VERIFIES", status = "ACTIVE" }
+
+# D5: runs have no date, so executed_at stays blank and the undated_run check reports each one.
+[tables.test_executions]
+from = "runs"
+columns = { execution_id = "Run ID", outcome = "Result", build_id = "Build", evidence_uri = "Evidence" }
+templates = { test_case_id = "{Card ID}/{Suite}" }
+constants = { release = "RC-2026.10" }
+
+[tables.defects]
+from = "defects"
+columns = { defect_id = "Bug ID", requirement_id = "Related Card", severity = "Severity", status = "State", summary = "Summary" }
+constants = { release = "RC-2026.10" }
+values.status = { Open = "OPEN", "In Progress" = "IN_PROGRESS", Closed = "CLOSED" }
