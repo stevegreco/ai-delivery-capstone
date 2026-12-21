@@ -69,7 +69,7 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             return replace(gaps[req], more=" · ".join(m for m in (note, gaps[req].more) if m))
         about = reason["evidence"][0]        # the defect or the test this reason is about
         if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
-            what = ("Last pass can't be dated against a change" if reason["signals"] == ["STALE_UNDATED"]
+            what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
                     else "Last pass predates a requirement change")
             more = [reason["detail"].split(" is stale: ", 1)[-1]]
         elif d := defects.get(about):

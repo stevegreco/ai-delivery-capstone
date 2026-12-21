@@ -162,3 +162,11 @@ def test_the_real_pack_holds_every_non_info_reason_and_the_policy():
     assert kinds.index("POLICY") > max(n for n, k in enumerate(kinds) if k == "REASON")
     # Every agreed change aimed at R26.11 carries a Doc 07 chunk next to its CR ID.
     assert all(i.ids[2].startswith("DOC-07") for i in pack.items if i.kind == "CHANGE")
+
+
+def test_the_pack_names_the_release_when_nothing_is_in_scope():
+    # W7-03 D7: a NO_SCOPE reason has no requirement or priority to print.
+    with get_engine().connect() as conn:
+        pack = build_pack(conn, "Train-8", "SET_C")
+    [reason] = [i for i in pack.items if i.kind == "REASON"]
+    assert reason.text.startswith("NO_SCOPE on Train-8 (release): ") and "None" not in reason.text

@@ -102,7 +102,7 @@ RULES = {
                                "No P0 or P1 test was blocked in its latest run in this release"),
     "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Test not run in this release",
                                "Every P0 and P1 test has been run in this release"),
-    "STALE_TEST": Rule("REVIEW_REQUIRED", "impact/stale_tests", "Test passed before a change",
+    "STALE_TEST": Rule("REVIEW_REQUIRED", "impact/stale_tests", "Passing test may be out of date",
                         "Every P0 and P1 test's last pass is known to follow its requirement's current version and agreed changes"),
     "OPEN_MINOR_DEFECT": Rule("INFO", "readiness/open_defects", "Open minor defect",
                               "No requirement in scope has an open S3 or S4 defect"),

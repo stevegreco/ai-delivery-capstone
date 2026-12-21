@@ -5,9 +5,12 @@
 --   STALE_CHANGE   the test's last PASS is older than the latest APPROVED or IMPLEMENTING
 --                  change on its requirement. Catches changes not yet turned into a new
 --                  version. PROPOSED changes never make a test stale (D3).
---   STALE_UNDATED  the test's last PASS, or the latest APPROVED or IMPLEMENTING change on its
---                  requirement, has no date (W7-03 D6). Which came first is unknown, so the
---                  PASS can't be shown to be current and a person has to decide.
+--   STALE_UNDATED  a date needed for one of those comparisons is missing (W7-03 D6): the last
+--                  PASS is undated and the requirement has a dated version or an agreed change,
+--                  or an agreed change is undated. Which came first is unknown, so the PASS
+--                  can't be shown to be current and a person has to decide. One row per
+--                  (test, requirement), naming everything the PASS can't be placed against.
+--                  It never replaces STALE_CHANGE, which uses the latest DATED change.
 -- The data keeps only each requirement's current version, so both signals are dates.
 -- A PASS on the same day counts as current (dates, not times, are compared).
 -- A PASS from any release counts; the release is in the evidence (D4).
@@ -38,12 +41,15 @@ last_pass AS (
     WHERE e.outcome = 'PASS'
     ORDER BY e.test_case_id, e.executed_at DESC NULLS LAST, e.external_id DESC
 ),
-latest_change AS (
-    SELECT DISTINCT ON (c.requirement_id) c.requirement_id, c.external_id AS change_id,
-           c.change_type, c.status, c.requested_date
+agreed AS (
+    SELECT c.requirement_id, c.external_id AS change_id, c.change_type, c.status, c.requested_date
     FROM requirement_change c JOIN proj ON proj.id = c.project_id
     WHERE c.status IN ('APPROVED', 'IMPLEMENTING')
-    ORDER BY c.requirement_id, c.requested_date DESC, c.external_id DESC
+),
+latest_change AS (
+    SELECT DISTINCT ON (requirement_id) * FROM agreed
+    WHERE requested_date IS NOT NULL   -- undated ones go to STALE_UNDATED, never hide a dated one
+    ORDER BY requirement_id, requested_date DESC, change_id DESC
 )
 SELECT 'STALE_VERSION' AS rule, p.test, p.requirement,
        'Last PASS ' || lp.run || ' on ' || lp.passed_on || ' (' || lp.run_release
@@ -67,12 +73,22 @@ WHERE lp.passed_on < lc.requested_date
 UNION ALL
 SELECT 'STALE_UNDATED', p.test, p.requirement,
        'Last PASS ' || lp.run || ' (' || coalesce(lp.passed_on::text, 'undated') || ', ' || lp.run_release
-           || ') can''t be shown to follow ' || lc.change_id || ' (' || lc.change_type || ', ' || lc.status
-           || ', ' || coalesce('requested ' || lc.requested_date, 'undated') || ')',
-       lp.passed_on, lc.requested_date,
-       ARRAY[p.test, lp.run, p.requirement, lc.change_id]
+           || ') can''t be shown to follow '
+           || concat_ws(' or ',
+                  CASE WHEN lp.passed_on IS NULL AND p.effective_date IS NOT NULL
+                       THEN p.requirement || coalesce(' v' || p.version, '') || ', effective ' || p.effective_date END,
+                  unplaced.changes),
+       lp.passed_on, CAST(NULL AS date),
+       ARRAY[p.test, lp.run, p.requirement] || coalesce(unplaced.ids, '{}')
 FROM pairs p
 JOIN last_pass lp ON lp.test_case_id = p.test_id
-JOIN latest_change lc ON lc.requirement_id = p.req_id
-WHERE lp.passed_on IS NULL OR lc.requested_date IS NULL
+CROSS JOIN LATERAL (   -- the agreed changes this PASS can't be placed before or after
+    SELECT string_agg(a.change_id || ' (' || a.change_type || ', ' || a.status || ', '
+                      || coalesce('requested ' || a.requested_date, 'undated') || ')',
+                      ' or ' ORDER BY a.change_id) AS changes,
+           array_agg(a.change_id ORDER BY a.change_id) AS ids
+    FROM agreed a
+    WHERE a.requirement_id = p.req_id AND (lp.passed_on IS NULL OR a.requested_date IS NULL)
+) unplaced
+WHERE unplaced.ids IS NOT NULL OR (lp.passed_on IS NULL AND p.effective_date IS NOT NULL)
 ORDER BY rule, test, requirement;

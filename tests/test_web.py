@@ -462,3 +462,20 @@ def test_a_rule_with_accepted_and_blocking_rows_anchors_both_sections():
             assert {r.anchor for r in rows if r.anchor} == {"BLOCKED-OPEN_S2_DEFECT", "ACCEPTED_RISK-OPEN_S2_DEFECT"}
         finally:
             tx.rollback()
+
+
+def test_stale_heading_covers_passes_with_no_date():
+    # PR #57 review: "passed before a change" contradicted rows whose dates are unknown.
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            conn.execute(text("""UPDATE test_execution SET executed_at = NULL WHERE test_case_id =
+                                 (SELECT id FROM test_case WHERE external_id = 'TC-0149')"""))
+            page = client.get("/releases/R26.11").text
+            assert "may be out of date" in page and "before a change" not in page
+            assert "Last pass can&#39;t be shown to be current" in page
+        finally:
+            app.dependency_overrides.pop(db, None)
+            tx.rollback()

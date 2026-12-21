@@ -85,7 +85,7 @@
       (failed, count(failed | length, "test") ~ " failed", "A P0 or P1 test failed its latest run in this release."),
       (stuck, count(stuck | length, "test was", "tests were") ~ " blocked", "The latest run could not finish."),
       (not_run, count(not_run | length, "test has", "tests have") ~ " not been run", "Every P0 and P1 test should run in this release."),
-      (stale, count(stale | length, "test passed", "tests passed") ~ " before a change", "Its last pass is older than its requirement's current version or an agreed change, or can't be dated against it, so a person must decide whether it still holds.")] if list %}
+      (stale, count(stale | length, "passing test") ~ " may be out of date", "Its last pass is older than its requirement's current version or an agreed change, or can't be dated against one, so a person must decide whether it still holds.")] if list %}
   <h3>{{ title }}</h3>
   <p class="muted">{{ about }}</p>
   {{ reason_list(list) }}

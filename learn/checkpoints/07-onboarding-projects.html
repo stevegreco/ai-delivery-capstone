@@ -90,7 +90,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <tr><td><code>adapters/tabular.py</code></td><td>One generic adapter for CSV, xlsx and JSON. The config can filter, join, rename, set constants, fill templates and map values. W7-03 added <code>explode</code> (one row per list item) and <code>distinct</code> (one row per key).</td></tr>
 <tr><td><code>set_a.toml</code>, <code>set_b.toml</code>, <code>set_c.toml</code></td><td>Everything specific to a project.</td></tr>
 <tr><td><code>sql/readiness/no_scope.sql</code></td><td>W7-03 rule: a release with nothing in scope needs review.</td></tr>
-<tr><td><code>sql/impact/stale_tests.sql</code></td><td>W7-03 signal <code>STALE_UNDATED</code>: a PASS that can't be dated against an agreed change.</td></tr>
+<tr><td><code>sql/impact/stale_tests.sql</code></td><td>W7-03 signal <code>STALE_UNDATED</code>: a PASS that can't be dated against an agreed change or the requirement's version.</td></tr>
 <tr><td><code>uv run readiness</code>, <code>uv run coverage-report</code></td><td>Take <code>--project SET_A</code>, <code>SET_B</code> or <code>SET_C</code>. The web app still shows the reference project only.</td></tr>
 </tbody></table></div>
   <h3>How each source maps</h3>
@@ -123,7 +123,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <tr><td>D6</td><td>Rules unchanged where evidence is missing; the load report lists what a source doesn't supply</td><td>A special “no evidence” rule</td><td>A test with no run is already a review reason</td></tr>
 </tbody></table></div>
   <h3>W7-03: Sets B and C</h3>
-  <p>Steve approved all eleven in one pass on Dec 21 (a supporting issue). ADR 0012 (<code>docs/adr/0012-sets-b-and-c.md</code>) records them. Steve accepted it, with its six build choices, the same day.</p>
+  <p>Steve approved all eleven in one pass on Dec 21 (a supporting issue). ADR 0012 (<code>docs/adr/0012-sets-b-and-c.md</code>) records them. Steve accepted it, with its build choices, the same day.</p>
   <div class="scroll"><table>
 <thead><tr><th>#</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
 <tbody>
@@ -174,6 +174,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h2>Gotchas</h2>
   <div class="gotcha"><h3>A release with nothing in scope came out READY</h3><p class="ev">Set C's Train-8 is named by a feature and a change, but the scope file covers only Train-7. Every rule reads in-scope requirements, so none of them had anything to report.</p><p class="now"><b>Now:</b> <code>NO_SCOPE</code> makes it REVIEW_REQUIRED. One of our own web tests had relied on the hole: it emptied a release's scope to get a “nothing to review” page.</p></div>
   <div class="gotcha"><h3>A blank date would have silenced the stale-test rule</h3><p class="ev">CR-901 is approved and the brief says Card Controls tests may be stale, but neither the change nor the runs have a date. In SQL, comparing with a missing date is neither true nor false, so the rows just disappear.</p><p class="now"><b>Now:</b> <code>STALE_UNDATED</code> reports the 5 passes. Unknown is treated as doubt, not as fine.</p></div>
+  <div class="gotcha"><h3>Our fix for missing dates had the same bug it fixed</h3><p class="ev">The PR #57 review found that an undated change sorted ahead of a dated one, so a proven <code>STALE_CHANGE</code> became a vaguer <code>STALE_UNDATED</code>. An undated PASS on a requirement with a dated version raised nothing at all.</p><p class="now"><b>Now:</b> dated and undated changes are checked separately, versions count too, and four tests in <code>tests/test_readiness.py</code> hold the cases. No result on today's data changed.</p></div>
   <div class="gotcha"><h3>Postgres sorts missing dates first</h3><p class="ev">“Latest run” is <code>ORDER BY executed_at DESC</code>, and in descending order NULL comes first. One undated PASS would have beaten a dated FAIL.</p><p class="now"><b>Now:</b> Five queries say <code>NULLS LAST</code>, and a test plants exactly that case.</p></div>
   <div class="gotcha"><h3>A failed run was described as “no run recorded”</h3><p class="ev">Joining text with a missing environment gives a missing result, and the fallback text took over. The rule name was right (<code>LATEST_RUN_FAIL</code>) but its explanation wasn't.</p><p class="now"><b>Now:</b> The detail reads “FAIL (environment not given, build ?)”. The reference data always has an environment, so only a new project could show this.</p></div>
   <div class="gotcha"><h3>Set B's board and its history disagree on 39 of 50 cards</h3><p class="ev">For example, some Backlog cards have a history that ends in Review.</p><p class="now"><b>Now:</b> The board wins, as the flow policy says (§10), and the history isn't loaded (D9). Set B's state never decides anything: “State is not evidence” (§8).</p></div>
@@ -189,7 +190,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Why does an adapter hand over staging tables instead of writing to the core tables? What would you lose?</li>
     <li>Set B has no test cases. We made 60 from its runs. What does “covered” mean for Set B, and how is it weaker than for the reference project?</li>
     <li>Train-7 has 100% coverage and isn't ready. Explain that to its release manager in two sentences.</li>
-    <li>An undated PASS with no agreed change on its requirement raises no reason today, only a load warning. Is that right?</li>
+    <li>An undated PASS on a requirement with no agreed change and no dated version raises no reason today, only a load warning. Is that right?</li>
     <li>A fifth project arrives as an Azure DevOps export. What do you ask its team for, what do you write, and what do you hope not to touch?</li>
   </ol>
   <p class="lede">Journal prompt: explain the difference between “the source uses another word for it” and “the source doesn't have it”, with one example of each from Sets A to C.</p>

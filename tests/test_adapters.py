@@ -322,6 +322,35 @@ def test_distinct_keeps_the_first_row_and_refuses_disagreement():
         bare_adapter().map_rows({**spec, "columns": {"owner": "owner"}}, rows, 1)
 
 
+def test_a_missing_or_null_list_explodes_to_no_rows(tmp_path):
+    from delivery_assurance.adapters.tabular import read_json
+
+    path = tmp_path / "s.json"
+    path.write_text('[{"ref": "S-1", "hints": null}, {"ref": "S-2"}, {"ref": "S-3", "hints": ["a"]}]')
+    rows = bare_adapter().map_rows({"from": "s", "explode": "hints", "columns": {"ref": "ref"}},
+                                   {"s": read_json(path)}, 1)
+    assert [m["ref"] for m in rows] == ["S-3"]
+
+
+@pytest.mark.parametrize("setting", [{"distinct": ["card"]}, {"templates": {"id": "TL-{card}"}}])
+def test_a_missing_key_column_is_named(setting):
+    with pytest.raises(ValueError, match="no column 'card'"):
+        bare_adapter().map_rows({"from": "r", **setting}, {"r": [{"suite": "API"}]}, 1)
+
+
+@pytest.mark.parametrize("old, new, message", [
+    ("required = false", "requird = false", "unknown settings .*requird"),
+    ("required = false", 'required = "false"', "required must be true or false"),
+    ('key = "Source Key"\n', "", "missing settings .*key"),
+    ('[tables.test_cases]\n', '[tables.test_cases]\ndistinct = "Test ID"\n', "distinct must be a list"),
+    ('[tables.test_cases]\n', '[tables.test_cases]\ndistinct = []\n', "distinct must be a list"),
+    ('[tables.test_cases]\n', '[tables.test_cases]\nexplode = ["Test ID"]\n', "explode must be one"),
+])
+def test_join_distinct_and_explode_settings_are_checked(tmp_path, old, new, message):
+    with pytest.raises(ValueError, match=message):
+        TabularAdapter(config_with(tmp_path, old, new))
+
+
 def test_misspelled_setting_is_refused(tmp_path):
     with pytest.raises(ValueError, match="unknown settings"):
         TabularAdapter(config_with(tmp_path, '[tables.test_cases]\nfrom = "tests"',

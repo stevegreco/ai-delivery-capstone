@@ -59,7 +59,7 @@ def decide(reasons: list[dict]) -> str:
 
 def stale_reasons(conn: Connection, release: str, project: str = "REFERENCE") -> list[dict]:
     """STALE_TEST (W6-02 D4): a checked test whose last PASS predates its requirement's current
-    version or an agreed change (W6-01's stale_tests query), or can't be dated against that change
+    version or an agreed change (W6-01's stale_tests query), or can't be dated against either
     (W7-03 D6), so a person must decide whether the old PASS still holds -> REVIEW_REQUIRED.
     One reason per (requirement, test); every signal present goes in the detail and its IDs in
     the evidence. A test that also has no run in this release is reported by

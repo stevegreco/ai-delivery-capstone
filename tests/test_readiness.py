@@ -166,3 +166,49 @@ def test_undated_runs_sort_last_and_keep_their_outcome():
                    if r["item"] == name and r["rule"].startswith("LATEST_RUN")]
     assert {r["rule"] for r in reasons} == {"LATEST_RUN_FAIL"}
     assert "FAIL (environment not given, build ?)" in reasons[0]["detail"]
+
+
+def stale_signals(change_sql: str) -> dict:
+    """TC-0149's stale reason in R26.11 after a change to the data; {} when there is none."""
+    with loaded_only() as conn:
+        for statement in change_sql.split(";"):
+            conn.execute(text(statement))
+        found = [r for r in assess(conn, "R26.11").reasons
+                 if r["rule"] == "STALE_TEST" and r["item"] == "TC-0149"]
+    return found[0] if found else {}
+
+
+UNDATED_PASS = """UPDATE test_execution SET executed_at = NULL
+    WHERE test_case_id = (SELECT id FROM test_case WHERE external_id = 'TC-0149')"""
+NO_CHANGE = """DELETE FROM requirement_change
+    WHERE requirement_id = (SELECT id FROM requirement WHERE external_id = 'REQ-110')"""
+UNDATED_CHANGE = """INSERT INTO requirement_change (project_id, external_id, source_file_id, source_row,
+        source_payload, requirement_id, change_type, target_release_id, status)
+    SELECT project_id, 'CR-X', source_file_id, 9999, source_payload, requirement_id, change_type,
+           target_release_id, 'APPROVED' FROM requirement_change WHERE external_id = 'CR-010'"""
+
+
+def test_a_dated_pass_under_an_undated_change_needs_review():
+    stale = stale_signals("UPDATE requirement_change SET requested_date = NULL WHERE external_id = 'CR-010'")
+    assert stale["signals"] == ["STALE_UNDATED"] and stale["evidence"][-1] == "CR-010"
+
+
+def test_an_undated_change_does_not_hide_a_dated_one():
+    # PR #57 review: NULL sorts first in DESC order, so CR-X replaced the proven STALE_CHANGE.
+    stale = stale_signals(UNDATED_CHANGE)
+    assert stale["signals"] == ["STALE_CHANGE", "STALE_UNDATED"]
+    assert {"CR-010", "CR-X"} <= set(stale["evidence"])
+    # The mirror: a dated change from before the PASS must not hide the undated one.
+    stale = stale_signals(UNDATED_CHANGE + "; UPDATE requirement_change SET requested_date = '2020-01-01' "
+                          "WHERE external_id = 'CR-010'")
+    assert stale["signals"] == ["STALE_UNDATED"] and stale["evidence"][-1] == "CR-X"
+
+
+def test_an_undated_pass_on_a_dated_version_needs_review():
+    # PR #57 review: with no change on REQ-110, this raised nothing at all.
+    stale = stale_signals(f"{NO_CHANGE}; {UNDATED_PASS}")
+    assert stale["signals"] == ["STALE_UNDATED"] and "effective 2026-07-02" in stale["detail"]
+    assert stale["evidence"][-1] == "REQ-110"
+    # Nothing dated to compare with: nothing to doubt.
+    assert stale_signals(f"{NO_CHANGE}; {UNDATED_PASS}; UPDATE requirement SET effective_date = NULL "
+                         "WHERE external_id = 'REQ-110'") == {}

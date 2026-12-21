@@ -34,6 +34,7 @@ Set A showed that one config file can onboard a Jira export. Sets B and C test w
 Choices made while building, within these decisions (confirmed by Steve with the ADR):
 - **Each undated run is a data-quality WARNING** (`undated_run`). It used to be an ERROR for a run to have no date, so letting blanks through without a word would have weakened the check for the reference project.
 - **`STALE_UNDATED` also fires when the change is the undated side.** In Set C both are.
+- **`STALE_UNDATED` covers requirement versions too** (added after the PR #57 review, approved by Steve): an undated PASS on a requirement with a dated version needs review, for the same reason as D6. It never replaces `STALE_CHANGE`: an undated change no longer hides a dated one. No current result changes.
 - **Set C's lifecycle sets approval:** Committed → APPROVED; Planned → DRAFT and PENDING_REVIEW. No rule reads either column.
 - **`distinct` refuses rows that share a key but map to different values,** instead of keeping the first one silently.
 - **Exploded rows are numbered through the file's list items,** because `source_row` must be unique. The story's own ID is kept in `source_payload`.
