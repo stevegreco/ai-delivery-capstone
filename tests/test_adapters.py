@@ -277,3 +277,52 @@ def test_related_records_stay_in_their_project(conn):
     assert related(conn, "JTC-001", "TC", "SET_A") == [
         {"label": "Requirement (as filed)", "item": "COM-107"}]
     assert related(conn, "JTC-001", "TC", "REFERENCE") == []
+
+
+# --- JSON, explode and distinct (W7-03) ----------------------------------------------
+
+def bare_adapter() -> TabularAdapter:
+    return TabularAdapter.__new__(TabularAdapter)
+
+
+def test_json_lists_explode_into_numbered_rows(tmp_path):
+    from delivery_assurance.adapters.tabular import read_json
+
+    path = tmp_path / "s.json"
+    path.write_text('[{"ref": "S-1", "points": 3, "hints": ["a", "b"]}, {"ref": "S-2", "points": null, "hints": []},'
+                    ' {"ref": "S-3", "points": 1, "hints": ["c"]}]')
+    rows = {"s": read_json(path)}
+    spec = {"from": "s", "explode": "hints", "columns": {"criterion": "hints"},
+            "templates": {"id": "{ref}-AC{hints.n}"}}
+    assert [(m["source_row"], m["id"], m["criterion"]) for m in bare_adapter().map_rows(spec, rows, 1)] == [
+        (1, "S-1-AC1", "a"), (2, "S-1-AC2", "b"), (3, "S-3-AC1", "c")]
+    # Not exploded: one row per object, the list joined, numbers and null as text.
+    plain = {"from": "s", "columns": {"p": "points", "h": "hints"}}
+    assert [(m["p"], m["h"]) for m in bare_adapter().map_rows(plain, rows, 1)] == [
+        ("3", "a; b"), ("", ""), ("1", "c")]
+
+
+@pytest.mark.parametrize("content", ['{"a": 1}', '[1]', '[{"a": {"b": 1}}]', '[{"a": [["b"]]}]'])
+def test_json_of_another_shape_is_refused(tmp_path, content):
+    from delivery_assurance.adapters.tabular import read_json
+
+    path = tmp_path / "s.json"
+    path.write_text(content)
+    with pytest.raises(ValueError, match="s.json"):
+        read_json(path)
+
+
+def test_distinct_keeps_the_first_row_and_refuses_disagreement():
+    rows = {"r": [{"card": "K-1", "suite": "API", "owner": "x"}, {"card": "K-1", "suite": "UI", "owner": "x"},
+                  {"card": "K-1", "suite": "API", "owner": "y"}]}
+    spec = {"from": "r", "distinct": ["card", "suite"], "templates": {"id": "{card}/{suite}"}}
+    assert [(m["source_row"], m["id"]) for m in bare_adapter().map_rows(spec, rows, 1)] == [
+        (1, "K-1/API"), (2, "K-1/UI")]
+    with pytest.raises(ValueError, match="rows 1 and 3"):
+        bare_adapter().map_rows({**spec, "columns": {"owner": "owner"}}, rows, 1)
+
+
+def test_misspelled_setting_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="unknown settings"):
+        TabularAdapter(config_with(tmp_path, '[tables.test_cases]\nfrom = "tests"',
+                                   '[tables.test_cases]\nfrom = "tests"\ndistict = ["Test ID"]'))
