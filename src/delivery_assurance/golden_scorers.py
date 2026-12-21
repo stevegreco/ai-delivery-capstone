@@ -29,6 +29,10 @@ class Options:
 
 Scorer = Callable[[Connection, Scenario, Options], Answer]
 
+# The golden scenarios are about the reference dataset. Every lookup by external ID or
+# release names it, now that other projects share the tables (W7-02).
+PROJECT = "REFERENCE"
+
 # D3: classifier label -> golden state. INCOMPLETE also needs a human before it can be a test oracle.
 AC_LABEL_TO_STATE = {"AMBIGUOUS": "CLARIFICATION_REQUIRED",
                      "INCOMPLETE": "CLARIFICATION_REQUIRED",
@@ -62,11 +66,12 @@ def open_s1_release(conn: Connection, s: Scenario, opts: Options) -> Answer:
         SELECT rel.external_id FROM defect d
         JOIN release_scope rs ON rs.requirement_id = d.requirement_id AND rs.in_scope
         JOIN release rel ON rel.id = rs.release_id
+        JOIN project p ON p.id = rel.project_id AND p.key = :project
         WHERE d.severity = 'S1' AND d.status IN ('OPEN', 'IN_PROGRESS')
-        ORDER BY rel.external_id LIMIT 1""")).scalar()
+        ORDER BY rel.external_id LIMIT 1"""), {"project": PROJECT}).scalar()
     if release is None:
         return Answer("NO_FIXTURE", detail="no release has an open S1 defect")
-    result = readiness.assess(conn, release)
+    result = readiness.assess(conn, release, PROJECT)
     s1 = [r for r in result.reasons if r["rule"] == "OPEN_S1_DEFECT"]
     state = result.decision if s1 else f"{result.decision} (no OPEN_S1_DEFECT reason)"
     return Answer(state, detail=f"{release}: {result.decision}; S1 evidence "
@@ -76,14 +81,17 @@ def open_s1_release(conn: Connection, s: Scenario, opts: Options) -> Answer:
 def defect_impact(conn: Connection, s: Scenario, opts: Options) -> Answer:
     """'Assess release risk for DEF-x': the worst impact the readiness rules give that defect."""
     defect = s.first_id("DEF")
-    chain = traceability.trace_upstream(conn, defect)
+    chain = traceability.trace_upstream(conn, defect, PROJECT)
     reqs = frozenset(r["requirement"] for r in chain if r["requirement"])
     releases = sorted({rel for r in chain for rel in re.split(r",\s*", r["releases"] or "") if rel})
     impacts = [(rel, reason["impact"]) for rel in releases
-               for reason in readiness.assess(conn, rel).reasons if defect in reason["evidence"]]
+               for reason in readiness.assess(conn, rel, PROJECT).reasons
+               if defect in reason["evidence"]]
     worst = min((i for _, i in impacts), key=IMPACT_RANK.index, default=None)
-    status = conn.execute(text("SELECT severity || ' ' || status FROM defect WHERE external_id = :d"),
-                          {"d": defect}).scalar()
+    status = conn.execute(text("""
+        SELECT d.severity || ' ' || d.status FROM defect d
+        JOIN project p ON p.id = d.project_id AND p.key = :project
+        WHERE d.external_id = :d"""), {"d": defect, "project": PROJECT}).scalar()
     detail = f"{defect} {status}; " + (", ".join(f"{rel} {i}" for rel, i in impacts)
                                        or "no readiness reason (rules only count OPEN/IN_PROGRESS)")
     return Answer(worst or "NO_IMPACT", requirements=reqs, detail=detail)
@@ -99,7 +107,8 @@ def ambiguity(conn: Connection, s: Scenario, opts: Options) -> Answer:
             SELECT a.criterion, r.external_id AS req_id,
                    r.title || ': ' || coalesce(r.description, '') AS req_text
             FROM acceptance_criterion a JOIN requirement r ON r.id = a.requirement_id
-            WHERE a.external_id = :ac"""), {"ac": ac_id}).one()
+            JOIN project p ON p.id = a.project_id AND p.key = :project
+            WHERE a.external_id = :ac"""), {"ac": ac_id, "project": PROJECT}).one()
         ac_text, req_text, reqs = row.criterion, row.req_text, frozenset({row.req_id})
     else:
         ac_text, req_text = re.search(r'"(.+)"', s.request).group(1), "(no requirement given)"
