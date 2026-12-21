@@ -239,7 +239,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-**Status:** Remaining, 3rd · supporting
+**Status:** Remaining, 2nd · supporting
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
 - **Done when:** ADR 0007 records which model handles which task, and why.
@@ -260,7 +260,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-02 · Adapter interface and Set A (Jira)
 `week-7` `build` `decide`
-**Status:** Built, in review · core ([ADR 0011](../adr/0011-adapters-and-set-a.md), proposed)
+**Status:** Done (#56; [ADR 0011](../adr/0011-adapters-and-set-a.md))
 - **Learn:** The adapter pattern, and putting mapping in config instead of code.
 - **Do:** Define the adapter contract. Onboard Set A (Jira CSVs, xlsx tests, PDF) through mapping config. Check its linking fields first: where a set has no explicit links, they would have to be inferred, which is AI work with confidence scores.
 - **Done when:** Coverage and readiness run on Set A **without editing core logic**, and any core change you had to make is recorded in an ADR.
@@ -268,7 +268,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build`
-**Status:** Remaining, 2nd · supporting
+**Status:** Built, in review · supporting ([ADR 0012](../adr/0012-sets-b-and-c.md), proposed)
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets, and any core change is recorded in an ADR.
@@ -297,7 +297,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build`
-**Status:** Remaining, 4th · tier to decide first
+**Status:** Remaining, 3rd · tier to decide first
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API: an agent proposes test runs through `api/mock_test_runner_contract.json`, an approval gate driven by the contract's risk levels stops for a person, the results are captured as evidence, and the loop stops when evidence is missing or a gate fails. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
 - **Decide first:** listed in [ROADMAP.md](ROADMAP.md#decide-first-for-w8-04): tier and v2, how mock outcomes are chosen and labelled, which confirmation rule wins.
