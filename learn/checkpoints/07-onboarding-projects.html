@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 07: Onboarding Other Projects</title>
+<meta name="claude:search" content="Checkpoint lesson on onboarding other projects into one delivery model (W7-02, W7-03): canonical staging, a config-driven adapter for CSV, xlsx and JSON, and what a Jira export, a Kanban board and a mobile banking feature portfolio each needed. Covers undated test runs, a release with no scope, results, gotchas with evidence and architect review questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 07 · W7-02, W7-03 · Dec 21</div>
+  <h1>New vocabulary needed only config; missing evidence needed new rules</h1>
+  <p class="lede">Three more projects now run through the same coverage and readiness rules as the reference data: a Jira export, a Kanban board and a mobile banking feature portfolio. After reading this you can say what each one required, and answer the harder question honestly: did onboarding change any core logic?</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <p>An <b>adapter</b> translates one project's files into the shape the core already reads, like a plug adapter: the socket doesn't change. Here the socket is <b>canonical staging</b>, 11 tables with the reference CSVs' column names. Each set is one config file that says which source column fills which canonical column.</p>
+  <figure class="scroll"><svg viewBox="0 0 760 240" role="img" aria-label="Four sources pass through an adapter and its config into canonical staging, then the same checks, promotion and rules run on every project">
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+<g font-family="IBM Plex Sans, sans-serif" font-size="13" fill="currentColor"><rect x="4" y="6" width="130" height="46" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="14" y="25" font-weight="600">Reference</text><text x="14" y="42" font-size="12" opacity=".75">11 CSVs</text><path d="M135 29L172 96" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><rect x="4" y="61" width="130" height="46" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="14" y="80" font-weight="600">Set A · Jira</text><text x="14" y="97" font-size="12" opacity=".75">CSV, xlsx</text><path d="M135 84L172 110" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><rect x="4" y="116" width="130" height="46" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="14" y="135" font-weight="600">Set B · Kanban</text><text x="14" y="152" font-size="12" opacity=".75">xlsx, CSV</text><path d="M135 139L172 124" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><rect x="4" y="171" width="130" height="46" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/><text x="14" y="190" font-weight="600">Set C · Features</text><text x="14" y="207" font-size="12" opacity=".75">CSV, JSON, xlsx</text><path d="M135 194L172 137" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><rect x="176" y="84" width="128" height="56" rx="6" fill="none" stroke="#b7791f" stroke-width="2" stroke-opacity="1"/><text x="184" y="108" font-weight="600">Adapter</text><text x="184" y="127" font-size="12" opacity=".75">one TOML per set</text><rect x="344" y="84" width="128" height="56" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity="0.45"/><text x="352" y="108" font-weight="600">Canonical staging</text><text x="352" y="127" font-size="12" opacity=".75">11 tables, all text</text><rect x="512" y="84" width="104" height="56" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity="0.45"/><text x="520" y="108" font-weight="600">Checks</text><text x="520" y="127" font-size="12" opacity=".75">dq_issue</text><rect x="656" y="84" width="100" height="56" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity="0.45"/><text x="664" y="108" font-weight="600">Core + rules</text><text x="664" y="127" font-size="12" opacity=".75">never told which</text><path d="M305 112H341" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><path d="M473 112H509" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/><path d="M617 112H653" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" marker-end="url(#ar)"/></g></svg><figcaption>Everything project-specific is left of canonical staging (amber). The checks, promotion and rules to its right run the same way on every project.</figcaption></figure>
+  <div class="scroll"><table>
+<thead><tr><th>Part</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>adapters/contract.py</code></td><td>The canonical tables, and the rules every adapter keeps: create every table, never guess a value, keep the file and row each record came from.</td></tr>
+<tr><td><code>adapters/tabular.py</code></td><td>One generic adapter for CSV, xlsx and JSON. The config can filter, join, rename, set constants, fill templates and map values. W7-03 added <code>explode</code> (one row per list item) and <code>distinct</code> (one row per key).</td></tr>
+<tr><td><code>set_a.toml</code>, <code>set_b.toml</code>, <code>set_c.toml</code></td><td>Everything specific to a project.</td></tr>
+<tr><td><code>sql/readiness/no_scope.sql</code></td><td>W7-03 rule: a release with nothing in scope needs review.</td></tr>
+<tr><td><code>sql/impact/stale_tests.sql</code></td><td>W7-03 signal <code>STALE_UNDATED</code>: a PASS that can't be dated against an agreed change.</td></tr>
+<tr><td><code>uv run readiness</code>, <code>uv run coverage-report</code></td><td>Take <code>--project SET_A</code>, <code>SET_B</code> or <code>SET_C</code>. The web app still shows the reference project only.</td></tr>
+</tbody></table></div>
+  <h3>How each source maps</h3>
+  <div class="scroll"><table>
+<thead><tr><th>Model</th><th>Set A · Jira</th><th>Set B · Kanban</th><th>Set C · Mobile Banking</th></tr></thead>
+<tbody>
+<tr><td>Requirement</td><td>Story</td><td>Card</td><td>Feature</td></tr>
+<tr><td>Test</td><td>xlsx row</td><td>Each (card, suite) pair that has a run</td><td>Regression case</td></tr>
+<tr><td>Run</td><td>None supplied</td><td>CSV row, undated</td><td>The case's last result, undated</td></tr>
+<tr><td>Release scope</td><td>The Epic's scope, by join</td><td>Every card, from the release notes</td><td>xlsx row, Train-7 only</td></tr>
+<tr><td>Release-blocking</td><td>Epic criticality P0</td><td>Priority P0</td><td>Gate “Must Pass”</td></tr>
+<tr><td>Acceptance criteria</td><td>None supplied</td><td>None supplied</td><td>Story hints, as DRAFT</td></tr>
+</tbody></table></div>
+  <pre data-copy="uv run readiness RC-2026.10 --project SET_B">uv run readiness RC-2026.10 --project SET_B</pre>
+  <pre data-copy="uv run readiness Train-7 --project SET_C">uv run readiness Train-7 --project SET_C</pre>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <h3>W7-02: the adapter and Set A</h3>
+  <p>ADR 0011 (<code>docs/adr/0011-adapters-and-set-a.md</code>), accepted by Steve on Dec 21.</p>
+  <div class="scroll"><table>
+<thead><tr><th>#</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td>Adapters fill canonical staging</td><td>Domain objects; writing straight to core</td><td>The existing checks and promotion run unchanged on every project</td></tr>
+<tr><td>D2</td><td>Rebuild every project in one transaction</td><td>Reload one project at a time</td><td>No deletion code across about 13 tables, and a failure leaves the old database intact</td></tr>
+<tr><td>D3</td><td>A Story is the requirement</td><td>The Epic</td><td>Rolling up to Epics hides the 5 untested Stories</td></tr>
+<tr><td>D4</td><td>Bug priority stands in for severity, as a stated assumption</td><td>Every Bug S2; no severity</td><td>Dropping the defects would make readiness look better than it is</td></tr>
+<tr><td>D5</td><td>TOML config, openpyxl for xlsx</td><td>YAML, JSON, pandas</td><td>TOML is in the standard library and allows comments; YAML can turn <code>NO</code> into false</td></tr>
+<tr><td>D6</td><td>Rules unchanged where evidence is missing; the load report lists what a source doesn't supply</td><td>A special “no evidence” rule</td><td>A test with no run is already a review reason</td></tr>
+</tbody></table></div>
+  <h3>W7-03: Sets B and C</h3>
+  <p>Steve approved all eleven in one pass on Dec 21 (a supporting issue). ADR 0012 (<code>docs/adr/0012-sets-b-and-c.md</code>) is drafted. <span class="open">open: Steve's approval of the draft and its build choices</span></p>
+  <div class="scroll"><table>
+<thead><tr><th>#</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td>Every card (B) and every feature (C) is a requirement</td><td>C's stories as requirements</td><td>Tests name only the feature, so all 40 stories would look untested</td></tr>
+<tr><td>D2</td><td>One test per card and suite</td><td>One test per run</td><td>A second run of the same check isn't a second test</td></tr>
+<tr><td>D3</td><td>All 70 cards in scope for RC-2026.10</td><td>Only Done and Review cards</td><td>The open S1 that the release notes name is on a card in Doing</td></tr>
+<tr><td>D4</td><td>Hints load as DRAFT criteria</td><td>APPROVED</td><td>“easy and quick” was never agreed as a criterion</td></tr>
+<tr><td>D5</td><td>A run's date may be blank</td><td>Make one up</td><td>An invented date would feed the stale-test rule</td></tr>
+<tr><td>D6</td><td>An undated PASS under an agreed change needs review</td><td>Say nothing</td><td>The brief itself says those tests may be stale</td></tr>
+<tr><td>D7</td><td>A release with no scope is REVIEW_REQUIRED</td><td>Leave it READY</td><td>Nothing checked is not the same as nothing wrong</td></tr>
+<tr><td>D8</td><td>Value maps, each a stated assumption</td><td>Leave the values unmapped</td><td>Unmapped values are kept out of the core</td></tr>
+<tr><td>D9</td><td>Card history isn't loaded</td><td>A history table</td><td>No rule reads it, and the policy prefers the current board</td></tr>
+<tr><td>D10</td><td>Extend the one adapter</td><td>A class per set</td><td>The next project should cost a config, not code</td></tr>
+<tr><td>D11</td><td>PDFs unmapped; no project switcher</td><td>Both now</td><td>The issue asks for reports</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="scroll"><table>
+<thead><tr><th>Measure</th><th>Set A · R24.11</th><th>Set B · RC-2026.10</th><th>Set C · Train-7</th></tr></thead>
+<tbody>
+<tr><td>Decision</td><td>BLOCKED</td><td>BLOCKED</td><td>REVIEW_REQUIRED</td></tr>
+<tr><td>In-scope requirements with no active test</td><td>5 of 45</td><td>10 of 70</td><td>0 of 4</td></tr>
+<tr><td>Open S1 / S2 defects</td><td>4 / 3</td><td>1 / 12</td><td>none supplied</td></tr>
+<tr><td>Uncovered P0</td><td>1 (COM-148)</td><td>1 (KB-068)</td><td>0</td></tr>
+<tr><td>P0/P1 tests: failed / blocked / not run</td><td>0 / 0 / 30</td><td>1 / 15 / 0</td><td>11 / 0 / 11</td></tr>
+<tr><td>Passes that can't be dated against a change</td><td>0</td><td>0</td><td>5 (CR-901)</td></tr>
+<tr><td>Rows kept out of the core</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Undated-run warnings</td><td>0</td><td>80</td><td>55</td></tr>
+</tbody></table></div>
+  <p>The readiness reports for R26.10, R26.11, R27.01 and R24.11 are byte-for-byte the same with the code before and after W7-03. No model was called, so the cost is $0.</p>
+  <p class="limit">What these numbers don't show: that the mappings are <em>right</em>. The tests recount the source files, so they prove the config does what it says. Whether P0 means release-blocking on a Kanban board, or a Jira priority means severity, is an assumption that the project's own team would have to confirm.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <ul>
+    <li><code>src/delivery_assurance/adapters/</code>: the contract, the generic adapter and one config per set</li>
+    <li><code>src/delivery_assurance/rebuild.py</code>: loads each project in turn, in one transaction</li>
+    <li><code>src/delivery_assurance/sql/readiness/</code>: <code>no_scope.sql</code>, <code>latest_runs.sql</code></li>
+    <li><code>src/delivery_assurance/checks.py</code>: <code>undated_run_checks</code></li>
+    <li><code>tests/test_adapters.py</code>, <code>tests/test_set_b.py</code>, <code>tests/test_set_c.py</code>; the new rules are in <code>tests/test_readiness.py</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha"><h3>A release with nothing in scope came out READY</h3><p class="ev">Set C's Train-8 is named by a feature and a change, but the scope file covers only Train-7. Every rule reads in-scope requirements, so none of them had anything to report.</p><p class="now"><b>Now:</b> <code>NO_SCOPE</code> makes it REVIEW_REQUIRED. One of our own web tests had relied on the hole: it emptied a release's scope to get a “nothing to review” page.</p></div>
+  <div class="gotcha"><h3>A blank date would have silenced the stale-test rule</h3><p class="ev">CR-901 is approved and the brief says Card Controls tests may be stale, but neither the change nor the runs have a date. In SQL, comparing with a missing date is neither true nor false, so the rows just disappear.</p><p class="now"><b>Now:</b> <code>STALE_UNDATED</code> reports the 5 passes. Unknown is treated as doubt, not as fine.</p></div>
+  <div class="gotcha"><h3>Postgres sorts missing dates first</h3><p class="ev">“Latest run” is <code>ORDER BY executed_at DESC</code>, and in descending order NULL comes first. One undated PASS would have beaten a dated FAIL.</p><p class="now"><b>Now:</b> Five queries say <code>NULLS LAST</code>, and a test plants exactly that case.</p></div>
+  <div class="gotcha"><h3>A failed run was described as “no run recorded”</h3><p class="ev">Joining text with a missing environment gives a missing result, and the fallback text took over. The rule name was right (<code>LATEST_RUN_FAIL</code>) but its explanation wasn't.</p><p class="now"><b>Now:</b> The detail reads “FAIL (environment not given, build ?)”. The reference data always has an environment, so only a new project could show this.</p></div>
+  <div class="gotcha"><h3>Set B's board and its history disagree on 39 of 50 cards</h3><p class="ev">For example, some Backlog cards have a history that ends in Review.</p><p class="now"><b>Now:</b> The board wins, as the flow policy says (§10), and the history isn't loaded (D9). Set B's state never decides anything: “State is not evidence” (§8).</p></div>
+  <div class="gotcha"><h3>The release notes checked our work</h3><p class="ev">They name an open S1 on Notification Reliability and a Profile card that is Done with no evidence. The rules never read that PDF.</p><p class="now"><b>Now:</b> Both come out of the data: KBUG-007 on KB-022, and KB-069. A test holds them there.</p></div>
+  <div class="gotcha"><h3>Set C asks for a security review that nobody supplies</h3><p class="ev">All four scope rows require “Current acceptance criteria + regression + security review”. No file has a security review, and no rule checks for one.</p><p class="now"><b>Now:</b> Recorded in ADR 0012 as a known gap. <span class="open">open: should required evidence become a rule?</span></p></div>
+  <div class="gotcha"><h3>A golden scenario broke when Set A arrived</h3><p class="ev">G-007 picks a release with an open S1. With two projects loaded, Set A's R24.11 sorted first and the scorer errored.</p><p class="now"><b>Now:</b> Scorers name the reference project in every lookup (fixed in the W7-02 review). Set C's 72 draft criteria would have been the next leak, so those queries were checked before loading it.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Did onboarding these projects need core business-logic changes? Give the answer you would defend, with the evidence for it.</li>
+    <li>Why does an adapter hand over staging tables instead of writing to the core tables? What would you lose?</li>
+    <li>Set B has no test cases. We made 60 from its runs. What does “covered” mean for Set B, and how is it weaker than for the reference project?</li>
+    <li>Train-7 has 100% coverage and isn't ready. Explain that to its release manager in two sentences.</li>
+    <li>An undated PASS with no agreed change on its requirement raises no reason today, only a load warning. Is that right?</li>
+    <li>A fifth project arrives as an Azure DevOps export. What do you ask its team for, what do you write, and what do you hope not to touch?</li>
+  </ol>
+  <p class="lede">Journal prompt: explain the difference between “the source uses another word for it” and “the source doesn't have it”, with one example of each from Sets A to C.</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">← Checkpoint 06</a></span>
+  <span>Concepts: <a href="https://claude.ai/artifact/EGQxz9CFjmVCkabVDH9BAn">Tables and joins</a> · <a href="https://claude.ai/artifact/Ha4y2qQeppV1sc8GPxJg5Z">Transactions and checks</a></span>
+  <span><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
