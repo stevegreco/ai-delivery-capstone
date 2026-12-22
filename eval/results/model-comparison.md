@@ -10,7 +10,7 @@ Quality: agreement with the 15 hand labels. The goldens' 6 ambiguity cases are e
 |---|---|---|---|---|---|---|---|---|
 | vague-word rule, no AI | 9/15 (60%) | | 0 | | 0 | $0 | $0 | 0 s |
 | haiku-5-5 (medium) / haiku-5-5 | 39/45 (87%) | A 23/27, I 9/9, T 7/9 | 6 of 15 | 18/18 (100%) | 1,838 | $0.0202 | $0.00035 | 3.4 s |
-| haiku-5-5 (low) / haiku-5-5 | 31/45 (69%) | A 25/27, I 4/9, T 2/9 | 4 of 15 | 18/18 (100%) | 1,552 | $0.0112 | $0.00023 | 1.8 s |
+| haiku-5-5 (low) / haiku-5-5 | 37/45 (82%) | A 27/27, I 5/9, T 5/9 | 2 of 15 | 18/18 (100%) | 1,579 | $0.0120 | $0.00022 | 1.7 s |
 
 ## Draft test cases
 
@@ -19,7 +19,7 @@ Usable: passed the citation and value checks in code. Golden items: what the gol
 | Models | Usable tests | Flagged by judge | Golden items covered | Tokens per test | Total cost | Cost per usable test | Time per AC |
 |---|---|---|---|---|---|---|---|
 | haiku-5-5 (medium) / haiku-5-5 | 52/52 (100%) | 23 | 23/27 (85%) | 3,200 | $0.0374 | $0.00072 | 21.6 s |
-| haiku-5-5 (low) / haiku-5-5 | 48/55 (87%) | 11 | 19/27 (70%) | 2,552 | $0.0249 | $0.00052 | 11.9 s |
+| haiku-5-5 (low) / haiku-5-5 | 45/53 (85%) | 16 | 22/27 (81%) | 2,583 | $0.0234 | $0.00052 | 11.8 s |
 
 ## Explain release readiness
 
@@ -28,7 +28,7 @@ Usable: cites real evidence and leaves out no blocker, checked in code.
 | Models | Usable summaries | Flagged by judge | Tokens per summary | Total cost | Cost per usable summary | Time |
 |---|---|---|---|---|---|---|
 | haiku-5-5 (medium) / haiku-5-5 | 3/3 (100%) | 1 | 22,193 | $0.0131 | $0.00437 | 21.0 s |
-| haiku-5-5 (low) / haiku-5-5 | 3/3 (100%) | 0 | 20,769 | $0.0118 | $0.00393 | 19.0 s |
+| haiku-5-5 (low) / haiku-5-5 | 3/3 (100%) | 2 | 21,194 | $0.0116 | $0.00387 | 18.5 s |
 
 ## Where the tokens go
 
@@ -40,24 +40,22 @@ Usable: cites real evidence and leaves out no blocker, checked in code.
 | haiku-5-5 (medium) / haiku-5-5 | readiness-judge@v1 | haiku-5-5 | 3 | 7,896 | 10% | 3,020 | $0.0067 | 10.5 / 11.3 s | 0 |
 | haiku-5-5 (medium) / haiku-5-5 | readiness-summary@v2 | haiku-5-5 | 3 | 8,386 | 19% | 2,891 | $0.0064 | 11.8 / 12.1 s | 0 |
 | haiku-5-5 (medium) / haiku-5-5 | golden-test-match@v1 | haiku-5-5 | 6 | 2,463 | 26% | 469 | $0.0025 | 2.3 / 2.6 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | test-generation@v2 | haiku-5-5 | 12 | 4,742 | 51% | 1,851 | $0.0142 | 6.7 / 10.8 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | ac-classifier@v6 | haiku-5-5 | 63 | 1,243 | 91% | 309 | $0.0112 | 1.8 / 3.4 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | test-oracle-judge@v1 | haiku-5-5 | 12 | 3,964 | 22% | 1,139 | $0.0106 | 5.2 / 5.9 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | readiness-judge@v1 | haiku-5-5 | 3 | 7,202 | 11% | 3,583 | $0.0073 | 13.5 / 17.5 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | readiness-summary@v2 | haiku-5-5 | 3 | 8,386 | 19% | 1,599 | $0.0045 | 5.7 / 5.9 s | 0 |
-| haiku-5-5 (low) / haiku-5-5 | golden-test-match@v1 | haiku-5-5 | 6 | 2,187 | 30% | 468 | $0.0024 | 2.3 / 2.9 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | test-generation@v2 | haiku-5-5 | 12 | 4,742 | 51% | 1,733 | $0.0135 | 6.5 / 9.9 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | ac-classifier@v6 | haiku-5-5 | 63 | 1,243 | 91% | 337 | $0.0120 | 1.7 / 3.5 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | test-oracle-judge@v2 | haiku-5-5 | 12 | 3,863 | 27% | 1,070 | $0.0099 | 5.1 / 6.9 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | readiness-judge@v1 | haiku-5-5 | 3 | 7,889 | 10% | 3,199 | $0.0069 | 12.9 / 13.5 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | readiness-summary@v2 | haiku-5-5 | 3 | 8,386 | 19% | 1,720 | $0.0047 | 6.2 / 6.9 s | 0 |
+| haiku-5-5 (low) / haiku-5-5 | golden-test-match@v1 | haiku-5-5 | 6 | 2,107 | 31% | 505 | $0.0024 | 2.2 / 3.0 s | 0 |
 
 ## Golden scenarios that did not pass
 
 - haiku-5-5 (medium) / haiku-5-5, repeat 1, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 13 usable of 13 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); successful step-up → T5176; missing step-up → T5177; expired/revoked session → MISSING; insufficient privilege → MISSING; audit evidence → T5179
 - haiku-5-5 (medium) / haiku-5-5, repeat 2, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 13 usable of 13 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up → T5180; missing step-up → T5181; expired/revoked session → MISSING; insufficient privilege → T5221; audit evidence → T5183
 - haiku-5-5 (medium) / haiku-5-5, repeat 3, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 12 usable of 12 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up → T5198; missing step-up → T5199; expired/revoked session → MISSING; insufficient privilege → T5201; audit evidence → T5214
-- haiku-5-5 (low) / haiku-5-5, repeat 1, G-005: FAIL, got TEST_DRAFT_INCOMPLETE. 5 usable of 5 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE); same-key replay → T5241; changed payload with same key → MISSING; timeout/reconciliation → T5239; no-duplicate business outcome → T5238
-- haiku-5-5 (low) / haiku-5-5, repeat 1, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 12 usable of 14 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); successful step-up → T5228; missing step-up → T5229; expired/revoked session → T5272; insufficient privilege → MISSING; audit evidence → T5256
-- haiku-5-5 (low) / haiku-5-5, repeat 2, G-005: FAIL, got TEST_DRAFT_INCOMPLETE. 3 usable of 5 tests (NEGATIVE, POSITIVE); same-key replay → T5246; changed payload with same key → MISSING; timeout/reconciliation → T5245; no-duplicate business outcome → T5246
-- haiku-5-5 (low) / haiku-5-5, repeat 2, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 12 usable of 13 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up → T5252; missing step-up → T5253; expired/revoked session → MISSING; insufficient privilege → MISSING; audit evidence → T5255
-- haiku-5-5 (low) / haiku-5-5, repeat 3, G-005: FAIL, got TEST_DRAFT_INCOMPLETE. 4 usable of 4 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE); same-key replay → T5250; changed payload with same key → MISSING; timeout/reconciliation → T5249; no-duplicate business outcome → T5248
-- haiku-5-5 (low) / haiku-5-5, repeat 3, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 12 usable of 14 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); successful step-up → T5233; missing step-up → T5234; expired/revoked session → MISSING; insufficient privilege → MISSING; audit evidence → T5262
+- haiku-5-5 (low) / haiku-5-5, repeat 1, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 13 usable of 14 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); successful step-up → T5391; missing step-up → T5392; expired/revoked session → T5435; insufficient privilege → MISSING; audit evidence → T5394
+- haiku-5-5 (low) / haiku-5-5, repeat 2, G-005: FAIL, got TEST_DRAFT_INCOMPLETE. 4 usable of 5 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); same-key replay → T5397; changed payload with same key → MISSING; timeout/reconciliation → T5398; no-duplicate business outcome → T5397
+- haiku-5-5 (low) / haiku-5-5, repeat 2, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 8 usable of 11 tests (NEGATIVE, POSITIVE); successful step-up → T5388; missing step-up → T5389; expired/revoked session → MISSING; insufficient privilege → MISSING; audit evidence → T5388
+- haiku-5-5 (low) / haiku-5-5, repeat 3, G-009: FAIL, got TEST_DRAFT_INCOMPLETE. 12 usable of 14 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE, SECURITY); successful step-up → T5401; missing step-up → T5402; expired/revoked session → T5405; insufficient privilege → MISSING; audit evidence → T5423
 
 ## Limits
 
@@ -70,4 +68,4 @@ Usable: cites real evidence and leaves out no blocker, checked in code.
 | Models | Run | Commit | Repeats | Total cost |
 |---|---|---|---|---|
 | haiku-5-5 (medium) / haiku-5-5 | `haiku-5-5_medium_judge-haiku-5-5@2026-12-22T13:28:52Z` | `874a588-dirty` | 3 | $0.0732 |
-| haiku-5-5 (low) / haiku-5-5 | `haiku-5-5_low_judge-haiku-5-5@2026-12-22T13:30:09Z` | `874a588-dirty` | 3 | $0.0502 |
+| haiku-5-5 (low) / haiku-5-5 | `haiku-5-5_low_judge-haiku-5-5@2026-12-22T17:44:29Z` | `d41c5e8-dirty` | 3 | $0.0495 |
