@@ -151,6 +151,13 @@ def label_quality(labels: list[dict]) -> dict:
             "per_class": {k: f"{c[True]}/{c.total()}" for k, c in sorted(by_class.items())}}
 
 
+def clear_or_not(answers: list[dict]) -> tuple[int, int]:
+    """(unclear ACs passed as TESTABLE, clear ACs flagged). Mixing up AMBIGUOUS and INCOMPLETE
+    still sends the AC back to its owner; these two errors change what happens next."""
+    return (sum(a["human"] != "TESTABLE" and a["got"] == "TESTABLE" for a in answers),
+            sum(a["human"] == "TESTABLE" and a["got"] != "TESTABLE" for a in answers))
+
+
 # --- Report ----------------------------------------------------------------------
 
 def per(cost: float | None, n: int) -> str:
@@ -185,16 +192,17 @@ def render(runs: list[dict]) -> str:
              "## Check whether an acceptance criterion is clear", "",
              "Quality: agreement with the 15 hand labels. The goldens' 6 ambiguity cases are easier, "
              "so they are scored apart. Tokens, cost and time cover both.", "",
-             "| Models | Labels right | By class | ACs that changed label | Goldens passed "
-             "| Tokens per AC | Total cost | Cost per right answer | Time |", "|---" * 9 + "|",
-             f"| vague-word rule, no AI | {of(rule[True], rule.total())} | | 0 | | 0 | $0 | $0 | 0 s |"]
+             "| Models | Labels right | By class | Unclear passed as clear | Clear flagged | ACs that changed label | Goldens passed "
+             "| Tokens per AC | Total cost | Cost per right answer | Time |", "|---" * 11 + "|",
+             f"| vague-word rule, no AI | {of(rule[True], rule.total())} | | | | 0 | | 0 | $0 | $0 | 0 s |"]
     for r in runs:
         q, w = r["labels"], r["workflows"].get("ac-classifier")
         amb = [g for g in r["goldens"] if g["category"] == "AMBIGUITY"]
         passed = sum(g["status"] == "PASS" for g in amb)
         cells = workflow_cells(r, "ac-classifier", q["right"] + passed, w["runs"] if w else 0)
+        passed_bad, flagged_good = clear_or_not(q["answers"])
         classes = ", ".join(f"{k[0]} {v}" for k, v in q["per_class"].items())
-        lines.append(f"| {who(r)} | {of(q['right'], q['total'])} | {classes} | {q['flipped']} of {q['acs']} "
+        lines.append(f"| {who(r)} | {of(q['right'], q['total'])} | {classes} | {passed_bad} | {flagged_good} | {q['flipped']} of {q['acs']} "
                      f"| {of(passed, len(amb))} | {cells} |")
     lines += ["", "## Draft test cases", "",
               "Usable: passed the citation and value checks in code. Golden items: what the golden says "

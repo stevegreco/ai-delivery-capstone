@@ -21,3 +21,9 @@ def test_estimate_uses_the_dearest_model_and_refuses_to_guess():
     assert estimate({"claude-haiku-5-5"}, 1) == Decimal("0.0325")
     assert estimate({"claude-haiku-5-5", "claude-opus-5-6"}, 2) == Decimal("2.60")
     assert estimate({"claude-unknown"}, 1) is None
+
+
+def test_only_errors_that_cross_the_testable_line_are_counted():
+    from delivery_assurance.model_eval import clear_or_not
+    pairs = [("AMBIGUOUS", "TESTABLE"), ("AMBIGUOUS", "INCOMPLETE"), ("TESTABLE", "AMBIGUOUS"), ("TESTABLE", "TESTABLE")]
+    assert clear_or_not([{"human": h, "got": g} for h, g in pairs]) == (1, 1)
