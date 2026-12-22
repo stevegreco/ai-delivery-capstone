@@ -25,6 +25,12 @@ Haiku 5.5, Sonnet 5.6 and Opus 5.6 each did the same three tasks 3 times at medi
 | ...flagged by the judge | 2 | 3 | 1 | 0 |
 | ...cost per usable summary, judging included | $0.004 | $0.004 | $0.037 | $0.061 |
 
+**Haiku didn't beat the larger models.** Two rows look that way, and neither holds up:
+- Opus's 2 unclear ACs passed as testable are one AC (AC-0020) in 2 of 3 runs. It got two other ACs with the same text right every time.
+- Sonnet's 10 misses all call an AMBIGUOUS AC INCOMPLETE. On the question that matters more, clear or unclear, Sonnet was right 45 of 45 times, and Haiku and Opus 43 of 45.
+
+The task is short, and its prompt spells out the rules, which helps a small model keep up. On drafting tests, the harder task, both larger models did better.
+
 The judge was tested first, on 36 drafted tests labeled by a Claude subagent that saw no verdicts. 12 of them carried a planted error ([judge-comparison.md](../../eval/results/judge-comparison.md)):
 
 | Judge | Planted errors missed | Good tests flagged | Cost per 100 tests |
@@ -38,7 +44,7 @@ The judge was tested first, on 36 drafted tests labeled by a Claude subagent tha
 
 | Task | Model | Why |
 |---|---|---|
-| Check whether an AC is clear | **Haiku 5.5** | It never passed an unclear AC as testable, the error that lets a bad AC through. Opus did so twice, at about 20 times the cost |
+| Check whether an AC is clear | **Haiku 5.5** | Good enough, not better. By majority of 3 runs it got 14 of 15 ACs right, the same as Opus, at about a twentieth of the cost. Its misses only sent a clear AC back or mixed up the two kinds of unclear |
 | Draft tests | **Sonnet 5.6** | It covered more of the golden topics. Haiku left out the changed-payload test for a reused idempotency key in 2 of 3 runs, and a reviewer can't easily notice a test that isn't there. Sonnet cost about half as much as Opus, with similar results |
 | Explain release readiness | **Haiku 5.5** | Every summary passed the code checks, at about a ninth of Sonnet's cost |
 | Judge | **Haiku 5.5**, prompt v2 for drafted tests | It missed no planted error, at about a fifteenth of Sonnet's cost. The extra false alarms cost some reviewer time |
@@ -64,7 +70,7 @@ Two cheaper classifiers were already ruled out in W3-03 ([ac-classifier.md](../.
 - Tokens, cost and latency are logged for every call and grouped by workflow, so the comparison can be repeated when models or prices change.
 
 **Negative / risks**
-- **The rule for choosing changed after the results.** The bar proposed beforehand allowed 1 label in 45 below the best model. Haiku is 2 below, so it would have failed. The choice rests on the type of error instead.
+- **The rule for choosing changed after the results.** The bar proposed beforehand allowed 1 label in 45 below the best model. Haiku is 2 below, so it would have failed. The choice accepts that gap for the lower cost. An earlier Haiku run on the same ACs scored 39/45, so a gap of 2 is within its own run-to-run variation.
 - **The samples are small:** 15 labeled ACs in 5 text patterns, 4 ACs for drafting, and 3 summaries per model. Repeats show stability, not more cases.
 - **The classifier prompt was tuned on the same 15 ACs**, with Opus 5.5.
 - **The judge evidence is limited.** Only 1 of its 24 real tests was labeled bad, and Haiku missed it. Prompt v2 was written after seeing Haiku's mistakes, some of them on the same tests. No person reviewed the labels.
