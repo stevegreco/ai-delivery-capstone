@@ -25,7 +25,8 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
                                           Verdict, judge_support)
-from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    judge_options, trace)
 from delivery_assurance.test_candidate import record_test
 from delivery_assurance.test_checks import check_test
 
@@ -213,6 +214,7 @@ class TestRun:
         return float(sum((c.cost_usd or 0) for c in self.calls))
 
 
+@trace("test-generation")
 def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
               status: str = "DRAFT", engine: Engine | None = None,
               judge_model: str | None = None, **llm_options) -> TestRun:
@@ -235,7 +237,7 @@ def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
         if clean:
             claims = GroundedAnswer(claims=[Claim(text=c.test.claim, cites=c.test.cites)
                                             for c in clean], not_covered=[])
-            options = {**llm_options, "model": judge_model} if judge_model else llm_options
+            options = judge_options(llm_options, judge_model)
             try:
                 verdicts, judge_call = judge_support(
                     claims, pack, prompt_version=JUDGE_VERSION, instructions=JUDGE_INSTRUCTIONS,

@@ -90,8 +90,20 @@ class LLMDecision:
     call_id: int
 
 
-from delivery_assurance.llm.claude import complete  # noqa: E402  (needs the types above)
+def judge_options(answer_options: dict, judge_model: str | None) -> dict:
+    """Options for a judge call (W6-03).
+
+    With no judge_model, the judge runs like the answer. With one, it keeps the default
+    effort too: when comparing answer models, nothing about the judge may change with them.
+    """
+    if not judge_model:
+        return answer_options
+    return {**{k: v for k, v in answer_options.items() if k != "effort"}, "model": judge_model}
+
+
+from delivery_assurance.llm.claude import complete, default_model  # noqa: E402  (needs the types above)
 from delivery_assurance.llm.openai_decisions import decide  # noqa: E402
+from delivery_assurance.llm.usage import eval_run, trace  # noqa: E402
 
 __all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "MalformedOutput",
-           "complete", "decide"]
+           "complete", "decide", "default_model", "eval_run", "judge_options", "trace"]

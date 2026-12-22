@@ -19,13 +19,13 @@ SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABE
 
 import argparse
 import json
-import os
 import subprocess
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
 from dotenv import load_dotenv
+from sqlalchemy import Connection
 
 from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
@@ -33,6 +33,7 @@ from delivery_assurance.gen_tests_cli import EST_COST_PER_AC as EST_COST_PER_TES
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
 from delivery_assurance.golden_scorers import Options, scorer_for
+from delivery_assurance.llm import default_model
 
 OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
 BASELINES = ROOT / "eval" / "baselines"
@@ -72,17 +73,18 @@ def score(s: Scenario, a: Answer | None, error: str = "") -> dict:
     return row
 
 
+def run_scenario(conn: Connection, s: Scenario, opts: Options) -> dict:
+    scorer = scorer_for(s)
+    try:
+        return score(s, scorer(conn, s, opts) if scorer else None)
+    except Exception as e:  # one broken scorer must not hide the other 29 results
+        conn.rollback()
+        return score(s, None, error=f"{type(e).__name__}: {e}"[:200])
+
+
 def run(opts: Options) -> list[dict]:
-    rows = []
     with get_engine().connect() as conn:
-        for s in load_scenarios():
-            scorer = scorer_for(s)
-            try:
-                rows.append(score(s, scorer(conn, s, opts) if scorer else None))
-            except Exception as e:  # one broken scorer must not hide the other 29 results
-                conn.rollback()
-                rows.append(score(s, None, error=f"{type(e).__name__}: {e}"[:200]))
-    return rows
+        return [run_scenario(conn, s, opts) for s in load_scenarios()]
 
 
 def mean(values: list[float | None]) -> str:
@@ -136,10 +138,11 @@ def main() -> None:
                         help="G-005/G-009: score the latest stored tests, generate none")
     parser.add_argument("--model", help="Claude model for the AC classifier")
     parser.add_argument("--effort", help="Claude effort")
+    parser.add_argument("--judge-model", help="fixed model for the judge and match calls")
     parser.add_argument("--baseline", metavar="LABEL", help="also save eval/baselines/golden-LABEL.json")
     args = parser.parse_args()
     load_dotenv()
-    model = args.model or os.environ.get("LLM_MODEL", "claude-opus-5-5")
+    model = args.model or default_model()
     llm_options = {k: v for k, v in (("model", args.model), ("effort", args.effort)) if v}
     if not args.skip_llm:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
@@ -147,9 +150,10 @@ def main() -> None:
         cost = (n * EST_COST_PER_AC + acs * Decimal(str(EST_COST_PER_TEST_AC))
                 + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY)
         print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs, "
-              f"{len(GOLDEN_ACS)} test matches, one readiness summary. Estimated ${cost:.2f}. "
+              f"{len(GOLDEN_ACS)} test matches, one readiness summary. Estimated at most ${cost:.2f} (Opus prices). "
               "Use --skip-llm for a free run.")
-    rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options))
+    rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
+                       judge_model=args.judge_model))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
     meta = {"commit": commit, "prompt_version": PROMPT_VERSION, "model": model,

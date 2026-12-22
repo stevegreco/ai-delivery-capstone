@@ -40,7 +40,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    judge_options, trace)
 from delivery_assurance.llm.usage import UsageBase
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import run_sql
@@ -376,11 +377,12 @@ def status_of(problems: list[Problem], verdicts: list[Verdict]) -> str:
     return "OK"
 
 
+@trace("readiness-summary")
 def explain(pack: SummaryPack, *, project: str = "REFERENCE", engine: Engine | None = None,
             judge_model: str | None = None, **llm_options) -> Explained:
     """Answer, check, judge if the check passed, record. As in W5-01, a reply that fails
     validation or a refusal is recorded as ERROR, because it was paid for."""
-    judge_options = {**llm_options, "model": judge_model} if judge_model else llm_options
+    judge_kw = judge_options(llm_options, judge_model)
     summary, answer_call, judge_call, error = None, None, None, None
     problems: list[Problem] = []
     verdicts: list[Verdict] = []
@@ -388,7 +390,7 @@ def explain(pack: SummaryPack, *, project: str = "REFERENCE", engine: Engine | N
         summary, answer_call = generate(pack, engine=engine, **llm_options)
         problems = check(summary, pack)
         if not problems and summary.claims():
-            verdicts, judge_call = judge(summary, pack, engine=engine, **judge_options)
+            verdicts, judge_call = judge(summary, pack, engine=engine, **judge_kw)
     except (MalformedOutput, LLMRefusal) as e:
         error = f"{type(e).__name__}: {e}"
         if answer_call is None:

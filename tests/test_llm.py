@@ -17,7 +17,8 @@ from sqlalchemy import delete, select
 
 from delivery_assurance import models
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import Attachment, LLMRefusal, complete
+from delivery_assurance.llm import (Attachment, LLMRefusal, MalformedOutput, complete, eval_run,
+                                    judge_options, trace)
 from delivery_assurance.llm.claude import estimate_cost
 from delivery_assurance.llm.usage import LlmCall, prompt_hash
 
@@ -147,6 +148,42 @@ def test_unpriced_model_logs_null_cost(logged):
 def test_cost_arithmetic():
     # One million of each token type on Opus 5.5 = 4 + 20 + 0.20 + 5.00
     assert estimate_cost("claude-opus-5-5", *[1_000_000] * 4) == Decimal("29.20")
+
+
+def test_haiku_costs_more_over_100k_prompt_tokens():
+    """The whole prompt counts, cached tokens too. $0.10/M in up to the limit, $0.50/M over it."""
+    assert estimate_cost("claude-haiku-5-5", 100_000, 0, 0, 0) == Decimal("0.01")
+    assert estimate_cost("claude-haiku-5-5", 50_000, 0, 50_001, 0) == (
+        50_000 * Decimal("0.50") + 50_001 * Decimal("0.05")) / 1_000_000
+
+
+def test_a_reply_that_missed_its_schema_is_logged_then_raised(logged):
+    client, _ = fake_client(stop_reason="schema_enforcement_failed")
+    with pytest.raises(MalformedOutput) as caught:
+        complete("test@v1", INSTRUCTIONS, "ping", client=client)
+    logged.append(caught.value.result.call_id)
+
+
+def test_calls_in_one_trace_share_an_id(logged):
+    client, _ = fake_client()
+
+    def call():
+        logged.append(complete("test@v1", INSTRUCTIONS, "ping", client=client).call_id)
+        return row(logged[-1])
+    with eval_run("test-run"), trace("outer"):
+        a = call()
+        with trace("inner"):        # joins the outer trace
+            b = call()
+    alone, alone2 = call(), call()
+    assert a.trace_id == b.trace_id and (b.workflow, b.eval_run) == ("outer", "test-run")
+    assert (alone.workflow, alone.eval_run) == (None, None)
+    assert len({a.trace_id, alone.trace_id, alone2.trace_id}) == 3
+
+
+def test_a_fixed_judge_ignores_the_answer_settings():
+    answer = {"model": "claude-sonnet-5-6", "effort": "low"}
+    assert judge_options(answer, None) == answer
+    assert judge_options(answer, "claude-haiku-5-5") == {"model": "claude-haiku-5-5"}
 
 
 def test_only_the_adapter_imports_anthropic():

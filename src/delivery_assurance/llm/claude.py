@@ -15,25 +15,43 @@ from dotenv import load_dotenv
 from sqlalchemy import Engine
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import Attachment, LLMRefusal, LLMResult
+from delivery_assurance.llm import Attachment, LLMRefusal, LLMResult, MalformedOutput
 from delivery_assurance.llm.usage import prompt_hash, record
 
 PROVIDER = "anthropic"
+DEFAULT_MODEL = "claude-haiku-5-5"  # W6-03: start cheap, move a task up only on evidence
 DEFAULT_MAX_TOKENS = 16000  # non-streaming ceiling; thinking tokens count against it
 
 # US dollars per million tokens: (input, output, cache read, cache write).
-# Anthropic list prices, checked 2026-12-01. Cache write = 1.25 x input (5-minute cache).
+# Anthropic list prices, checked 2026-12-22. Cache write = 1.25 x input (5-minute cache).
 # Output tokens include thinking tokens, which are billed as output.
-# A model missing here still works; its cost is logged as NULL.
-PRICES_PER_MTOK: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
+# A model missing here still works; its cost is logged as NULL. Opus 5.5 and Sonnet 5.5 stay
+# so that older results can be reproduced.
+Prices = tuple[Decimal, Decimal, Decimal, Decimal]
+PRICES_PER_MTOK: dict[str, Prices] = {
+    "claude-haiku-5-5": (Decimal("0.10"), Decimal("0.50"), Decimal("0.01"), Decimal("0.125")),
+    "claude-sonnet-5-6": (Decimal("2.00"), Decimal("10.00"), Decimal("0.10"), Decimal("2.50")),
+    "claude-opus-5-6": (Decimal("4.00"), Decimal("20.00"), Decimal("0.20"), Decimal("5.00")),
     "claude-opus-5-5": (Decimal("4.00"), Decimal("20.00"), Decimal("0.20"), Decimal("5.00")),
     "claude-sonnet-5-5": (Decimal("2.00"), Decimal("10.00"), Decimal("0.10"), Decimal("2.50")),
 }
+# Haiku 5.5 costs 5x as much when the whole prompt, cached tokens included, is over 100K tokens.
+LONG_PROMPT_TOKENS = 100_000
+LONG_PROMPT_PRICES: dict[str, Prices] = {
+    "claude-haiku-5-5": (Decimal("0.50"), Decimal("2.50"), Decimal("0.05"), Decimal("0.625")),
+}
+
+
+def default_model() -> str:
+    load_dotenv()
+    return os.environ.get("LLM_MODEL") or DEFAULT_MODEL
 
 
 def estimate_cost(model: str, input_tokens: int, output_tokens: int,
                   cache_read: int, cache_write: int) -> Decimal | None:
     prices = PRICES_PER_MTOK.get(model)
+    if input_tokens + cache_read + cache_write > LONG_PROMPT_TOKENS:
+        prices = LONG_PROMPT_PRICES.get(model, prices)
     if prices is None:
         return None
     counts = (input_tokens, output_tokens, cache_read, cache_write)
@@ -61,10 +79,10 @@ def cached_system(instructions: str) -> list[dict]:
     """The system prompt, marked as the end of the cacheable prefix (W7-01).
 
     Claude stores everything up to the marker for 5 minutes; a later call with an
-    identical prefix reads it at 5% of the input price. The marker sits here, not on
+    identical prefix reads it at 5-10% of the input price. The marker sits here, not on
     the user message, because the input differs on every call: caching it would pay
     the 25% write surcharge for text nobody reads back. A prefix under the model's
-    minimum (512 tokens on Opus 5.5) is silently not cached, at no extra cost.
+    minimum (512 tokens on the 5.5 and 5.6 models) is silently not cached, at no extra cost.
     """
     return [{"type": "text", "text": instructions, "cache_control": {"type": "ephemeral"}}]
 
@@ -87,7 +105,7 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
     client/engine are injectable so tests can run without network or a real key.
     """
     load_dotenv()
-    model = model or os.environ.get("LLM_MODEL", "claude-opus-5-5")
+    model = model or default_model()
     effort = effort or os.environ.get("LLM_EFFORT", "medium")
     client = client or anthropic.Anthropic()
 
@@ -133,4 +151,6 @@ def complete(prompt_version: str, instructions: str, user_input: str, *,
     if response.stop_reason == "refusal":
         details = getattr(response, "stop_details", None)
         raise LLMRefusal(result, getattr(details, "category", None))
+    if response.stop_reason == "schema_enforcement_failed":  # the 5.6 models: don't use the text
+        raise MalformedOutput(result, ValueError("the model could not match the output schema"))
     return result

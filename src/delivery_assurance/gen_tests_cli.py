@@ -68,7 +68,7 @@ def main() -> None:
     jobs = demo_set() if a.demo else [(ac, a.focus) for ac in a.ac]
     engine, runs = get_engine(), []
     if not a.dry_run:
-        print(f"{len(jobs)} AC(s), 2 calls each, estimated ${len(jobs) * EST_COST_PER_AC:.2f}")
+        print(f"{len(jobs)} AC(s), 2 calls each, at most ${len(jobs) * EST_COST_PER_AC:.2f} (Opus prices)")
     for ac, focus in jobs:
         with engine.connect() as conn:
             try:
