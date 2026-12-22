@@ -1,6 +1,6 @@
 # ADR 0011: Source adapters, canonical staging and Set A (Jira)
 
-- **Status:** Proposed (drafted by Claude from Steve's decisions D1–D6 on 2026-12-18; waiting for Steve's edits and approval)
+- **Status:** Accepted, 2026-12-21 (drafted by Claude from Steve's decisions D1–D6 on 2026-12-18; approved by Steve with the build choices below)
 - **Date:** 2026-12-18
 - **Decider:** Steve Greco
 - **Issue:** W7-02 (adapter interface and Set A)
@@ -26,7 +26,7 @@ Until W7-02 the loader knew only the 11 reference CSVs. The SOW asks for Sets A,
 | D5 | Config format and xlsx | **TOML** (standard library, comments allowed); **openpyxl** to read xlsx, used only inside the adapter | YAML (new dependency, implicit typing such as `NO` → false); JSON (no comments); a Python dict. pandas; parsing the xlsx XML by hand |
 | D6 | Missing evidence, and where Set A shows | (a) Readiness rules unchanged: each in-scope P0/P1 test with no run gives `LATEST_RUN_NOT_RUN`. `rebuild-db` lists the canonical tables the source does not supply, so "not supplied" is never read as "rejected". (b) `--project` on `readiness` and `coverage-report`; the web app stays on REFERENCE | (a) A project-level "no execution evidence" rule; skipping the run rule. (b) A project switcher in the app (fits better after Sets B and C) |
 
-Choices made while building, within these decisions (to confirm):
+Choices made while building, within these decisions (confirmed by Steve with the ADR):
 - **One generic adapter, not a Jira one.** Everything Jira-specific fits in `set_a.toml`: row filters, many-to-one joins, column renames, constants, templates and value maps. No hooks in code were needed. The adapter is `tabular` (CSV and xlsx); Set A is its first config.
 - **Epic scope reaches Stories by a join.** `release_scope` rows come from the Story rows, joined to the Epic's scope row. A Story whose Epic is out of scope has no scope row.
 - **Trace links come from the tests.** Coverage reads `trace_link`, and Set A states the link on the test (`Linked Story`), so each test gives one VERIFIES link with the ID `TL-<test>` and no AC.
@@ -47,4 +47,4 @@ Choices made while building, within these decisions (to confirm):
 - The Week 2 model held for Set A with no schema change. Where it did not fit directly, the mapping absorbed it (Story as requirement, Epic scope through a join, links from tests) or an assumption is stated (D4b).
 - With no ACs, Set A's AC coverage reads 0 gaps: the AC report counts existing ACs, so it can't show a gap for ACs that were never written. The load report's "not supplied" line is where that absence shows.
 - Rebuilding Set A also rebuilds REFERENCE (a few seconds). A failure in any adapter rolls back the whole rebuild and leaves the old database as it was.
-- Sets B and C (W7-03) add a config each, plus any adapter code their formats need (B's state history, C's JSON stories).
+- Sets B and C (W7-03) add a config each, plus any adapter code their formats need (B's state history, C's JSON stories). Done in [ADR 0012](0012-sets-b-and-c.md): B's history was left out.

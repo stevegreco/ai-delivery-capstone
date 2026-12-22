@@ -319,9 +319,20 @@ def test_release_pages_when_nothing_blocks():
             assert "<details open>" in page and "What's blocking it" not in page
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 
-            conn.execute(text("UPDATE release_scope SET in_scope = false"))
+            # Down to one requirement no rule has anything to say about: ready.
+            named = [r["requirement"] for r in assess(conn, "R26.10").reasons]
+            conn.execute(text("""UPDATE release_scope SET in_scope = false WHERE requirement_id <> (
+                SELECT r.id FROM requirement r JOIN release_scope rs ON rs.requirement_id = r.id AND rs.in_scope
+                JOIN release rel ON rel.id = rs.release_id AND rel.external_id = 'R26.10'
+                WHERE r.external_id <> ALL(:named) ORDER BY r.id LIMIT 1)"""), {"named": named})
             assert "Nothing blocks this release or needs review." in client.get("/releases/R26.10").text
             assert "Nothing blocking, nothing to review" in re.sub(r"\s+", " ", client.get("/").text)
+
+            # Nothing in scope means nothing was checked, so it is not ready (W7-03 D7).
+            conn.execute(text("UPDATE release_scope SET in_scope = false"))
+            page = client.get("/releases/R26.10").text
+            assert "Nothing blocks this release, but 1 thing needs a person" in page
+            assert "Nothing is in scope" in page and 'id="REVIEW_REQUIRED-NO_SCOPE"' in page
             assert client.get("/releases/R26.10/coverage").status_code == 200
         finally:
             app.dependency_overrides.clear()
@@ -450,4 +461,21 @@ def test_a_rule_with_accepted_and_blocking_rows_anchors_both_sections():
             rows = reason_rows(conn, "R27.01", assess(conn, "R27.01").reasons)["OPEN_S2_DEFECT"]
             assert {r.anchor for r in rows if r.anchor} == {"BLOCKED-OPEN_S2_DEFECT", "ACCEPTED_RISK-OPEN_S2_DEFECT"}
         finally:
+            tx.rollback()
+
+
+def test_stale_heading_covers_passes_with_no_date():
+    # PR #57 review: "passed before a change" contradicted rows whose dates are unknown.
+    with engine().connect() as conn:
+        tx = conn.begin()
+        ensure_review_tables(conn)
+        app.dependency_overrides[db] = lambda: conn
+        try:
+            conn.execute(text("""UPDATE test_execution SET executed_at = NULL WHERE test_case_id =
+                                 (SELECT id FROM test_case WHERE external_id = 'TC-0149')"""))
+            page = client.get("/releases/R26.11").text
+            assert "may be out of date" in page and "before a change" not in page
+            assert "Last pass can&#39;t be shown to be current" in page
+        finally:
+            app.dependency_overrides.pop(db, None)
             tx.rollback()

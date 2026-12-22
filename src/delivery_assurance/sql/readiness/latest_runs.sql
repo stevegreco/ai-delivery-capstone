@@ -20,8 +20,8 @@ SELECT 'LATEST_RUN_' || COALESCE(latest.outcome, 'NOT_RUN') AS rule,
        'REVIEW_REQUIRED' AS impact,
        tests.requirement, tests.priority, tests.test AS item,
        'Latest run of ' || tests.test || ' in this release: '
-           || COALESCE(latest.outcome || ' (' || latest.environment || ', build '
-                       || COALESCE(latest.build_id, '?') || ')', 'no run recorded') AS detail,
+           || COALESCE(latest.outcome || ' (' || COALESCE(latest.environment, 'environment not given')
+                       || ', build ' || COALESCE(latest.build_id, '?') || ')', 'no run recorded') AS detail,
        array_remove(ARRAY[tests.test, latest.external_id], NULL) AS evidence
 FROM tests
 CROSS JOIN rel
@@ -29,7 +29,7 @@ LEFT JOIN LATERAL (
     SELECT e.external_id, e.outcome, e.environment, e.build_id
     FROM test_execution e
     WHERE e.test_case_id = tests.id AND e.release_id = rel.id
-    ORDER BY e.executed_at DESC, e.external_id DESC
+    ORDER BY e.executed_at DESC NULLS LAST, e.external_id DESC   -- an undated run never beats a dated one
     LIMIT 1
 ) latest ON true
 WHERE latest.outcome IS DISTINCT FROM 'PASS'

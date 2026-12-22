@@ -28,7 +28,7 @@ LEFT JOIN LATERAL (
            e.external_id AS run, e.environment, e.build_id, e.evidence_uri
     FROM test_execution e JOIN release rel ON rel.id = e.release_id
     WHERE e.test_case_id = tests.id
-    ORDER BY e.executed_at DESC, e.external_id DESC
+    ORDER BY e.executed_at DESC NULLS LAST, e.external_id DESC
     LIMIT 1
 ) latest ON true
 -- Every defect raised against the test, as "DEF-0001 S1 OPEN", most severe first.

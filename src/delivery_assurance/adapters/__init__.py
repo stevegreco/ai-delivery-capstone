@@ -15,4 +15,6 @@ HERE = Path(__file__).parent
 ADAPTERS: list[Adapter] = [
     ReferenceAdapter(),
     TabularAdapter(HERE / "set_a.toml"),
+    TabularAdapter(HERE / "set_b.toml"),
+    TabularAdapter(HERE / "set_c.toml"),
 ]

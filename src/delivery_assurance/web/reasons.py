@@ -57,6 +57,9 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
 
     def row(reason: dict) -> Row:
         req = reason["requirement"]
+        if reason["rule"] == "NO_SCOPE":     # about the release, not a requirement (W7-03)
+            return Row(release, "Release scope", "release", reason["detail"], "", "Explore",
+                       f"/explore?release={release}")
         a = reason.get("acceptance")
         if req in gaps and reason["rule"].startswith("UNCOVERED"):
             if not a:
@@ -66,7 +69,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             return replace(gaps[req], more=" · ".join(m for m in (note, gaps[req].more) if m))
         about = reason["evidence"][0]        # the defect or the test this reason is about
         if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
-            what = "Last pass predates a requirement change"
+            what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
+                    else "Last pass predates a requirement change")
             more = [reason["detail"].split(" is stale: ", 1)[-1]]
         elif d := defects.get(about):
             area = f" {d['domain'].lower()}" if d["domain"] else ""

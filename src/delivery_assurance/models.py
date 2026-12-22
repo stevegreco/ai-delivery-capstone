@@ -284,7 +284,8 @@ class TestExecution(Base, Keyed, Provenance):
     test_case_id: Mapped[int] = mapped_column(ForeignKey("test_case.id"))
     release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
     environment: Mapped[str | None] = mapped_column(Text)
-    executed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # NULL when the source doesn't date its runs (Sets B and C, W7-03 D5). Never made up.
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     outcome: Mapped[str] = mapped_column(Text)
     duration_seconds: Mapped[int | None]
     build_id: Mapped[str | None] = mapped_column(Text)

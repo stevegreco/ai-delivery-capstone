@@ -1,4 +1,4 @@
-"""A config-driven adapter for sources made of tables: CSV and xlsx files (W7-02).
+"""A config-driven adapter for sources made of tables: CSV, xlsx and JSON files (W7-02, W7-03).
 
 All of a project's mapping lives in its TOML file (ADR 0011 decision 5), not here. For each
 canonical table the config names:
@@ -14,15 +14,23 @@ canonical table the config names:
     values     canonical column = { source value = model value }; a value with no entry is
                left as it is, so the invalid_enum check reports it
     extra      more columns to keep in staging (and so in source_payload), named freely
+    explode    a column holding a list (JSON): one row per list item, with the item in that
+               column and its position (from 1) in "<column>.n". A missing, null or empty list gives no rows
+    distinct   one row per different combination of these columns, taken from the first row
+               that has it. For things the source only implies, such as the tests behind a
+               list of runs. Rows that share the key must map to the same values
 
 Each staging row keeps the file and line of its `from` row, so source_row is that file's
 row number (1 = first data row; in a sheet, the row under the header). Blank rows are skipped
-without renumbering the rows after them. Canonical tables the config doesn't name are
+without renumbering the rows after them. In a JSON file it is the object's place in the list;
+with explode it counts list items through the whole file instead, because source_row must be
+unique, so keep the object's own ID in extra. Canonical tables the config doesn't name are
 created empty: the source doesn't supply them.
 
 The config is checked when it is loaded, so a typo fails there rather than loading blanks.
 """
 
+import json
 import string
 import tomllib
 from pathlib import Path
@@ -36,6 +44,9 @@ from delivery_assurance.staging import REPO_ROOT, read_csv
 
 IGNORED_FILES = {"README.md"}  # notes for people, not data
 BOOKKEEPING = {"source_file_id", "source_row"}
+SPEC_KEYS = {"from", "where", "join", "columns", "constants", "templates", "values", "extra",
+             "explode", "distinct"}
+JOIN_KEYS = {"as", "file", "on", "key", "where", "required"}
 
 
 def read_xlsx(path: Path) -> tuple[list[str], list[dict[str, str]]]:
@@ -58,23 +69,60 @@ def read_xlsx(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     return header, [dict(zip(header, r)) for r in rows[1:]]
 
 
+def read_json(path: Path) -> list[dict]:
+    """A JSON list of flat objects, as text rows. A list of plain values stays a list (explode
+    splits it; mapped as it is, it becomes "a; b"). Anything nested deeper is refused, because
+    turning it into text would hide its structure."""
+    def as_text(v) -> str:
+        if isinstance(v, (dict, list)):
+            raise ValueError(f"{path.name}: nested values are not supported: {v!r}")
+        return "" if v is None else v if isinstance(v, str) else json.dumps(v)
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not all(isinstance(o, dict) for o in data):
+        raise ValueError(f"{path.name}: expected a JSON list of objects")
+    return [{k: [as_text(i) for i in v] if isinstance(v, list) else as_text(v)
+             for k, v in o.items()} for o in data]
+
+
+def explode(rows: list[dict], column: str) -> list[dict]:
+    """One row per item of the list in `column`, numbered from 1 in "<column>.n". A missing,
+    null or empty list gives no rows."""
+    out = []
+    for row in rows:
+        items = row.get(column) or []   # read_json gives "" for null
+        if not isinstance(items, list):
+            raise ValueError(f"explode: {column} is not a list: {items!r}")
+        out += [{**row, column: item, f"{column}.n": str(n)} for n, item in enumerate(items, 1)]
+    return out
+
+
+def needed(row: dict, column: str, setting: str) -> str:
+    """A column that a row's identity is built from: a blank would hide a typo or sparse JSON."""
+    if column not in row:
+        raise ValueError(f"{setting}: the source row has no column {column!r}")
+    return row[column]
+
+
 class KeyFormatter(string.Formatter):
     """str.format with each field name taken whole as a key, so "{scope.Release}" reads the
     joined column "scope.Release" instead of an attribute of row["scope"]."""
 
     def get_field(self, field_name, args, kwargs):
-        return kwargs[field_name], field_name
+        return needed(kwargs, field_name, "templates"), field_name
 
 
 FORMATTER = KeyFormatter()
 
 
-def read_table(path: Path) -> list[dict[str, str]]:
+def read_table(path: Path) -> list[dict]:
     if path.suffix == ".csv":
         return read_csv(path)[1]
     if path.suffix == ".xlsx":
         return read_xlsx(path)[1]
-    raise ValueError(f"{path.name}: the tabular adapter reads .csv and .xlsx only")
+    if path.suffix == ".json":
+        return read_json(path)
+    raise ValueError(f"{path.name}: the tabular adapter reads .csv, .xlsx and .json only")
 
 
 def matches(row: dict[str, str], where: dict[str, str]) -> bool:
@@ -99,10 +147,25 @@ class TabularAdapter:
             if table not in CANONICAL:
                 raise ValueError(f"{self.key}: not a canonical table: {table}")
             where = f"{self.key} tables.{table}"
+            unknown = set(spec) - SPEC_KEYS
+            if unknown:
+                raise ValueError(f"{where}: unknown settings: {sorted(unknown)}")
             canonical, extra = set(CANONICAL[table]), set(spec.get("extra", {}))
             if spec.get("from") not in files:
                 raise ValueError(f"{where}: from = {spec.get('from')!r} is not in [files]")
+            distinct = spec.get("distinct", ["-"])
+            if not (isinstance(distinct, list) and distinct
+                    and all(isinstance(c, str) and c for c in distinct)):
+                raise ValueError(f"{where}: distinct must be a list of column names")
+            if not (isinstance(spec.get("explode", "-"), str) and spec.get("explode", "-")):
+                raise ValueError(f"{where}: explode must be one column name")
             for j in spec.get("join", []):
+                unknown, missing = set(j) - JOIN_KEYS, {"as", "file", "on", "key"} - set(j)
+                if unknown or missing:
+                    raise ValueError(f"{where}: join {j.get('as')}: unknown settings "
+                                     f"{sorted(unknown)}, missing settings {sorted(missing)}")
+                if not isinstance(j.get("required", True), bool):
+                    raise ValueError(f"{where}: join {j['as']}: required must be true or false")
                 if j.get("file") not in files:
                     raise ValueError(f"{where}: join {j.get('as')} file is not in [files]")
             clash = extra & (canonical | BOOKKEEPING)
@@ -132,7 +195,11 @@ class TabularAdapter:
                 write_staging(session, table, [])
                 continue
             extra = list(spec.get("extra", {}))
-            write_staging(session, table, self.map_rows(spec, rows, file_ids[spec["from"]]),
+            try:
+                mapped = self.map_rows(spec, rows, file_ids[spec["from"]])
+            except ValueError as e:
+                raise ValueError(f"{self.key} tables.{table}: {e}") from e
+            write_staging(session, table, mapped,
                           columns=CANONICAL[table] + extra)
             staged.supplied.append(table)
 
@@ -143,7 +210,11 @@ class TabularAdapter:
 
     def map_rows(self, spec: dict, rows: dict[str, list[dict]], file_id: int) -> list[dict]:
         out = []
-        for i, source in enumerate(rows[spec["from"]], start=1):
+        sources = rows[spec["from"]]
+        if "explode" in spec:
+            sources = explode(sources, spec["explode"])
+        first: dict[tuple, dict] = {}   # distinct key -> the row that was kept for it
+        for i, source in enumerate(sources, start=1):
             if not any(source.values()) or not matches(source, spec.get("where", {})):
                 continue
             row = dict(source)  # source columns, plus "alias.Column" for each join
@@ -152,12 +223,21 @@ class TabularAdapter:
             mapped = {"source_file_id": file_id, "source_row": i}
             for column, source_column in {**spec.get("columns", {}),
                                           **spec.get("extra", {})}.items():
-                mapped[column] = row.get(source_column, "")
+                value = row.get(source_column, "")
+                mapped[column] = "; ".join(value) if isinstance(value, list) else value
             mapped |= spec.get("constants", {})
             for column, template in spec.get("templates", {}).items():
                 mapped[column] = FORMATTER.vformat(template, (), row)
             for column, mapping in spec.get("values", {}).items():
                 mapped[column] = mapping.get(mapped[column], mapped[column])
+            if "distinct" in spec:
+                key = tuple(needed(row, c, "distinct") for c in spec["distinct"])
+                kept = first.setdefault(key, mapped)
+                if kept is not mapped:
+                    if {**kept, "source_row": i} != mapped:
+                        raise ValueError(f"distinct {key}: rows {kept['source_row']} and {i} "
+                                         "map to different values")
+                    continue
             out.append(mapped)
         return out
 
