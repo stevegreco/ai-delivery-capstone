@@ -8,7 +8,7 @@ This repo is a **learning project**. The goal is for the owner to understand eve
 - Plan, current state and order of the remaining issues: [docs/plan/ROADMAP.md](docs/plan/ROADMAP.md)
 - Issues, each with a status line: [docs/plan/ISSUES.md](docs/plan/ISSUES.md)
 - Reviewing AI drafts and golden matches: [docs/review-process.md](docs/review-process.md)
-- The **current issue** is the one the user names at the start of a session. If they don't name one, ask before doing anything.
+- The **current issue** is the one the user names at the start of a session. If they don't name one, ask before building or changing files. Questions, explanations and reviews don't need one.
 
 ## Rules for agents
 
@@ -29,7 +29,7 @@ The project is built agentically: the agent writes the code. The user decides ev
 10. **Questions at the end.** Close the issue with 2–3 architect-style questions.
 
 ### Depth tiers
-Each remaining issue is tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-tiers) as **core** or **supporting**:
+Issues the agent builds are tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-tiers) as **core** or **supporting**. If an issue is marked "Decide first", the user picks its tier before work starts. "Human" issues are the user's own work.
 - **Core:** decisions are laid out and taken one at a time, and the walkthrough goes deeper.
 - **Supporting:** decisions are listed with a recommended default for each, approved or changed in one pass, and the build uses larger pieces.
 
