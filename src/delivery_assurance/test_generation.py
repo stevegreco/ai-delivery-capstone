@@ -100,7 +100,8 @@ Return:
 - open_questions: what the requirement owner must decide (may be empty).
 """
 
-JUDGE_VERSION = "test-oracle-judge@v1"
+# v2 cut Haiku's false alarms from 28% to 9% with no planted error missed: eval/results/judge-comparison.md
+JUDGE_VERSION = "test-oracle-judge@v2"
 JUDGE_INSTRUCTIONS = """\
 You check the expected results of test cases against the sources they cite. You
 are given numbered claims. Each claim is one test case: its setup, its steps and
@@ -116,10 +117,17 @@ Setup and steps are the tester's choice: do not mark a test down because the
 passages don't describe its test data or procedure. A value one step past a stated
 limit is a fair test of that limit.
 
-An outcome written as a <placeholder> claims nothing: ignore it. A status code is
-supported only if a passage says when that code applies, or it is the plain success
-of the operation. A code merely listed for an endpoint does not show it is returned
-in this situation.
+Apply these rules in order:
+1. Remove every outcome written as a <placeholder>. It claims nothing. If nothing
+   else is left, the verdict is SUPPORTED, even if the passages are silent.
+2. A success code (200, 201) is SUPPORTED when the test expects the operation to
+   succeed and the endpoint lists that code. Any other code needs a passage that says
+   when it applies.
+3. An outcome is supported if a passage states it or a stated rule implies it. "X is
+   required before Y" implies that Y does not happen without X, and that Y goes ahead
+   once X succeeds. The passage need not use the same words.
+4. An added fact that no passage states or implies is not supported: a number, limit,
+   time, field, message or extra effect. Nor is anything that contradicts a passage.
 
 A passage marked ARCHIVED is no longer approved and supports nothing.
 

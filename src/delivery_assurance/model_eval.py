@@ -272,9 +272,9 @@ def main() -> None:
     with get_engine().begin() as conn:  # once, before the threads could race to do it
         ensure_table(conn)
         ensure_golden_tables(conn)
-    labels, goldens = execute(tag, {"model": model, "effort": a.effort}, judge, a.repeat)
     commit = subprocess.run(["git", "describe", "--always", "--dirty"], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
+    labels, goldens = execute(tag, {"model": model, "effort": a.effort}, judge, a.repeat)
     with get_engine().connect() as conn:
         result = {"meta": {"tag": tag, "model": model, "effort": a.effort, "judge": judge,
                            "repeat": a.repeat, "commit": commit},

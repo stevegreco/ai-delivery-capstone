@@ -42,30 +42,18 @@ OPUS_COST_PER_REPEAT = Decimal("0.35")  # 9 calls at $0.0335 (Opus 5.5 average),
 ASK_ABOVE = Decimal("1.50")
 
 
-# A candidate, not used by the app. It spells out the rules Haiku broke with v1: placeholders,
-# plain success codes, and outcomes that follow from a rule without being quoted from it.
-_V1_PLACEHOLDER = """\
+# v1 is kept only so its result can be reproduced. v2, the app's prompt, replaced this paragraph with
+# numbered rules on placeholders, plain success codes and outcomes a stated rule implies.
+_V1_RULES = """\
 An outcome written as a <placeholder> claims nothing: ignore it. A status code is
 supported only if a passage says when that code applies, or it is the plain success
 of the operation. A code merely listed for an endpoint does not show it is returned
 in this situation.
 """
-_V2_RULES = """\
-Apply these rules in order:
-1. Remove every outcome written as a <placeholder>. It claims nothing. If nothing
-   else is left, the verdict is SUPPORTED, even if the passages are silent.
-2. A success code (200, 201) is SUPPORTED when the test expects the operation to
-   succeed and the endpoint lists that code. Any other code needs a passage that says
-   when it applies.
-3. An outcome is supported if a passage states it or a stated rule implies it. "X is
-   required before Y" implies that Y does not happen without X, and that Y goes ahead
-   once X succeeds. The passage need not use the same words.
-4. An added fact that no passage states or implies is not supported: a number, limit,
-   time, field, message or extra effect. Nor is anything that contradicts a passage.
-"""
-assert _V1_PLACEHOLDER in JUDGE_INSTRUCTIONS
-PROMPTS = {"v1": (JUDGE_VERSION, JUDGE_INSTRUCTIONS),
-           "v2": ("test-oracle-judge@v2", JUDGE_INSTRUCTIONS.replace(_V1_PLACEHOLDER, _V2_RULES))}
+_V2_START, _V2_END = "Apply these rules in order:\n", "Nor is anything that contradicts a passage.\n"
+_before, _rest = JUDGE_INSTRUCTIONS.split(_V2_START)
+PROMPTS = {"v1": ("test-oracle-judge@v1", _before + _V1_RULES + _rest.split(_V2_END)[1]),
+           "v2": (JUDGE_VERSION, JUDGE_INSTRUCTIONS)}
 
 
 def batch_input(cases: list[dict]) -> str:
@@ -184,7 +172,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model")
     ap.add_argument("--effort", default="medium")
-    ap.add_argument("--prompt", choices=list(PROMPTS), default="v1")
+    ap.add_argument("--prompt", choices=list(PROMPTS), default="v2")
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--yes", action="store_true", help=f"go ahead above ${ASK_ABOVE}")
     ap.add_argument("--report", action="store_true", help="only rebuild the report; no cost")
