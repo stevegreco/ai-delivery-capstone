@@ -239,7 +239,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-**Status:** In progress · supporting. Haiku baseline measured ([model-comparison.md](../../eval/results/model-comparison.md)); Sonnet and Opus runs and ADR 0007 remain
+**Status:** In progress · supporting. Haiku, Sonnet and Opus compared ([model-comparison.md](../../eval/results/model-comparison.md)); [ADR 0007](../adr/0007-model-per-task.md) drafted, awaiting approval. Per-task model setting and checkpoint lesson remain
 > **Scope change (Dec 22):** start with Haiku 5.5 answering and judging, then compare Sonnet 5.6 and Opus 5.6. Token use and cost per useful result are the main output.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
