@@ -1,0 +1,26 @@
+"""W6-03: scoring a judge against the labels. No database, no LLM."""
+
+from delivery_assurance.eval_judge import score
+
+CASES = [{"case": "J1", "planted": "INVENTS"}, {"case": "J2", "planted": None},
+         {"case": "J3", "planted": None}, {"case": "J4", "planted": None}]
+LABELS = {"J1": {"label": "SUPPORTED", "confidence": "CLEAR"},       # the labeler missed the planted error
+          "J2": {"label": "PARTIAL", "confidence": "CLEAR"},
+          "J3": {"label": "SUPPORTED", "confidence": "CLEAR"},
+          "J4": {"label": "SUPPORTED", "confidence": "BORDERLINE"}}
+
+
+def answers(**verdicts):
+    return [{"case": c, "verdict": v} for c, vs in verdicts.items() for v in vs]
+
+
+def test_the_two_errors_are_counted_apart_and_planted_beats_the_label():
+    s = score(answers(J1=["SUPPORTED", "PARTIAL"], J2=["SUPPORTED"], J3=["SUPPORTED"], J4=["UNSUPPORTED"]),
+              CASES, LABELS)
+    assert s["missed_planted"] == [1, 2] and s["missed_real"] == [1, 1]
+    assert s["false_alarm"] == [1, 2] and s["false_alarm_clear"] == [0, 1]
+    assert (s["changed"], s["cases"]) == (1, 4)
+
+
+def test_a_missing_verdict_counts_as_flagged():
+    assert score(answers(J3=["MISSING"]), CASES, LABELS)["false_alarm"] == [1, 1]

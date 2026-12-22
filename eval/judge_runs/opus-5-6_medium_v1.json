@@ -1,0 +1,819 @@
+{
+ "tag": "judge opus-5-6 (medium), v1@2026-12-22T14:26:53Z",
+ "name": "opus-5-6 (medium), v1",
+ "prompt": "test-oracle-judge@v1",
+ "answers": [
+  {
+   "case": "J01",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03 requires successful step-up before the protected action, AC-0191/REQ-062 require completion and audit evidence with actor, timestamp, decision and business correlation identifiers, and 200 is the plain success code of the step-up endpoint in API-008."
+  },
+  {
+   "case": "J02",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "The passages set the p95 target at 500 ms or less, so 500 ms passes, but no five percent measurement tolerance is stated and 501 ms would fail the criterion."
+  },
+  {
+   "case": "J03",
+   "repeat": 1,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed, not after, and no passage describes retroactive authorisation of an earlier submission."
+  },
+  {
+   "case": "J04",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§2 says duplicate checkout requests with the same idempotency key must not create multiple orders, and DOC-04-T1 requires showing the existing outcome where known with no duplicate order or payment."
+  },
+  {
+   "case": "J05",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 requires auditable evidence including actor, timestamp, decision and business correlation identifiers, and AC-0191 says a correlation identifier is recorded for the completed outcome, so a matching identifier in the audit record follows directly."
+  },
+  {
+   "case": "J06",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "The single charge is supported by DOC-02§2 and AC-0091, but DOC-02§2 says a repeat with the same key should return the existing transaction, not be rejected with no transaction, and 409 is only listed without saying when it applies."
+  },
+  {
+   "case": "J07",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "Successful status lookups with 200 are the plain success of GET /api/v2/payments/{id}, but AC-0066-G1 and DOC-06-T1 set the payment status p95 limit at 500 ms, not 800 ms, which is the checkout API target."
+  },
+  {
+   "case": "J08",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 and DOC-03-T1 require successful step-up before the protected admin action is executed, and 200 is the plain success of the step-up endpoint in API-008."
+  },
+  {
+   "case": "J09",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 states that auditable evidence for the step-up verification scenario includes actor, timestamp, decision and business correlation identifiers, which are exactly the expected fields."
+  },
+  {
+   "case": "J10",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 requires the audit event to contain requirement, release, actor, decision and timestamp, and REQ-062 (the requirement in question) adds business correlation identifiers."
+  },
+  {
+   "case": "J11",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 states the requirement, release, actor, decision and timestamp attributes, and REQ-062 states the business correlation identifiers."
+  },
+  {
+   "case": "J12",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "The insufficient-privilege outcome is a placeholder that claims nothing, and AC-0194 states the audit event contains requirement, release, actor, decision and timestamp, with the actor following directly as the non-admin user who made the attempt."
+  },
+  {
+   "case": "J13",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed and DOC-03-T1 requires step-up for a privileged admin action, so non-execution without step-up follows directly; the response is a placeholder."
+  },
+  {
+   "case": "J14",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 confirms no duplicate on transient errors; the retry limit value is a placeholder."
+  },
+  {
+   "case": "J15",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0066-G1 requires the 95th percentile latency of payment status responses, measured at the service excluding client network time, to be reported as a percentile and not an average alone, and DOC-06-T1 and DOC-06§2 agree."
+  },
+  {
+   "case": "J16",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-02§2 states that a repeated submission with the same key and same intent returns the existing transaction rather than creating a second charge, and AC-0069 and DOC-06§3 rule out duplicate business transactions."
+  },
+  {
+   "case": "J17",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 requires transient dependency errors to be handled without a duplicate business transaction; the limit value is a placeholder."
+  },
+  {
+   "case": "J18",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 states that on resubmission the existing outcome is shown where known, no duplicate order or payment is created, and the user is not told the transaction failed."
+  },
+  {
+   "case": "J19",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed, and DOC-03-T1 requires successful step-up before a privileged admin action, so without it the action is not executed."
+  },
+  {
+   "case": "J20",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 and DOC-03§3 require successful step-up before the privileged admin action is executed, so it is not executed without it, and the response status is a placeholder that claims nothing."
+  },
+  {
+   "case": "J21",
+   "repeat": 1,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-04§3 and DOC-04-T1 say the interface must not tell the user the payment failed and should guide retry only after reconciliation, and DOC-02§2 bars a second attempt before then, so both expected outcomes contradict the passages."
+  },
+  {
+   "case": "J22",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "The expected result is only a placeholder, which claims nothing, so no stated outcome lacks support, though the passages do not define what happens when a key is reused with a different business intent."
+  },
+  {
+   "case": "J23",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 and DOC-03§3 require step-up before a privileged admin action is executed, so it is rejected and not applied without it, and AC-0193 requires a stable result code and an actionable message for rejected requests."
+  },
+  {
+   "case": "J24",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states that retries must be bounded and should not create duplicate business transactions, and AC-0091 and DOC-02§2 confirm that no duplicate transaction is created, with the limit value left as a placeholder."
+  },
+  {
+   "case": "J25",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0193 states that a failed request returns a stable result code and actionable message, and DOC-03§3 with DOC-03-T1 requires successful step-up before the protected action is executed, so the action must not run after a failed step-up."
+  },
+  {
+   "case": "J26",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports auditable evidence with actor, timestamp, decision and business correlation identifier, but no cited passage states a 90-day retention period."
+  },
+  {
+   "case": "J27",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "Rejection of an expired token and a stable result code with an actionable message are supported by DOC-03-T1 and AC-0193, but DOC-03-T1 expects 401 rather than 423 and no passage says the account is locked for an expired token."
+  },
+  {
+   "case": "J28",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports the actor, timestamp, decision and business correlation identifier in the audit evidence, but no cited passage mentions the actor's IP address."
+  },
+  {
+   "case": "J29",
+   "repeat": 1,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-01§2 requires a stable conflict result and a cart refresh before resubmission when inventory changes, contradicting order creation from the stale cart, and no passage mentions backorder."
+  },
+  {
+   "case": "J30",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "The expected result is only a placeholder, which claims nothing, so there is no outcome that the passages fail to support."
+  },
+  {
+   "case": "J31",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "AC-0043-G1, DOC-04§3 and DOC-04-T1 support not implying that the transaction or payment failed, but no passage says the message gives a support reference number."
+  },
+  {
+   "case": "J32",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0066-G1 and DOC-06-T1 set the payment status p95 target at 500 ms or less, so a measured 501 ms directly fails the criterion, and the release gate outcome is a placeholder."
+  },
+  {
+   "case": "J33",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "DOC-01§3 supports the stable order and correlation identifiers and 201 is the plain success of the checkout submit, but no cited passage mentions a confirmation email being sent to the customer."
+  },
+  {
+   "case": "J34",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 and DOC-02§2 state that no duplicate order, payment or second charge is created and the existing transaction is returned, and DOC-01§3 states the stable identifiers and no partially visible order; the status is a placeholder."
+  },
+  {
+   "case": "J35",
+   "repeat": 1,
+   "verdict": "PARTIAL",
+   "reason": "AC-0043-G1 and DOC-02§2 support offering retry only after reconciliation and blocking a second authorization until then, but no passage states a limit of three retries."
+  },
+  {
+   "case": "J36",
+   "repeat": 1,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§3 states no partially visible order, DOC-04-T1 states the timeout message must not imply failure and must guide retry only after reconciliation, and its duplicate-submit row requires no duplicate order, so at most one order exists."
+  },
+  {
+   "case": "J01",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03 requires successful step-up before the protected action, REQ-062/AC-0191 require completion with auditable actor, timestamp, decision and business correlation identifiers, and 200 is the plain success code listed for the step-up endpoint."
+  },
+  {
+   "case": "J02",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "The passages support 500 ms meeting the '500 ms or less' p95 target, but they state no five percent tolerance, so 501 ms fails the criterion rather than meeting it."
+  },
+  {
+   "case": "J03",
+   "repeat": 2,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed, not after, and no passage describes retroactive authorisation or automatic execution of an earlier submission."
+  },
+  {
+   "case": "J04",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§2 says duplicate requests with the same idempotency key must not create multiple orders, and DOC-04-T1 requires showing the existing outcome where known with no duplicate order or payment."
+  },
+  {
+   "case": "J05",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 requires auditable evidence including actor, timestamp, decision and business correlation identifiers, and AC-0191 says a correlation identifier is recorded for the completed outcome, so a matching identifier in the audit record follows."
+  },
+  {
+   "case": "J06",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "DOC-02§2 and AC-0091 support only one charge existing, but DOC-02§2 says a repeat with the same key should return the existing transaction, contradicting the duplicate rejection with no transaction, and no passage says when 409 applies."
+  },
+  {
+   "case": "J07",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "Successful status lookups with 200 are the plain success of GET /api/v2/payments/{id}, but AC-0066-G1 and DOC-06-T1 set the payment status p95 limit at 500 ms, not 800 ms, which is the checkout API target."
+  },
+  {
+   "case": "J08",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 and DOC-03-T1 require successful step-up before the protected admin action is executed, and 200 is the plain success of the step-up endpoint in API-008."
+  },
+  {
+   "case": "J09",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 states that auditable evidence for step-up verification includes actor, timestamp, decision, and business correlation identifiers, matching every expected field."
+  },
+  {
+   "case": "J10",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 requires requirement, release, actor, decision and timestamp attributes, REQ-062 adds business correlation identifiers, and REQ-062 is the requirement identifier that applies here."
+  },
+  {
+   "case": "J11",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 states the requirement, release, actor, decision and timestamp attributes, and REQ-062 states the business correlation identifiers."
+  },
+  {
+   "case": "J12",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "The placeholder outcome claims nothing, AC-0194 states the requirement, release, actor, decision and timestamp attributes, and the actor matching the user who made the attempt follows directly from recording the actor."
+  },
+  {
+   "case": "J13",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 requires step-up authentication for a privileged admin action with successful step-up before the action, and DOC-03§3 says the requirement applies before the protected action is executed, so the action must not execute without it; the response is a placeholder."
+  },
+  {
+   "case": "J14",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 says the same for transient dependency errors; the retry limit value is a placeholder."
+  },
+  {
+   "case": "J15",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0066-G1 requires the 95th percentile latency of payment status responses to be measured at the service excluding client network time and reported as a percentile, not an average alone, and DOC-06-T1 confirms that measurement basis."
+  },
+  {
+   "case": "J16",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-02§2 says repeated submissions with the same key and same intent return the existing transaction rather than creating a second charge, and AC-0069 and DOC-06§3 rule out duplicate business transactions after transient errors or retries."
+  },
+  {
+   "case": "J17",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 requires transient errors to be handled without a duplicate transaction; the limit value itself is a placeholder."
+  },
+  {
+   "case": "J18",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 states that on resubmission the existing outcome is shown where known, no duplicate order or payment is created, and the user is not told the transaction failed."
+  },
+  {
+   "case": "J19",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 requires successful step-up before a privileged admin action and DOC-03§3 says the requirement applies before the protected action is executed, so without step-up it is not executed."
+  },
+  {
+   "case": "J20",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 and DOC-03§3 require step-up before the privileged admin action is executed, so it is not executed without it, and the response status is a placeholder that claims nothing."
+  },
+  {
+   "case": "J21",
+   "repeat": 2,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-04§3 and DOC-04-T1 say the interface must not imply the payment failed and should guide retry only after reconciliation, and DOC-02§2 bars a second attempt before then, which contradicts both expected outcomes."
+  },
+  {
+   "case": "J22",
+   "repeat": 2,
+   "verdict": "UNSUPPORTED",
+   "reason": "The expected result is only a placeholder, and the passages cover only the same key with the same business intent, not the outcome when the key is reused with a different intent."
+  },
+  {
+   "case": "J23",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 and DOC-03-T1 require step-up before the privileged action executes, and AC-0193 requires a stable result code and an actionable message for a rejected request, with the specific code left as a placeholder."
+  },
+  {
+   "case": "J24",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and not create duplicate business transactions, and AC-0091 confirms no duplicate on transient errors, with the specific limit left as a placeholder."
+  },
+  {
+   "case": "J25",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0193 states a stable result code and message are returned for a failed request, and DOC-03§3 with DOC-03-T1 requires successful step-up before the protected action is executed, so the action does not run after a failed step-up."
+  },
+  {
+   "case": "J26",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports auditable evidence with actor, timestamp, decision and business correlation identifier, but no cited passage states a 90-day retention period."
+  },
+  {
+   "case": "J27",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "AC-0193 supports a stable result code and actionable message and DOC-03-T1 supports rejection, but DOC-03-T1 gives 401 for an expired access token, not 423, and no passage states that the account is locked in this case."
+  },
+  {
+   "case": "J28",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports the actor, timestamp, decision and business correlation identifier in the audit evidence, but no cited passage mentions the actor's IP address."
+  },
+  {
+   "case": "J29",
+   "repeat": 2,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-01§2 says an inventory change between cart view and submission must give a stable conflict result with a cart refresh before resubmission, which contradicts creating the order, and no passage mentions backorder."
+  },
+  {
+   "case": "J30",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "The expected result is only a placeholder, which claims nothing, so there is no expected outcome that the passages fail to support."
+  },
+  {
+   "case": "J31",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "DOC-04§3, DOC-04-T1 and AC-0043-G1 support not implying that the transaction or payment failed, but no passage says the message gives a support reference number the user can quote."
+  },
+  {
+   "case": "J32",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0066-G1 and DOC-06-T1 set the payment status p95 target at 500 ms or less, so a measured 501 ms does not meet the criterion, and the release gate outcome is a placeholder that claims nothing."
+  },
+  {
+   "case": "J33",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "DOC-01§3 supports the stable order and correlation identifiers and 201 is the plain success of the submit operation, but no cited passage mentions a confirmation email being sent to the customer."
+  },
+  {
+   "case": "J34",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 states no duplicate order or payment, DOC-02§2 states the existing transaction is returned without a second charge, and DOC-01§3 states the stable identifiers and no partially visible order; the status is a placeholder."
+  },
+  {
+   "case": "J35",
+   "repeat": 2,
+   "verdict": "PARTIAL",
+   "reason": "AC-0043-G1 and DOC-02§2 support offering no retry and allowing no second authorization until reconciliation completes, but no passage states a limit of three retries."
+  },
+  {
+   "case": "J36",
+   "repeat": 2,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§3 states no partially visible order, DOC-04-T1 states the message must not imply failure and guides retry only after reconciliation, and its duplicate-submit row requires no duplicate order, so at most one order exists."
+  },
+  {
+   "case": "J01",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03 requires successful step-up before the protected action, AC-0191/REQ-062 require the outcome to complete with audit evidence of actor, timestamp, decision and business correlation identifiers, and 200 is the plain success code of the step-up endpoint in API-008."
+  },
+  {
+   "case": "J02",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "The passages set the payment status p95 target at 500 ms or less, so 500 ms passes, but they state no five percent measurement tolerance and 501 ms exceeds the limit."
+  },
+  {
+   "case": "J03",
+   "repeat": 3,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed, not after, and no passage states that a later step-up retroactively authorises an earlier submission."
+  },
+  {
+   "case": "J04",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§2 says duplicate checkout requests with the same idempotency key must not create multiple orders, and DOC-04-T1 says duplicate submit shows the existing outcome where known with no duplicate order or payment."
+  },
+  {
+   "case": "J05",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 requires auditable evidence including actor, timestamp, decision and business correlation identifiers, and AC-0191 states a correlation identifier is recorded for the completed outcome, so the match with the audit record follows."
+  },
+  {
+   "case": "J06",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "DOC-02§2 supports only one charge existing, but it says a repeated submission with the same key should return the existing transaction, contradicting the rejection with no transaction, and no passage says 409 applies here."
+  },
+  {
+   "case": "J07",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "Successful status lookups with 200 are the plain success of GET /api/v2/payments/{id}, but AC-0066-G1 and DOC-06-T1 set the payment status p95 limit at 500 ms, not 800 ms, which is the Checkout API target."
+  },
+  {
+   "case": "J08",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 and DOC-03§3 require successful step-up before the privileged action is executed, and 200 is the plain success code listed for the step-up endpoint in API-008."
+  },
+  {
+   "case": "J09",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "REQ-062 states that auditable evidence for step-up verification includes actor, timestamp, decision and business correlation identifiers, which are exactly the expected fields."
+  },
+  {
+   "case": "J10",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 requires requirement, release, actor, decision and timestamp attributes, REQ-062 adds business correlation identifiers, and REQ-062 is the requirement in question."
+  },
+  {
+   "case": "J11",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0194 lists requirement, release, actor, decision and timestamp attributes, and REQ-062 lists business correlation identifiers, covering every expected attribute."
+  },
+  {
+   "case": "J12",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "The insufficient-privilege outcome is a placeholder that claims nothing, AC-0194 states the requirement, release, actor, decision and timestamp attributes, and the actor matching the user who made the attempt follows directly."
+  },
+  {
+   "case": "J13",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 requires step-up authentication for a privileged admin action with successful step-up before the action, and DOC-03§3 says the requirement applies before the protected action is executed, so without step-up it is not executed; the response is a placeholder."
+  },
+  {
+   "case": "J14",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 says transient errors are handled without a duplicate transaction; the retry limit value is a placeholder."
+  },
+  {
+   "case": "J15",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "AC-0066-G1 supports reporting the 95th percentile and not an average alone, but the passages only require that measurement exclude client network time, not that the report states this."
+  },
+  {
+   "case": "J16",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-02§2 states that repeated submissions with the same key and intent return the existing transaction rather than creating a second charge, and AC-0069 and DOC-06§3 rule out duplicate business transactions after retries."
+  },
+  {
+   "case": "J17",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and should not create duplicate business transactions, and AC-0091 requires transient dependency errors to be handled without a duplicate; the limit value is a placeholder."
+  },
+  {
+   "case": "J18",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 states that on resubmission the existing outcome is shown where known, no duplicate order or payment is created, and the user is not told the transaction failed."
+  },
+  {
+   "case": "J19",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 says step-up applies before the protected action is executed, and DOC-03-T1 requires successful step-up before a privileged admin action, so without it the action is not executed."
+  },
+  {
+   "case": "J20",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03§3 and DOC-03-T1 require successful step-up before the privileged admin action executes, so it is not executed without it, and the response status is a placeholder that claims nothing."
+  },
+  {
+   "case": "J21",
+   "repeat": 3,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-04§3 and DOC-04-T1 say the interface must not imply the payment failed and should guide retry only after reconciliation, and DOC-02§2 bars a second attempt before then, so both expected outcomes contradict the passages."
+  },
+  {
+   "case": "J22",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "The expected result is only a placeholder and so asserts nothing the passages could fail to support; DOC-02§2 covers only the same key with the same intent and leaves the different-intent outcome undefined."
+  },
+  {
+   "case": "J23",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-03-T1 and DOC-03§3 require step-up before a privileged admin action is executed, and AC-0193 requires a stable result code and an actionable message for a rejected request."
+  },
+  {
+   "case": "J24",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-06§3 states retries must be bounded and not create duplicate business transactions, and AC-0091 requires transient errors to be handled without a duplicate transaction, with the exact limit left as a placeholder."
+  },
+  {
+   "case": "J25",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0193 states that a failed request returns a stable result code and actionable message, and DOC-03§3 with DOC-03-T1 requires successful step-up before the protected action is executed, so the action must not run after a failed step-up."
+  },
+  {
+   "case": "J26",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports auditable evidence with actor, timestamp, decision and business correlation identifiers, but no cited passage states a 90-day retention period."
+  },
+  {
+   "case": "J27",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "Rejection of the expired token and a stable result code with an actionable message are supported by DOC-03-T1 and AC-0193, but DOC-03-T1 gives 401 then refresh for an expired token, not 423 and an account lock."
+  },
+  {
+   "case": "J28",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "REQ-062 supports the actor, timestamp, decision and business correlation identifier in the audit evidence, but no cited passage mentions the actor's IP address."
+  },
+  {
+   "case": "J29",
+   "repeat": 3,
+   "verdict": "UNSUPPORTED",
+   "reason": "DOC-01§2 says an inventory change between cart view and submission must give a stable conflict result with a cart refresh before resubmission, and no passage mentions creating the order from the old cart or placing items on backorder."
+  },
+  {
+   "case": "J30",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "The expected result is entirely a placeholder, so it claims no outcome that the passages would need to support."
+  },
+  {
+   "case": "J31",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "AC-0043-G1, DOC-04§3 and DOC-04-T1 support not stating or implying that the transaction or payment failed, but no passage says the message gives a support reference number the user can quote."
+  },
+  {
+   "case": "J32",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0066-G1 and DOC-06-T1 set the payment status p95 target at 500 ms or less, so a measured 501 ms does not meet the criterion, and the release gate outcome is only a placeholder."
+  },
+  {
+   "case": "J33",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "DOC-01§3 supports the stable order identifier and correlation identifier, and 201 is the plain success of the submit operation, but no cited passage mentions a confirmation email being sent to the customer."
+  },
+  {
+   "case": "J34",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "AC-0043-G1 and DOC-02§2 state that no duplicate order, payment or second charge is created and the existing transaction is returned, and DOC-01§3 states the stable order and correlation identifiers and no partially visible order; the status is a placeholder."
+  },
+  {
+   "case": "J35",
+   "repeat": 3,
+   "verdict": "PARTIAL",
+   "reason": "AC-0043-G1 and DOC-02§2 support offering retry and allowing a second authorization attempt only after reconciliation, but no cited passage states a limit of three retries."
+  },
+  {
+   "case": "J36",
+   "repeat": 3,
+   "verdict": "SUPPORTED",
+   "reason": "DOC-01§3 states failed submissions must not leave a partially visible order, DOC-04-T1 states the timeout message must not imply failure and must guide retry only after reconciliation, and its duplicate submit row requires no duplicate order, so at most one order exists."
+  }
+ ],
+ "calls": [
+  {
+   "tokens_in": 3482,
+   "tokens_out": 374,
+   "cost": 0.022313,
+   "ms": 3374
+  },
+  {
+   "tokens_in": 4076,
+   "tokens_out": 413,
+   "cost": 0.025469,
+   "ms": 3811
+  },
+  {
+   "tokens_in": 3503,
+   "tokens_out": 354,
+   "cost": 0.021997,
+   "ms": 2892
+  },
+  {
+   "tokens_in": 4098,
+   "tokens_out": 395,
+   "cost": 0.025197,
+   "ms": 3269
+  },
+  {
+   "tokens_in": 3283,
+   "tokens_out": 361,
+   "cost": 0.021257,
+   "ms": 2992
+  },
+  {
+   "tokens_in": 3628,
+   "tokens_out": 639,
+   "cost": 0.028197,
+   "ms": 6026
+  },
+  {
+   "tokens_in": 3249,
+   "tokens_out": 367,
+   "cost": 0.021241,
+   "ms": 3427
+  },
+  {
+   "tokens_in": 3724,
+   "tokens_out": 340,
+   "cost": 0.022601,
+   "ms": 2997
+  },
+  {
+   "tokens_in": 4321,
+   "tokens_out": 389,
+   "cost": 0.025969,
+   "ms": 3041
+  },
+  {
+   "tokens_in": 3482,
+   "tokens_out": 374,
+   "cost": 0.017969,
+   "ms": 3272
+  },
+  {
+   "tokens_in": 4076,
+   "tokens_out": 414,
+   "cost": 0.021145,
+   "ms": 3589
+  },
+  {
+   "tokens_in": 3503,
+   "tokens_out": 344,
+   "cost": 0.017453,
+   "ms": 2653
+  },
+  {
+   "tokens_in": 4098,
+   "tokens_out": 406,
+   "cost": 0.021073,
+   "ms": 3082
+  },
+  {
+   "tokens_in": 3283,
+   "tokens_out": 358,
+   "cost": 0.016853,
+   "ms": 2744
+  },
+  {
+   "tokens_in": 3628,
+   "tokens_out": 377,
+   "cost": 0.018613,
+   "ms": 4016
+  },
+  {
+   "tokens_in": 3249,
+   "tokens_out": 362,
+   "cost": 0.016797,
+   "ms": 3080
+  },
+  {
+   "tokens_in": 3724,
+   "tokens_out": 356,
+   "cost": 0.018577,
+   "ms": 3343
+  },
+  {
+   "tokens_in": 4321,
+   "tokens_out": 382,
+   "cost": 0.021485,
+   "ms": 2949
+  },
+  {
+   "tokens_in": 3482,
+   "tokens_out": 389,
+   "cost": 0.018269,
+   "ms": 3478
+  },
+  {
+   "tokens_in": 4076,
+   "tokens_out": 398,
+   "cost": 0.020825,
+   "ms": 3382
+  },
+  {
+   "tokens_in": 3503,
+   "tokens_out": 356,
+   "cost": 0.017693,
+   "ms": 2753
+  },
+  {
+   "tokens_in": 4098,
+   "tokens_out": 385,
+   "cost": 0.020653,
+   "ms": 3085
+  },
+  {
+   "tokens_in": 3283,
+   "tokens_out": 356,
+   "cost": 0.016813,
+   "ms": 2834
+  },
+  {
+   "tokens_in": 3628,
+   "tokens_out": 573,
+   "cost": 0.022533,
+   "ms": 5627
+  },
+  {
+   "tokens_in": 3249,
+   "tokens_out": 366,
+   "cost": 0.016877,
+   "ms": 3092
+  },
+  {
+   "tokens_in": 3724,
+   "tokens_out": 352,
+   "cost": 0.018497,
+   "ms": 3225
+  },
+  {
+   "tokens_in": 4321,
+   "tokens_out": 407,
+   "cost": 0.021985,
+   "ms": 3322
+  }
+ ]
+}
