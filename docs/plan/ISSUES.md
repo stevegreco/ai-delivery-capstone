@@ -239,7 +239,8 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-**Status:** Remaining, 2nd · supporting
+**Status:** In progress · supporting. Haiku baseline measured ([model-comparison.md](../../eval/results/model-comparison.md)); Sonnet and Opus runs and ADR 0007 remain
+> **Scope change (Dec 22):** start with Haiku 5.5 answering and judging, then compare Sonnet 5.6 and Opus 5.6. Token use and cost per useful result are the main output.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
 - **Done when:** ADR 0007 records which model handles which task, and why.
@@ -268,7 +269,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W7-03 · Sets B (Kanban) and C (Mobile Banking)
 `week-7` `build`
-**Status:** Built, in review · supporting ([ADR 0012](../adr/0012-sets-b-and-c.md))
+**Status:** Done (#57; [ADR 0012](../adr/0012-sets-b-and-c.md))
 - **Learn:** Testing how well your model generalizes: workflow-state history (B) and JSON stories plus NFR/security requirements (C).
 - **Do:** Onboard both sets through adapters.
 - **Done when:** Gap and readiness reports run for all three sets, and any core change is recorded in an ADR.
