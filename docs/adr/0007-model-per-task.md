@@ -77,7 +77,7 @@ Two cheaper classifiers were already ruled out in W3-03 ([ac-classifier.md](../.
 - **Haiku judging Haiku** still applies to readiness summaries. That judge has its own prompt and hasn't been evaluated. It flagged all 3 of Haiku's summaries.
 
 **Follow-up**
-- **The app doesn't do this yet.** It still uses `LLM_MODEL` (Haiku) for every task. Drafting needs its own model setting, with the judge kept on Haiku.
+- **Done 2026-12-23:** `LLM_MODEL_TEST_GENERATION` sets the drafting model, and the judge stays on `LLM_MODEL`. Unset, drafting uses `LLM_MODEL` too. A model named in code, as the comparison does, wins over both.
 - **All three models usually left out the expired-session test** (G-009). That points to the prompt or the evidence, not the model.
 - **Not measured:** drafting improved ACs, answering questions from the documents, and reading the diagram. They stay on the default, Haiku, without evidence from this comparison.
 - **Cost per *accepted* test** needs review decisions, so it isn't known yet.

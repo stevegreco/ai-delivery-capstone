@@ -26,7 +26,7 @@ from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
                                           Verdict, judge_support)
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
-                                    judge_options, trace)
+                                    default_model, judge_options, model_for, trace)
 from delivery_assurance.test_candidate import record_test
 from delivery_assurance.test_checks import check_test
 
@@ -227,8 +227,14 @@ def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
               status: str = "DRAFT", engine: Engine | None = None,
               judge_model: str | None = None, **llm_options) -> TestRun:
     """status="EVAL" keeps tests made for scoring out of the review queue (D8).
-    A refused or malformed reply is recorded, not raised: it was paid for."""
+    A refused or malformed reply is recorded, not raised: it was paid for.
+
+    With no model given, drafting uses its own model and the judge the default one (ADR 0007).
+    A caller that names a model gets it for both, unless it names a judge too."""
     engine = engine or get_engine()
+    if "model" not in llm_options:
+        llm_options["model"] = model_for("test-generation")
+        judge_model = judge_model or default_model()
     run = TestRun(target, pack)
     judge_call = None
     try:

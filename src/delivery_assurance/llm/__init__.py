@@ -101,9 +101,9 @@ def judge_options(answer_options: dict, judge_model: str | None) -> dict:
     return {**{k: v for k, v in answer_options.items() if k != "effort"}, "model": judge_model}
 
 
-from delivery_assurance.llm.claude import complete, default_model  # noqa: E402  (needs the types above)
+from delivery_assurance.llm.claude import complete, default_model, model_for  # noqa: E402  (needs the types above)
 from delivery_assurance.llm.openai_decisions import decide  # noqa: E402
 from delivery_assurance.llm.usage import eval_run, trace  # noqa: E402
 
 __all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "MalformedOutput",
-           "complete", "decide", "default_model", "eval_run", "judge_options", "trace"]
+           "complete", "decide", "default_model", "eval_run", "judge_options", "model_for", "trace"]

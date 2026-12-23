@@ -47,6 +47,13 @@ def default_model() -> str:
     return os.environ.get("LLM_MODEL") or DEFAULT_MODEL
 
 
+def model_for(task: str) -> str:
+    """The model for one task (ADR 0007): LLM_MODEL_<TASK> if set, else the default model.
+    model_for("test-generation") reads LLM_MODEL_TEST_GENERATION."""
+    load_dotenv()
+    return os.environ.get(f"LLM_MODEL_{task.upper().replace('-', '_')}") or default_model()
+
+
 def estimate_cost(model: str, input_tokens: int, output_tokens: int,
                   cache_read: int, cache_write: int) -> Decimal | None:
     prices = PRICES_PER_MTOK.get(model)
