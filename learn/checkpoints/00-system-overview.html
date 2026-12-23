@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 21 after W7-03 (Sets B and C)</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 23 after W6-03 (model comparison)</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -151,7 +151,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Language</td><td>Python 3.13, uv</td><td>The strongest ecosystem for LLM SDKs, PDFs, embeddings and evaluation</td><td>ADR 0001</td></tr>
       <tr><td>Store</td><td>Postgres 16 (Docker Compose, port 5433) + pgvector + full-text search</td><td>Constraints always enforced; keyword and vector search in one store</td><td>ADR 0001</td></tr>
       <tr><td>Data access</td><td>SQLAlchemy 2.0 for plumbing; hand-written SQL for decisions</td><td>Decision logic stays readable line by line</td><td>ADR 0001</td></tr>
-      <tr><td>Model</td><td>Claude (Opus by default) behind <code>complete()</code>; OpenAI Decisions tried behind <code>decide()</code></td><td>One platform in depth; swapping means a new adapter</td><td>ADR 0003</td></tr>
+      <tr><td>Model</td><td>Claude (Haiku 5.5 by default, Sonnet 5.6 for drafting tests) behind <code>complete()</code>; OpenAI Decisions tried behind <code>decide()</code></td><td>One platform in depth, and a bigger model only where the cheap one fell short</td><td>ADR 0003, ADR 0007</td></tr>
       <tr><td>Output validation</td><td>Structured outputs + pydantic</td><td>A malformed reply is rejected and recorded, never repaired</td><td>Checkpoint 02</td></tr>
       <tr><td>PDFs</td><td><code>pdfplumber</code>; Claude image input for the one diagram</td><td>Positions, fonts and tables in one MIT library</td><td>Checkpoint 03</td></tr>
       <tr><td>Embeddings</td><td><code>fastembed</code> + BGE-small, local</td><td>Free, no key, repeatable</td><td>ADR 0004</td></tr>
@@ -172,11 +172,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Grounded generation, test generation, review gate</td><td>W5-01 to W5-04</td><td>Built</td><td><a href="https://claude.ai/artifact/UvR1rycKBHBbzNH44s5rSe">Checkpoint 04</a></td></tr>
       <tr><td>Change impact and stale tests</td><td>W6-01</td><td>Built (ADR 0009 accepted)</td><td><a href="https://claude.ai/artifact/Vv8eMBZXWQccdbhR8FiwbY">Checkpoint 05</a></td></tr>
       <tr><td>Readiness explanation, risk acceptance, stale tests in readiness</td><td>W6-02</td><td>Built (ADR 0010 accepted)</td><td><a href="https://claude.ai/artifact/Vv8eMBZXWQccdbhR8FiwbY">Checkpoint 05</a></td></tr>
-      <tr class="bad"><td>Model comparison</td><td>W6-03</td><td>Planned</td><td>Checkpoint 05</td></tr>
+      <tr><td>Model comparison, a model per task</td><td>W6-03</td><td>Built (ADR 0007 accepted)</td><td><a href="https://claude.ai/artifact/Jw6zBPAJC4zfHWXGqE5VY2">Checkpoint 08</a></td></tr>
       <tr><td>Reviewer view, review workspace, drafting in the app, plain-language redesign</td><td>W8-01, W8-05, W8-06, #47, #51</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
-      <tr><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Built; W7-03 in review (ADR 0012 accepted)</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a></td></tr>
+      <tr><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Built (ADR 0011 and ADR 0012 accepted)</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a></td></tr>
       <tr class="bad"><td>Agentic test execution against the mock runner</td><td>W8-04</td><td>Planned (out of stretch Dec 17); decisions first</td><td>Roadmap</td></tr>
       <tr><td>Out of scope</td><td>Requirement extraction, document conflicts</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
     </tbody>
@@ -221,7 +221,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a>; ADR 0011 (Set A), ADR 0012 (Sets B and C)</td><td>Ready</td></tr>
       <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>Not for vocabulary or file formats. Yes for missing evidence: undated runs, and two general rules (STALE_UNDATED, NO_SCOPE). ADR 0012</td><td>Ready</td></tr>
       <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01); G-008 and G-030 pass, G-022 to G-026 recorded as wrong goldens (W6-02)</td><td>Partly</td></tr>
-      <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; final re-run in W8-02</td><td>Partly</td></tr>
+      <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; three models and the test judge compared (<a href="https://claude.ai/artifact/Jw6zBPAJC4zfHWXGqE5VY2">Checkpoint 08</a>); final re-run in W8-02</td><td>Partly</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -234,12 +234,13 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Reference data</td><td class="num">135 reqs · 421 ACs</td><td>The 421 ACs are 31 distinct texts from 5 templates</td></tr>
       <tr><td>Indexed chunks</td><td class="num">52</td><td>After cutting 179 copies of boilerplate</td></tr>
       <tr><td>Retrieval recall@5, hybrid</td><td class="num">0.95</td><td>10 golden questions</td></tr>
-      <tr><td>AC classifier vs your labels</td><td class="num">42/45</td><td>Tuned on those 15 ACs: a fit, not a rate</td></tr>
+      <tr><td>AC classifier vs your labels</td><td class="num">41/45</td><td>Haiku 5.5, the default since W6-03; Opus 5.5 got 42/45. Tuned on those 15 ACs: a fit, not a rate</td></tr>
       <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>Last full run. 5 fails are G-022 to G-026, recorded as wrong goldens (W6-02 D1); the sixth is G-009 (no expired-session test). G-008 and G-030 (W6-02) pass when run on their own; full re-run pending</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
-      <tr><td>Readiness summary cost</td><td class="num">$0.12–0.13</td><td>Answer + judge on Opus 5.5; 1 of 3 live runs withheld by the placement check</td></tr>
-      <tr><td>Automated tests</td><td class="num">377</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Readiness summary cost</td><td class="num">$0.004</td><td>Answer + judge on Haiku 5.5, 3 runs, none withheld. On Opus 5.5 it was $0.12–0.13</td></tr>
+      <tr><td>Drafting tests for one AC</td><td class="num">$0.036</td><td>Sonnet 5.6 drafts, Haiku 5.5 judges; 12 runs on 4 ACs</td></tr>
+      <tr><td>Automated tests</td><td class="num">389</td><td>LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -249,7 +250,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ul>
     <li><b>The corpus is thin and templated.</b> Several answers stop at "the documents don't say", and that's the correct output (Checkpoint 04's document gaps).</li>
     <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 AC-generation targets, 6 test-generation targets. Tuning on them means the numbers describe fit.</li>
-    <li><b>The judge has no answer key of its own,</b> and a different judge model judges differently.</li>
+    <li><b>Only the test judge has an answer key,</b> and it's small: 36 cases labeled by Claude, 12 with planted errors. The other judges are unmeasured (W6-03).</li>
+    <li><b>The model choice rests on small samples.</b> 15 ACs, 4 ACs for drafting tests and 3 summaries per model. Haiku also misses the bar proposed before the runs (ADR 0007).</li>
     <li><b>The mappings are assumptions.</b> Four projects load, but choices such as "P0 means release-blocking" on the Kanban board would need its own team to confirm them.</li>
     <li><b>Required evidence isn't checked.</b> Set C's scope asks for a security review; no file supplies one and no rule reports it (ADR 0012).</li>
     <li><b>The softening judge is unmeasured.</b> The structural checks are proven by tests with crafted replies; the judge's flags are warnings only (W6-02).</li>
