@@ -12,7 +12,7 @@ The order is deliberate:
 
 **Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In progress:** W6-03 model comparison. The Haiku baseline is measured.
+**In progress:** W6-03 model comparison. Three models compared and [ADR 0007](../adr/0007-model-per-task.md) accepted; the per-task model setting and checkpoint lesson remain.
 
 ### Remaining work, in order
 
