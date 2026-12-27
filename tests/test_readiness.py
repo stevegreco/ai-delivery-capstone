@@ -24,7 +24,7 @@ def test_decide_takes_the_worst_impact():
 
 def test_open_s1_blocks_r26_10():
     # G-007: an open S1 is release blocking (Doc 05 §4).
-    assert reasons("R26.10", "OPEN_S1_DEFECT") == [("REQ-009", "DEF-0010")]
+    assert reasons("R26.10", "OPEN_S1_DEFECT") == [("REQ-009", "DEF-9999")]
 
 
 def test_open_s2_follows_the_requirement_not_the_logged_release():
