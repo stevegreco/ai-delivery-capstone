@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01 and the redesign · updated Dec 17</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07 and the redesign · updated Dec 27</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
   <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The redesign (#47, #51) then rebuilt the pages for people who don't know the data model. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -137,6 +137,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   </table></div>
   <h3>Prompt caching (W7-01)</h3>
   <p>Every call sends the same instructions and output schema, then a different input. <code>complete()</code> now marks the end of the instructions, so Claude stores everything up to there for 5 minutes and charges later calls 5% of the input price to read it. Callers didn't change.</p>
+  <h3>Tests in CI (W8-07)</h3>
+  <p>CI (continuous integration) runs the test suite on GitHub's machines for every PR and every push to <code>main</code>. Before this, a PR could merge with failing tests. Each run starts from nothing: a temporary Postgres, <code>rebuild-db</code>, <code>index-docs</code>, then <code>pytest</code>. So it also proves that the two setup commands work on a machine that has never seen the project.</p>
 </section>
 
 <section id="decisions">
@@ -164,6 +166,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Review order (redesign)</td><td>Criteria before tests, release blockers first</td><td>One list in ID order</td><td>Tests are drafted from approved criteria, and a blocker's draft is worth more than any other</td></tr>
       <tr><td>Taproot versions (redesign)</td><td>Web components 0.4 and tokens 0.5, exempted from pnpm's minimum release age</td><td>Waiting for the age to pass</td><td>Both were published the same day; remove the exemption once they are old enough</td></tr>
       <tr><td>How long the cache lasts</td><td>5 minutes</td><td>1 hour, at twice the input price to write</td><td>123 of the 129 logged calls on the current classifier prompt came within 5 minutes of the one before</td></tr>
+      <tr><td>Database tests in CI (W8-07, D1)</td><td>Run them against a temporary Postgres, the same image as on the laptop</td><td>Skip them, as the issue first said</td><td>Only 113 of 377 tests pass without a database. The skipped ones would include readiness, traceability and the review gate</td></tr>
+      <tr><td>Search tests in CI (D2)</td><td>Run them with the real embedding model, cached between runs</td><td>Skip the 66 tests that need the index</td><td>The model is local and free. The cost is that an uncached run depends on the model's host</td></tr>
+      <tr><td>API keys in CI (D3)</td><td>None; the one paid test stays skipped</td><td>A key stored as a repository secret</td><td>Runs stay free, and a public repo has no key to leak</td></tr>
+      <tr><td>When CI runs (D4)</td><td>Every PR and every push to <code>main</code></td><td>Skip docs-only changes</td><td>A required check that never starts leaves the PR waiting</td></tr>
+      <tr><td>Blocking a merge (D5)</td><td>Make the check required on <code>main</code></td><td>Leave a failure as a warning</td><td>A red check on an unprotected branch doesn't stop anyone. This is a GitHub setting, not code</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -211,6 +218,17 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>The redesign (#47, #51)</h3>
   <p>Checked on Dec 17: 267 automated tests pass, 1 skipped (220 at the end of W8-05).</p>
   <div class="limit"><b>What it doesn't show:</b> that the plain labels work for someone new. Nobody outside the project has tried the pages, and this update was not rechecked in a browser. It also doesn't show that Explore agrees with the readiness rules; see Gotchas.</div>
+  <h3>Tests in CI (W8-07)</h3>
+  <p>Checked on Dec 27 in PR #59. The first run started with empty caches and took 2 min 18 s: 377 passed, 1 skipped. Then one expected defect ID was changed on purpose: the check failed on that test alone (1 failed, 376 passed) and the change was reverted.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>What CI sets up</th><th class="num">Passing, of 377</th></tr></thead>
+    <tbody>
+      <tr><td>No database</td><td class="num">113</td></tr>
+      <tr><td>Database, no search index</td><td class="num">311</td></tr>
+      <tr><td>Database and search index (chosen)</td><td class="num">377</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit"><b>What it doesn't show:</b> that the prompts still work. Every model call in the suite uses a fake client, so a worse prompt passes CI. The golden runner measures that, and it costs money, so it stays a separate step.</div>
 </section>
 
 <section id="code">
@@ -232,6 +250,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Decision record</td><td class="mono">docs/adr/0008-ui-stack.md</td></tr>
       <tr><td>Prompt caching</td><td class="mono">cached_system() in src/delivery_assurance/llm/claude.py</td></tr>
       <tr><td>Caching before and after</td><td class="mono">eval/results/prompt-caching.md</td></tr>
+      <tr><td>Tests in CI</td><td class="mono">.github/workflows/tests.yml</td></tr>
       <tr><td>Reasons and gaps as rows with a next step</td><td class="mono">src/delivery_assurance/web/reasons.py</td></tr>
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
       <tr><td>Draft with AI hub</td><td class="mono">templates/draft_hub.html, review_queue.requirement_standing()</td></tr>
@@ -325,6 +344,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: <code>ui/pnpm-workspace.yaml</code> lists both packages under <code>minimumReleaseAgeExclude</code>.</p>
     <p class="now"><b>Now:</b> exempted by name and version. Remove the exemption once the age has passed, or the guard stays off for those two.</p>
   </div>
+  <div class="gotcha">
+    <h3>Skipping the database tests would have left a green check that tests little</h3>
+    <p>The issue said to skip tests that need the database, to keep CI simple. Most of this project's logic is SQL, so most of its tests need one.</p>
+    <p class="ev">Evidence: with no database, 113 of 377 tests pass. With a database but no search index, 311 do.</p>
+    <p class="now"><b>Now:</b> CI starts a real Postgres and builds the index. Before skipping a kind of test, count how many there are.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -341,6 +366,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Caching cut the input cost by 83% and the total by 30%. Why the gap, and what would you change next?</li>
     <li>Someone adds today's date to the top of the instructions. What happens to the cache, and where would you see it?</li>
     <li>Explore and the release page can label the same requirement differently. Which one is right, and what test would stop it happening again?</li>
+    <li>CI is green on a PR that rewrites a prompt. What has been proven, what hasn't, and what would you run before merging?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>

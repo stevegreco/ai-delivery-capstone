@@ -25,7 +25,7 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 | 3 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
 | 4 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
-**Small, do alongside:** W8-07 tests in CI and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
+**Small, do alongside:** W8-07 tests in CI (built, in review) and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
 
 **Stretch:** W8-03 traceability graph view.
 

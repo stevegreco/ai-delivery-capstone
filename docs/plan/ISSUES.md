@@ -325,9 +325,12 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-07 · Run the tests in CI
 `week-8` `build`
-**Status:** Remaining, small · supporting
-> **Added Dec 17**, from suggestion S15. The only workflow deploys the site, so a PR can merge with failing tests.
-- **Do:** Add a GitHub Actions workflow that runs `pytest` through `uv` on every PR and on pushes to `main`. Tests that need the database or a paid API are skipped or marked so CI stays free and self-contained.
+**Status:** Built, in review (#59) · supporting
+> **Added Dec 17**, from suggestion S15. The only workflow deployed the site, so a PR could merge with failing tests.
+>
+> *Scope change (Dec 27):* database and search tests run in CI instead of being skipped. Without a database only 113 of 377 tests pass.
+- **Do:** Add a GitHub Actions workflow that runs `pytest` through `uv` on every PR and on pushes to `main`. It starts a temporary Postgres and uses the local embedding model, so CI stays free and self-contained. The paid live-model test stays skipped.
+- **Decided (Dec 27):** D1 run the database tests against a temporary Postgres; D2 run the search tests with the real embedding model, cached; D3 no API keys in CI; D4 every PR and every push to `main`, with no path filter; D5 make the check required on `main` once it passes (a GitHub setting).
 - **Done when:** A PR shows a passing test check, and a deliberately broken test makes it fail.
 
 ### W8-08 · Guard the read-only dataset
