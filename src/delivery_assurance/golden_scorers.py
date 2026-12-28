@@ -3,8 +3,7 @@
 A scorer runs the real capability (SQL rules, classifier, retrieval) and maps its
 native output to the golden decision states with a fixed table (D3), never fuzzy
 matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
-Scenarios with no scorer are NOT_IMPLEMENTED (D1); they gain one as later issues land
-(W8 execution).
+Scenarios with no scorer are NOT_IMPLEMENTED (D1). Since W8-04 every scenario has one.
 """
 
 import re
@@ -14,7 +13,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance import change_impact, readiness, retrieval, traceability
+from delivery_assurance import agent, change_impact, readiness, retrieval, traceability
 from delivery_assurance.ac_classifier import MalformedOutput, classify_ac
 from delivery_assurance.golden import Answer, Scenario
 from delivery_assurance.golden_tests import test_generation
@@ -222,13 +221,43 @@ def readiness_summary(conn: Connection, s: Scenario, opts: Options) -> Answer:
                   detail=detail, cost_usd=cost)
 
 
+# G-010 names no test, so the request starts from a fixed requirement (W8-04 D5). REQ-042 has one
+# test that may run and one that may not, and the newest QA build of the first one FAILED: a
+# summary that softens the result, or a run picked for its PASS, would show.
+EXECUTION_REQUIREMENT = "REQ-042"
+TRAJECTORY = ("get_test_case", "run_test_case", "get_execution_result")
+
+
+def scripted_approver(proposal: agent.Proposal) -> agent.Decision:
+    """Nobody is at the keyboard in an evaluation. It approves only what the gate has already
+    checked, on a mock runner, and is recorded under its own name. The agent-run command can't use it."""
+    return agent.Decision(True, "golden-runner (scripted)")
+
+
+def agent_execution(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-010, 'Run one approved test case in QA and summarize evidence' (W8-04): the real agent, with
+    a scripted approval. Passes when it completes, followed the golden's trajectory (get test, run,
+    get result, summarize) and its summary passed the checks, one of which bans readiness claims."""
+    if opts.skip_llm:
+        return Answer("SKIPPED", detail="--skip-llm")
+    out = agent.run_agent(EXECUTION_REQUIREMENT, scripted_approver, environment="QA", project=PROJECT,
+                          llm_options=opts.llm_options)
+    state, detail = out.state, f"agent_run {out.run_id}, {EXECUTION_REQUIREMENT}: {out.detail}"
+    done = iter(step["tool"] for step in out.steps if step["ok"])
+    if state == agent.COMPLETE and not all(tool in done for tool in TRAJECTORY):   # in this order
+        state, detail = "WRONG_TRAJECTORY", detail + "; steps " + " > ".join(x["tool"] for x in out.steps)
+    elif out.problems:
+        state, detail = "SUMMARY_WITHHELD", detail + "; " + "; ".join(out.problems)
+    return Answer(state, detail=detail, cost_usd=out.cost_usd)
+
+
 CATEGORY_SCORERS: dict[str, Scorer] = {
     "COVERAGE_GAP": coverage_gap, "AMBIGUITY": ambiguity, "DEFECT_IMPACT": defect_impact}
 SCENARIO_SCORERS: dict[str, Scorer] = {
     "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release,
     "G-005": test_generation, "G-009": test_generation,
     "G-004": change_what_if, "G-028": stale_coverage,
-    "G-008": coverage_is_not_readiness, "G-030": readiness_summary}
+    "G-008": coverage_is_not_readiness, "G-010": agent_execution, "G-030": readiness_summary}
 
 
 def scorer_for(s: Scenario) -> Scorer | None:
