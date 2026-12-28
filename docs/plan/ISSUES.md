@@ -239,7 +239,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W6-03 · Compare two or more models
 `week-6` `eval`
-**Status:** Built, not merged yet · supporting. Haiku, Sonnet and Opus compared ([model-comparison.md](../../eval/results/model-comparison.md)); [ADR 0007](../adr/0007-model-per-task.md) accepted; Sonnet 5.6 drafts tests, Haiku 5.5 does the rest (Checkpoint 08)
+**Status:** Done (#60) · supporting. Haiku, Sonnet and Opus compared ([model-comparison.md](../../eval/results/model-comparison.md)); [ADR 0007](../adr/0007-model-per-task.md) accepted; Sonnet 5.6 drafts tests, Haiku 5.5 does the rest (Checkpoint 08)
 > **Scope change (Dec 22):** start with Haiku 5.5 answering and judging, then compare Sonnet 5.6 and Opus 5.6. Token use and cost per useful result are the main output.
 - **Learn:** Trade-offs between quality, cost and latency, and choosing a model per task.
 - **Do:** Run the W3-04 golden runner on Haiku, Sonnet and Opus over its scenario categories, through the Batches API, with the cost stated before each run. Produce a per-category comparison table. The W3-03 classifier results (the vague-word rule, Claude prompt versions and the OpenAI Decisions API, #35) feed the same ADR.
@@ -298,10 +298,10 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build`
-**Status:** Remaining, 3rd · tier to decide first
+**Status:** Built, not merged yet · core. v1 only; G-010 passes ([ADR 0013](../adr/0013-agentic-test-execution.md), Checkpoint 09)
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API: an agent proposes test runs through `api/mock_test_runner_contract.json`, an approval gate driven by the contract's risk levels stops for a person, the results are captured as evidence, and the loop stops when evidence is missing or a gate fails. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
-- **Decide first:** listed in [ROADMAP.md](ROADMAP.md#decide-first-for-w8-04): tier and v2, how mock outcomes are chosen and labelled, which confirmation rule wins.
+- **Decided (Dec 28):** D1 core tier, v1 only, v2 stays stretch; D2 replay recorded runs, labelled mock and kept out of readiness; D3 a person approves every write; D4 active and automated tests only; D5 start from a requirement, the model picks the test and build; D6 approve on the command line.
 - **Done when:** The EXECUTION scenario (G-010) passes with v1, and v2 (if in scope) runs the same trajectory.
 
 ### W8-05 · Review workspace
@@ -326,7 +326,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-07 · Run the tests in CI
 `week-8` `build`
-**Status:** Built, in review (#59) · supporting
+**Status:** Done (#59) · supporting
 > **Added Dec 17**, from suggestion S15. The only workflow deployed the site, so a PR could merge with failing tests.
 >
 > *Scope change (Dec 27):* database and search tests run in CI instead of being skipped. Without a database only 113 of 377 tests pass.

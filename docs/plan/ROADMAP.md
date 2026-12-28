@@ -8,11 +8,11 @@ The order is deliberate:
 3. Set up evaluation *at the same time as* the first AI feature, so every later change can be measured.
 4. Generalize to Sets A/B/C only after the reference project works.
 
-## Where things stand (Dec 22)
+## Where things stand (Dec 28)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In progress:** W6-03 model comparison. Three models compared and [ADR 0007](../adr/0007-model-per-task.md) accepted. Built, with Checkpoint 08; not merged yet.
+**In progress:** W8-04 agentic test execution. v1 is built, with [ADR 0013](../adr/0013-agentic-test-execution.md) and Checkpoint 09; not merged yet.
 
 ### Remaining work, in order
 
@@ -20,22 +20,14 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
-| 1 | W6-03 Model comparison and ADR 0007 | Supporting | §21 |
-| 2 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
-| 3 | W8-02 Final evaluation and defense prep | Human | Closes the project |
+| 1 | W8-04 Agentic test execution, v1 | Core | §24, optional, but in scope |
+| 2 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
-**Small, do alongside:** W8-07 tests in CI (built, in review) and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
+**Small, do alongside:** W8-08 a guardrail for the read-only dataset. Supporting; it can land at any point.
 
-**Stretch:** W8-03 traceability graph view.
+**Stretch:** W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
 **Dropped:** W4-05 requirement extraction ([ADR 0005](../adr/0005-no-requirement-extraction.md)) and W5-05 conflicts between current documents.
-
-### Decide first for W8-04
-
-- The depth tier, and whether v2 (Managed Agents) is in scope or stays stretch.
-- How the mock runner picks an outcome, and whether its runs count as readiness evidence or are labelled apart from real runs.
-- Which rule wins when the contract says a run needs no confirmation and the issue says a person approves every run.
-- Whether the risk acceptance added in W6-02 covers what W8-04 needs. Without it, open S2 defects keep every release BLOCKED even when every run passes.
 
 ### Depth tiers
 
@@ -54,6 +46,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 15 · Review workspace.** W8-05 (review pages) and W8-06 (drafting and stale approvals in the app) added, both supporting, because reviewing is a task real users repeat ([review-process.md](../review-process.md)).
 - **Dec 17 · Remaining order.** Re-checked against the use case. W8-04 back in scope, after the change-impact, readiness and Sets work. The plan documents were consolidated: one statement of work, status on every issue. The old suggestions list was triaged: S15 and S16 became W8-07 and W8-08, the held-out and injection checks went into W8-02, and the rest were applied or dropped.
 - **Dec 22 · Model comparison.** W6-03 starts with Haiku 5.5 for both answers and judging, and moves a task to Sonnet 5.6 or Opus 5.6 only if the evaluation shows it needs one. Token use and cost per useful result are the main output.
+- **Dec 28 · Agentic execution.** W8-04 is core and v1 only. The mock runner replays recorded runs, which never count as readiness evidence, and a person approves every run.
 
 ## The original plan
 
