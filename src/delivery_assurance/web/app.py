@@ -22,7 +22,8 @@ from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readi
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import drafting, explore, golden_pages, items, reasons, reviews, runs
+from delivery_assurance.web import (drafting, explore, golden_pages, items, quality, reasons, reviews, runs,
+                                    summary_update)
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -36,6 +37,8 @@ app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
 app.include_router(runs.router)
+app.include_router(quality.router)
+app.include_router(summary_update.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too
@@ -144,12 +147,12 @@ def release_or_404(conn: Connection, release: str) -> Readiness:
 
 def stored_summary(conn: Connection, result: Readiness) -> dict | None:
     """The latest AI summary for the release, shaped for the page (W6-02 D7). Display only:
-    generating one is `uv run readiness-summary`, and the decision shown is always the rules'.
+    writing one is web/summary_update.py, and the decision shown is always the rules'.
     out_of_date: the reasons changed since it was written, so it explains another decision."""
     stored = readiness_summary.latest(conn, result.release, PROJECT)
     if stored is None:
         return None
-    view = {"status": stored["status"], "created_at": stored["created_at"],
+    view = {"id": stored["id"], "cost_usd": readiness_summary.cost_of(conn, stored), "status": stored["status"], "created_at": stored["created_at"],
             "decision": stored["decision"], "problems": stored["problems"], "error": stored["error"],
             "out_of_date": stored["fingerprint"] != readiness_summary.fingerprint(result),
             "info_count": stored["info_count"], "sections": [], "not_covered": [], "flags": 0}

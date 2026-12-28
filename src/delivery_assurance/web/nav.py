@@ -14,7 +14,7 @@ class Link:
 
 NAV = [
     ("Release work", [
-        Link("Releases", "/", "release", covers=("/releases", "/items")),
+        Link("Releases", "/", "release", covers=("/releases", "/items", "/summary")),
         Link("AI drafts", "/review", "draft", covers=("/draft",), count="waiting"),
     ]),
     ("Find out", [
@@ -22,8 +22,7 @@ NAV = [
         Link("Traceability", "/explore", "trace"),
     ]),
     ("System", [
-        Link("Golden matches", "/review/golden", "check"),
-        Link("Runs and cost", "/runs", "quality"),
+        Link("AI quality", "/quality", "quality", covers=("/review/golden", "/runs")),
     ]),
 ]
 

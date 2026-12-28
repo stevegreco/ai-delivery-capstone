@@ -203,6 +203,8 @@ h1 .id, h2 .id { font-size: .92em; line-height: inherit; }
 .marks { display: flex; gap: 3px; }
 .marks i { flex: 0 1 22px; height: 14px; border-radius: 3px; background: var(--act); }
 .marks i.f { border: 2px solid var(--ds-semantic-color-border-status-danger-default); background: none; }
+.topic { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 54px; gap: 14px; align-items: center; }
+.topic > :last-child { text-align: right; }
 
 /* --- Evidence --------------------------------------------------------------- */
 

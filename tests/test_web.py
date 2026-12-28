@@ -127,7 +127,7 @@ def test_navigation_marks_where_you_are():
     assert here("/items/REQ-009") == here("/releases/R26.11") == [("/", "true")]
     assert here("/review") == [("/review", "page")]
     assert here("/draft") == here("/review/history") == [("/review", "true")]
-    assert here("/review/golden") == [("/review/golden", "page")]      # the longest address wins
+    assert here("/review/golden") == here("/runs") == [("/quality", "true")]      # the longest address wins
 
 
 def test_every_navigation_entry_leads_to_its_page():
@@ -165,7 +165,7 @@ def test_requirement_trace_names_the_latest_run_and_its_evidence():
 def test_runs_page_shows_the_call_log():
     text = browser().get("/runs").text
     assert "Spend so far" in text and "Recent AI calls" in text
-    assert '<a href="/runs" aria-current="page">' in text
+    assert '<a href="/quality" aria-current="true">' in text and '<ds-link href="/quality">' in text
 
 
 def test_item_page_links_back_to_the_release_it_blocks():
@@ -226,7 +226,7 @@ def test_only_the_tidal_palette_is_loaded_and_our_overrides_come_after_it():
 def test_sidebar_groups_its_links():
     text = client.get("/").text
     assert (text.index("Release work") < text.index("AI drafts") < text.index("Find out")
-            < text.index("Traceability") < text.index("System") < text.index("Golden matches"))
+            < text.index("Traceability") < text.index("System") < text.index("AI quality"))
 
 
 def test_ai_text_is_labeled_and_a_decision_is_not():
