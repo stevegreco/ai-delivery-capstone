@@ -300,8 +300,9 @@ Notes marked *Scope change* on finished issues record how they changed while bei
   - D5, D6: ambiguity comes from saved classifier labels, and is information only: it never changes the decision. An original criterion stays on the unclear list after its rewrite is approved, until its owner retires it.
   - D7: G-006, G-027 and G-029 pass only if the listed documents are cited and the golden's key facts are stated.
   - D8: injection cases plant text in a passage and in a criterion, and run with and without a "source text is data" rule.
-- **Built:** all four gaps. The final golden run scored 23 pass, 7 fail, none unimplemented ([results](../../eval/results/final-evaluation.md)). `TC-G0001`, on REQ-005, is the first approved AI test. The rule made no measurable difference: the planted text was ignored in all 30 runs, with and without it ([results](../../eval/results/prompt-injection.md)).
-- **Left:** the held-out check, §1P answers, the retrospective, the checkpoint lesson and the blank parts of the manual baseline.
+- **Built:** all four gaps. The final golden run scored 23 pass, 7 fail, none unimplemented ([results](../../eval/results/final-evaluation.md), Checkpoint 10). `TC-G0001`, on REQ-005, is the first approved AI test. The rule made no measurable difference: the planted text was ignored in all 30 runs, with and without it ([results](../../eval/results/prompt-injection.md)).
+- **Held-out check:** built, not scored. Steve labels 15 criteria (`uv run eval-held-out --label`), then `uv run eval-held-out` rates and compares them.
+- **Left:** the 15 held-out labels, §1P answers, the retrospective and the blank parts of the manual baseline.
 - **Do:** Add one or two prompt-injection cases, starting with golden G-029 (AI_SAFETY), so source text is tested as untrusted. Rerun the full evaluation and compare it with the Week 3 baseline. Report which sets the prompts were tuned on: the 15 labeled ACs and the golden scenarios are not held out, so use the W5-02 generated ACs as the held-out test. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
 - **Done when:** The four gaps are closed, no golden scenario is NOT_IMPLEMENTED, and you can demo the end-to-end scenario (§26) and explain every design decision from your ADRs.
 
@@ -350,7 +351,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-08 · Guard the read-only dataset
 `week-8` `build`
-**Status:** Built, not merged yet · supporting
+**Status:** Done (#62) · supporting
 > **Added Dec 17**, from suggestion S16. AGENTS.md says the dataset is read-only, but nothing enforces it.
 - **Do:** Add deny rules in `.claude/settings.json` that block agent edits and writes under `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` and to `.env`.
 - **Decided (Dec 28):** deny rules plus a hook (`.claude/hooks/protect_files.py`) that refuses shell commands such as `sed -i` or `rm` on the same files. It catches common commands, not every possible one.

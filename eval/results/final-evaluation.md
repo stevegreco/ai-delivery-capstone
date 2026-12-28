@@ -35,6 +35,7 @@ REQ-005's criterion was unclear and no document defines cart persistence. The AI
 ## How far to trust this
 
 - **The goldens are not held out.** The test-drafting prompt was changed after G-005 failed, and the classifier prompt was tuned on the 15 labelled criteria.
-- **The held-out check, the W5-02 generated criteria, has not been done yet.**
+- **The held-out check is built and waits for labels.** Nobody had labelled the W5-02 criteria for clarity, so there was nothing to score against. Fifteen of them, never seen in tuning, are frozen in [held_out_cases.csv](../labels/held_out_cases.csv). `uv run eval-held-out` refuses to call the model until a person has labelled all 15.
+- **An early warning from data we already had.** Of the 21 AI-written criteria that were approved, the classifier now rates 20 `AMBIGUOUS`. Eight of those were approved exactly as drafted, and Opus with the v6 prompt had rated all eight `TESTABLE`. Either the approvals were too lenient or Haiku with v7 is too strict on wording it hasn't seen. Claude made five of the eight and Steve three, before anyone had labelled them for clarity, so they can't settle it. The held-out labels can. Meanwhile, read the unclear-criteria count as a list to check, not a measurement.
 - **One run each.** Scenarios that use a model can change between runs.
 - **Prompt injection:** the planted text was ignored in all 30 runs, with or without the new rule ([results](prompt-injection.md)).
