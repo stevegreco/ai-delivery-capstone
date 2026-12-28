@@ -216,6 +216,9 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if context["reasons"]:
         context["effects"] = [(r, reasons.reason_rows(conn, r["release"], [r])[r["rule"]][0])
                               for r in context["reasons"]]
+        for r, row in context["effects"]:
+            if r["rule"] == "UNCLEAR_CRITERIA":   # the release page lists the IDs; here is why
+                row.more = r["detail"].partition(". ")[2]
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
                                                       IMPACTS.index(r["impact"])))

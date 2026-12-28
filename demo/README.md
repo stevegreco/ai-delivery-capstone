@@ -10,7 +10,7 @@ It shows the project just after the change was approved. `CR-901` and the new cr
 | 2, 3. Find the story and criteria | the same report | `US-901` to revalidate; the criteria to regenerate |
 | 4, 7. Find the tests, including the API one | the same report | `TC-901` and `TC-902` to regenerate. `TC-903`, on another refund rule, isn't listed |
 | 5. Mark them possibly stale | the same report, "Stale tests" | Both passed on Dec 1, before the change |
-| 6. Recommend boundary cases | `uv run gen-tests --project DEMO --ac AC-902 --ac AC-903` (paid, at most $0.10) | Day 15 for standard customers, day 31 for premium. Drafts, until a person approves them |
+| 6. Recommend boundary cases | `uv run gen-tests --project DEMO --ac AC-902 --ac AC-903` (paid, at most $0.10) | Days 14 and 15 for standard customers, 30 and 31 for premium. Drafts, until a person approves them |
 | 8. Check release scope | `uv run readiness D27.01 --project DEMO` | `REQ-901` is in scope for `D27.01` |
 | 9. Reassess coverage | the same report | `REVIEW_REQUIRED`: every test passes, but two passes predate the rule |
 | 10. Explain with evidence | both reports | Every row names its test, run, requirement and change |
@@ -18,5 +18,6 @@ It shows the project just after the change was approved. `CR-901` and the new cr
 Run `uv run rebuild-db` first if the project isn't loaded.
 
 **Limits**
+- The boundary drafts came out right on the one run made so far (5 tests, $0.05). It is a model, so another run may word or split them differently.
 - Tests are found by their links to the requirement. Nothing reads "day 20" in `TC-901` and works out that it contradicts the new rule.
 - The report marks the new criteria for regeneration as well as the old one. Criteria carry no date, so the rules can't tell which came after the change.

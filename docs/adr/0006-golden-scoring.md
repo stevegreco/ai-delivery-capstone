@@ -63,3 +63,16 @@ G-005 and G-009 list in prose what the generated tests should cover. Generated w
 ## Amendment, 2026-12-18: D4 closed (W6-02)
 
 D4 left open whether to change the defect rule or the goldens. [ADR 0010](0010-readiness-explanation.md) D1 closes it: the rule stays, because Doc 05 §4 governs and names only S1 and S2. G-022 to G-026 are recorded as wrong goldens and stay failing in the scorecard, with that reason.
+
+## Amendment, 2026-12-28: scoring the last three questions (W8-02)
+
+*Draft, waiting for Steve's approval. Records W8-02 decision D7.*
+
+G-006, G-027 and G-029 ask a question in prose. Each runs the real grounded-answer flow and passes only if:
+
+- **every document the golden lists is cited**, so here documents gate the result, unlike D2; and
+- **every key fact in the golden's expected analysis is stated**, checked by fixed patterns, one claim at a time.
+
+Only claims the judge marked `SUPPORTED` count. The search returns 10 passages, not the Ask page's 5, because these questions span several documents. The number was chosen after looking at what the search returns for them, so it isn't a blind choice.
+
+**Consequences.** The patterns can miss a fact in unusual words, which fails a good answer. The scorecard names what was missing, so a person can tell the two apart. The search doesn't return DOC-05 for G-027 even at 20 passages, so that scenario is expected to fail until retrieval changes.

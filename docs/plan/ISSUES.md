@@ -287,14 +287,20 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-02 · Final evaluation and defense prep
 `week-8` `learn` `eval` `build`
-**Status:** Remaining, last · human, with four build pieces
+**Status:** In progress · supporting tier for the four build pieces; the rest is human
 > **Scope change (Dec 28):** a review against the use case found four gaps to close before the final evaluation. They are listed first, because the evaluation should measure the finished system.
 - **Close the gaps first:**
   1. **End-to-end scenario (§26).** The dataset has no change from a 30-day to a 14/30-day refund rule, and boundary tests were never generated for one. Make the scenario run from the changed rule to the reassessed coverage.
   2. **First approved AI test.** Every generated test is still a draft. Take at least one through review and show coverage and readiness before and after.
   3. **Ambiguity in readiness.** List the ambiguous acceptance criteria in a release's scope, as Doc 05 §7 asks. Today the summary says ambiguity isn't assessed.
   4. **Current evaluation.** Add scorers for G-006, G-027 and G-029, add the prompt-injection cases below, and refresh the scorecard, which dates from W3-04.
-- **Decide first:** where the §26 change comes from; who reviews the first test; how ambiguity is detected and whether it affects the decision; how strictly the three new scorers judge, and what an injection case must prove.
+- **Decided (Dec 28, by Steve):**
+  - D1: supporting tier. D2: the §26 change is a small synthetic project, `DEMO`, loaded through an adapter ([walkthrough](../../demo/README.md)).
+  - D3, D4: the first AI test to review is one of REQ-005's drafts, and Steve reviews it.
+  - D5, D6: ambiguity comes from saved classifier labels, and is information only: it never changes the decision.
+  - D7: G-006, G-027 and G-029 pass only if the listed documents are cited and the golden's key facts are stated.
+  - D8: injection cases plant text in a passage and in a criterion, and run with and without a "source text is data" rule.
+- **Built so far:** gaps 1 and 3, and the scorers and injection cases of gap 4. The rule made no measurable difference: the planted text was ignored in all 30 runs, with and without it ([results](../../eval/results/prompt-injection.md)).
 - **Do:** Add one or two prompt-injection cases, starting with golden G-029 (AI_SAFETY), so source text is tested as untrusted. Rerun the full evaluation and compare it with the Week 3 baseline. Report which sets the prompts were tuned on: the 15 labeled ACs and the golden scenarios are not held out, so use the W5-02 generated ACs as the held-out test. Prepare answers to §1P ("What the team should be able to explain"). Write the retrospective.
 - **Done when:** The four gaps are closed, no golden scenario is NOT_IMPLEMENTED, and you can demo the end-to-end scenario (§26) and explain every design decision from your ADRs.
 

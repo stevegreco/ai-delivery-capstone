@@ -6,7 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 
 from delivery_assurance import ac_labels
 from delivery_assurance.ac_labels import AcLabel, in_scope, label_missing, missing, unclear_criteria
@@ -90,8 +90,7 @@ def test_the_app_lists_unclear_requirements_and_their_page_opens(conn):
         page = browser.get(f"/releases/{RELEASE}").text
         section = page[page.index("Unclear requirements"):]
         assert c.ac in section[:section.index("</details>")]
-        for q in conn.execute(text("SELECT external_id FROM requirement WHERE external_id = :r AND project_id = 1"),
-                              {"r": c.requirement}).scalars():
-            assert browser.get(f"/items/{q}").status_code == 200
+        assert "has no threshold" not in section          # the list stays short
+        assert "&#39;fast&#39; has no threshold." in browser.get(f"/items/{c.requirement}").text
     finally:
         app.dependency_overrides.pop(db)
