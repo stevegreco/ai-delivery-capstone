@@ -10,20 +10,15 @@ The order is deliberate:
 
 ## Where things stand (Dec 28)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In progress:** W8-04 agentic test execution. v1 is built, with [ADR 0013](../adr/0013-agentic-test-execution.md) and Checkpoint 09; not merged yet.
+**In progress:** W8-08 the guardrail for the read-only dataset. Built; not merged yet.
 
 ### Remaining work, in order
 
-Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic validation optional, so it comes after the work the end-to-end scenario and the defense questions depend on.
-
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
-| 1 | W8-04 Agentic test execution, v1 | Core | §24, optional, but in scope |
-| 2 | W8-02 Final evaluation and defense prep | Human | Closes the project |
-
-**Small, do alongside:** W8-08 a guardrail for the read-only dataset. Supporting; it can land at any point.
+| 1 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
 **Stretch:** W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
