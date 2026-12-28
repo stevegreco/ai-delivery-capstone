@@ -58,7 +58,8 @@ class Job:
 
 
 JOBS = (
-    Job("ac-classifier", ac_classifier.PROMPT_VERSION, default_model, "LLM_MODEL", "Check whether an AC is clear"),
+    Job("ac-classifier", ac_classifier.PROMPT_VERSION, lambda: model_for(ac_classifier.TASK),
+        "LLM_MODEL_AC_CLASSIFIER", "Check whether an AC is clear"),
     Job("test-generation", test_generation.PROMPT_VERSION, lambda: model_for("test-generation"),
         "LLM_MODEL_TEST_GENERATION", "Draft tests"),
     Job("test-oracle-judge", test_generation.JUDGE_VERSION, default_model, "LLM_MODEL", "Judge"),
@@ -120,11 +121,16 @@ def failures(scenarios: list[dict]) -> list[dict]:
 # --- Models -----------------------------------------------------------------------
 
 def adr_decisions(path: Path = ADR_0007) -> dict[str, dict]:
-    """ADR 0007's decision table: task -> the model it names, as an ID, and why."""
+    """ADR 0007's decision table: task -> the model it names, as an ID, and why. An amendment
+    headed "the AC classifier moves to <model>" replaces that row."""
     if not path.exists():
         return {}
-    section = path.read_text().partition("## Decision\n")[2].partition("\n## ")[0]
+    adr = path.read_text()
+    section = adr.partition("## Decision\n")[2].partition("\n## ")[0]
     rows = re.findall(r"^\| ([^|]+?) \| \*\*([^*|]+)\*\*[^|]*\| (.+?) \|$", section, re.MULTILINE)
+    for model, why in re.findall(r"^## Amendment[^\n]*the AC classifier moves to ([^\n]+)\n.*?^- \*\*Why:\*\* ([^\n]+)",
+                                 adr, re.MULTILINE | re.DOTALL):
+        rows.append(("Check whether an AC is clear", model, why))
     return {task: {"model": "claude-" + model.strip().lower().replace(" ", "-").replace(".", "-"), "why": why}
             for task, model, why in rows}
 

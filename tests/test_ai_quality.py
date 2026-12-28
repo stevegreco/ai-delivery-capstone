@@ -149,6 +149,7 @@ def test_a_score_says_when_a_prompt_has_changed_since():
 def test_jobs_use_the_live_settings_next_to_the_adr(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "claude-haiku-5-5")
     monkeypatch.setenv("LLM_MODEL_TEST_GENERATION", "claude-sonnet-5-6")
+    monkeypatch.setenv("LLM_MODEL_AC_CLASSIFIER", "claude-sonnet-5-6")   # ADR 0007, amended Dec 28
     jobs = {j["task"]: j for j in ai_quality.jobs()}
     assert jobs["test-generation"]["adr_model"] == "claude-sonnet-5-6" and jobs["test-generation"]["follows_adr"]
     assert all(j["follows_adr"] in (True, None) for j in jobs.values())

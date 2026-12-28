@@ -359,7 +359,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-09 · Change impact and project switcher in the app
 `week-8` `build`
-**Status:** Remaining (3rd in the order)
+**Status:** Done · supporting tier
 > **Added Dec 28**, after the final evaluation. The app shows only the reference project, and change impact has no page, so the §26 scenario and Sets A, B and C can only be shown from the command line.
 - **Learn:** Carrying one context (the project) through every page and query without mixing rows from two projects.
 - **Do:** Let the reviewer choose a loaded project, and show that project's releases, coverage and readiness. Add a change impact page with the impacted items, their action and the stale tests. Reuse the functions behind `uv run change-impact` and `uv run readiness`.
@@ -398,7 +398,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-13 · Restyle the existing pages
 `week-8` `build`
-**Status:** Remaining (2nd in the order)
+**Status:** Done · supporting tier
 > **Added Dec 28**, from the app redesign. The new look applies first to pages that already work. It comes before W8-09 because both change the same templates.
 - **Learn:** Changing how an app looks without changing what it decides, and where a design system helps or falls short.
 - **Do:** Apply the "Redesign" page of the design canvas to the home, release, item, explore, drafting, review and Ask pages, including the phone layouts. Make light the default theme. Keep Taproot overrides together in one marked place, so they can be deleted when Taproot catches up. No new features, and no links to pages that don't exist yet.
@@ -408,7 +408,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-14 · AI quality page and summary updates in the app
 `week-8` `build` `eval`
-**Status:** Remaining (4th in the order)
+**Status:** Done · supporting tier
 > **Added Dec 28**, from the app redesign. Evaluation scores exist only as written reports, and a readiness summary can be refreshed only from the command line.
 - **Learn:** Showing how good an AI feature is to someone who didn't build it, including where it fails.
 - **Do:** Save golden results as data the app can read. Add a page with the golden score, why scenarios failed, the model used for each job, and cost. Add an Update summary button to the release page that shows the estimated cost first, and reuse the function behind `uv run readiness-summary`.
@@ -418,7 +418,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-15 · Approve agent test runs in the app
 `week-8` `build` `decide`
-**Status:** Remaining (5th in the order)
+**Status:** Done · supporting tier
 > **Added Dec 28**, from the app redesign. [ADR 0013](../adr/0013-agentic-test-execution.md) D6 keeps approval on the command line, because a page needs a run that can be saved and resumed.
 - **Learn:** Pausing an agent for a person: what must be saved, and what must be checked again on resume.
 - **Do:** Save a run that is waiting for approval, and resume it after the decision. Add a page with the agent's steps, the exact run it proposes with its warnings, and Approve or Reject. Keep the command line working through the same functions.
@@ -428,7 +428,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-16 · Live progress while drafting
 `week-8` `build`
-**Status:** Remaining (6th in the order)
+**Status:** Done · supporting tier
 > **Added Dec 28**, from the app redesign. Drafting works today, but the page waits for up to about a minute without showing progress ([ADR 0008](../adr/0008-ui-stack.md), W8-06 amendment).
 - **Learn:** Running slow work in the background and reporting its real state.
 - **Do:** Show each drafting step as it happens, and let a person leave the page and come back to the run.

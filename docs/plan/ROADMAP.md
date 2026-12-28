@@ -10,7 +10,7 @@ The order is deliberate:
 
 ## Where things stand (Dec 28)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard, W8-13 the redesign, W8-09 change impact and projects in the app, W8-14 the AI quality page and summary updates, W8-15 approving agent runs in the app, W8-16 live drafting progress. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
@@ -19,11 +19,6 @@ The order is deliberate:
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
 | 1 | W8-02 Final evaluation and defense prep | Human | Closes the original scope |
-| 2 | W8-13 Restyle the existing pages | Supporting | Applies the redesign before W8-09 adds pages to the same templates |
-| 3 | W8-09 Change impact and project switcher in the app | Supporting | The §26 scenario and Sets A–C only run from the command line |
-| 4 | W8-14 AI quality page and summary updates in the app | Supporting | Evaluation scores and summary updates aren't in the app |
-| 5 | W8-15 Approve agent test runs in the app | Supporting | Needs a change to ADR 0013, and runs that can be saved and resumed |
-| 6 | W8-16 Live progress while drafting | Supporting | Drafting works, but the page waits without showing progress |
 
 **Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
