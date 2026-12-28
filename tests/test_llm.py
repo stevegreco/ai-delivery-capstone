@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from anthropic.types import ThinkingBlock, ToolUseBlock
 from dotenv import load_dotenv
 from sqlalchemy import delete, select
 
@@ -193,8 +194,8 @@ SPEC = ToolSpec("look_up", "Look something up.", {"type": "object", "properties"
 def tool_client(stop_reason="tool_use"):
     client, sent = fake_client(stop_reason=stop_reason)
     reply = client.messages.create()
-    reply.content = [SimpleNamespace(type="thinking", thinking="", signature="sig"),
-                     SimpleNamespace(type="tool_use", id="toolu_1", name="look_up", input={"id": "A"})]
+    reply.content = [ThinkingBlock(type="thinking", thinking="", signature="sig"),
+                     ToolUseBlock(type="tool_use", id="toolu_1", name="look_up", input={"id": "A"})]
     return client, sent, reply
 
 
@@ -209,7 +210,9 @@ def test_a_tool_conversation_sends_the_model_turn_back_unchanged(logged):
     logged.append(converse("test@v1", INSTRUCTIONS, history, [SPEC], client=client).result.call_id)
     user, assistant, output = sent["messages"]
     assert user == {"role": "user", "content": "go"}
-    assert assistant["content"] is reply.content     # thinking block included
+    assert assistant["content"] == [                 # thinking block included, as plain data
+        {"type": "thinking", "thinking": "", "signature": "sig"},
+        {"type": "tool_use", "id": "toolu_1", "name": "look_up", "input": {"id": "A"}}]
     assert output["content"] == [{"type": "tool_result", "tool_use_id": "toolu_1",
                                   "content": "not found", "is_error": True}]
 

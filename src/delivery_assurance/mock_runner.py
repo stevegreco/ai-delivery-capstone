@@ -67,10 +67,11 @@ class AgentRun(UsageBase):
     model: Mapped[str | None] = mapped_column(Text)       # NULL: stopped before any model call
     prompt_version: Mapped[str] = mapped_column(Text)
     trace_id: Mapped[str | None] = mapped_column(Text)    # its llm_call rows
-    state: Mapped[str | None] = mapped_column(Text)       # NULL: never finished (crashed or killed)
+    state: Mapped[str | None] = mapped_column(Text)       # NULL: a run from before RUNNING was stored, never finished
     detail: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)     # the model's text, even when withheld
-    steps: Mapped[list | None] = mapped_column(JSONB)     # [{tool, arguments, reason, ok, result}]
+    # [{tool, arguments, reason, ok, result}], and for a proposed run its test_title and warnings
+    steps: Mapped[list | None] = mapped_column(JSONB)
 
 
 class AgentApproval(UsageBase):
