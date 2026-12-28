@@ -41,16 +41,16 @@ class Kind:
     noun: str
     table: str
     calls: str        # what a run pays for
-    cost: float       # US dollars per run, from the logged runs of 2026-12-08 and -09
+    cost: float       # US dollars per run with the models of ADR 0007
     time: str
 
 
 KINDS = {
     "ac": Kind("ac", "acceptance criteria", "ac_candidate",
                "one to write up to three drafts, one to judge them, one per draft to rate it",
-               0.09, "about 30 seconds"),
+               0.01, "about 30 seconds"),      # not measured on Haiku; $0.09 on Opus 5.5, 40x its price
     "test": Kind("test", "tests", "test_candidate", "one to write the tests, one to judge them",
-                 0.11, "30 to 45 seconds"),
+                 0.04, "20 to 30 seconds"),    # 12 Sonnet 5.6 runs, 2026-12-22
 }
 
 

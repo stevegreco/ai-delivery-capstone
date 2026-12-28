@@ -26,7 +26,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import Answer, Scenario
 from delivery_assurance.golden_match import decide, save_matches
-from delivery_assurance.llm import LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import LLMResult, MalformedOutput, complete, judge_options
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
 from delivery_assurance.test_generation import PROMPT_VERSION, run_tests
 
@@ -113,7 +113,8 @@ def test_generation(conn: Connection, s: Scenario, opts) -> Answer:
         else:
             target, domain = load_test_target(conn, ac)
             run = run_tests(target, build_test_pack(conn, target, domain, focus=s.request),
-                            focus=s.request, status="EVAL", **llm_options)
+                            focus=s.request, status="EVAL",
+                            judge_model=opts.judge_model, **llm_options)
             run_id, cost = run.output_id, cost + sum((c.cost_usd or 0 for c in run.calls), Decimal(0))
             errors += [f"{ac}: {run.error}"] if run.error else []
         runs.append(run_id)
@@ -129,7 +130,7 @@ def test_generation(conn: Connection, s: Scenario, opts) -> Answer:
                       cost_usd=cost)
     items = expected_items(s.expected_analysis)
     try:
-        matches, call = match_items(items, usable, **llm_options)
+        matches, call = match_items(items, usable, **judge_options(llm_options, opts.judge_model))
     except MalformedOutput as e:
         return Answer("MALFORMED", detail=str(e)[:200], cost_usd=cost + (e.result.cost_usd or 0))
     linked = all(t["ac_status"] == "APPROVED" for t in usable)

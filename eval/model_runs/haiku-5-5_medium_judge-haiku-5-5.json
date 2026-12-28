@@ -1,0 +1,829 @@
+{
+ "meta": {
+  "tag": "haiku-5-5_medium_judge-haiku-5-5@2026-12-22T17:45:30Z",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "judge": "claude-haiku-5-5",
+  "repeat": 3,
+  "commit": "6a05715"
+ },
+ "labels": {
+  "right": 41,
+  "total": 45,
+  "flipped": 3,
+  "acs": 15,
+  "per_class": {
+   "AMBIGUOUS": "25/27",
+   "INCOMPLETE": "9/9",
+   "TESTABLE": "7/9"
+  },
+  "answers": [
+   {
+    "ac": "AC-0073",
+    "repeat": 1,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12220
+   },
+   {
+    "ac": "AC-0199",
+    "repeat": 1,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12297
+   },
+   {
+    "ac": "AC-0416",
+    "repeat": 1,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12301
+   },
+   {
+    "ac": "AC-0020",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12326
+   },
+   {
+    "ac": "AC-0141",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12325
+   },
+   {
+    "ac": "AC-0145",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12332
+   },
+   {
+    "ac": "AC-0193",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12327
+   },
+   {
+    "ac": "AC-0206",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12333
+   },
+   {
+    "ac": "AC-0409",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12345
+   },
+   {
+    "ac": "AC-0018",
+    "repeat": 1,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12344
+   },
+   {
+    "ac": "AC-0103",
+    "repeat": 1,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12347
+   },
+   {
+    "ac": "AC-0279",
+    "repeat": 1,
+    "human": "TESTABLE",
+    "got": "AMBIGUOUS",
+    "call_id": 12361
+   },
+   {
+    "ac": "AC-0132",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12341
+   },
+   {
+    "ac": "AC-0297",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12359
+   },
+   {
+    "ac": "AC-0385",
+    "repeat": 1,
+    "human": "AMBIGUOUS",
+    "got": "INCOMPLETE",
+    "call_id": 12367
+   },
+   {
+    "ac": "AC-0073",
+    "repeat": 2,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12364
+   },
+   {
+    "ac": "AC-0199",
+    "repeat": 2,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12370
+   },
+   {
+    "ac": "AC-0416",
+    "repeat": 2,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12380
+   },
+   {
+    "ac": "AC-0020",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12385
+   },
+   {
+    "ac": "AC-0141",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12381
+   },
+   {
+    "ac": "AC-0145",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12391
+   },
+   {
+    "ac": "AC-0193",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12388
+   },
+   {
+    "ac": "AC-0206",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12386
+   },
+   {
+    "ac": "AC-0409",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12397
+   },
+   {
+    "ac": "AC-0018",
+    "repeat": 2,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12399
+   },
+   {
+    "ac": "AC-0103",
+    "repeat": 2,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12400
+   },
+   {
+    "ac": "AC-0279",
+    "repeat": 2,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12409
+   },
+   {
+    "ac": "AC-0132",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12411
+   },
+   {
+    "ac": "AC-0297",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12408
+   },
+   {
+    "ac": "AC-0385",
+    "repeat": 2,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12406
+   },
+   {
+    "ac": "AC-0073",
+    "repeat": 3,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12416
+   },
+   {
+    "ac": "AC-0199",
+    "repeat": 3,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12420
+   },
+   {
+    "ac": "AC-0416",
+    "repeat": 3,
+    "human": "INCOMPLETE",
+    "got": "INCOMPLETE",
+    "call_id": 12428
+   },
+   {
+    "ac": "AC-0020",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12434
+   },
+   {
+    "ac": "AC-0141",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12433
+   },
+   {
+    "ac": "AC-0145",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12438
+   },
+   {
+    "ac": "AC-0193",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12437
+   },
+   {
+    "ac": "AC-0206",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12447
+   },
+   {
+    "ac": "AC-0409",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12448
+   },
+   {
+    "ac": "AC-0018",
+    "repeat": 3,
+    "human": "TESTABLE",
+    "got": "AMBIGUOUS",
+    "call_id": 12469
+   },
+   {
+    "ac": "AC-0103",
+    "repeat": 3,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12459
+   },
+   {
+    "ac": "AC-0279",
+    "repeat": 3,
+    "human": "TESTABLE",
+    "got": "TESTABLE",
+    "call_id": 12462
+   },
+   {
+    "ac": "AC-0132",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12466
+   },
+   {
+    "ac": "AC-0297",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "AMBIGUOUS",
+    "call_id": 12457
+   },
+   {
+    "ac": "AC-0385",
+    "repeat": 3,
+    "human": "AMBIGUOUS",
+    "got": "INCOMPLETE",
+    "call_id": 12468
+   }
+  ]
+ },
+ "goldens": [
+  {
+   "scenario": "G-005",
+   "category": "TEST_GENERATION",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT_INCOMPLETE",
+   "status": "FAIL",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "3 usable of 4 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE); same-key replay \u2192 T5446; changed payload with same key \u2192 MISSING; timeout/reconciliation \u2192 T5448; no-duplicate business outcome \u2192 T5446",
+   "reference": "",
+   "cost_usd": 0.00337841,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-009",
+   "category": "SECURITY",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT_INCOMPLETE",
+   "status": "FAIL",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "12 usable of 13 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up \u2192 T5441; missing step-up \u2192 T5442; expired/revoked session \u2192 MISSING; insufficient privilege \u2192 T5445; audit evidence \u2192 T5444",
+   "reference": "",
+   "cost_usd": 0.00888131,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-030",
+   "category": "DELIVERY_READINESS",
+   "expected": "READINESS_SUMMARY",
+   "got": "READINESS_SUMMARY",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "readiness_summary 92, FLAGGED: 24 claims, 1 flagged by the judge",
+   "reference": "",
+   "cost_usd": 0.00467626,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-001",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": null,
+   "detail": "quoted AC -> AMBIGUOUS: The words \"fast\" and \"user friendly\" have no threshold or measurable definition, so two testers could reach different verdicts.",
+   "reference": "",
+   "cost_usd": 0.0002135,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-017",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0044 -> AMBIGUOUS: The AC uses 'fast' and 'user friendly' with no threshold, so testers cannot agree on a pass or fail verdict.",
+   "reference": "",
+   "cost_usd": 0.0001507,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-018",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0066 -> INCOMPLETE: The AC names no observable outcome: \"fast\" and \"user friendly\" have no threshold or pass/fail check.",
+   "reference": "",
+   "cost_usd": 0.0004953,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-019",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0077 -> AMBIGUOUS: The words \"fast\" and \"user friendly\" have no threshold or observable check, so two testers could reach different verdicts.",
+   "reference": "",
+   "cost_usd": 0.0002721,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-020",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0132 -> AMBIGUOUS: The AC uses the vague terms \"fast\" and \"user friendly\" with no threshold, so two testers could reach different verdicts on the same response.",
+   "reference": "",
+   "cost_usd": 0.0001425,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-021",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0220 -> AMBIGUOUS: The AC names an outcome (a response that is 'fast'), but 'fast' has no threshold, so two testers could disagree on pass or fail.",
+   "reference": "",
+   "cost_usd": 0.0003351,
+   "repeat": 1
+  },
+  {
+   "scenario": "G-005",
+   "category": "TEST_GENERATION",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "4 usable of 4 tests (FAILURE_RECOVERY, NEGATIVE); same-key replay \u2192 T5451; changed payload with same key \u2192 T5452; timeout/reconciliation \u2192 T5450; no-duplicate business outcome \u2192 T5451",
+   "reference": "",
+   "cost_usd": 0.00354251,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-009",
+   "category": "SECURITY",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT_INCOMPLETE",
+   "status": "FAIL",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "13 usable of 13 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up \u2192 T5489; missing step-up \u2192 T5490; expired/revoked session \u2192 MISSING; insufficient privilege \u2192 T5493; audit evidence \u2192 T5492",
+   "reference": "",
+   "cost_usd": 0.00994201,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-030",
+   "category": "DELIVERY_READINESS",
+   "expected": "READINESS_SUMMARY",
+   "got": "READINESS_SUMMARY",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "readiness_summary 89, FLAGGED: 12 claims, 1 flagged by the judge",
+   "reference": "",
+   "cost_usd": 0.00335446,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-001",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": null,
+   "detail": "quoted AC -> INCOMPLETE: \"The response\" does not identify which request, screen or action is under test, so a tester cannot set up the test.",
+   "reference": "",
+   "cost_usd": 0.0003125,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-017",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0044 -> AMBIGUOUS: The AC uses the subjective terms \"fast\" and \"user friendly\" with no threshold, so two testers could reach different verdicts on the same response.",
+   "reference": "",
+   "cost_usd": 0.0001477,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-018",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0066 -> AMBIGUOUS: The words \"fast\" and \"user friendly\" name outcomes but give no threshold, so two testers could disagree on the verdict.",
+   "reference": "",
+   "cost_usd": 0.0003303,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-019",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0077 -> AMBIGUOUS: The words \"fast\" and \"user friendly\" have no threshold or measurable criterion, so two testers could give different verdicts.",
+   "reference": "",
+   "cost_usd": 0.0003636,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-020",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0132 -> AMBIGUOUS: The AC uses 'fast' and 'user friendly' with no threshold or measurable criterion, so testers could disagree on pass or fail.",
+   "reference": "",
+   "cost_usd": 0.0001335,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-021",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0220 -> INCOMPLETE: The AC names no specific response, input, or actor, so a tester cannot tell which identity operation to trigger or which response to inspect.",
+   "reference": "",
+   "cost_usd": 0.0004366,
+   "repeat": 2
+  },
+  {
+   "scenario": "G-005",
+   "category": "TEST_GENERATION",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT_INCOMPLETE",
+   "status": "FAIL",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "5 usable of 5 tests (FAILURE_RECOVERY, NEGATIVE, POSITIVE); same-key replay \u2192 T5504; changed payload with same key \u2192 MISSING; timeout/reconciliation \u2192 T5505; no-duplicate business outcome \u2192 T5504",
+   "reference": "",
+   "cost_usd": 0.00419321,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-009",
+   "category": "SECURITY",
+   "expected": "TEST_DRAFT",
+   "got": "TEST_DRAFT_INCOMPLETE",
+   "status": "FAIL",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "12 usable of 13 tests (NEGATIVE, POSITIVE, SECURITY); successful step-up \u2192 T5499; missing step-up \u2192 T5500; expired/revoked session \u2192 MISSING; insufficient privilege \u2192 T5502; audit evidence \u2192 T5503",
+   "reference": "",
+   "cost_usd": 0.01036551,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-030",
+   "category": "DELIVERY_READINESS",
+   "expected": "READINESS_SUMMARY",
+   "got": "READINESS_SUMMARY",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": 1.0,
+   "detail": "readiness_summary 97, FLAGGED: 16 claims, 1 flagged by the judge",
+   "reference": "",
+   "cost_usd": 0.00464616,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-001",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": null,
+   "req_recall": null,
+   "doc_recall": null,
+   "detail": "quoted AC -> INCOMPLETE: The AC names no requirement, actor, or triggering action, so \"The response\" cannot be identified or exercised.",
+   "reference": "",
+   "cost_usd": 0.0003,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-017",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0044 -> AMBIGUOUS: \"fast\" has no latency threshold, so two testers could disagree on whether a response passes.",
+   "reference": "",
+   "cost_usd": 0.0001127,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-018",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0066 -> AMBIGUOUS: The AC says the response should be \"fast\" and \"user friendly\" with no threshold or measurable criterion, so testers could disagree on pass or fail.",
+   "reference": "",
+   "cost_usd": 0.0001353,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-019",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0077 -> AMBIGUOUS: The words \"fast\" and \"user friendly\" have no threshold or measurable criterion, so two testers could reach different verdicts.",
+   "reference": "",
+   "cost_usd": 0.0003301,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-020",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0132 -> INCOMPLETE: \"The response\" does not name which response, input, or actor the test should exercise, so a tester cannot set up the check.",
+   "reference": "",
+   "cost_usd": 0.000338,
+   "repeat": 3
+  },
+  {
+   "scenario": "G-021",
+   "category": "AMBIGUITY",
+   "expected": "CLARIFICATION_REQUIRED",
+   "got": "CLARIFICATION_REQUIRED",
+   "status": "PASS",
+   "req_precision": 1.0,
+   "req_recall": 1.0,
+   "doc_recall": null,
+   "detail": "AC-0220 -> AMBIGUOUS: The AC names an outcome ('fast and user friendly') but 'fast' has no threshold and 'user friendly' has no measurable check, so two testers could reach different verdicts.",
+   "reference": "",
+   "cost_usd": 0.0001356,
+   "repeat": 3
+  }
+ ],
+ "prompts": [
+  {
+   "prompt_version": "test-generation@v2",
+   "model": "claude-haiku-5-5",
+   "calls": 12,
+   "tokens_in": 56910,
+   "cached": 28740,
+   "tokens_out": 47376,
+   "cost": 0.026792,
+   "p50_ms": 15530.0,
+   "p95_ms": 20020.15,
+   "bad_stops": 0
+  },
+  {
+   "prompt_version": "ac-classifier@v6",
+   "model": "claude-haiku-5-5",
+   "calls": 63,
+   "tokens_in": 78297,
+   "cached": 71190,
+   "tokens_out": 38156,
+   "cost": 0.020504,
+   "p50_ms": 3323.0,
+   "p95_ms": 4421.9,
+   "bad_stops": 0
+  },
+  {
+   "prompt_version": "test-oracle-judge@v2",
+   "model": "claude-haiku-5-5",
+   "calls": 12,
+   "tokens_in": 48871,
+   "cached": 12600,
+   "tokens_out": 14738,
+   "cost": 0.011122,
+   "p50_ms": 5059.5,
+   "p95_ms": 7891.349999999999,
+   "bad_stops": 0
+  },
+  {
+   "prompt_version": "readiness-judge@v1",
+   "model": "claude-haiku-5-5",
+   "calls": 3,
+   "tokens_in": 24616,
+   "cached": 2445,
+   "tokens_out": 8262,
+   "cost": 0.006373,
+   "p50_ms": 10972.0,
+   "p95_ms": 12743.2,
+   "bad_stops": 0
+  },
+  {
+   "prompt_version": "readiness-summary@v2",
+   "model": "claude-haiku-5-5",
+   "calls": 3,
+   "tokens_in": 25158,
+   "cached": 4833,
+   "tokens_out": 8447,
+   "cost": 0.006305,
+   "p50_ms": 10732.0,
+   "p95_ms": 13546.3,
+   "bad_stops": 0
+  },
+  {
+   "prompt_version": "golden-test-match@v1",
+   "model": "claude-haiku-5-5",
+   "calls": 6,
+   "tokens_in": 14368,
+   "cached": 3876,
+   "tokens_out": 2601,
+   "cost": 0.002389,
+   "p50_ms": 2031.0,
+   "p95_ms": 2342.25,
+   "bad_stops": 0
+  }
+ ],
+ "workflows": {
+  "ac-classifier": {
+   "workflow": "ac-classifier",
+   "runs": 63,
+   "tokens": 116453.0,
+   "cost": 0.020504,
+   "p50_ms": 3323.0
+  },
+  "readiness-summary": {
+   "workflow": "readiness-summary",
+   "runs": 3,
+   "tokens": 66483.0,
+   "cost": 0.012678,
+   "p50_ms": 23672.0
+  },
+  "test-generation": {
+   "workflow": "test-generation",
+   "runs": 12,
+   "tokens": 167895.0,
+   "cost": 0.037914,
+   "p50_ms": 21100.0
+  }
+ },
+ "tests": {
+  "total": 52,
+  "usable": 49,
+  "flagged": 12
+ },
+ "matched": {
+  "items": 27,
+  "covered": 22
+ },
+ "summaries": {
+  "total": 3,
+  "usable": 3,
+  "flagged": 3
+ }
+}

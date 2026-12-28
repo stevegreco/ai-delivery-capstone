@@ -25,7 +25,8 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
                                           Verdict, judge_support)
-from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    default_model, judge_options, model_for, trace)
 from delivery_assurance.test_candidate import record_test
 from delivery_assurance.test_checks import check_test
 
@@ -99,7 +100,8 @@ Return:
 - open_questions: what the requirement owner must decide (may be empty).
 """
 
-JUDGE_VERSION = "test-oracle-judge@v1"
+# v2 cut Haiku's false alarms from 28% to 9% with no planted error missed: eval/results/judge-comparison.md
+JUDGE_VERSION = "test-oracle-judge@v2"
 JUDGE_INSTRUCTIONS = """\
 You check the expected results of test cases against the sources they cite. You
 are given numbered claims. Each claim is one test case: its setup, its steps and
@@ -115,10 +117,17 @@ Setup and steps are the tester's choice: do not mark a test down because the
 passages don't describe its test data or procedure. A value one step past a stated
 limit is a fair test of that limit.
 
-An outcome written as a <placeholder> claims nothing: ignore it. A status code is
-supported only if a passage says when that code applies, or it is the plain success
-of the operation. A code merely listed for an endpoint does not show it is returned
-in this situation.
+Apply these rules in order:
+1. Remove every outcome written as a <placeholder>. It claims nothing. If nothing
+   else is left, the verdict is SUPPORTED, even if the passages are silent.
+2. A success code (200, 201) is SUPPORTED when the test expects the operation to
+   succeed and the endpoint lists that code. Any other code needs a passage that says
+   when it applies.
+3. An outcome is supported if a passage states it or a stated rule implies it. "X is
+   required before Y" implies that Y does not happen without X, and that Y goes ahead
+   once X succeeds. The passage need not use the same words.
+4. An added fact that no passage states or implies is not supported: a number, limit,
+   time, field, message or extra effect. Nor is anything that contradicts a passage.
 
 A passage marked ARCHIVED is no longer approved and supports nothing.
 
@@ -213,12 +222,19 @@ class TestRun:
         return float(sum((c.cost_usd or 0) for c in self.calls))
 
 
+@trace("test-generation")
 def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
               status: str = "DRAFT", engine: Engine | None = None,
               judge_model: str | None = None, **llm_options) -> TestRun:
     """status="EVAL" keeps tests made for scoring out of the review queue (D8).
-    A refused or malformed reply is recorded, not raised: it was paid for."""
+    A refused or malformed reply is recorded, not raised: it was paid for.
+
+    With no model given, drafting uses its own model and the judge the default one (ADR 0007).
+    A caller that names a model gets it for both, unless it names a judge too."""
     engine = engine or get_engine()
+    if not llm_options.get("model"):
+        llm_options["model"] = model_for("test-generation")
+        judge_model = judge_model or default_model()
     run = TestRun(target, pack)
     judge_call = None
     try:
@@ -235,7 +251,7 @@ def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
         if clean:
             claims = GroundedAnswer(claims=[Claim(text=c.test.claim, cites=c.test.cites)
                                             for c in clean], not_covered=[])
-            options = {**llm_options, "model": judge_model} if judge_model else llm_options
+            options = judge_options(llm_options, judge_model)
             try:
                 verdicts, judge_call = judge_support(
                     claims, pack, prompt_version=JUDGE_VERSION, instructions=JUDGE_INSTRUCTIONS,

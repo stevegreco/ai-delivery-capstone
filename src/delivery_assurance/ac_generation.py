@@ -25,7 +25,8 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
                                           Verdict, build_pack, check_citations, judge_support)
-from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    judge_options, trace)
 
 
 # --- The AC being rewritten ----------------------------------------------------
@@ -275,6 +276,7 @@ def as_answer(candidates: list[Candidate], open_questions: list[str]) -> Grounde
                           not_covered=open_questions)
 
 
+@trace("ac-generation")
 def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
             judge_model: str | None = None, **llm_options) -> Generation:
     """Generate, check, judge, classify, record (D4, D5).
@@ -308,10 +310,10 @@ def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
                      for i, c in enumerate(run.draft.candidates, start=1)]
         clean = [r for r in run.rated if not r.problems]
         if clean:
-            judge_options = {**llm_options, "model": judge_model} if judge_model else llm_options
+            judge_kw = judge_options(llm_options, judge_model)
             try:
                 verdicts, judge_call = judge_support(as_answer([r.candidate for r in clean], []),
-                                                     pack, engine=engine, **judge_options)
+                                                     pack, engine=engine, **judge_kw)
                 for r, v in zip(clean, verdicts):   # renumber: claim = candidate position
                     r.verdict = v.model_copy(update={"claim": run.rated.index(r) + 1})
             except (MalformedOutput, LLMRefusal) as e:
