@@ -35,6 +35,7 @@ def client(label: str = "AMBIGUOUS"):
 def conn(monkeypatch):
     """Labels from this test only: its own prompt version hides any real ones."""
     monkeypatch.setattr(ac_labels, "PROMPT_VERSION", "test-labels")
+    monkeypatch.setenv("LLM_MODEL_AC_CLASSIFIER", "claude-haiku-5-5")      # what client() replies as
     UsageBase.metadata.create_all(get_engine(), checkfirst=True)
     with get_engine().connect() as c:
         yield c
@@ -75,6 +76,14 @@ def test_each_text_is_rated_once_and_a_changed_text_loses_its_label(conn):
     label_missing(get_engine(), [c], client=client())
     assert len(missing(conn, RELEASE, "REFERENCE")) == len(todo) - 1
     assert replace(c, ac_text=c.ac_text + " Changed.").input_hash not in ac_labels.saved(conn, [c.input_hash])
+
+
+def test_another_models_label_is_not_reused(conn, monkeypatch):
+    c = in_scope(conn, RELEASE)[0]
+    label_missing(get_engine(), [c], client=client())
+    assert c.input_hash in ac_labels.saved(conn, [c.input_hash])
+    monkeypatch.setenv("LLM_MODEL_AC_CLASSIFIER", "claude-sonnet-5-6")
+    assert ac_labels.saved(conn, [c.input_hash]) == {}
 
 
 def test_a_malformed_reply_saves_nothing(conn):

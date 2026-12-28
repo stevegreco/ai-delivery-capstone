@@ -55,6 +55,16 @@ def test_valid_reply_is_parsed(cleanup):
     assert AC in sent["messages"][0]["content"] and REQ in sent["messages"][0]["content"]
 
 
+def test_it_has_its_own_model_and_a_model_named_by_the_caller_wins(cleanup, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "claude-haiku-5-5")
+    for own, named, used in (("claude-sonnet-5-6", None, "claude-sonnet-5-6"), ("", None, "claude-haiku-5-5"),
+                             ("claude-sonnet-5-6", "claude-opus-5-6", "claude-opus-5-6")):
+        monkeypatch.setenv("LLM_MODEL_AC_CLASSIFIER", own)
+        client, sent = fake_client(json.dumps(VALID))
+        classify_ac(AC, REQ, client=client, model=named)
+        assert sent["model"] == used
+
+
 @pytest.mark.parametrize("reply", [
     "not json at all",
     json.dumps({**VALID, "label": "MAYBE"}),           # not one of the three labels

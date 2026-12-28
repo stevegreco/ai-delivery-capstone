@@ -50,7 +50,7 @@ def step(html: str, key: str) -> str:
 def test_the_preview_shows_evidence_and_cost_and_pays_nothing(client, model):  # noqa: F811
     assert f'href="{AC}"' in client.get("/items/AC-0044").text
     page = client.get(AC).text
-    assert "about $0.01" in page and "Rate how testable they are" in page
+    assert "about $0.03" in page and "Rate how testable they are" in page
     assert "DOC-02§2" in client.get(TESTS).text
     assert model.sent == 0
 

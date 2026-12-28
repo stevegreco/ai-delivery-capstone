@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from delivery_assurance.llm import LLMResult, MalformedOutput, complete, trace
+from delivery_assurance.llm import LLMResult, MalformedOutput, complete, model_for, trace
 from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 
 # v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
@@ -29,6 +29,8 @@ from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 # tie-break. One change per version; earlier versions are in git history.
 # v7 (W8-02 D8): v6 + SOURCE_IS_DATA. injection-eval compares the two.
 PROMPT_VERSION = "ac-classifier@v7"
+TASK = "ac-classifier"      # its own model: LLM_MODEL_AC_CLASSIFIER (ADR 0007)
+EST_COST = 0.006            # per criterion on Sonnet 5.6, measured W8-02; Haiku 5.5 is about 0.0004
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -99,10 +101,12 @@ def parse(result: LLMResult) -> ACQuality:
         raise MalformedOutput(result, e) from e
 
 
-@trace("ac-classifier")
+@trace(TASK)
 def classify_ac(ac_text: str, requirement_text: str, **llm_options) -> tuple[ACQuality, LLMResult]:
     """Classify one AC. Returns the validated answer and the call record (cost,
-    llm_call id). llm_options pass through to complete(): model, effort, client."""
+    llm_call id). llm_options pass through to complete(): model, effort, client.
+    With no model given it uses its own setting; a caller that names one gets that one."""
+    llm_options["model"] = llm_options.get("model") or model_for(TASK)
     result = complete(PROMPT_VERSION, INSTRUCTIONS, user_input(ac_text, requirement_text),
                       output_schema=output_schema(), **llm_options)
     return parse(result), result

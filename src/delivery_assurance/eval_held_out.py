@@ -5,7 +5,7 @@ well it was tuned. This checks it on 15 criteria the tuning never saw: AI-writte
 W5-02 run on 2026-12-08, made after the prompt's last tuned version (v6) and never reviewed.
 
     uv run eval-held-out --label     # a person labels the 15, one at a time; stop and resume freely
-    uv run eval-held-out             # then: rate each 3 times and compare (paid, about $0.02)
+    uv run eval-held-out             # then: rate each 3 times and compare (paid, about $0.27 on Sonnet)
 
 The order matters. Labels come first, and the model isn't run until every case has one, so nobody
 can label with the new ratings in view. eval/labels/held_out_cases.csv is the frozen sample: the 27
@@ -21,19 +21,17 @@ from contextvars import copy_context
 from datetime import datetime, timezone
 from pathlib import Path
 
-from delivery_assurance.ac_classifier import PROMPT_VERSION, classify_ac
+from delivery_assurance.ac_classifier import EST_COST, PROMPT_VERSION, TASK, classify_ac
 from delivery_assurance.ac_rule import classify_by_rule
 from delivery_assurance.golden import ROOT
-from delivery_assurance.llm import LLMRefusal, MalformedOutput, default_model, eval_run
+from delivery_assurance.llm import LLMRefusal, MalformedOutput, eval_run, model_for
 
 CASES = ROOT / "eval" / "labels" / "held_out_cases.csv"
 LABELS = ROOT / "eval" / "labels" / "held_out_labels.csv"
-OUT = ROOT / "eval" / "results" / "held-out.md"
-RAW = ROOT / "eval" / "results" / "held-out-outputs.csv"   # every rating, so a new report needs no new calls
+RESULTS = ROOT / "eval" / "results"
 FIELDS = ["case", "label", "reason", "unsure"]
 KEYS = {"t": "TESTABLE", "a": "AMBIGUOUS", "i": "INCOMPLETE"}
 REPEAT = 3
-EST_COST = 0.0004   # per call on Haiku 5.5
 
 
 def read(path: Path) -> list[dict]:
@@ -74,6 +72,13 @@ def label_all(cases: list[dict], path: Path = LABELS, ask=input) -> int:
     return 0
 
 
+def result_files(model: str) -> tuple[Path, Path]:
+    """The report, and every rating (so a new report needs no new calls). One pair per model,
+    so scoring a new model never overwrites the last one's evidence."""
+    name = f"held-out-{model.removeprefix('claude-')}"
+    return RESULTS / f"{name}.md", RESULTS / f"{name}-outputs.csv"
+
+
 def rate(case: dict) -> tuple[str, str, float, int]:
     """(label, every reason, cost, llm_call id). The first reason alone can be about what is clear."""
     try:
@@ -92,6 +97,7 @@ def report(cases: list[dict], labels: dict[str, dict], rated: dict[str, list[tup
     rule = sum(classify_by_rule(c["criterion"]).label == human[c["case"]] for c in cases)
     common, always = Counter(human.values()).most_common(1)[0]
     two_way = sum(r[0] in KEYS.values() and (r[0] == "TESTABLE") == (human[k] == "TESTABLE") for k, r in runs)
+    raw = result_files(model)[1].name
     names = [*KEYS.values(), *sorted({r[0] for _, r in runs} - set(KEYS.values()))]
     table = Counter((human[k], r[0]) for k, r in runs)
     lines = ["# Held-out check of the AC classifier (W8-02)", "",
@@ -124,7 +130,7 @@ def report(cases: list[dict], labels: dict[str, dict], rated: dict[str, list[tup
               "- They come from runs 90 to 98. [ac-generation.md](ac-generation.md) shows a later run, 112 to 120.",
               "- Opus 5.5 with the v6 prompt had already rated 12 of the 15 sampled criteria. Those ratings were in "
               "the database when the labels were made. The other 3 were blocked drafts, never rated.",
-              f"- Every rating, with its llm_call id: [{RAW.name}]({RAW.name}).",
+              f"- Every rating, with its llm_call id: [{raw}]({raw}).",
               f"- Cost: ${sum(r[2] for _, r in runs):.4f}."]
     return "\n".join(lines) + "\n"
 
@@ -147,20 +153,22 @@ def main() -> None:
     if bad := [k for k, r in labels.items() if r["label"] not in KEYS.values()]:
         ap.error(f"not a label in {LABELS.name}: {', '.join(bad)}. Use {', '.join(KEYS.values())}")
     load_dotenv()
-    print(f"{len(cases) * REPEAT} calls on {default_model()}, about "
-          f"${len(cases) * REPEAT * EST_COST:.2f} at Haiku 5.5 prices")
+    model = model_for(TASK)
+    out, raw = result_files(model)
+    print(f"{len(cases) * REPEAT} calls on {model}, about "
+          f"${len(cases) * REPEAT * EST_COST:.2f} at Sonnet 5.6 prices")
     jobs = [c for c in cases for _ in range(REPEAT)]
     tag = f"held-out@{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
     with eval_run(tag), ThreadPoolExecutor(6) as pool:      # a thread doesn't inherit eval_run by itself
         got = [f.result() for f in [pool.submit(copy_context().run, rate, c) for c in jobs]]
-    with RAW.open("w", newline="") as f:
+    with raw.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["case", "run", "human", "rating", "reasons", "cost_usd", "call_id"])
         w.writerows([c["case"], i % REPEAT + 1, labels[c["case"]]["label"], *g]
                     for i, (c, g) in enumerate(zip(jobs, got)))
     rated = {c["case"]: got[i * REPEAT:(i + 1) * REPEAT] for i, c in enumerate(cases)}
-    OUT.write_text(report(cases, labels, rated, default_model()))
-    print(f"Wrote {OUT.name} and {RAW.name} in {OUT.parent.relative_to(ROOT)}, logged as {tag}")
+    out.write_text(report(cases, labels, rated, model))
+    print(f"Wrote {out.name} and {raw.name} in {out.parent.relative_to(ROOT)}, logged as {tag}")
 
 
 if __name__ == "__main__":
