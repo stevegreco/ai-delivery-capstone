@@ -19,12 +19,13 @@ The order is deliberate:
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
 | 1 | W8-02 Final evaluation and defense prep | Human | Closes the original scope |
-| 2 | W8-13 Restyle the existing pages | Decide first | Applies the redesign before W8-09 adds pages to the same templates |
-| 3 | W8-09 Change impact and project switcher in the app | Decide first | The §26 scenario and Sets A–C only run from the command line |
-| 4 | W8-14 AI quality page and summary updates in the app | Decide first | Evaluation scores and summary updates aren't in the app |
-| 5 | W8-15 Approve agent test runs in the app | Decide first | Needs a change to ADR 0013, and runs that can be saved and resumed |
+| 2 | W8-13 Restyle the existing pages | Supporting | Applies the redesign before W8-09 adds pages to the same templates |
+| 3 | W8-09 Change impact and project switcher in the app | Supporting | The §26 scenario and Sets A–C only run from the command line |
+| 4 | W8-14 AI quality page and summary updates in the app | Supporting | Evaluation scores and summary updates aren't in the app |
+| 5 | W8-15 Approve agent test runs in the app | Supporting | Needs a change to ADR 0013, and runs that can be saved and resumed |
+| 6 | W8-16 Live progress while drafting | Supporting | Drafting works, but the page waits without showing progress |
 
-**Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, v2 of W8-04 on Claude Managed Agents, and W8-16 live progress while drafting.
+**Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
 **Dropped:** W4-05 requirement extraction ([ADR 0005](../adr/0005-no-requirement-extraction.md)) and W5-05 conflicts between current documents.
 
@@ -48,7 +49,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 28 · Agentic execution.** W8-04 is core and v1 only. The mock runner replays recorded runs, which never count as readiness evidence, and a person approves every run.
 - **Dec 28 · Final review.** Re-checked against the use case. Four gaps added to W8-02: the §26 scenario end to end, a first approved AI test, ambiguity in readiness, and a current scorecard with every golden scored.
 - **Dec 28 · Additions after the final evaluation.** W8-09 to W8-12 added from the gaps the final evaluation left open. W8-09 comes right after W8-02; the other three are stretch, ahead of W8-03 and W8-04 v2.
-- **Dec 28 · App redesign.** W8-13 to W8-16 added for the redesign. W8-13 restyles the existing pages and now comes before W8-09; W8-14 and W8-15 follow it; W8-16 is stretch, last.
+- **Dec 28 · App redesign.** W8-13 to W8-16 added for the redesign. W8-13 restyles the existing pages and now comes before W8-09; W8-14, W8-15 and W8-16 follow it. All are supporting tier.
 
 ## The original plan
 

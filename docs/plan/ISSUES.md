@@ -363,7 +363,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 > **Added Dec 28**, after the final evaluation. The app shows only the reference project, and change impact has no page, so the §26 scenario and Sets A, B and C can only be shown from the command line.
 - **Learn:** Carrying one context (the project) through every page and query without mixing rows from two projects.
 - **Do:** Let the reviewer choose a loaded project, and show that project's releases, coverage and readiness. Add a change impact page with the impacted items, their action and the stale tests. Reuse the functions behind `uv run change-impact` and `uv run readiness`.
-- **Decide first:** the depth tier; how the project is carried (URL or saved choice); which pages support other projects (drafting, review and Ask rely on the reference documents); and where change impact sits in the navigation.
+- **Decided (Dec 28, by Steve):** supporting tier; the project is part of the web address; drafting, review, Ask and the test agent work on the reference project only; Changes and Projects sit in the sidebar.
 - **Done when:** The §26 steps that need no new drafts can be shown in the browser on `DEMO`, Sets A, B and C open in the app, and the pages agree with the command-line reports.
 - **Check yourself:** What stops a row from one project appearing as evidence in another?
 
@@ -402,7 +402,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 > **Added Dec 28**, from the app redesign. The new look applies first to pages that already work. It comes before W8-09 because both change the same templates.
 - **Learn:** Changing how an app looks without changing what it decides, and where a design system helps or falls short.
 - **Do:** Apply the "Redesign" page of the design canvas to the home, release, item, explore, drafting, review and Ask pages, including the phone layouts. Make light the default theme. Keep Taproot overrides together in one marked place, so they can be deleted when Taproot catches up. No new features, and no links to pages that don't exist yet.
-- **Decide first:** the depth tier; sidebar or top bar; whether a link may look like a button; whether the palette picker stays; and how to treat pages the design doesn't draw (coverage, review history, stale approvals, golden matches and AI runs).
+- **Decided (Dec 28, by Steve):** supporting tier; the sidebar, as drawn; links look like links, not buttons; the Tidal palette only, with no palette picker; pages the design doesn't draw keep their features and get the new style.
 - **Done when:** the pages in scope follow the design, work at desktop and phone widths in light and dark and by keyboard, keep every action they have today, and the test suite passes.
 - **Check yourself:** How would you show that the restyle changed no decision, number or citation?
 
@@ -412,7 +412,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 > **Added Dec 28**, from the app redesign. Evaluation scores exist only as written reports, and a readiness summary can be refreshed only from the command line.
 - **Learn:** Showing how good an AI feature is to someone who didn't build it, including where it fails.
 - **Do:** Save golden results as data the app can read. Add a page with the golden score, why scenarios failed, the model used for each job, and cost. Add an Update summary button to the release page that shows the estimated cost first, and reuse the function behind `uv run readiness-summary`.
-- **Decide first:** the depth tier; where results are stored; whether saved reports are imported or the page starts with the next run; and whether the page replaces the AI runs and golden match pages.
+- **Decided (Dec 28, by Steve):** supporting tier; the page starts from the saved final evaluation (23 of 30).
 - **Done when:** the page's numbers match the reports in `eval/results/`, each failed scenario says why it failed, and one click on Update summary never pays twice.
 - **Check yourself:** Why should a score name the run, model and prompt version it came from?
 
@@ -422,16 +422,16 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 > **Added Dec 28**, from the app redesign. [ADR 0013](../adr/0013-agentic-test-execution.md) D6 keeps approval on the command line, because a page needs a run that can be saved and resumed.
 - **Learn:** Pausing an agent for a person: what must be saved, and what must be checked again on resume.
 - **Do:** Save a run that is waiting for approval, and resume it after the decision. Add a page with the agent's steps, the exact run it proposes with its warnings, and Approve or Reject. Keep the command line working through the same functions.
-- **Decide first:** whether to amend ADR 0013 D6; the depth tier; how a paused run is stored; whether a waiting run expires; and what is checked again before it resumes.
+- **Decided (Dec 28, by Steve):** amend ADR 0013 D6; supporting tier; a waiting run is saved in the database and expires after 24 hours; eligibility and newer runs are checked again on approval; one approval covers one exact run; mock results never count toward readiness.
 - **Done when:** a run started in the app survives a restart while it waits, an approval still covers one exact run and is used once, a rejection ends the run, and mock results still never count toward readiness.
 - **Check yourself:** What could change between the proposal and the approval, and what stops an outdated approval from running?
 
 ### W8-16 · Live progress while drafting
-`week-8` `build` `stretch`
-**Status:** Stretch
+`week-8` `build`
+**Status:** Remaining (6th in the order)
 > **Added Dec 28**, from the app redesign. Drafting works today, but the page waits for up to about a minute without showing progress ([ADR 0008](../adr/0008-ui-stack.md), W8-06 amendment).
 - **Learn:** Running slow work in the background and reporting its real state.
 - **Do:** Show each drafting step as it happens, and let a person leave the page and come back to the run.
-- **Decide first:** how work runs in the background without a new service if possible, how the page gets updates, and the ADR 0008 amendment.
+- **Decided (Dec 28, by Steve):** supporting tier; drafting runs in the background inside the app, with an ADR 0008 amendment and no new service.
 - **Done when:** the steps shown are the run's real steps, a failed step says what failed, and closing or reloading the page neither loses the run nor pays twice.
 - **Check yourself:** What happens to a run if the server restarts halfway through?
