@@ -137,7 +137,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>The check is now built, with 15 of those criteria frozen as the sample. A person labels them first, and the command refuses to call the model until all 15 are done, so no one can label with the answer in view.</p>
   <pre data-copy="uv run eval-held-out --label">uv run eval-held-out --label</pre>
   <pre data-copy="uv run eval-held-out">uv run eval-held-out</pre>
-  <p class="limit"><b>Open:</b> the labels don't exist yet, so there is no held-out score. The second command costs about $0.02 and writes <code>held-out.md</code> and every rating to <code>held-out-outputs.csv</code>, both in <code>eval/results/</code>.</p>
+  <p>The classifier matched Steve's exact label in <b>23 of 45</b> ratings, against 40 of 45 on the criteria it was tuned on. Always answering <code>AMBIGUOUS</code> would score 60%, more than its 51%.</p>
+  <p>The misses have a pattern. It flagged all 10 criteria that contain an unfilled placeholder. The other 5 were called testable by Steve, and by a Claude agent that labelled the same 15 from the guide alone. The classifier agreed in 2 of 15 ratings.</p>
+  <p class="limit"><b>Limits:</b> 15 criteria, one pass by each labeller. The agent is also Claude, so it's a second opinion and Steve's labels stay the answer key. The prompt wasn't changed after seeing the score. Every rating is in <code>held-out-outputs.csv</code>.</p>
 </section>
 
 <section id="code">
@@ -154,8 +156,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="gotchas">
   <h2>Gotchas</h2>
-<div class="gotcha"><h3>The held-out set had no answer key</h3><p>The plan had named the W5-02 criteria as the held-out test. Review decisions looked like labels, but approving a draft asks whether the documents support it, not only whether it's clear.</p><p class="ev">Evidence: 82 stored drafts, none labelled for clarity by a person.</p><p class="now"><b>Now:</b> 15 are frozen and waiting for blind labels.</p></div>
-<div class="gotcha"><h3>The classifier disagrees with our own approvals</h3><p>It rates almost every approved AI-written criterion as unclear. Eight of them were approved exactly as drafted, and an earlier model and prompt had rated all eight testable.</p><p class="ev">Evidence: 20 of 22 rated <code>AMBIGUOUS</code>. For <code>AC-0044-G3</code> it accepts the 800 ms target as "concrete and observable", then objects that "representative traffic mix" and "realistic payloads" have no defined profile.</p><p class="now"><b>Now:</b> we don't know which side is wrong. Until the held-out labels exist, read the unclear list as things to check, not as a measurement.</p></div>
+<div class="gotcha"><h3>The held-out set had no answer key</h3><p>The plan had named the W5-02 criteria as the held-out test. Review decisions looked like labels, but approving a draft asks whether the documents support it, not only whether it's clear.</p><p class="ev">Evidence: 82 stored drafts, none labelled for clarity by a person.</p><p class="now"><b>Now:</b> Steve labelled 15 before the model rated them, and the score is in.</p></div>
+<div class="gotcha"><h3>The classifier disagrees with our own approvals</h3><p>It rates almost every approved AI-written criterion as unclear. Eight of them were approved exactly as drafted, and an earlier model and prompt had rated all eight testable.</p><p class="ev">Evidence: 20 of 22 rated <code>AMBIGUOUS</code>. For <code>AC-0044-G3</code> it accepts the 800 ms target as "concrete and observable", then objects that "representative traffic mix" and "realistic payloads" have no defined profile.</p><p class="now"><b>Now:</b> the held-out check points to the classifier being too strict. Read the unclear list as things to check, not as a measurement.</p></div>
 <div class="gotcha"><h3>125 of 137 unclear says more about the data than the release</h3><p>The dataset's criteria are copies of five templates, and Steve labelled four of the five unclear.</p><p class="ev">Evidence: on the fifth, the audit template, the classifier called 34 of 48 copies testable, so it isn't steady on near-identical text.</p><p class="now"><b>Now:</b> the count is shown with the note that an AI rated them, and it never affects the decision.</p></div>
 <div class="gotcha"><h3>The injection defence made no measurable difference</h3><p>The models ignored the planted text without the rule too. The test can't tell a good rule from an unnecessary one.</p><p class="ev">Evidence: 0 of 15 runs followed it, with and without the rule.</p><p class="now"><b>Now:</b> the rule stays because it costs almost nothing. The real protection is that model output is checked by code and approved by a person.</p></div>
 <div class="gotcha"><h3>An approved test didn't unblock anything</h3><p>It's tempting to demo this as a release turning green. It shows the chain working, no more.</p><p class="ev">Evidence: uncovered blockers went from 5 to 4, tests not run from 9 to 10, and R26.10 stayed <code>BLOCKED</code>.</p><p class="now"><b>Now:</b> say both numbers together.</p></div>
@@ -167,7 +169,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ol>
     <li>Someone reads "77% correct" and asks whether to trust the system. What do you say about the seven failures before you say yes or no?</li>
     <li>Why is 40 of 45 not an accuracy figure, and what would make it one?</li>
-    <li>If your held-out labels disagree with the classifier on most criteria, what changes in the product, and what doesn't have to?</li>
+    <li>Your held-out labels disagree with the classifier in about half its ratings. What changes in the product, and what doesn't have to?</li>
     <li>G-027 fails on retrieval though its answer was right. Would you fix the search, the golden, or neither?</li>
     <li>Both arms of the injection test scored zero. How would you design a test that could show the rule matters?</li>
     <li>The model could have written a plausible cart rule. Which part of the design made it ask, and what would have caught it if it hadn't?</li>

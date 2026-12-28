@@ -1,0 +1,16 @@
+case,label,reason,unsure
+C63,TESTABLE,"Each outcome can be checked: message does not state ""failed"", retry only after reconciliation, existing outcome shown, and no duplicate transaction.",
+C60,INCOMPLETE,"The input ""<promotion>"" is an unfilled placeholder, so the checkout to set up is not specified, although the outcomes are observable.",yes
+C59,INCOMPLETE,"""<promotion eligibility rule>"" and ""<promotion>"" are unfilled, so a tester cannot set up an ineligible customer.",
+C69,AMBIGUOUS,"The duplicate submit can be run, but the expected ""<duplicate request result code>"" is a placeholder.",
+C43,INCOMPLETE,"The 800 ms threshold is concrete, but ""<representative traffic mix and load level>"" is unfilled, so the load test cannot be set up.",
+C51,AMBIGUOUS,"A non-responding gateway can be simulated, but ""<maximum time to show timeout message>"" and ""<authorization p95 latency target>"" leave no pass threshold.",yes
+C66,AMBIGUOUS,"The audit event can be retrieved, but ""<required timestamp format and time zone>"" and ""<allowed timestamp tolerance>"" leave the verdict undefined.",
+C62,AMBIGUOUS,"The timeout can be triggered, but the expected ""<recoverable state name>"" is a placeholder.",
+C48,TESTABLE,"The message can be checked for not stating or implying failure, not exposing ""processor internals"", and offering retry only after reconciliation.",yes
+C47,TESTABLE,"The outcomes are concrete: existing outcome shown, existing transaction returned, and ""exactly one payment charge"" for the key.",
+C45,TESTABLE,"The outcomes are concrete: no ""failed"" message, retry only after reconciliation, and ""exactly one order and one payment"" for the key.",
+C57,TESTABLE,"Accessible name, keyboard operation, visible focus and programmatic error association are each pass or fail checks.",
+C67,AMBIGUOUS,"An invalid quantity can be submitted, but ""<validation result code>"" is a placeholder and ""understandable"" has no defined measure.",yes
+C52,AMBIGUOUS,"The latency test names its measure, but ""<refund state p95 latency target>"" is an unfilled threshold.",yes
+C56,INCOMPLETE,"""<max failed login attempts>"" and ""<rate-limit time window>"" are unfilled, so a tester cannot set up the triggering condition.",

@@ -12,7 +12,7 @@ The order is deliberate:
 
 **Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In progress:** W8-02 final evaluation. The build pieces and the golden run are done; the held-out labels and the defense prep are left.
+**In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
 ### Remaining work, in order
 
