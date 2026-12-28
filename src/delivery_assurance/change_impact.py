@@ -51,20 +51,20 @@ def doc07_citations(conn: Connection, change_type: str, description: str | None)
 
     Searches Doc 07's prose only: its impact table (DOC-07-T1) names changes that disagree
     with the CSV (D1), so citing it would cite the wrong change. Each citation is
-    {chunk_id, citation, type_specific}. Security and scope changes have no section of
+    {chunk_id, citation, type_specific, body}. Security and scope changes have no section of
     their own and cite the general guidance (§1, §5), labelled as such."""
     if change_type not in DOC07_SECTION:
         rows = conn.execute(text("""
-            SELECT chunk_id, document_id, section, page_start FROM doc_chunk
+            SELECT chunk_id, document_id, section, page_start, body FROM doc_chunk
             WHERE chunk_id = ANY(:ids) ORDER BY chunk_id"""), {"ids": DOC07_GENERAL})
-        return [{"chunk_id": r.chunk_id, "type_specific": False,
+        return [{"chunk_id": r.chunk_id, "type_specific": False, "body": r.body,
                  "citation": f"{r.document_id} §{r.section} p.{r.page_start} "
                              f"[{r.chunk_id}, general: no section for {change_type}]"}
                 for r in rows]
     query = f"{TYPE_WORDS[change_type]}: {description or ''}"
     hit = retrieval.search(conn, query, k=1, document_id="DOC-07", kind="prose")[0]
     return [{"chunk_id": hit.chunk_id, "citation": hit.citation,
-             "type_specific": hit.section == DOC07_SECTION[change_type]}]
+             "type_specific": hit.section == DOC07_SECTION[change_type], "body": hit.body}]
 
 
 ACTION_ORDER = ["NEW_TEST_REQUIRED", "REGENERATE", "REVALIDATE", "NO_ACTION"]

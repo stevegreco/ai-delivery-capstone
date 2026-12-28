@@ -92,11 +92,11 @@ def test_the_app_lists_unclear_requirements_and_their_page_opens(conn):
     app.dependency_overrides[db] = lambda: conn
     try:
         browser = TestClient(app, base_url="http://localhost")
-        page = browser.get(f"/releases/{RELEASE}").text
+        page = browser.get(f"/p/REFERENCE/releases/{RELEASE}").text
         section = page[page.index("Unclear requirements"):]
         assert c.ac in section[:section.index("</details>")]
         assert "has no threshold" not in section          # the list stays short
-        assert "&#39;fast&#39; has no threshold." in browser.get(f"/items/{c.requirement}").text
+        assert "&#39;fast&#39; has no threshold." in browser.get(f"/p/REFERENCE/items/{c.requirement}").text
     finally:
         app.dependency_overrides.pop(db)
 

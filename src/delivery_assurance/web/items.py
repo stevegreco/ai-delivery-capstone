@@ -6,10 +6,13 @@ the few neighbours the chain queries don't show (a test's runs, a run's test).
 """
 
 from collections.abc import Iterable
+from urllib.parse import quote
 
 from sqlalchemy import Connection, text
 
-# ID prefix -> table. A fixed list, so the table name in the SQL below is never user input.
+# Kind -> table. A fixed list, so the table name in the SQL below is never user input. The kind
+# comes from the table a row is in, never from its ID: only the reference project's IDs start
+# with these prefixes (COM-146 is a requirement and COM-151 a defect).
 TABLES = {
     "REQ": "requirement",
     "AC": "acceptance_criterion",
@@ -22,15 +25,30 @@ TABLES = {
 # Internal keys and the raw payload are dropped; the source file and row stay, as the citation.
 HIDDEN = ["id", "project_id", "source_file_id", "source_payload"]
 
+KINDS = " UNION ALL ".join(
+    f"SELECT '{kind}' AS kind, x.external_id AS id FROM {table} x "
+    "WHERE x.project_id = (SELECT id FROM project WHERE key = :project) AND x.external_id = ANY(:ids)"
+    for kind, table in TABLES.items())
 
-def kind_of(item: str) -> str | None:
-    prefix = item.split("-", 1)[0]
-    return prefix if prefix in TABLES else None
+
+def kinds(conn: Connection, ids: Iterable[str], project: str) -> dict[str, str]:
+    """What each ID is in this project. IDs it doesn't have are left out."""
+    rows = conn.execute(text(KINDS), {"project": project, "ids": sorted({i for i in ids if i})})
+    return {r.id: r.kind for r in rows}
+
+
+def own_page(conn: Connection, item: str, project: str) -> str | None:
+    """The path of a release or a change, which have pages of their own."""
+    for table, path in (("release", "/releases/"), ("requirement_change", "/changes/")):
+        if conn.execute(text(f"SELECT 1 FROM {table} x JOIN project p ON p.id = x.project_id AND p.key = :project "
+                             "WHERE x.external_id = :item"), {"project": project, "item": item}).first():
+            return path + quote(item)
+    return None
 
 
 def record(conn: Connection, item: str, project: str) -> dict | None:
     """The row for one ID: its own fields, plus the source file and row it was loaded from."""
-    kind = kind_of(item)
+    kind = kinds(conn, [item], project).get(item)
     if kind is None:
         return None
     row = conn.execute(text(f"""
@@ -95,9 +113,9 @@ def related(conn: Connection, item: str, kind: str, project: str) -> list[dict]:
 
 
 def story(conn: Connection, requirement: str, project: str) -> dict | None:
-    """The user story written for a requirement (the dataset has one each)."""
+    """A requirement's first user story, and how many it has (Set C has several each)."""
     row = conn.execute(text("""
-        SELECT s.external_id AS id, s.story, s.status FROM user_story s
+        SELECT s.external_id AS id, s.story, s.status, count(*) OVER () AS total FROM user_story s
         JOIN requirement r ON r.id = s.requirement_id
         JOIN project p ON p.id = r.project_id AND p.key = :project
         WHERE r.external_id = :requirement ORDER BY s.external_id LIMIT 1"""),
@@ -157,7 +175,7 @@ def test_defects(conn: Connection, test: str, project: str) -> list[dict]:
 test_defects.__test__ = False
 
 
-# ID prefix -> (table, human-readable text column). Used to show names alongside bare IDs.
+# Kind -> (table, human-readable text column). Used to show names alongside bare IDs.
 TITLE_COLUMNS = {
     "REQ": ("requirement", "title"),
     "AC": ("acceptance_criterion", "criterion"),
@@ -169,8 +187,7 @@ TITLE_COLUMNS = {
 def titles(conn: Connection, external_ids: Iterable[str], project: str) -> dict[str, str]:
     """Look up a short human title or summary for any REQ, AC, TC or DEF IDs."""
     by_kind: dict[str, list[str]] = {}
-    for ext_id in external_ids:
-        kind = kind_of(ext_id) if ext_id else None
+    for ext_id, kind in kinds(conn, external_ids, project).items():
         if kind in TITLE_COLUMNS:
             by_kind.setdefault(kind, []).append(ext_id)
     found: dict[str, str] = {}

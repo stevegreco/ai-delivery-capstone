@@ -4,8 +4,8 @@
 {% block title %}Traceability{% endblock %}
 {% block content %}
 {% if active_release %}
-{{ page_head("Traceability", "Every requirement in " ~ active_release ~ ", with its criteria, tests, runs and defects.", [("Releases", "/"), (active_release, "/releases/" ~ active_release)], "Traceability") }}
-{{ release_tabs(active_release, "/explore?release=" ~ active_release) }}
+{{ page_head("Traceability", "Every requirement in " ~ active_release ~ ", with its criteria, tests, runs and defects.", [("Releases", in_project("/releases")), (active_release, href_for(active_release))], "Traceability") }}
+{{ release_tabs(active_release, in_project("/traceability?release=" ~ active_release)) }}
 {% else %}
 {{ page_head("Traceability", "Every requirement, with its criteria, tests, runs and defects.") }}
 {% endif %}
@@ -17,7 +17,7 @@
   {% endfor %}
 </nav>
 
-<form method="get" action="/explore" class="filters">
+<form method="get" action="{{ in_project("/traceability") }}" class="filters">
   <input type="hidden" name="view" value="{{ active_view }}">
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">
     <option value="all">All releases</option>
@@ -53,7 +53,7 @@
     <span class="row nw">{% if req.health_label %}<ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge>{% endif %}{{ icon("down", class="turn") }}</span></summary>
   <div class="fold-body col g12">
     {% if req.description %}<p>{{ shorten(req.description, 220) }}</p>{% endif %}
-    <p class="sm mut">{% if req.releases %}In {{ req.releases | join(", ") }}{% else %}Not in a release{% endif %}{% if req.domain %} · {{ req.domain }}{% endif %} · <ds-link href="/items/{{ req.external_id }}">Open {{ req.external_id }}</ds-link></p>
+    <p class="sm mut">{% if req.releases %}In {{ req.releases | join(", ") }}{% else %}Not in a release{% endif %}{% if req.domain %} · {{ req.domain }}{% endif %} · <ds-link href="{{ href_for(req.external_id) }}">Open {{ req.external_id }}</ds-link></p>
 
     {% if req.acs %}<div class="card list">
     {% for ac in req.acs %}
@@ -111,7 +111,7 @@
 
 {% elif active_view == "acs" %}
 <section class="card"><div class="tw"><table class="t stack" aria-label="Acceptance criteria">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Status</th><th scope="col">Requirement</th><th scope="col">Active tests</th><th scope="col">Action</th></tr></thead>
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Status</th><th scope="col">Requirement</th><th scope="col">Active tests</th>{% if is_reference() %}<th scope="col">Action</th>{% endif %}</tr></thead>
     <tbody>
     {% for ac in acs %}
       <tr>
@@ -119,7 +119,7 @@
         <td data-l="Status">{{ status(ac.status) }}</td>
         <td data-l="Requirement">{{ id_link(ac.requirement) }} <span class="sm mut">{{ ac.priority }}</span><br><span class="sm mut">{{ shorten(ac.requirement_title, 70) }}</span></td>
         <td data-l="Active tests">{{ ac.active_tests }}</td>
-        <td>{% if ac.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac.external_id) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac.external_id) }}{% endif %}</td>
+        {% if is_reference() %}<td>{% if ac.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac.external_id) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac.external_id) }}{% endif %}</td>{% endif %}
       </tr>
     {% else %}
       <tr><td colspan="5">No acceptance criteria match these filters.</td></tr>

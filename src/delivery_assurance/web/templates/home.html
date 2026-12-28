@@ -21,11 +21,13 @@
 {% elif near.r %}{% set sub = "Nothing blocks " ~ near.r.release ~ ", but " ~ count(near.key[1], "thing") ~ " need" ~ ("s" if near.key[1] == 1 else "") ~ " a person to look first." %}{% endif %}
 {{ page_head((ready | length ~ " of " ~ releases | length ~ " releases ready") if ready else "No release is ready yet", sub) }}
 
+{% if is_reference() %}
 <form class="ask" method="get" action="/ask" role="search">
   <label for="q" class="sr">Ask a question</label>{{ icon("ask", 18, "mut") }}
   <input id="q" name="q" type="text" required placeholder="Ask about a requirement, a test or a policy">
   <ds-button type="submit" variant="primary">Ask</ds-button>
 </form>
+{% endif %}
 
 <section class="card" aria-labelledby="releases">
   <div class="chead row sp"><h2 id="releases">Releases</h2><p class="sm mut">Fixed rules decide the status, never AI</p></div>
@@ -35,7 +37,7 @@
     <li class="li release">
       <div class="row sp g16">
         <div class="col g4" style="flex: 1 1 250px">
-          <div class="row"><h3><a href="/releases/{{ r.release }}" style="font-size: 1.125rem">{{ r.release }}</a></h3>
+          <div class="row"><h3><a href="{{ href_for(r.release) }}" style="font-size: 1.125rem">{{ r.release }}</a></h3>
             <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge></div>
           <p class="sm mut">
             {%- if r.defects %}{{ count(r.defects, "serious defect") }}{% endif %}{{ ", " if r.defects and r.gaps }}{% if r.gaps %}{{ count(r.gaps, "requirement") }} with no active test{% endif %}
@@ -67,10 +69,12 @@
   {% set needs %}
   {{ need(site.waiting, "AI draft to check", "AI drafts to check", "Nothing AI writes counts until a person approves it.", "Check drafts", "/review") }}
   {{ need(site.stale, "approval to check again", "approvals to check again", "The requirement changed after the approval.", "Check approvals", "/review/stale") }}
-  {{ need(todo.uncovered_acs, "approved criterion has no active test", "approved criteria have no active test", "In any release. AI can draft the tests.", "Draft tests", "/draft?release=all#tests") }}
-  {{ need(todo.draft_acs, "criterion is still a draft", "criteria are still drafts", "They have to be clear before anyone writes tests.", "Clarify criteria", "/draft?release=all#criteria") }}
+  {% set drafting = is_reference() %}
+  {% set all_acs = in_project("/traceability?release=all&view=acs") %}
+  {{ need(todo.uncovered_acs, "approved criterion has no active test", "approved criteria have no active test", "In any release." ~ (" AI can draft the tests." if drafting), *(("Draft tests", "/draft?release=all#tests") if drafting else ("See criteria", all_acs))) }}
+  {{ need(todo.draft_acs, "criterion is still a draft", "criteria are still drafts", "They have to be clear before anyone writes tests.", *(("Clarify criteria", "/draft?release=all#criteria") if drafting else ("See criteria", all_acs))) }}
   {% endset %}
-  {% if needs.strip() %}<ul class="list">{{ needs }}</ul>{% else %}<p class="pad">Nothing is waiting for you.</p>{% endif %}
+  {% if needs.strip() %}<ul class="list">{{ needs }}</ul>{% else %}<p class="pad">{{ "Nothing is waiting for you." if is_reference() else "No criteria are waiting for work. What keeps a release back is listed above." }}</p>{% endif %}
 </section>
 
 <section class="card">
@@ -78,8 +82,13 @@
   <ol class="list">
     <li class="li col g4"><h3>Check a release</h3><p class="sm mut">Fixed rules decide: Ready, Ready with accepted risk, Needs review, or Blocked. A risk counts as accepted only when a named person records it with a reason.</p></li>
     <li class="li col g4"><h3>See the trail</h3><p class="sm mut">Every requirement links to its criteria, tests, runs and defects, from the team's own records.</p></li>
+    {% if is_reference() %}
     <li class="li col g4"><h3>Fill the gaps</h3><p class="sm mut">AI drafts tests or clearer criteria. You see its sources and the price first.</p></li>
     <li class="li col g4"><h3>Decide</h3><p class="sm mut">A person checks each draft and approves it, or it doesn't count.</p></li>
+    {% else %}
+    <li class="li col g4"><h3>See what a change does</h3><p class="sm mut">Fixed rules find the criteria and tests a change affects, and the passes that are out of date.</p></li>
+    <li class="li col g4"><h3>Use AI on the Reference project</h3><p class="sm mut">Ask, AI drafts and review work on that project only. They cite its policy documents.</p></li>
+    {% endif %}
   </ol>
 </section>
 </div>

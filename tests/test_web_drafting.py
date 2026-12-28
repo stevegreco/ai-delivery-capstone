@@ -38,7 +38,7 @@ def seen(page: str) -> str:
 
 
 def test_the_preview_shows_evidence_and_cost_and_pays_nothing(client, paid):  # noqa: F811
-    assert 'href="/draft/ac/AC-0044"' in client.get("/items/AC-0044").text
+    assert 'href="/draft/ac/AC-0044"' in client.get("/p/REFERENCE/items/AC-0044").text
     page = client.get("/draft/ac/AC-0044").text
     assert "DOC-06-T1" in page and "about $0.01" in page
     assert paid == []
@@ -89,7 +89,7 @@ def test_unknown_items_are_404_and_another_site_cannot_spend(client, paid):  # n
 
 
 def test_tests_are_drafted_with_the_focus_that_was_previewed(client, paid):  # noqa: F811
-    assert 'href="/draft/test/AC-0092"' in client.get("/items/AC-0092").text
+    assert 'href="/draft/test/AC-0092"' in client.get("/p/REFERENCE/items/AC-0092").text
     page = client.get("/draft/test/AC-0092", params={"focus": "duplicate payment"}).text
     assert 'name="focus" value="duplicate payment"' in page and "API-003" in page
     done = client.post("/draft/test/AC-0092", data={"seen": seen(page), "focus": "duplicate payment"})
@@ -98,7 +98,7 @@ def test_tests_are_drafted_with_the_focus_that_was_previewed(client, paid):  # n
 
 
 def test_tests_need_an_approved_ac(client, paid):  # noqa: F811
-    assert 'href="/draft/test/AC-0066"' not in client.get("/items/AC-0066").text
+    assert 'href="/draft/test/AC-0066"' not in client.get("/p/REFERENCE/items/AC-0066").text
     page = client.get("/draft/test/AC-0066").text
     assert "only from an approved criterion" in page and 'id="draft"' not in page
     assert client.post("/draft/test/AC-0066", data={"seen": 0}).status_code == 409

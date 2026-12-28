@@ -170,7 +170,7 @@ def hub(request: Request, release: str | None = None, q: str = "", conn: Connect
     def job(kind: str, acs: list) -> dict:
         """Its criteria by requirement: first those that keep a release blocked, then the rest."""
         groups = [g | {"blocks": standing[g["requirement"]]["blocks"]}
-                  for g in criteria_by_requirement(conn, acs, kind)]
+                  for g in criteria_by_requirement(conn, acs, kind, PROJECT)]
         return {"total": len(acs), "cost": KINDS[kind].cost, "first": [g for g in groups if g["blocks"]],
                 "rest": [g for g in groups if not g["blocks"]]}
 

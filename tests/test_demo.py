@@ -71,7 +71,7 @@ def test_the_demo_never_reaches_the_reference_project(conn):
 
 
 def test_demo_drafts_stay_out_of_the_web_apps_queue(conn):
-    """The app shows the reference project only, so a DEMO draft would link to a missing page."""
+    """The app reviews the reference project's drafts only (W8-09)."""
     from fastapi.testclient import TestClient
 
     from delivery_assurance.review_queue import test_rows

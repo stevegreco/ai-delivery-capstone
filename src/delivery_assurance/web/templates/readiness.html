@@ -93,6 +93,7 @@
 </div>
 
 <div class="col g24">
+{% if summary or is_reference() %}
 <section class="card pad col g16" aria-labelledby="why">
   <div class="row sp"><h2 id="why">Why, in plain words</h2>{% if summary and summary.sections %}{{ ai() }}{% endif %}</div>
   {% if summary %}
@@ -127,8 +128,9 @@
   {% else %}
   <p class="mut">No AI summary has been written for this release yet. Run <code>uv run readiness-summary {{ result.release }}</code> (about $0.13) and it will show here.</p>
   {% endif %}
-  {{ go("Ask a question", "/ask") }}
+  {% if is_reference() %}{{ go("Ask a question", "/ask") }}{% endif %}
 </section>
+{% endif %}
 
 <section class="card pad col g12">
   <h2>Requirements with an active test</h2>

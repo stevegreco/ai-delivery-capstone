@@ -25,8 +25,8 @@
 <body>
   <a class="skip" href="#main">Skip to the page</a>
   <header class="side">
-    <a class="brand" href="/"><span class="mark">{{ icon("shield") }}</span>Assurance Copilot</a>
-    <div class="proj"><span><small>Project</small><strong>Reference</strong></span></div>
+    <a class="brand" href="{{ in_project("/releases", site.project.key) }}"><span class="mark">{{ icon("shield") }}</span>Assurance Copilot</a>
+    <a class="proj" href="/projects"{% if path == "/projects" %} aria-current="page"{% endif %}><span><small>Project</small><strong>{{ site.project.short }}</strong></span>{{ icon("right") }}</a>
     {# The links live in nav.py. #}
     <nav class="navs" aria-label="Main">
       {% for group, links in nav %}
@@ -34,8 +34,9 @@
         <p id="nav-{{ loop.index }}">{{ group }}</p>
         <ul aria-labelledby="nav-{{ loop.index }}">
           {% for link in links %}
-          {% set count = site[link.count] if site and link.count else 0 %}
-          <li><a href="{{ link.href }}"{% if link == here %} aria-current="{{ "page" if path == link.href else "true" }}"{% endif %}>{{ icon(link.icon, 18) }}<span>{{ link.name }}</span>{% if count %}<span class="count">{{ count }}<span class="sr"> waiting</span></span>{% endif %}</a></li>
+          {% set href = link.at(site.project.key) %}
+          {% set count = site[link.count] if link.count else 0 %}
+          <li><a href="{{ href }}"{% if link == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ icon(link.icon, 18) }}<span>{{ link.name }}</span>{% if count %}<span class="count">{{ count }}<span class="sr"> {{ link.counts }}</span></span>{% endif %}</a></li>
           {% endfor %}
         </ul>
       </div>
@@ -45,6 +46,9 @@
   </header>
   <main class="main" id="main">
     <div class="wrap">
+      {% if site.came_from %}
+      <p class="quote">This page works on the <strong>Reference</strong> project only. You came from {{ site.came_from.name }}. <ds-link href="{{ in_project("/releases", site.came_from.key) }}">Back to {{ site.came_from.short }}</ds-link></p>
+      {% endif %}
       {% block content %}{% endblock %}
     </div>
   </main>

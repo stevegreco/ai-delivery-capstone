@@ -10,7 +10,7 @@
   {% for t in tests if t.test %}
   <li class="quote col g4"><span>{{ item_titles.get(t.test, t.test) }}</span>
     <span class="sm mut">{{ id_link(t.test) }} · {{ label(t.test_status) | lower }}{% if t.link_status != "ACTIVE" %} · its link {{ id_link(t.link) }} is {{ label(t.link_status) | lower }}{% endif %} ·
-      {% if t.latest_run %}{{ run_result(t.latest_outcome) }} in {{ id_link(t.latest_run) }}, {{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(", ") }}{% else %}never run{% endif %}</span>
+      {% if t.latest_run %}{{ run_result(t.latest_outcome) }} in {{ id_link(t.latest_run) }}, {{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d") if t.latest_run_at else "no date given"] | select | join(", ") }}{% else %}never run{% endif %}</span>
     {% if t.defects %}<span class="sm mut">Defects: {% for d in t.defects.split(", ") %}{% set id, severity, state = d.split(" ") %}{{ id_link(id) }} {{ severity }} {{ label(state) | lower }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
     {% if t.latest_evidence %}<span class="sm mut">Evidence: <code>{{ t.latest_evidence }}</code></span>{% endif %}</li>
   {% endfor %}
@@ -24,8 +24,8 @@
 {% block content %}
 {% set f = rec.fields %}
 {% set untested = lead and lead.rule.startswith("UNCOVERED") and rec.kind == "REQ" and lead.impact != "ACCEPTED_RISK" %}
-{% set crumbs = [("Releases", "/")] %}
-{% if lead %}{% set _ = crumbs.append((lead.release ~ " · " ~ label(lead.decision), "/releases/" ~ lead.release)) %}{% endif %}
+{% set crumbs = [("Releases", in_project("/releases"))] %}
+{% if lead %}{% set _ = crumbs.append((lead.release ~ " · " ~ label(lead.decision), href_for(lead.release))) %}{% endif %}
 {% set right %}{% for release in (effects or []) | map("first") | selectattr("impact", "equalto", "BLOCKED") | map(attribute="release") | unique %}<ds-badge variant="danger">Blocks {{ release }}</ds-badge>{% endfor %}{% endset %}
 {% if untested %}
 {% set title = item ~ " has no active test" %}
@@ -44,7 +44,7 @@
     <div class="card"><span class="sm mut">Requirement</span><span class="id">{{ item }}{% if f.version %} v{{ f.version }}{% endif %}</span>
       <p class="sm">{{ shorten(f.description or f.title, 120) }}</p>{{ status(f.approval_status or f.status) }}</div>
     <div class="card"><span class="sm mut">Story</span>
-      {% if trail.story %}<span class="id">{{ trail.story.id }}</span><p class="sm">{{ shorten(trail.story.story, 90) }}</p>{{ status(trail.story.status) }}
+      {% if trail.story %}<span class="id">{{ trail.story.id }}</span><p class="sm">{{ shorten(trail.story.story, 90) }}</p>{{ status(trail.story.status) }}{% if trail.story.total > 1 %}<span class="sm mut">and {{ trail.story.total - 1 }} more</span>{% endif %}
       {% else %}<span class="b">None</span>{% endif %}</div>
     <div class="card"><span class="sm mut">Criteria</span><span class="b">{{ trail.acs | length }} written, {{ trail.approved | length }} approved</span>
       <p class="sm">{% if trail.approved %}{{ some(trail.approved) }} {{ "is" if trail.approved | length == 1 else "are" }} approved.{% elif trail.acs %}A test needs an approved one.{% else %}Nobody has written any.{% endif %}</p></div>
@@ -71,7 +71,7 @@
       <p>A person reads {{ "it and sets it" if trail.tests | length == 1 else "them and sets them" }} to active in the team's test records. This costs nothing.</p>
       <ul class="col g6">{% for t in trail.tests %}<li>{{ id_link(t) }} {{ item_titles.get(t, "") }}</li>{% endfor %}</ul></div>
     {% endif %}
-    {% if trail.approved and not (step and step.href.startswith("/draft")) %}
+    {% if trail.approved and is_reference() and not (step and step.href.startswith("/draft")) %}
     <div class="pad col g6"><h3>Draft new tests with AI</h3>
       <p>AI reads the approved criteria and the policy documents, then writes drafts. Nothing counts until a person approves it.</p>
       <div class="row">{{ go("Draft tests", "/draft?q=" ~ item ~ "&release=all#tests") }}<span class="sm mut">About ${{ "%.2f" | format(draft_cost) }} for each criterion</span></div></div>
@@ -87,7 +87,7 @@
 </section>
 {% endif %}
 
-{% if rec.kind == "AC" %}
+{% if rec.kind == "AC" and is_reference() %}
 <section class="card pad col g12">
   <h2>Draft with AI</h2>
   <p>The preview is free. Drafts go to <ds-link href="/review">AI drafts</ds-link> and don't count until a person approves them.</p>
@@ -106,7 +106,7 @@
     <thead><tr><th scope="col">Release</th><th scope="col">Effect</th><th scope="col">Why</th></tr></thead>
     <tbody>
     {% for r, row in effects %}
-    <tr><th scope="row"><ds-link href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}">{{ r.release }}</ds-link></th>
+    <tr><th scope="row" style="white-space: nowrap"><ds-link href="{{ href_for(r.release) }}#{{ r.impact }}-{{ r.rule }}">{{ r.release }}</ds-link></th>
       <td data-l="Effect"><ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></td>
       <td><div class="col g4"><span>{{ "No active test" if r.rule.startswith("UNCOVERED") else row.what }}{% if row.item not in (item, row.requirement) %}, {{ id_link(row.item) }}{% endif %}</span>
         <span class="sm mut">{{ [row.what if r.rule.startswith("UNCOVERED") else "", row.owner if rec.kind == "DEF" else "", row.more] | select | join(" · ") }}</span></div></td></tr>
@@ -120,7 +120,7 @@
 <section class="card">
   <div class="chead col g4"><h2>Its criteria and tests</h2><p class="sm mut">Each acceptance criterion, the tests linked to it, and their latest run in any release.</p></div>
   <div class="list">
-  {% for ac, tests in trace | groupby("ac", default="") if ac %}
+  {% for ac, tests in trace | selectattr("ac") | groupby("ac") %}
   {% call branch(ac, tests[0].ac_status, item_titles.get(ac, "")) %}{{ traced(tests) }}{% endcall %}
   {% endfor %}
   {% set direct = trace | rejectattr("ac") | selectattr("test") | list %}
@@ -199,7 +199,7 @@
   <h2>The rule</h2>
   <div class="quote"><strong>{{ rules_map[lead.rule].title }}.</strong> {{ rules_map[lead.rule].check }}.</div>
   <p class="sm mut">{% if query %}Fixed rules run directly against project records, so the same data always gives the same answer.{% else %}An AI model rated this, so it never affects the decision.{% endif %}</p>
-  {{ go("See it on " ~ lead.release, "/releases/" ~ lead.release ~ "#" ~ lead.impact ~ "-" ~ lead.rule) }}
+  {{ go("See it on " ~ lead.release, href_for(lead.release) ~ "#" ~ lead.impact ~ "-" ~ lead.rule) }}
 </section>
 {% endif %}
 </div>
