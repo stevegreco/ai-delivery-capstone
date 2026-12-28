@@ -402,7 +402,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>A page could make a background run wait forever</h3>
     <p>Pages created missing tables inside their own open transaction. A drafting run uses a second connection, so it waited for the page, and the page waited for the run. Each piece passed its tests alone; the hang appeared when they were merged.</p>
     <p class="ev">Evidence: the merged suite stopped for 10 minutes. Postgres showed <code>CREATE TABLE drafting_run</code> blocked by a connection that was idle in a transaction.</p>
-    <p class="now"><b>Now:</b> the app creates missing tables once, commits, and only then opens a page.</p>
+    <p class="now"><b>Now:</b> the app creates missing tables once, commits, and only then opens a page. The first version of that fix had its own fault: pages opened together all tried to create them, and five of six failed. A lock lets one go first.</p>
   </div>
   <div class="gotcha">
     <h3>Tests with a fake model made 19 real calls</h3>

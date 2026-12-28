@@ -4,7 +4,9 @@ import json
 import re
 import shutil
 import subprocess
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -554,5 +556,11 @@ def test_the_app_creates_missing_tables_once_and_commits_them(monkeypatch):
 
     fake = Fake()
     monkeypatch.setattr(core, "get_engine", lambda: fake)
-    monkeypatch.setattr(core, "ensure_review_tables", lambda conn: done.append(conn))
-    assert core.engine.__wrapped__() is fake and done == ["conn", "committed"]
+    monkeypatch.setattr(core, "ensure_review_tables", lambda conn: (time.sleep(0.05), done.append(conn)))
+    core.open_engine.cache_clear()
+    try:
+        with ThreadPoolExecutor(6) as pool:          # the first pages of a browser arrive together
+            assert set(pool.map(lambda _: core.engine(), range(6))) == {fake}
+    finally:
+        core.open_engine.cache_clear()
+    assert done == ["conn", "committed"]

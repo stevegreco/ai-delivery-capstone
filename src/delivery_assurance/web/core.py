@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from threading import Lock
 from urllib.parse import parse_qs, quote, unquote
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -31,11 +32,19 @@ TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
-@cache
-def engine() -> Engine:
-    """One engine (and its connection pool) for the whole app.
+_opening = Lock()
 
-    Missing tables are created here, once, and committed. A page that created them in its own open
+
+def engine() -> Engine:
+    """One engine (and its connection pool) for the whole app. Requests run on several threads, so
+    the first ones wait here instead of each creating the tables."""
+    with _opening:
+        return open_engine()
+
+
+@cache
+def open_engine() -> Engine:
+    """Missing tables are created here, once, and committed. A page that created them in its own open
     transaction would make a background run, which has its own connection, wait for the page forever.
     """
     found = get_engine()
