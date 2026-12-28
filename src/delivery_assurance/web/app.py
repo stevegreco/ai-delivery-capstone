@@ -17,13 +17,13 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance.grounding import Grounded, build_pack, ground
-from delivery_assurance import readiness_summary
+from delivery_assurance import agent_runs, readiness_summary
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import (drafting, explore, golden_pages, items, quality, reasons, reviews, runs,
-                                    summary_update)
+from delivery_assurance.web import (agent_pages, drafting, explore, golden_pages, items, quality, reasons, reviews,
+                                    runs, summary_update)
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -32,6 +32,7 @@ app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_stati
 # pnpm links packages through symlinks; mount the real folders so StaticFiles serves them.
 for package in ("tokens", "web-components"):
     app.mount(taproot_url(package), StaticFiles(directory=(TAPROOT / package).resolve()), name=package)
+app.include_router(agent_pages.router)
 app.include_router(explore.router)
 app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
@@ -249,6 +250,7 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         context["trace"] = [row | runs.get(row["test"], {})
                             for row in requirement_chain(conn, item, PROJECT)]
         context["trail"] = items.trail(conn, item, context["trace"], PROJECT)
+        context["agent_tests"] = agent_runs.can_start(conn, item, project=PROJECT).eligible_tests
         context["step"] = next((row for r, row in context.get("effects", ())
                                 if r["rule"].startswith("UNCOVERED") and row.href != f"/items/{item}"), None)
     if kind == "AC":

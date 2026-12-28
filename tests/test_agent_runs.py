@@ -297,6 +297,16 @@ def test_one_request_is_never_paid_for_twice():
         assert can_start(conn, "REQ-042").ok
 
 
+def test_a_start_sent_again_after_the_run_ended_is_refused():
+    with get_engine().connect() as conn:
+        seen = can_start(conn, "REQ-042").latest_run_id
+    run = start_run("REQ-042", last_seen=seen, turn_fn=Model(ConnectionError()))
+    assert run.state == agent.FAILED
+    with pytest.raises(StartRefused, match="newer run") as refused:
+        start_run("REQ-042", last_seen=seen, turn_fn=Model())
+    assert refused.value.check.active_run_id == run.id
+
+
 def test_two_starts_at_once_make_one_run():
     gate = Barrier(2)
 
@@ -349,6 +359,7 @@ def test_waiting_runs_are_listed_first():
         "test_case_id": "TC-0021", "environment": "QA", "build_id": "build-2265", "reason": ""}))))
     with get_engine().connect() as conn:
         first, second = list_runs(conn, limit=2)
+        assert agent_runs.count_waiting(conn) == 1
     assert first.id == run.id and second.state == agent.REJECTED
     assert any("newest" in w for w in second.proposal.warnings)      # kept for command line runs too
 

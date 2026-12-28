@@ -17,7 +17,7 @@ added here is saving, and checking again: a day can pass between a proposal and 
 
 import json
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -81,6 +81,7 @@ class StartCheck:
     reason: str = ""                    # why not
     active_run_id: int | None = None    # the waiting, approved or running run in the way
     eligible_tests: int = 0
+    latest_run_id: int = 0              # for this request, whatever its state; send it back to start_run
 
 
 @dataclass(frozen=True)
@@ -162,24 +163,27 @@ def can_start(conn: Connection, requirement: str, *, environment: str = "QA",
     except RunnerError as e:
         return StartCheck(False, str(e))
     eligible = sum(t["eligible"] for t in tests)
-    # Any number of old rows can say RUNNING after a crash, so the states are read, not trusted.
-    ids = conn.execute(select(AgentRun.id).where(
+    past = conn.execute(select(AgentRun.id, AgentRun.state).where(
         AgentRun.project == project, AgentRun.requirement == requirement,
-        AgentRun.environment == environment, AgentRun.state.in_(ACTIVE)).order_by(AgentRun.id.desc())).scalars()
-    for run_id in ids.all():
+        AgentRun.environment == environment).order_by(AgentRun.id.desc())).all()
+    latest = past[0].id if past else 0
+    # Any number of old rows can say RUNNING after a crash, so the states are read, not trusted.
+    for run_id in (r.id for r in past if r.state in ACTIVE):
         if (run := get_run(conn, run_id, project=project)).state in ACTIVE:
             doing = {WAITING: "is waiting for approval", APPROVED: "is approved and not finished",
                      agent.RUNNING: "is still working"}[run.state]
-            return StartCheck(False, f"run {run.id} for {requirement} in {environment} {doing}", run.id, eligible)
+            return StartCheck(False, f"run {run.id} for {requirement} in {environment} {doing}", run.id, eligible, latest)
     stop = agent.cannot_start(tests, requirement, environment)
-    return StartCheck(stop is None, stop.detail if stop else "", None, eligible)
+    return StartCheck(stop is None, stop.detail if stop else "", None, eligible, latest)
 
 
 def start_run(requirement: str, *, environment: str = "QA", project: str = PROJECT,
-              llm_options: dict | None = None, turn_fn: Callable[..., ToolTurn] | None = None,
+              last_seen: int | None = None, llm_options: dict | None = None, turn_fn: Callable[..., ToolTurn] | None = None,
               engine: Engine | None = None) -> SavedRun:
     """Paid. Returns the run WAITING with a proposal, or finished if the agent never made one.
-    Raises StartRefused, before anything is recorded or paid, when can_start says no."""
+    Raises StartRefused, before anything is recorded or paid, when can_start says no.
+    last_seen is the StartCheck.latest_run_id the person was shown: a form sent a second time,
+    after the first run ended, is refused too."""
     engine = engine or get_engine()
     options, live = agent.live_turn(llm_options)
     with engine.begin() as conn:
@@ -192,6 +196,9 @@ def start_run(requirement: str, *, environment: str = "QA", project: str = PROJE
                 f"agent-start/{project}/{requirement}/{environment}", 0))))
             expire_overdue(conn)
             check = can_start(conn, requirement, environment=environment, project=project)
+            if check.ok and last_seen not in (None, check.latest_run_id):
+                check = replace(check, ok=False, active_run_id=check.latest_run_id or None, reason=(
+                    f"there is a newer run for {requirement} in {environment} than the page showed"))
             if not check.ok:
                 raise StartRefused(check)
             return agent.create_run(conn, requirement, environment, project, trace_id)
@@ -357,6 +364,13 @@ def list_runs(conn: Connection, *, project: str = PROJECT, limit: int = 50) -> l
 
 def get_run(conn: Connection, run_id: int, *, project: str = PROJECT) -> SavedRun | None:
     return next(iter(read_runs(conn, project, run_id, 1)), None)
+
+
+def count_waiting(conn: Connection, *, project: str = PROJECT) -> int:
+    ensure_table(conn)
+    return conn.execute(select(func.count()).select_from(AgentRun).join(AgentPause).where(
+        AgentRun.project == project, AgentRun.state == WAITING,
+        AgentPause.expires_at > func.clock_timestamp())).scalar_one()
 
 
 def read_runs(conn: Connection, project: str, run_id: int | None, limit: int) -> list[SavedRun]:

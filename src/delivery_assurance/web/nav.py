@@ -16,6 +16,7 @@ NAV = [
     ("Release work", [
         Link("Releases", "/", "release", covers=("/releases", "/items", "/summary")),
         Link("AI drafts", "/review", "draft", covers=("/draft",), count="waiting"),
+        Link("Test agent", "/agent", "run", count="agent_waiting"),
     ]),
     ("Find out", [
         Link("Ask", "/ask", "ask"),

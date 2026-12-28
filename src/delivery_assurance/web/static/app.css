@@ -260,6 +260,7 @@ blockquote.quote { white-space: pre-wrap; }
 .btn.pri { border-color: transparent; background: var(--ds-semantic-color-background-action-primary-default); color: var(--ds-semantic-color-foreground-on-action-primary); }
 .btn.pri:hover { background: var(--ds-semantic-color-background-action-primary-hover); }
 .btn:focus-visible { border-radius: var(--rc); }
+.btn:disabled { border-color: transparent; background: var(--ds-semantic-color-background-disabled); color: var(--ds-semantic-color-foreground-disabled); cursor: default; }
 /* One question, with its button inside the box. */
 .ask { display: flex; align-items: center; gap: 8px; padding: 7px 7px 7px 16px; border: 1px solid var(--ds-semantic-color-border-default); border-radius: var(--r); background: var(--surf); }
 .ask input { flex: 1 1 0; min-width: 0; min-height: 40px; border: 0; background: none; color: var(--fg); font: 400 1rem/1.4 var(--ds-primitives-font-sans); }
