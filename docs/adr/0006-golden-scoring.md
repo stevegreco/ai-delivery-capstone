@@ -75,4 +75,4 @@ G-006, G-027 and G-029 ask a question in prose. Each runs the real grounded-answ
 
 Only claims the judge marked `SUPPORTED` count. The search returns 10 passages, not the Ask page's 5, because these questions span several documents. The number was chosen after looking at what the search returns for them, so it isn't a blind choice.
 
-**Consequences.** The patterns can miss a fact in unusual words, which fails a good answer. The scorecard names what was missing, so a person can tell the two apart. The search doesn't return DOC-05 for G-027 even at 20 passages, so that scenario is expected to fail until retrieval changes.
+**Consequences.** The patterns can miss a fact in unusual words, which fails a good answer. The scorecard names what was missing, so a person can tell the two apart. The search doesn't return DOC-05 for G-027 even at 20 passages, so that scenario fails until retrieval changes.
