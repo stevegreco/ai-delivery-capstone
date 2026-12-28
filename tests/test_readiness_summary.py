@@ -5,11 +5,13 @@ Each softened reply below is a way a model could make BLOCKED look better; each 
 """
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import delete, select
 
+from delivery_assurance import readiness_summary as rs
 from delivery_assurance.db import get_engine
 from delivery_assurance.llm.usage import LlmCall
 from delivery_assurance.readiness_summary import (
@@ -171,3 +173,99 @@ def test_the_pack_names_the_release_when_nothing_is_in_scope():
         pack = build_pack(conn, "Train-8", "SET_C")
     [reason] = [i for i in pack.items if i.kind == "REASON"]
     assert reason.text.startswith("NO_SCOPE on Train-8 (release): ") and "None" not in reason.text
+
+
+# --- W8-14: updating a summary from the app. One click never pays twice. ---
+
+@pytest.fixture
+def update(monkeypatch, cleanup):
+    """preview/update on the fake pack, with the model calls replaced."""
+    monkeypatch.setattr(rs, "build_pack", lambda conn, release, project="REFERENCE": PACK)
+
+    def preview():
+        with get_engine().connect() as conn:
+            return rs.preview_update(conn, PACK.release)
+    return preview
+
+
+def good_client():
+    return fake_client(GOOD, verdicts(*[("SUPPORTED", False)] * 5))
+
+
+def newest_id() -> int:
+    with get_engine().connect() as conn:
+        return (rs.latest(conn, PACK.release) or {"id": 0})["id"]
+
+
+def test_the_preview_is_free_and_priced_for_the_model_in_use(update, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "claude-haiku-5-5")
+    haiku = update()
+    monkeypatch.setenv("LLM_MODEL", "claude-opus-5-6")
+    assert (haiku.model, haiku.decision, haiku.stored, haiku.out_of_date) == ("claude-haiku-5-5", "BLOCKED", None, None)
+    assert update().cost_usd == 40 * haiku.cost_usd > 0
+    monkeypatch.setenv("LLM_MODEL", "claude-unknown")
+    assert update().cost_usd is None and "isn't known" in rs.estimate(PACK)
+
+
+def test_an_update_saves_one_summary_and_the_same_page_cannot_run_again(update):
+    seen = update().seen
+    client, sent = good_client()
+    done = rs.update_summary(PACK.release, seen, client=client)
+    assert (done.status, done.message, newest_id()) == ("OK", "Summary updated.", done.summary_id)
+    assert len(sent) == 2 and done.cost_usd > 0
+    with pytest.raises(rs.UpdateRefused, match="summary of R99.01 has changed"):   # reload, back button, second tab
+        rs.update_summary(PACK.release, seen, client=client)
+    assert len(sent) == 2 and newest_id() == done.summary_id
+    assert update().out_of_date is False
+
+
+def test_a_second_click_during_a_run_is_refused_and_pays_nothing(update):
+    seen = update().seen
+    client, sent = good_client()
+    create, second = client.messages.create, []
+
+    def slow(**kwargs):         # the second click arrives while the first call is out
+        with pytest.raises(rs.UpdateRefused, match="already running") as e:
+            rs.update_summary(PACK.release, seen, client=client)
+        second.append(e)
+        return create(**kwargs)
+    client.messages.create = slow
+    assert rs.update_summary(PACK.release, seen, client=client).status == "OK"
+    assert len(second) == 2 and len(sent) == 2
+
+
+def test_an_update_is_refused_when_the_readiness_changed(update, monkeypatch):
+    seen = update().seen
+    monkeypatch.setattr(rs, "build_pack", lambda *a: replace(PACK, fingerprint="other"))
+    client, sent = good_client()
+    with pytest.raises(rs.UpdateRefused, match="readiness of R99.01 has changed"):
+        rs.update_summary(PACK.release, seen, client=client)
+    assert sent == []
+
+
+def test_a_failed_call_saves_nothing_says_what_it_cost_and_frees_the_lock(update):
+    seen = update().seen
+    client, sent = fake_client(GOOD)
+    create = client.messages.create
+
+    def broken(**kwargs):       # the answer arrives, then the network drops before the judge
+        if sent:
+            raise ConnectionError("no network")
+        return create(**kwargs)
+    client.messages.create = broken
+    with pytest.raises(rs.UpdateFailed, match="no summary was saved.*was spent.*no network") as e:
+        rs.update_summary(PACK.release, seen, client=client)
+    assert e.value.cost_usd > 0 and newest_id() == 0
+    assert rs.update_summary(PACK.release, seen, client=good_client()[0]).status == "OK"
+
+
+def test_a_withheld_summary_says_why(update):
+    done = rs.update_summary(PACK.release, update().seen, client=fake_client({**GOOD, "blocking": []})[0])
+    assert done.status == "BLOCKED" and "withheld" in done.message and "is not cited" in done.message
+
+
+def test_an_unknown_release_is_a_value_error():
+    with get_engine().connect() as conn, pytest.raises(ValueError, match="unknown release"):
+        rs.preview_update(conn, "R00.00")
+    with pytest.raises(ValueError, match="unknown release"):
+        rs.update_summary("R00.00", "0-x")
