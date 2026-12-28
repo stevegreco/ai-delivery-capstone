@@ -1,0 +1,37 @@
+{# What changes while a run goes. draft_run.js replaces each element that has an id, when it differs. #}
+{% from "macros.html" import go %}
+{% from "icons.html" import icon %}
+{% set DOT = {"DONE": ("d-ok", "check", "Done"), "RUNNING": ("d-now", "spin", "Happening now"), "FAILED": ("d-bad", "close", "Failed"),
+              "INTERRUPTED": ("d-warn", "stop", "Interrupted"), "WAITING": ("", "", "Waiting"), "NOT_RUN": ("", "", "Not run")} %}
+<section class="card pad col g16" data-state="{{ run.state }}" data-next="{{ run.next or "" }}" data-said="{{ said }}">
+  <div class="col g12" id="run-now">
+    {% if run.going %}
+    <h2>Drafting now</h2>
+    <p>You can leave this page and come back. The run goes on, and its drafts wait in the review queue. It stops only if the app is stopped.</p>
+    <noscript><p>Reload the page to see how far it is.</p></noscript>
+    {% elif run.state == "DONE" %}
+    <h2>The drafts are ready</h2>
+    <p>{{ run.drafts }} draft{{ "s" if run.drafts != 1 }} saved. Nothing counts until a person approves it.</p>
+    {{ go("Check the drafts", run.next) }}
+    {% else %}
+    <h2>{{ "The run failed" if run.state == "FAILED" else "The run was interrupted" }}</h2>
+    <ds-alert variant="{{ "danger" if run.state == "FAILED" else "warning" }}" label="{{ "Drafts were saved" if run.drafts else "No drafts were saved" }}">{{ run.error }}</ds-alert>
+    {% if run.drafts %}{{ go("Check the drafts", run.next) }}
+    {% else %}<p>Nothing starts again by itself. The preview is free and shows the price of a new try.</p>
+    {{ go("Open the preview", run.next) }}{% endif %}
+    {% endif %}
+  </div>
+  <p class="prov num" id="run-facts"><span>{{ "Running for" if run.going else "Took" }} {{ run.seconds | round | int }} s</span>
+    <span>{% if run.cost_usd is none %}Cost not known{% else %}{{ "Spent so far" if run.going else "Spent" }} ${{ "%.3f" | format(run.cost_usd) }}{% endif %}{% if run.going %} of about ${{ "%.2f" | format(kind.cost) }}{% endif %}</span></p>
+  <ol class="steps">
+    {% for s in run.steps %}
+    {% set css, sign, words = DOT[s.state] %}
+    <li class="step" id="step-{{ s.key }}"{% if s.state == "RUNNING" %} aria-current="step"{% endif %}>
+      <span class="dot {{ css }}">{% if sign %}{{ icon(sign, 15, "spin" if sign == "spin" else "") }}{% else %}{{ loop.index }}{% endif %}</span>
+      <div class="col g4"><h3>{{ s.title }}</h3>
+        <p class="sm{{ " mut" if s.state != "FAILED" }}">{{ s.outcome or about[s.key] }}</p>
+        <p class="sm mut num">{{ words }}{% if s.seconds is not none and s.state != "RUNNING" %} in {{ s.seconds }} s{% endif %}</p></div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>

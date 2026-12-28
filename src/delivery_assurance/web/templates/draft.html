@@ -9,7 +9,6 @@
 {{ page_head(("Draft tests from " if test else "Clarify ") ~ target.ac, sub, [("AI drafts", "/review"), ("Draft with AI", "/draft")], target.ac) }}
 
 {% if refused %}<ds-alert variant="warning" label="Nothing was run" announce="urgent">{{ refused }}</ds-alert>{% endif %}
-{% if failed %}<ds-alert variant="danger" label="The run stopped before any draft was saved" announce="urgent">{{ failed }} Calls that finished are on the Runs and cost page.</ds-alert>{% endif %}
 
 <div class="two">
 <div class="col g24">
@@ -50,23 +49,24 @@
     <dt>AI calls</dt><dd>{{ kind.calls }}</dd>
     <dt>Result</dt><dd>Drafts for a person to check</dd>
   </dl>
-  {% if job.undecided %}
+  {% if job.undecided and not going %}
   <p class="quote"><strong>Replaces {{ job.undecided }} undecided draft{{ "s" if job.undecided > 1 }}.</strong> The queue shows only the latest run, so {{ "they leave" if job.undecided > 1 else "it leaves" }} the queue. <ds-link href="/review?type={{ kind.key }}&ac={{ target.ac }}">Review {{ "them" if job.undecided > 1 else "it" }} first</ds-link></p>
   {% endif %}
+  {% if going %}
+  <div class="quote col g4"><p><strong>A run is already going.</strong> You can start another one when it ends.</p>
+    {{ go("Watch it work", "/draft/runs/" ~ going.id) }}</div>
+  {% else %}
   <form method="post" action="/draft/{{ kind.key }}/{{ target.ac }}" id="draft">
     <input type="hidden" name="seen" value="{{ job.seen }}">
     {% if job.focus %}<input type="hidden" name="focus" value="{{ job.focus }}">{% endif %}
     <ds-button type="submit" variant="primary">Write drafts for about ${{ "%.2f" | format(kind.cost) }}</ds-button>
   </form>
-  <p class="progress sm" id="progress" role="status" data-message="Writing drafts, {{ kind.time }}. Keep this page open."></p>
-  <p class="sm mut">This is a paid call. You can't undo the cost.</p>
+  <p class="progress sm" id="progress" role="status"></p>
+  <p class="sm mut">This is a paid call. You can't undo the cost. It runs in the background, so you can leave the page.</p>
+  {% endif %}
   <ol class="steps">
-    {% for title, about in [
-        ("Read the sources", "The criterion, its requirement and the passages on this page"),
-        ("Write the " ~ ("tests" if test else "criteria"), "AI writes the drafts and cites a source for " ~ ("every value" if test else "each one")),
-        ("Check the rules", "Fixed rules reject any number or ID that isn't in a source. No AI here"),
-        ("Check the facts", "A second AI call compares each expected result with its source" if test else "More AI calls compare each draft with its source and rate how clear it is")] %}
-    <li class="step"><span class="dot">{{ loop.index }}</span><div class="col g4"><h3>{{ title }}</h3><p class="sm mut">{{ about }}</p></div></li>
+    {% for key, title in steps.items() %}
+    <li class="step"><span class="dot">{{ loop.index }}</span><div class="col g4"><h3>{{ title }}</h3><p class="sm mut">{{ about[key] }}</p></div></li>
     {% endfor %}
     <li class="step"><span class="dot">{{ icon("user", 15) }}</span><div class="col g4"><h3>You decide</h3><p class="sm mut">Drafts wait in the queue until a person approves them</p></div></li>
   </ol>
