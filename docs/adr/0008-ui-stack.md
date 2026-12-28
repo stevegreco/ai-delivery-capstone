@@ -73,3 +73,18 @@ The app was rebuilt for people who don't know the data model: release managers a
 ## Amendment, 2026-12-18: Explore deviation fixed (W6-02)
 
 The deviation above is fixed. Explore takes its labels from `readiness.assess` for the chosen release: the worst impact a requirement gets is Blocked, Needs attention or Risk accepted, and a requirement with none reads "No issues found by the rules". Across all releases it shows no readiness label. A test checks that the labels match the rule rows for each release. See [ADR 0010](0010-readiness-explanation.md) D9.
+
+## Amendment, 2026-12-28: drafting runs in the background (W8-16)
+
+*Approved by Steve, 2026-12-28. Decided: drafting runs inside the app, with no new service.*
+
+This replaces "The page waits" and "That last check lives in the app's memory" in the W8-06 amendment above. The rest of that amendment stands.
+
+- **The page no longer waits.** Starting a run saves a row in `drafting_run` and hands the work to a thread in the app's process (`drafting_runs.py`). The run writes each step to its row when the step starts and when it ends, with what came of it. A step that didn't happen is never shown as done.
+- **Closing the tab loses nothing.** The run goes on, and its row is there to come back to, with its steps, cost, error and drafts. `rebuild-db` doesn't remove it.
+- **One click still pays once.** A unique index in Postgres allows one running row per project, criterion and kind, so a double click or a second tab gets the run that is already going. A page older than the criterion's latest run is still refused. Runs from the command line don't use this table and aren't covered by the index.
+- **A server restart ends the run.** So does a code change while `uv run serve` is reloading. The run holds a Postgres advisory lock on a connection of its own, and Postgres releases the lock when the process dies. The next read finds a running row that nobody holds and marks it interrupted. It never restarts by itself, because that would spend money nobody asked to spend; a person can start a new one.
+- **What was paid stays on record.** Every finished model call is in `llm_call` under the run's trace ID, even when the run failed or was interrupted. Drafts not yet saved are lost. A call in flight when the process dies may still be billed by the provider, and the app has no record of it.
+- **One server process is assumed.** The index and the lock would hold with more than one, but nothing limits how many runs go at once or shares them out.
+
+**Why no queue service.** A queue (Celery with Redis, for example) would let runs survive a restart, retry and spread over machines. This app has one user on one machine, a run takes up to about a minute, and an automatic retry would pay again without asking. That isn't worth another service to run and explain. Reconsider it if several people draft at once, or if runs get long enough that losing one matters.
