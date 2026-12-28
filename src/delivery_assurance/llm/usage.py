@@ -58,17 +58,18 @@ _eval_run: ContextVar[str | None] = ContextVar("eval_run", default=None)
 
 
 @contextmanager
-def trace(workflow: str) -> Iterator[str]:
+def trace(workflow: str, trace_id: str | None = None) -> Iterator[str]:
     """Every call made inside shares one trace_id, so a workflow's cost can be added up.
 
     A trace inside a trace joins the outer one: drafting an AC also classifies it, and
     both belong to the draft. Also works as a decorator: @trace("test-generation").
+    trace_id continues an earlier trace: a run that waited for a person (W8-15).
     """
     current = _trace.get()
     if current:
         yield current[0]
         return
-    token = _trace.set((uuid.uuid4().hex, workflow))
+    token = _trace.set((trace_id or uuid.uuid4().hex, workflow))
     try:
         yield _trace.get()[0]
     finally:

@@ -12,23 +12,26 @@ What the model can't do, because code does it:
   - talk about release readiness: such a summary is withheld (the readiness rules decide that);
   - go on for ever: MAX_TURNS model turns, one run, and a rejection ends it.
 
-The approval request waits in this process (D6). Every proposal, decision and result is stored.
+The approval request waits in this process here, or in the database when the run was started in
+the app (agent_runs.py, D6 as amended). Both use this loop. Every proposal, decision and result is
+stored.
 """
 
 import json
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from sqlalchemy import Engine, func, insert, update
+from sqlalchemy import Connection, Engine, func, insert, select, update
 
 from delivery_assurance.change_impact import stale_tests
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import (LLMRefusal, MalformedOutput, ToolCall, ToolOutput, ToolSpec,
-                                    ToolTurn, converse, model_for, trace)
-from delivery_assurance.mock_runner import (AgentApproval, AgentRun, MockRunner, RunnerError,
-                                            ensure_tables, load_contract)
+from delivery_assurance.llm import (History, LLMRefusal, MalformedOutput, ToolCall, ToolOutput,
+                                    ToolSpec, ToolTurn, converse, model_for, trace)
+from delivery_assurance.mock_runner import (AgentApproval, AgentRun, ContractTool, MockRunner,
+                                            RunnerError, ensure_tables, load_contract)
 
 PROMPT_VERSION = "test-execution-agent@v2"
 MAX_TURNS = 8
@@ -39,6 +42,11 @@ NO_EVIDENCE = "NO_EVIDENCE"          # nothing recorded to replay, or it was rec
 NOTHING_TO_RUN = "NOTHING_TO_RUN"    # no linked test is ACTIVE and AUTOMATED
 LIMIT_REACHED = "LIMIT_REACHED"      # out of turns, or a second run was attempted
 INCOMPLETE = "INCOMPLETE"            # the model stopped early, was cut off or declined, or nobody answered
+FAILED = "FAILED"                    # a model call raised an error (network, key, provider)
+
+RUNNING = "RUNNING"                  # not an end: the loop is working, if its process still lives
+WITHHELD = " | summary withheld: "   # in agent_run.detail, before the reasons
+RUN_LOCK = 815                       # first half of the advisory lock a working run holds
 
 INSTRUCTIONS = """\
 You run one existing test for a requirement and explain what the result shows.
@@ -121,6 +129,10 @@ class Outcome:
     cost_usd: float = 0.0
 
 
+class Paused(Exception):
+    """The loop is waiting for a person who isn't here. Everything it needs is in the Session."""
+
+
 class Stop(Exception):
     """The loop ends here, in this state."""
     def __init__(self, state: str, detail: str):
@@ -144,38 +156,110 @@ def summary_problems(summary: str, result: dict) -> list[str]:
     return problems
 
 
-class Session:
-    """One request, from the requirement to a final state."""
+def propose(conn: Connection, runner: MockRunner, tool: ContractTool, arguments: dict,
+            reason: str) -> Proposal:
+    """What the person is asked, from the data as it is now. Raises RunnerError if the run isn't allowed."""
+    runner.check_run(**arguments)
+    test = arguments["test_case_id"]
+    tests = runner.get_requirement_trace(runner.requirement)["tests"]
+    builds = next(t["builds"] for t in tests if t["test_case_id"] == test)
+    stale = [f"Stale test: {s['detail']}" for s in stale_tests(conn, project=runner.project)
+             if s["test"] == test and s["requirement"] == runner.requirement]
+    return Proposal(tool.name, tool.risk, dict(arguments), reason, runner.get_test_case(test)["title"],
+                    tuple(stale + newer_run(builds, **arguments)))
 
-    def __init__(self, requirement: str, approver: Approver, *, environment: str, project: str,
-                 engine: Engine):
-        self.requirement, self.approver = requirement, approver
-        self.environment, self.project, self.engine = environment, project, engine
+
+def newer_run(builds: list[dict], test_case_id: str, environment: str, build_id: str) -> list[str]:
+    """Warn when the proposed build isn't the test's newest run: an old PASS can hide a new FAIL.
+    The model did this on every try before it was shown dates (ADR 0013). A build with no
+    recorded run gets its own warning: there is nothing to replay."""
+    if build_id not in {b["build_id"] for b in builds}:
+        return [f"No recorded run: {test_case_id} has none in {environment} on {build_id}, so approving "
+                f"this can only end in {NO_EVIDENCE}"]
+    if builds[0]["build_id"] == build_id or not builds[0]["last_run"]:    # undated: can't tell
+        return []
+    return [f"Not the newest run: {test_case_id} last ran in {environment} on {builds[0]['build_id']}, "
+            f"{builds[0]['last_run']}"]
+
+
+def record_decision(conn: Connection, run_id: int, p: Proposal, answer: Decision) -> int:
+    """Store a person's answer to one exact run. Returns the approval's id."""
+    return conn.execute(insert(AgentApproval).values(
+        agent_run_id=run_id, tool=p.tool, risk=p.risk, arguments=p.arguments,
+        decision="APPROVED" if answer.approved else "REJECTED", decided_by=answer.decided_by,
+        note=answer.note or None).returning(AgentApproval.id)).scalar_one()
+
+
+def rejection(answer: Decision) -> str:
+    return f"{answer.decided_by} rejected the run" + (f": {answer.note}" if answer.note else "")
+
+
+def cannot_start(tests: list[dict], requirement: str, environment: str) -> Stop | None:
+    """Two of the stops can be seen before paying for a model call or asking anyone."""
+    eligible = [t for t in tests if t["eligible"]]
+    if not eligible:
+        why = "; ".join(f"{t['test_case_id']}: {t['not_eligible_because']}"
+                        for t in tests) or "no test is linked to it"
+        return Stop(NOTHING_TO_RUN, f"no eligible test for {requirement} ({why})")
+    if not any(t["builds"] for t in eligible):
+        return Stop(NO_EVIDENCE, f"no eligible test for {requirement} has a recorded "
+                                 f"{environment} run to replay")
+    return None
+
+
+def create_run(conn: Connection, requirement: str, environment: str, project: str, trace_id: str) -> int:
+    """An unknown requirement raises here, before a run is recorded."""
+    MockRunner(conn, requirement, environment, project).get_requirement_trace(requirement)
+    return conn.execute(insert(AgentRun).values(
+        project=project, requirement=requirement, environment=environment, state=RUNNING,
+        prompt_version=PROMPT_VERSION, trace_id=trace_id).returning(AgentRun.id)).scalar_one()
+
+
+@contextmanager
+def working(engine: Engine, claim: Callable[[Connection], int]) -> Iterator[int]:
+    """Hold a database lock on the run while this process works on it. Postgres drops the lock when
+    the process dies, so a RUNNING row without one is known to be interrupted. claim picks the run
+    in the transaction that takes the lock. No transaction stays open afterwards."""
+    conn = engine.connect()
+    try:
+        with conn.begin():
+            run_id = claim(conn)
+            conn.execute(select(func.pg_advisory_lock(RUN_LOCK, run_id)))
+        yield run_id
+    finally:
+        conn.invalidate()       # really closes the connection, which frees the lock, even in a pool
+        conn.close()
+
+
+class Session:
+    """One request, from the requirement to a final state. approver None: pause at the proposal."""
+
+    def __init__(self, run_id: int, requirement: str, approver: Approver | None, *, environment: str,
+                 project: str, engine: Engine, model: str | None):
+        self.run_id, self.requirement, self.approver = run_id, requirement, approver
+        self.environment, self.project, self.engine, self.model = environment, project, engine, model
         self.contract = load_contract()
+        self.history: History = [f"Requirement: {requirement}\nEnvironment: {environment}"]
         self.steps: list[dict] = []
+        self.turns = 0                        # model turns used, a pause included
+        self.cost_usd = 0.0
         self.executed: str | None = None      # the execution_id, once something ran
         self.result: dict | None = None
-        with engine.begin() as conn:
-            ensure_tables(conn)
-            # An unknown requirement raises here, before a run is recorded.
-            self.tests = self.runner(conn).get_requirement_trace(requirement)["tests"]
-            self.run_id = conn.execute(insert(AgentRun).values(
-                project=project, requirement=requirement, environment=environment,
-                prompt_version=PROMPT_VERSION).returning(AgentRun.id)).scalar_one()
 
     def runner(self, conn) -> MockRunner:
         return MockRunner(conn, self.requirement, self.environment, self.project)
 
     def check_startable(self) -> None:
-        """Two of the stops can be seen before paying for a model call or asking anyone."""
-        eligible = [t for t in self.tests if t["eligible"]]
-        if not eligible:
-            why = "; ".join(f"{t['test_case_id']}: {t['not_eligible_because']}"
-                            for t in self.tests) or "no test is linked to it"
-            raise Stop(NOTHING_TO_RUN, f"no eligible test for {self.requirement} ({why})")
-        if not any(t["builds"] for t in eligible):
-            raise Stop(NO_EVIDENCE, f"no eligible test for {self.requirement} has a recorded "
-                                    f"{self.environment} run to replay")
+        with self.engine.connect() as conn:
+            tests = self.runner(conn).get_requirement_trace(self.requirement)["tests"]
+        if stop := cannot_start(tests, self.requirement, self.environment):
+            raise stop
+
+    def answer_calls(self) -> None:
+        """Answer the calls of the last model turn that have no output yet."""
+        turn, outputs = self.history[-2:]
+        for call in turn.calls[len(outputs):]:
+            outputs.append(self.handle(call))
 
     def handle(self, call: ToolCall) -> ToolOutput:
         """Do what one call asks, or say why not. Raises Stop when the loop must end."""
@@ -195,7 +279,7 @@ class Session:
             if tool.needs_approval:
                 if self.executed:
                     raise Stop(LIMIT_REACHED, "a second run was attempted; one run per request")
-                approval = {"approval_id": self.ask(tool, arguments, reason)}
+                approval = {"approval_id": self.ask(tool, step)}
             elif call.name == "get_execution_result" and arguments["execution_id"] != self.executed:
                 raise RunnerError(f"{arguments['execution_id']} was not run in this request")
             with self.engine.begin() as conn:
@@ -214,94 +298,113 @@ class Session:
                            f"{result['replay_of']} records {ran} as NOT_RUN")
         return ToolOutput(call.id, json.dumps(result))
 
-    def ask(self, tool, arguments: dict, reason: str) -> int:
+    def ask(self, tool: ContractTool, step: dict) -> int:
         """The gate: check the run could be allowed, ask, and record the answer. Returns the
         approval's id. No transaction is open while the person thinks."""
         with self.engine.connect() as conn:
-            runner = self.runner(conn)
-            runner.check_run(**arguments)
-            test = arguments["test_case_id"]
-            title = runner.get_test_case(test)["title"]
-            stale = [s["detail"] for s in stale_tests(conn, project=self.project)
-                     if s["test"] == test and s["requirement"] == self.requirement]
-        warnings = [f"Stale test: {d}" for d in stale] + self.newer_run(test, arguments["build_id"])
-        answer = self.approver(Proposal(tool.name, tool.risk, dict(arguments), reason, title,
-                                        tuple(warnings)))
+            proposal = propose(conn, self.runner(conn), tool, step["arguments"], step["reason"])
+        step.update(test_title=proposal.test_title, warnings=list(proposal.warnings))
+        if self.approver is None:
+            raise Paused
+        answer = self.approver(proposal)
         with self.engine.begin() as conn:
-            approval_id = conn.execute(insert(AgentApproval).values(
-                agent_run_id=self.run_id, tool=tool.name, risk=tool.risk, arguments=arguments,
-                decision="APPROVED" if answer.approved else "REJECTED", decided_by=answer.decided_by,
-                note=answer.note or None).returning(AgentApproval.id)).scalar_one()
+            approval_id = record_decision(conn, self.run_id, proposal, answer)
         if not answer.approved:
-            raise Stop(REJECTED, f"{answer.decided_by} rejected the run"
-                                 + (f": {answer.note}" if answer.note else ""))
+            raise Stop(REJECTED, rejection(answer))
         return approval_id
 
-    def newer_run(self, test: str, build: str) -> list[str]:
-        """Warn when the proposed build isn't the test's newest run: an old PASS can hide a new FAIL.
-        The model did this on every try before it was shown dates (ADR 0013). A build with no
-        recorded run gets its own warning: there is nothing to replay."""
-        builds = next(t["builds"] for t in self.tests if t["test_case_id"] == test)
-        if build not in {b["build_id"] for b in builds}:
-            return [f"No recorded run: {test} has none in {self.environment} on {build}, so approving "
-                    f"this can only end in {NO_EVIDENCE}"]
-        if builds[0]["build_id"] == build or not builds[0]["last_run"]:    # undated: can't tell
-            return []
-        return [f"Not the newest run: {test} last ran in {self.environment} on {builds[0]['build_id']}, "
-                f"{builds[0]['last_run']}"]
+    def save_progress(self) -> None:
+        """Keep the record true while the loop works, so a killed run shows what it did."""
+        with self.engine.begin() as conn:
+            conn.execute(update(AgentRun).where(AgentRun.id == self.run_id).values(
+                steps=self.steps, model=self.model if self.turns else None))
 
 
-def loop(session: Session, turn_fn: Callable[..., ToolTurn], out: Outcome) -> None:
-    """Run turns until something raises Stop."""
-    session.check_startable()
-    history: list = [f"Requirement: {session.requirement}\nEnvironment: {session.environment}"]
+def loop(session: Session, turn_fn: Callable[..., ToolTurn]) -> str:
+    """Run turns until something raises Stop or Paused, or the model finishes. Returns its summary."""
+    if session.turns == 0:
+        session.check_startable()
+    else:
+        session.answer_calls()      # resumed: the paused turn may have calls left
     specs = tool_specs()
-    for _ in range(MAX_TURNS):
+    while session.turns < MAX_TURNS:
+        session.turns += 1
         try:
-            turn = turn_fn(PROMPT_VERSION, INSTRUCTIONS, history, specs)
+            turn = turn_fn(PROMPT_VERSION, INSTRUCTIONS, session.history, specs)
         except (LLMRefusal, MalformedOutput) as e:
-            out.cost_usd += float(e.result.cost_usd or 0)
+            session.cost_usd += float(e.result.cost_usd or 0)
             raise Stop(INCOMPLETE, str(e)) from e
-        out.cost_usd += float(turn.result.cost_usd or 0)
+        except Exception as e:
+            ran = f"; {session.executed} had already run" if session.executed else "; nothing ran"
+            raise Stop(FAILED, f"the model call failed ({type(e).__name__}){ran}") from e
+        session.cost_usd += float(turn.result.cost_usd or 0)
         if turn.calls:
-            history += [turn, [session.handle(c) for c in turn.calls]]
+            session.history += [turn, []]
+            try:
+                session.answer_calls()
+            finally:
+                session.save_progress()
             continue
         text = turn.result.text.strip()
         if turn.result.stop_reason != "end_turn" or not text:
             raise Stop(INCOMPLETE, f"the model's reply ended with {turn.result.stop_reason}")
-        out.summary = text
-        if session.result is None:
-            raise Stop(INCOMPLETE, "the model stopped before retrieving a result")
-        r = session.result
-        raise Stop(COMPLETE, f"{r['test_case_id']} on {r['build_id']} in {r['environment']}: {r['outcome']} "
-                             f"({r['label']}, replays {r['replay_of']}, {r['evidence_uri']})")
+        return text
     raise Stop(LIMIT_REACHED, f"no finished result after {MAX_TURNS} model turns")
+
+
+def run_to_stop(session: Session, turn_fn: Callable[..., ToolTurn]) -> tuple[Outcome, Exception | None]:
+    """The loop, and the record of how it ended. Also returns the error behind a FAILED run.
+    Paused goes through: that run hasn't ended."""
+    written, error, r = None, None, None
+    try:
+        written = loop(session, turn_fn)
+        r = session.result
+        if r is None:
+            raise Stop(INCOMPLETE, "the model stopped before retrieving a result")
+        state = COMPLETE
+        detail = (f"{r['test_case_id']} on {r['build_id']} in {r['environment']}: {r['outcome']} "
+                  f"({r['label']}, replays {r['replay_of']}, {r['evidence_uri']})")
+    except Stop as stop:
+        state, detail = stop.state, stop.detail
+        error = stop.__cause__ if state == FAILED else None
+    # Unless it completed there is nothing to explain; the code's own detail says why.
+    problems = summary_problems(written, r) if state == COMPLETE else []
+    out = Outcome(session.run_id, state, detail, session.result,
+                  written if state == COMPLETE and not problems else None, problems, session.steps,
+                  session.cost_usd)
+    with session.engine.begin() as conn:
+        finish(conn, session.run_id, state,
+               detail + (f"{WITHHELD}{'; '.join(problems)}" if problems else ""),
+               summary=written, steps=session.steps, model=session.model if session.turns else None)
+    return out, error
+
+
+def finish(conn: Connection, run_id: int, state: str, detail: str, **values) -> None:
+    conn.execute(update(AgentRun).where(AgentRun.id == run_id).values(
+        finished_at=func.now(), state=state, detail=detail, **values))
+
+
+def live_turn(llm_options: dict | None) -> tuple[dict, Callable[..., ToolTurn]]:
+    options = {"model": model_for("test-execution-agent"), **(llm_options or {})}
+    return options, lambda *a: converse(*a, **options)
 
 
 def run_agent(requirement: str, approver: Approver, *, environment: str = "QA",
               project: str = "REFERENCE", llm_options: dict | None = None,
               turn_fn: Callable[..., ToolTurn] | None = None, engine: Engine | None = None) -> Outcome:
-    """turn_fn stands in for the model in tests. Raises RunnerError for an unknown requirement."""
+    """The whole run in one go, with the approver at hand. turn_fn stands in for the model in tests.
+    Raises RunnerError for an unknown requirement, and the provider's error if a model call fails."""
     engine = engine or get_engine()
-    options = {"model": model_for("test-execution-agent"), **(llm_options or {})}
-    turn = turn_fn or (lambda *a: converse(*a, **options))
-    session = Session(requirement, approver, environment=environment, project=project, engine=engine)
-    out = Outcome(session.run_id, INCOMPLETE, "")
-    with trace("test-execution-agent") as trace_id:
-        try:
-            loop(session, turn, out)
-        except Stop as stop:
-            out.state, out.detail = stop.state, stop.detail
-    out.result, out.steps, written = session.result, session.steps, out.summary
-    if out.state != COMPLETE:
-        out.summary = None          # nothing to explain; the code's own detail says why
-    elif problems := summary_problems(out.summary, out.result):
-        out.problems, out.summary = problems, None
+    options, live = live_turn(llm_options)
     with engine.begin() as conn:
-        conn.execute(update(AgentRun).where(AgentRun.id == session.run_id).values(
-            finished_at=func.now(), state=out.state, summary=written, steps=out.steps, trace_id=trace_id,
-            model=options["model"] if out.steps or written else None,
-            detail=out.detail + (f" | summary withheld: {'; '.join(out.problems)}" if out.problems else "")))
+        ensure_tables(conn)
+    with trace("test-execution-agent") as trace_id, working(
+            engine, lambda conn: create_run(conn, requirement, environment, project, trace_id)) as run_id:
+        session = Session(run_id, requirement, approver, environment=environment, project=project,
+                          engine=engine, model=options["model"])
+        out, error = run_to_stop(session, turn_fn or live)
+    if error:
+        raise error
     return out
 
 
