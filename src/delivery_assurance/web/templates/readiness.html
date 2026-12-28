@@ -11,6 +11,7 @@
 {% set unscoped = rows.get("NO_SCOPE", []) %}
 {% set review = unscoped | length + unreviewed | length + failed | length + stuck | length + not_run | length + stale | length %}
 {% set minor = rows.get("OPEN_MINOR_DEFECT", []) %}
+{% set unclear = rows.get("UNCLEAR_CRITERIA", []) %}
 
 {% block summary %}
 {% if blocking %}
@@ -98,6 +99,11 @@
   {{ reason_list(minor) }}
 </details>
 {% endif %}
+<details>
+  {{ fold_title("Unclear requirements", unclear | length, "for information, they don't affect the decision") }}
+  <p class="muted">{{ ambiguity }} A test written from an unclear criterion would have to guess the rule, so clarify it first (Doc 05 §4).</p>
+  {{ reason_list(unclear) }}
+</details>
 <details>
   {% set outcomes = [] %}
   {% for r in rules %}{% set _ = outcomes.append(r.outcome) %}{% endfor %}

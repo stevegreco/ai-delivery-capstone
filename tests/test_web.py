@@ -413,7 +413,7 @@ def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of
             page = client.get("/releases/R27.01").text
             assert "AI summary" in page and "An S2 defect blocks it." in page
             assert 'href="/items/DEF-0038"' in page and "Judge: Partially supported, softens" in page
-            assert "Out of date" not in page and "Ambiguity: not assessed" in page
+            assert "Out of date" not in page and "Ambiguity: " in page
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
             assert "Out of date" in client.get("/releases/R27.01").text
             # A summary whose judge call failed is withheld, and its fold counts no claims.

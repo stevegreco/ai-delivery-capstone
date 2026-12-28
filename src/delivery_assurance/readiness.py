@@ -14,14 +14,16 @@ W6-02 ladder (D3), worst first:
     READY            none of the above (INFO reasons never count)
 An accepted reason keeps its rule and evidence; its impact becomes ACCEPTED_RISK and the
 acceptance (who, why, when, RA-n) is added to it, so it is shown as a reason, not dropped.
-No LLM here: the decision must be reproducible and auditable (an LLM may explain it later, W6-02).
+No LLM is called here: the decision must be reproducible and auditable (an LLM may explain it
+later, W6-02). UNCLEAR_CRITERIA reads labels a model saved earlier (W8-02 D5), so it is always INFO
+and can't change the decision (D6).
 """
 
 from dataclasses import dataclass, field
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance import risk_acceptance
+from delivery_assurance import ac_labels, risk_acceptance
 from delivery_assurance.traceability import run_sql
 
 # Worst first. INFO reasons are listed but never change the decision (R1).
@@ -48,6 +50,7 @@ class Readiness:
     decision: str                      # one of DECISIONS
     reasons: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    ambiguity: str = ""                # one line: how many criteria were rated, how many are unclear
 
 
 def decide(reasons: list[dict]) -> str:
@@ -115,13 +118,15 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     for name in RULE_FILES:
         reasons += run_sql(conn, f"readiness/{name}", release=release, project=project)
     reasons += stale_reasons(conn, release, project)
+    unclear, ambiguity = ac_labels.unclear_criteria(conn, release, project)
+    reasons += unclear
     accepted = risk_acceptance.current(conn, release, project)
     notes = apply_acceptances(reasons, accepted)
     reasons.sort(key=lambda r: IMPACT_ORDER.index(r["impact"]))  # stable: keeps rule order
     n = len(accepted) - len(notes)
     notes.insert(0, f"{n} documented risk acceptance{'' if n == 1 else 's'} applied."
                  if n else "No documented risk acceptance applies to this release.")
-    return Readiness(release, decide(reasons), reasons, notes=notes)
+    return Readiness(release, decide(reasons), reasons, notes=notes, ambiguity=ambiguity)
 
 
 def render(result: Readiness) -> str:
@@ -140,7 +145,7 @@ def render(result: Readiness) -> str:
         rows = [{**r, "evidence": ", ".join(r["evidence"]) or "-"} for r in group]
         out += [f"## {impact}", "",
                 table(rows, ["rule", "requirement", "priority", "detail", "evidence"]), ""]
-    out += ["## Notes", ""] + [f"- {n}" for n in result.notes]
+    out += ["## Notes", ""] + [f"- {n}" for n in [*result.notes, result.ambiguity] if n]
     return "\n".join(out) + "\n"
 
 

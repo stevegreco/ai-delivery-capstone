@@ -55,7 +55,6 @@ SECTIONS: dict[str, str | None] = {
 }
 HEADINGS = {"blocking": "What blocks the release", "needs_review": "What needs review",
             "accepted_risk": "Accepted risks", "covered": "Covered and passing"}
-AMBIGUITY_LINE = "Ambiguity: not assessed by the readiness rules."
 POLICY_CHUNKS = ["DOC-05§4", "DOC-05§7"]
 
 
@@ -141,7 +140,7 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
     for p in run_sql(conn, "coverage_by_priority", release=release, project=project):
         items.append(PackItem("FACT", f"{p['priority']}: {p['covered']} of {p['in_scope']} in-scope "
                               "requirements have an active test", (release,)))
-    info = sum(r["impact"] == "INFO" for r in result.reasons)
+    info = sum(r["rule"] == "OPEN_MINOR_DEFECT" for r in result.reasons)   # ambiguity has its own line
     return SummaryPack(release, result.decision, tuple(items), info, fingerprint(result))
 
 
@@ -431,8 +430,8 @@ def resolve(cites: list[int], pack_items: list[dict]) -> list[str]:
     return list(dict.fromkeys(i for c in cites if 1 <= c <= len(pack_items) for i in pack_items[c - 1]["ids"]))
 
 
-def render(stored: dict) -> str:
-    """A stored summary as Markdown. The decision line comes from the rules, never the model.
+def render(stored: dict, ambiguity: str) -> str:
+    """A stored summary as Markdown. ambiguity: Readiness.ambiguity, a fact from the rules (W8-02). The decision line comes from the rules, never the model.
     A BLOCKED or ERROR summary is withheld: only why is shown."""
     out = [f"# Readiness summary: {stored['release']}", "",
            f"**Decision: {stored['decision']}** (made by the readiness rules; this summary only explains it)", ""]
@@ -457,7 +456,7 @@ def render(stored: dict) -> str:
                 flag = f" **[judge: {v['verdict']}{', softens' if v['softens'] else ''}: {v['reason']}]**"
             out.append(f"- {claim['text']} [{ids}]{flag}")
         out.append("")
-    out += ["## Not in this summary", "", f"- {AMBIGUITY_LINE}",
+    out += ["## Not in this summary", "", f"- {ambiguity}",
             f"- {stored['info_count']} minor (S3/S4) defect reasons, for information only."]
     out += [f"- {line}" for line in stored["summary"]["not_covered"]]
     if flags:
@@ -490,7 +489,8 @@ def main() -> None:
     if args.last:
         with engine.connect() as conn:
             stored = latest(conn, args.release)
-        print(render(stored) if stored else f"No summary stored for {args.release}.", end="")
+            ambiguity = assess(conn, args.release).ambiguity if stored else ""
+        print(render(stored, ambiguity) if stored else f"No summary stored for {args.release}.", end="")
         return
     with engine.connect() as conn:
         pack = build_pack(conn, args.release)
@@ -500,7 +500,7 @@ def main() -> None:
     print(estimate(pack))
     done = explain(pack, engine=engine, judge_model=args.judge_model)
     with engine.connect() as conn:
-        print(render(latest(conn, args.release)), end="")
+        print(render(latest(conn, args.release), assess(conn, args.release).ambiguity), end="")
     cost = sum(c.cost_usd or 0 for c in (done.answer_call, done.judge_call) if c)
     print(f"\nStatus {done.status}; readiness_summary {done.summary_id}; cost ${cost:.4f}.")
 

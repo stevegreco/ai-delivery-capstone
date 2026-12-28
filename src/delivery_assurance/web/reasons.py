@@ -72,6 +72,9 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
                     else "Last pass predates a requirement change")
             more = [reason["detail"].split(" is stale: ", 1)[-1]]
+        elif reason["rule"] == "UNCLEAR_CRITERIA":   # W8-02: the count, then each criterion and why
+            what, _, named = reason["detail"].partition(". ")
+            more = [named]
         elif d := defects.get(about):
             area = f" {d['domain'].lower()}" if d["domain"] else ""
             state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
