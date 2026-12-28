@@ -30,7 +30,8 @@ from sqlalchemy import Connection, Engine
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 
-from delivery_assurance.llm import LLMRefusal, LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    judge_options, trace)
 from delivery_assurance.retrieval import Hit, search
 
 
@@ -247,6 +248,7 @@ def status_of(problems: list[CitationProblem], verdicts: list[Verdict]) -> str:
     return "OK"
 
 
+@trace("grounded-answer")
 def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
            instructions: str = ANSWER_INSTRUCTIONS, engine: Engine | None = None,
            judge_model: str | None = None, **llm_options) -> Grounded:
@@ -265,7 +267,7 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
     judging Opus), so the two calls don't share one model's blind spots. None
     means the same model as the answer. The judge's model is in its llm_call row.
     """
-    judge_options = {**llm_options, "model": judge_model} if judge_model else llm_options
+    judge_kw = judge_options(llm_options, judge_model)
     answer, answer_call, judge_call, error = None, None, None, None
     problems: list[CitationProblem] = []
     verdicts: list[Verdict] = []
@@ -275,7 +277,7 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
                                               **llm_options)
         problems = check_citations(answer, pack)
         if not problems and answer.claims:
-            verdicts, judge_call = judge_support(answer, pack, engine=engine, **judge_options)
+            verdicts, judge_call = judge_support(answer, pack, engine=engine, **judge_kw)
     except (MalformedOutput, LLMRefusal) as e:
         error = f"{type(e).__name__}: {e}"
         if answer_call is None:

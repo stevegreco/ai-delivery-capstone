@@ -8,11 +8,11 @@ The order is deliberate:
 3. Set up evaluation *at the same time as* the first AI feature, so every later change can be measured.
 4. Generalize to Sets A/B/C only after the reference project works.
 
-## Where things stand (Dec 21)
+## Where things stand (Dec 22)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W7-01 caching, W7-02 adapters and Set A, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**Built, in review:** W7-03 Sets B and C ([ADR 0012](../adr/0012-sets-b-and-c.md)).
+**In progress:** W6-03 model comparison. Three models compared and [ADR 0007](../adr/0007-model-per-task.md) accepted. Built, with Checkpoint 08; not merged yet.
 
 ### Remaining work, in order
 
@@ -20,10 +20,9 @@ Ordered against the use case (§26, §27, §1N, §1P). §24 calls agentic valida
 
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
-| 1 | W7-03 Sets B and C | Supporting | §1N Stages 3–4; defense questions 11–13. In review |
-| 2 | W6-03 Model comparison and ADR 0007 | Supporting | §21 |
-| 3 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
-| 4 | W8-02 Final evaluation and defense prep | Human | Closes the project |
+| 1 | W6-03 Model comparison and ADR 0007 | Supporting | §21 |
+| 2 | W8-04 Agentic test execution | Decide first | §24, optional, but in scope |
+| 3 | W8-02 Final evaluation and defense prep | Human | Closes the project |
 
 **Small, do alongside:** W8-07 tests in CI (built, in review) and W8-08 a guardrail for the read-only dataset. Both are supporting and can land at any point.
 
@@ -54,6 +53,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 8 · Final-week scope.** W3-04, W7-01, W8-01 and the lessons kept. Sets A, B and C back in scope in full, not on any cut list. W8-03 and W8-04 became stretch. W6-01 and W6-02 cite Doc 07 through retrieval; W6-03 runs the golden runner on Haiku, Sonnet and Opus through the Batches API.
 - **Dec 15 · Review workspace.** W8-05 (review pages) and W8-06 (drafting and stale approvals in the app) added, both supporting, because reviewing is a task real users repeat ([review-process.md](../review-process.md)).
 - **Dec 17 · Remaining order.** Re-checked against the use case. W8-04 back in scope, after the change-impact, readiness and Sets work. The plan documents were consolidated: one statement of work, status on every issue. The old suggestions list was triaged: S15 and S16 became W8-07 and W8-08, the held-out and injection checks went into W8-02, and the rest were applied or dropped.
+- **Dec 22 · Model comparison.** W6-03 starts with Haiku 5.5 for both answers and judging, and moves a task to Sonnet 5.6 or Opus 5.6 only if the evaluation shows it needs one. Token use and cost per useful result are the main output.
 
 ## The original plan
 

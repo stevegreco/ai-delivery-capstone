@@ -25,6 +25,7 @@ class Options:
     skip_llm: bool = False       # D6: every scenario that needs a model is SKIPPED, the run is free
     reuse_tests: bool = False    # W5-03: score stored tests instead of generating new ones
     llm_options: dict | None = None
+    judge_model: str | None = None  # W6-03: hold the judge fixed while the answer model changes
 
 
 Scorer = Callable[[Connection, Scenario, Options], Answer]
@@ -203,7 +204,7 @@ def readiness_summary(conn: Connection, s: Scenario, opts: Options) -> Answer:
         return Answer("SKIPPED", detail="--skip-llm")
     release = re.search(r"R\d\d\.\d\d", s.request).group(0)
     pack = rs.build_pack(conn, release)
-    done = rs.explain(pack, **(opts.llm_options or {}))
+    done = rs.explain(pack, judge_model=opts.judge_model, **(opts.llm_options or {}))
     cost = sum((c.cost_usd or 0) for c in (done.answer_call, done.judge_call) if c)
     if done.summary is None or done.status in ("BLOCKED", "ERROR"):
         why = "; ".join(p.detail for p in done.problems) or done.error

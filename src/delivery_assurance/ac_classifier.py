@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from delivery_assurance.llm import LLMResult, MalformedOutput, complete
+from delivery_assurance.llm import LLMResult, MalformedOutput, complete, trace
 
 # v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
 # "is an outcome, even when vague"; Claude read that as permission and kept pattern 2
@@ -97,6 +97,7 @@ def parse(result: LLMResult) -> ACQuality:
         raise MalformedOutput(result, e) from e
 
 
+@trace("ac-classifier")
 def classify_ac(ac_text: str, requirement_text: str, **llm_options) -> tuple[ACQuality, LLMResult]:
     """Classify one AC. Returns the validated answer and the call record (cost,
     llm_call id). llm_options pass through to complete(): model, effort, client."""

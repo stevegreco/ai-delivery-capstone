@@ -3,7 +3,7 @@
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, NullPool, create_engine, text
 
 
 def get_engine(echo: bool = False) -> Engine:
@@ -16,7 +16,9 @@ def get_engine(echo: bool = False) -> Engine:
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not set. Copy .env.example to .env.")
-    return create_engine(url, echo=echo)
+    # Most callers build an engine for one use. A pool would keep that connection open afterwards,
+    # and parallel evals ran Postgres out of them (100 by default).
+    return create_engine(url, echo=echo, poolclass=NullPool)
 
 
 if __name__ == "__main__":

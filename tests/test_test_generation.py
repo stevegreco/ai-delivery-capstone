@@ -174,3 +174,25 @@ def test_malformed_reply_is_recorded_as_error(cleanup):
     client, _ = fake_client({"tests": "garbled"})
     run = run_tests(TARGET, PACK, client=client)
     assert rows(run.output_id) == [] and run.error.startswith("MalformedOutput")
+
+
+def models_used(monkeypatch, own: str | None, **options) -> list[str]:
+    """[drafting model, judge model] with LLM_MODEL on Haiku. Blank counts as unset, and
+    unlike a deleted variable it isn't refilled from a developer's .env."""
+    monkeypatch.setenv("LLM_MODEL", "claude-haiku-5-5")
+    monkeypatch.setenv("LLM_MODEL_TEST_GENERATION", own or "")
+    client, sent = fake_client({"tests": [make()], "open_questions": []}, {"verdicts": []})
+    run_tests(TARGET, PACK, status="EVAL", client=client, **options)
+    return [s["model"] for s in sent]
+
+
+def test_drafting_has_its_own_model_and_the_judge_keeps_the_default(cleanup, monkeypatch):
+    assert models_used(monkeypatch, "claude-sonnet-5-6") == ["claude-sonnet-5-6", "claude-haiku-5-5"]
+    assert models_used(monkeypatch, None) == ["claude-haiku-5-5", "claude-haiku-5-5"]
+    assert models_used(monkeypatch, "claude-sonnet-5-6", model=None) == ["claude-sonnet-5-6", "claude-haiku-5-5"]
+
+
+def test_a_model_named_by_the_caller_beats_the_setting(cleanup, monkeypatch):
+    # model-eval depends on this: the setting must not swap the model being measured.
+    assert models_used(monkeypatch, "claude-sonnet-5-6", model="claude-opus-5-6",
+                       judge_model="claude-haiku-5-5") == ["claude-opus-5-6", "claude-haiku-5-5"]

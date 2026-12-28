@@ -4,7 +4,7 @@
     uv run gen-tests --demo               # the six approved ACs below
     uv run gen-tests --demo --dry-run     # show the evidence packs; no LLM call, free
 
-Two paid calls per AC: generate and judge, about $0.08-0.15 on Opus (estimate). Tests
+Two paid calls per AC: generate and judge, about $0.04 (Sonnet drafts, Haiku judges). Tests
 are stored in test_candidate as DRAFT; `uv run review` is what makes one real.
 """
 
@@ -21,7 +21,7 @@ from delivery_assurance.test_generation import TestRun, run_tests
 GOLDEN_ACS = {"G-005": ("AC-0091",),                          # authorize payment, no duplicate
               "G-009": ("AC-0191", "AC-0193", "AC-0194")}     # step-up: works, refused, audited
 APPROVED_IN_REVIEW = ("AC-0043-G1", "AC-0066-G1")             # W5-04 decisions #59 and #60
-EST_COST_PER_AC = 0.12
+EST_COST_PER_AC = 0.05  # dearest logged Sonnet 5.6 draft plus Haiku 5.5 judge
 
 
 def demo_set() -> list[tuple[str, str | None]]:
@@ -68,7 +68,7 @@ def main() -> None:
     jobs = demo_set() if a.demo else [(ac, a.focus) for ac in a.ac]
     engine, runs = get_engine(), []
     if not a.dry_run:
-        print(f"{len(jobs)} AC(s), 2 calls each, estimated ${len(jobs) * EST_COST_PER_AC:.2f}")
+        print(f"{len(jobs)} AC(s), 2 calls each, at most ${len(jobs) * EST_COST_PER_AC:.2f} (Sonnet drafting)")
     for ac, focus in jobs:
         with engine.connect() as conn:
             try:

@@ -8,10 +8,14 @@ must survive a data reload, so it lives outside that set.
 """
 
 import hashlib
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Connection, DateTime, MetaData, Numeric, String, Text, func, insert
+from sqlalchemy import Connection, DateTime, MetaData, Numeric, String, Text, func, insert, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from delivery_assurance.models import NAMING
@@ -41,6 +45,45 @@ class LlmCall(UsageBase):
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))  # NULL: no price known
     stop_reason: Mapped[str | None] = mapped_column(Text)
     request_id: Mapped[str | None] = mapped_column(Text)  # provider's ID, for support tickets
+    # W6-03. NULL on rows logged before then.
+    trace_id: Mapped[str | None] = mapped_column(Text)    # shared by the calls of one workflow
+    workflow: Mapped[str | None] = mapped_column(Text)    # that workflow, e.g. "test-generation"
+    eval_run: Mapped[str | None] = mapped_column(Text)    # the model-eval run it belongs to
+
+
+ADDED_COLUMNS = ("trace_id", "workflow", "eval_run")
+
+_trace: ContextVar[tuple[str, str] | None] = ContextVar("trace", default=None)
+_eval_run: ContextVar[str | None] = ContextVar("eval_run", default=None)
+
+
+@contextmanager
+def trace(workflow: str) -> Iterator[str]:
+    """Every call made inside shares one trace_id, so a workflow's cost can be added up.
+
+    A trace inside a trace joins the outer one: drafting an AC also classifies it, and
+    both belong to the draft. Also works as a decorator: @trace("test-generation").
+    """
+    current = _trace.get()
+    if current:
+        yield current[0]
+        return
+    token = _trace.set((uuid.uuid4().hex, workflow))
+    try:
+        yield _trace.get()[0]
+    finally:
+        _trace.reset(token)
+
+
+@contextmanager
+def eval_run(label: str) -> Iterator[None]:
+    """Mark every call made inside as part of one evaluation run. New threads don't inherit
+    it: run their work in contextvars.copy_context()."""
+    token = _eval_run.set(label)
+    try:
+        yield
+    finally:
+        _eval_run.reset(token)
 
 
 def prompt_hash(instructions: str) -> str:
@@ -54,11 +97,18 @@ def prompt_hash(instructions: str) -> str:
 
 
 def ensure_table(conn: Connection) -> None:
-    """Create llm_call if it doesn't exist yet. Never drops anything."""
+    """Create llm_call if it doesn't exist yet, and add the W6-03 columns to an older one.
+    Never drops anything."""
     UsageBase.metadata.create_all(conn, checkfirst=True)
+    have = {c["name"] for c in inspect(conn).get_columns("llm_call")}
+    for name in ADDED_COLUMNS:
+        if name not in have:
+            conn.execute(text(f"ALTER TABLE llm_call ADD COLUMN IF NOT EXISTS {name} text"))
 
 
 def record(conn: Connection, **fields) -> int:
-    """Insert one llm_call row and return its id."""
+    """Insert one llm_call row and return its id. A call outside any trace gets its own."""
     ensure_table(conn)
+    trace_id, workflow = _trace.get() or (uuid.uuid4().hex, None)
+    fields = {"trace_id": trace_id, "workflow": workflow, "eval_run": _eval_run.get(), **fields}
     return conn.execute(insert(LlmCall).values(**fields).returning(LlmCall.id)).scalar_one()

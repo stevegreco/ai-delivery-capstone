@@ -106,7 +106,7 @@ def main() -> None:
     if out_path.exists() and not args.force:
         sys.exit(f"{out_path} exists; the diagram was already read. Use --force to pay again.")
     if not args.yes:
-        sys.exit("One call to the default model (Opus 5.5, effort low): ~700 input tokens "
+        sys.exit("One call to the default model (LLM_MODEL, effort low): ~700 input tokens "
                  "(image + prompt), up to ~1,500 output. Expected cost under $0.05. "
                  "Re-run with --yes.")
 
