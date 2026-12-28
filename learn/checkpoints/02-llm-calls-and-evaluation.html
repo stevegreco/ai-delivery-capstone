@@ -163,7 +163,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>Six versions tuned on 15 ACs means the eval set became training data</h3>
     <p>42/45 describes fit to these 15 ACs. The dataset's 421 ACs come from 5 templates, so there was no fresh set to test on. The golden AMBIGUITY 6/6 uses the same template the classifier was tuned on.</p>
     <p class="ev">Evidence: classifier walkthrough; golden scorecard.</p>
-    <p class="now"><b>Now:</b> W5-02's generated ACs are the first held-out data (Checkpoint 04). <b>Dec 28:</b> nobody had labelled them for clarity, so 15 are now frozen for blind labels (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</p>
+    <p class="now"><b>Now:</b> W5-02's generated ACs are the first held-out data (Checkpoint 04). <b>Dec 28:</b> nobody had labelled them for clarity, so Steve labelled 15 before the model rated them. Haiku matched 23 of 45, against 40 of 45 on the tuning set, and Sonnet replaced it (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</p>
   </div>
   <div class="gotcha">
     <h3>Structured outputs accept only part of JSON Schema</h3>

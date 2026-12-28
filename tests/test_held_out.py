@@ -61,9 +61,10 @@ def test_a_mistyped_label_stops_the_run_before_the_model_is_called(tmp_path, mon
 
 def test_a_run_saves_the_report_and_every_rating_under_one_eval_run(tmp_path, monkeypatch):
     cases = ho.read(ho.CASES)
-    for name, file in (("LABELS", "labels.csv"), ("OUT", "out.md"), ("RAW", "raw.csv")):
-        monkeypatch.setattr(ho, name, tmp_path / file)
+    monkeypatch.setattr(ho, "LABELS", tmp_path / "labels.csv")
+    monkeypatch.setattr(ho, "RESULTS", tmp_path)
     monkeypatch.setattr(ho, "ROOT", tmp_path)
+    monkeypatch.setenv("LLM_MODEL_AC_CLASSIFIER", "claude-sonnet-5-6")
     ho.label_all(cases, ho.LABELS, lambda prompt: "t")
     tags = []
 
@@ -73,11 +74,11 @@ def test_a_run_saves_the_report_and_every_rating_under_one_eval_run(tmp_path, mo
     monkeypatch.setattr(ho, "classify_ac", fake)
     monkeypatch.setattr(sys, "argv", ["eval-held-out"])
     ho.main()
-    rows = ho.read(ho.RAW)
+    rows = ho.read(tmp_path / "held-out-sonnet-5-6-outputs.csv")
     assert Counter(r["case"] for r in rows) == {c["case"]: 3 for c in cases}
     assert (rows[1]["run"], rows[1]["reasons"], rows[1]["call_id"]) == ("2", "a b", "7")
     assert len(tags) == 45 and len(set(tags)) == 1 and tags[0].startswith("held-out@")
-    report = ho.OUT.read_text()
+    report = (tmp_path / "held-out-sonnet-5-6.md").read_text()
     assert "45/45 (100%)" in report and "10 of 15 contain a `<placeholder>`" in report
 
 

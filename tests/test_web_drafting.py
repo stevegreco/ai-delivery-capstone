@@ -40,7 +40,7 @@ def seen(page: str) -> str:
 def test_the_preview_shows_evidence_and_cost_and_pays_nothing(client, paid):  # noqa: F811
     assert 'href="/draft/ac/AC-0044"' in client.get("/items/AC-0044").text
     page = client.get("/draft/ac/AC-0044").text
-    assert "DOC-06-T1" in page and "about $0.01" in page
+    assert "DOC-06-T1" in page and "about $0.03" in page
     assert paid == []
 
 

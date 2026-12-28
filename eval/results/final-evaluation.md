@@ -35,7 +35,21 @@ REQ-005's criterion was unclear and no document defines cart persistence. The AI
 ## How far to trust this
 
 - **The goldens are not held out.** The test-drafting prompt was changed after G-005 failed, and the classifier prompt was tuned on the 15 labelled criteria.
-- **The held-out check is built and waits for labels.** Nobody had labelled the W5-02 criteria for clarity, so there was nothing to score against. Fifteen of them, never seen in tuning, are frozen in [held_out_cases.csv](../labels/held_out_cases.csv). `uv run eval-held-out` refuses to call the model until a person has labelled all 15.
-- **An early warning from data we already had.** Of the 22 AI-written criteria that were approved, the classifier now rates 20 `AMBIGUOUS`. Eight of those were approved exactly as drafted, and Opus with the v6 prompt had rated all eight `TESTABLE`. Either the approvals were too lenient or Haiku with v7 is too strict on wording it hasn't seen. Claude made five of the eight and Steve three, before anyone had labelled them for clarity, so they can't settle it. The held-out labels can. Meanwhile, read the unclear-criteria count as a list to check, not a measurement.
+- **The classifier was too strict on new wording, so it moved from Haiku to Sonnet.** Steve labelled 15 criteria never seen in tuning, before any model rated them. Each model then rated each one 3 times, with the same prompt:
+
+  | | Haiku 5.5 ([results](held-out-haiku-5-5.md)) | Sonnet 5.6 ([results](held-out-sonnet-5-6.md)) |
+  |---|---|---|
+  | Testable or not, matching Steve | 29/45 (64%) | 39/45 (87%) |
+  | Exact label, matching Steve | 23/45 (51%) | 26/45 (58%) |
+  | Unclear criteria passed as testable | 0 | 0 |
+  | The 5 criteria both labellers called testable | 2/15 | 12/15 |
+
+  - **Testable or not is the score that matters.** It decides whether the app flags a criterion. Most of Sonnet's exact-label misses say `INCOMPLETE` where Steve said `AMBIGUOUS`, and both are flagged.
+  - **Always answering `AMBIGUOUS`** would score 60% on the exact label, so neither model's exact-label score is strong.
+  - **Sonnet was chosen after Haiku's score was seen.** The prompt wasn't changed, but the same 15 criteria picked the model, so 87% is slightly flattering. An earlier Sonnet run on them scored 38/45.
+  - **Second opinion.** A Claude agent that saw only the guide and the criteria labelled the same 15 ([labels](../labels/held_out_labels_agent.csv)). It matched Steve on testable or not in 14 of 15, and on the exact label in 10. The one real difference is C52, whose target is an unfilled placeholder: Steve said `TESTABLE`, the agent `AMBIGUOUS`. The agent isn't independent, because the classifier is also Claude, and Steve's labels stay the answer key.
+  - **Limits.** 15 criteria, one pass by each labeller.
+- **What changed in the app.** Every saved label was made again with Sonnet. R26.10 went from 125 to 112 unclear of 137. Of the 22 approved AI-written criteria, 5 are now rated unclear, down from 20. The release decision didn't move, because labels are information only. The scorecard's golden run used Haiku for the classifier; the six ambiguity goldens were run again on Sonnet and still pass.
+- **The injection result for the classifier is from Haiku.** It hasn't been repeated on Sonnet.
 - **One run each.** Scenarios that use a model can change between runs.
 - **Prompt injection:** the planted text was ignored in all 30 runs, with or without the new rule ([results](prompt-injection.md)).

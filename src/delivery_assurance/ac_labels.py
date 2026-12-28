@@ -8,8 +8,8 @@ assessing a release never calls a model.
     uv run label-acs R26.10             # rate the criteria in scope that have no label yet (paid)
     uv run label-acs --all --dry-run    # every release: how many, and the cost
 
-A label belongs to the exact text the model saw (criterion and requirement) and to the prompt
-version. When either changes, the old label no longer matches and the criterion counts as not
+A label belongs to the exact text the model saw (criterion and requirement), the prompt version
+and the model that made it. When any of them changes, the old label no longer matches and the criterion counts as not
 rated, so an old label never describes a new text. The newest label for a text wins.
 """
 
@@ -21,11 +21,10 @@ from datetime import datetime
 from sqlalchemy import ARRAY, Connection, DateTime, Engine, ForeignKey, Index, Text, func, insert, inspect, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from delivery_assurance.ac_classifier import PROMPT_VERSION, classify_ac, user_input
-from delivery_assurance.llm import LLMRefusal, MalformedOutput, default_model
+from delivery_assurance.ac_classifier import EST_COST, PROMPT_VERSION, TASK, classify_ac, user_input
+from delivery_assurance.llm import LLMRefusal, MalformedOutput, model_for
 from delivery_assurance.llm.usage import UsageBase
 
-EST_COST = 0.0004   # per criterion on Haiku 5.5; W6-03 measured about $0.0003
 WORKERS = 8
 
 
@@ -70,13 +69,14 @@ def in_scope(conn: Connection, release: str | None, project: str = "REFERENCE") 
 
 
 def saved(conn: Connection, hashes: list[str]) -> dict[str, dict]:
-    """input_hash -> its newest label from the current prompt. No table yet means no labels."""
+    """input_hash -> its newest label from the current prompt and model. No table yet means no labels."""
     if not hashes or not inspect(conn).has_table("ac_label"):
         return {}
     rows = conn.execute(text("""
-        SELECT DISTINCT ON (input_hash) input_hash, label, reasons FROM ac_label
-        WHERE input_hash = ANY(:h) AND prompt_version = :v
-        ORDER BY input_hash, id DESC"""), {"h": hashes, "v": PROMPT_VERSION}).mappings()
+        SELECT DISTINCT ON (l.input_hash) l.input_hash, l.label, l.reasons
+        FROM ac_label l JOIN llm_call c ON c.id = l.llm_call_id
+        WHERE l.input_hash = ANY(:h) AND l.prompt_version = :v AND c.model = :m
+        ORDER BY l.input_hash, l.id DESC"""), {"h": hashes, "v": PROMPT_VERSION, "m": model_for(TASK)}).mappings()
     return {r["input_hash"]: dict(r) for r in rows}
 
 
@@ -170,8 +170,8 @@ def main() -> None:
         if not in_scope(conn, a.release, a.project):
             ap.error(f"no criteria in scope for {a.release or 'any release'} in {a.project}")
         todo = missing(conn, a.release, a.project)
-    print(f"{len(todo)} criteria to rate, one call each, on {default_model()}. "
-          f"About ${len(todo) * EST_COST:.2f} at Haiku 5.5 prices; other models cost more.")
+    print(f"{len(todo)} criteria to rate, one call each, on {model_for(TASK)}. "
+          f"About ${len(todo) * EST_COST:.2f} at Sonnet 5.6 prices.")
     if a.dry_run or not todo:
         return
     ok, failed, cost = label_missing(engine, todo)
