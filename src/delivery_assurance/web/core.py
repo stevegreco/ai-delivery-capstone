@@ -15,6 +15,7 @@ from markupsafe import Markup
 from sqlalchemy import Connection, Engine
 
 from delivery_assurance.ac_generation import PLACEHOLDER
+from delivery_assurance.agent_runs import count_waiting
 from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
@@ -96,6 +97,7 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
     chosen = chosen_release(request) if release is None else release
     site = {"releases": releases, "release": chosen if chosen in releases else "",
             "waiting": len(ac_rows(conn, project=PROJECT)) + len(test_rows(conn, project=PROJECT)),
+            "agent_waiting": count_waiting(conn),
             "stale": len(stale_approvals(conn))}
     response = templates.TemplateResponse(request, name, {"site": site, **context})
     if release is not None:

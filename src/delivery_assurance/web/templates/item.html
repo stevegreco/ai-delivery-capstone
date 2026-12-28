@@ -193,6 +193,7 @@
     {% if f.origin %}<dt>Origin</dt><dd>{{ label(f.origin) }}</dd>{% endif %}
     {% if rec.source_file %}<dt>File</dt><dd>{{ rec.source_file.split("/")[-1] }}, row {{ f.source_row }}</dd>{% endif %}
   </dl>
+  {% if agent_tests %}{{ go("Run a test with the agent", "/agent?requirement=" ~ item) }}{% endif %}
 </section>
 {% if lead and lead.rule in rules_map %}
 <section class="card pad col g12">

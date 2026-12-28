@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, id_link, ai, reviewer_field, status %}
+{% from "agent_macros.html" import limits, state, usd, about %}
+{% from "icons.html" import icon %}
+{% set p, d, result = run.proposal, run.decision, run.result %}
+{% set waiting = run.state == WAITING %}
+{% set look = states[run.state] %}
+{% set again = "/agent?requirement=" ~ run.requirement ~ "&environment=" ~ run.environment %}
+{% block title %}Agent run {{ run.id }}{% endblock %}
+
+{# One thing that happened: its mark, a title, and what is known about it (the caller). #}
+{% macro step(title, mark="ok") %}
+<li class="step"><span class="dot{{ " d-" ~ mark if mark }}">{{ icon({"ok": "check", "warn": "warn", "bad": "warn", "now": "spin"}.get(mark, "stop"), 15, "spin" if mark == "now" else "") }}</span>
+  <div class="col g12"><h3>{{ title }}</h3>{{ caller() }}</div></li>
+{% endmacro %}
+
+{% macro returned(text) %}{% if text %}<details class="plain sm"><summary class="mut">What it returned</summary><pre class="quote" tabindex="0" aria-label="What it returned">{{ text }}</pre></details>{% endif %}{% endmacro %}
+
+{% macro proposal() %}
+<div class="card pad col g12{{ " approval" if waiting }}">
+  <dl class="kv">
+    <dt>Test</dt><dd>{{ id_link(p.arguments.test_case_id) }}{% if p.test_title %} {{ p.test_title }}{% endif %}</dd>
+    <dt>Build</dt><dd><span class="id">{{ p.arguments.build_id }}</span>{% if last_run %}, last run {{ last_run }}{% endif %}</dd>
+    <dt>Environment</dt><dd>{{ p.arguments.environment }}</dd>
+    <dt>Runner</dt><dd>Mock. It replays a recorded run and tests nothing new</dd>
+    {% if waiting %}<dt>Decide by</dt><dd>{{ when(run.expires_at) }}</dd>{% endif %}
+  </dl>
+  {% if p.warnings %}
+  <ds-alert variant="warning" label="{{ "Check before you decide" if waiting else "What the approver was warned about" if d else "Warnings" }}"><ul class="bullets">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul></ds-alert>
+  {% endif %}
+  <div class="quote col g4"><span class="row g6">{{ ai("The agent's reason") }}</span><p>{{ p.reason or "It gave none." }}</p></div>
+  {% if waiting %}
+  <form method="post" action="/agent/{{ run.id }}/decide" class="paid col g12" id="decide" data-message="Checking the test again and running it. Then the agent explains the result, in about 10 seconds.">
+    <input type="hidden" name="version" value="{{ run.version }}">
+    <ds-text-area label="Note" name="note" rows="2" hint="Optional. Why you approve or reject it." value="{{ note }}"></ds-text-area>
+    {{ reviewer_field(reviewer) }}
+    <div class="row">
+      <button class="btn pri" type="submit" name="action" value="approve">Approve this run</button>
+      <button class="btn" type="submit" name="action" value="reject">Reject</button>
+    </div>
+    <p class="progress sm" role="status"></p>
+    <p class="sm mut">Your approval covers this one run and is used once. After it, a paid AI call explains the result{% if price %}. A whole run costs {{ about(price) }}{% endif %}. Rejecting ends the run and costs nothing.</p>
+  </form>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set sub %}For {{ id_link(run.requirement) }}{% if run.title %} {{ run.title }}{% endif %}, in {{ run.environment }}{% endset %}
+{{ page_head("Agent run " ~ run.id, sub, [("Test agent", "/agent")], "Run " ~ run.id, state(look)) }}
+
+{% if refused %}<ds-alert variant="warning" label="Nothing new was recorded" announce="urgent">{{ refused }}</ds-alert>
+{% elif waiting and run.version > 1 %}<ds-alert variant="warning" label="Nothing ran yet: look again" announce="urgent">Something changed after the agent asked. Read the warnings below, then decide again.</ds-alert>{% endif %}
+
+<div class="two">
+<section class="card pad">
+<ol class="steps">
+  {% for s in steps %}
+  {% if not s.gate %}
+  {% call step(s.title, s.dot) %}<p class="sm mut">{{ s.about }}</p>{{ returned(s.returned) }}{% endcall %}
+  {% else %}
+  {% set title = d.decided_by ~ (" approved the run" if d.approved else " rejected the run") if d else "The agent wants to run a test" if waiting or run.state == RUNNING else "The agent asked to run a test" %}
+  {% call step(title, "ok" if d and d.approved else "warn" if waiting or run.state == RUNNING else "") %}
+    {% if d %}<p class="sm mut">On {{ when(d.recorded_at) }}. {{ "This approval is used and can't be used again." if d.approved else "Nothing ran." }}{% if d.note %} Note: {{ d.note }}{% endif %}</p>
+    {% elif run.state == RUNNING %}<p class="sm mut">This run was started on the command line, so it is decided there.</p>{% endif %}
+    {{ proposal() }}
+  {% endcall %}
+  {% if result %}
+  {% call step("The mock run returned " ~ (label(result.outcome) | lower if result.outcome else "nothing"), {"PASS": "ok", "FAIL": "bad", "BLOCKED": "bad"}.get(result.outcome, "warn")) %}
+    <dl class="kv">
+      <dt>Result</dt><dd>{{ status(result.outcome) if result.outcome else "No run of this test on this build is recorded" }}</dd>
+      {% if result.replay_of %}<dt>Replays</dt><dd>{{ id_link(result.replay_of) }}{% if result.recorded_at %}, recorded {{ result.recorded_at[:10] }}{% endif %}</dd>{% endif %}
+      {% if result.evidence_uri %}<dt>Evidence</dt><dd><code>{{ result.evidence_uri }}</code></dd>{% endif %}
+    </dl>
+    <p class="sm mut">Code reported this, not the AI.</p>
+  {% endcall %}
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+
+  {% if run.state == RUNNING %}
+  {% call step("The agent is working", "now") %}<p class="sm mut" role="status">This page updates every few seconds. You can leave it and come back.</p>{% endcall %}
+  {% elif run.state == APPROVED %}
+  {% call step("The agent hasn't explained the result yet", "warn") %}
+    <p>The app stopped after the approval. The approved test already ran, so this only pays for the explanation.</p>
+    <form method="post" action="/agent/{{ run.id }}/continue" class="paid col g12" data-message="The agent is explaining the result. This takes about 10 seconds.">
+      <div class="row"><button class="btn pri" type="submit">Continue the run</button></div>
+      <p class="progress sm" role="status"></p>
+      {% if price %}<p class="sm mut">Paid. A whole run costs {{ about(price) }}, and part of it is already spent.</p>{% endif %}
+    </form>
+  {% endcall %}
+  {% elif run.state == COMPLETE %}
+  {% if run.summary %}
+  {% call step("The agent explained it") %}<div class="quote col g6"><span class="row g6">{{ ai() }}</span><p>{{ run.summary }}</p></div>
+    <p class="sm mut">Fixed rules checked that it names the test, the result and the recorded run.</p>{% endcall %}
+  {% else %}
+  {% call step("The AI's explanation was withheld", "warn") %}<p>It broke a fixed rule, so it isn't shown. The result above still stands.</p>
+    <ul class="bullets sm">{% for x in run.problems %}<li>It {{ x }}</li>{% endfor %}</ul>{% endcall %}
+  {% endif %}
+  {% elif not waiting %}
+  {% call step(look.name, "bad" if look.badge == "danger" else "warn" if look.badge == "warning" else "") %}
+    <p>{{ look.ended }}</p>
+    {% if run.detail and not (d and not d.approved) %}<p class="sm mut">{{ run.detail[0] | upper }}{{ run.detail[1:] }}.</p>{% endif %}
+    {% if result %}<p class="sm mut">The mock result above still stands, without an AI explanation.</p>{% endif %}
+    <p><ds-link href="{{ again }}">Check whether a new run can start</ds-link></p>
+  {% endcall %}
+  {% endif %}
+
+  {% if result %}
+  {% call step("Release status didn't change", "") %}<p class="sm mut">A mock result changes no readiness decision. It never counts as release evidence.</p>{% endcall %}
+  {% endif %}
+</ol>
+</section>
+
+<aside class="col g24">
+  <section class="card pad col g12"><h2>This run</h2>
+    <dl class="kv">
+      <dt>Cost{{ " so far" if not run.finished_at }}</dt><dd>{{ usd(run.cost_usd) }}</dd>
+      <dt>Model</dt><dd>{% if run.model %}<span class="id">{{ run.model }}</span>{% else %}None was called{% endif %}</dd>
+      <dt>Started</dt><dd>{{ when(run.started_at) }}</dd>
+      {% if run.finished_at %}<dt>Ended</dt><dd>{{ when(run.finished_at) }}</dd>{% endif %}
+    </dl>
+  </section>
+  {{ limits() }}
+</aside>
+</div>
+<script defer src="{{ app_file("agent.js") }}"></script>
+{% endblock %}
