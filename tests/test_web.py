@@ -533,3 +533,25 @@ def test_stale_heading_covers_passes_with_no_date():
         finally:
             app.dependency_overrides.pop(db, None)
             tx.rollback()
+
+
+def test_the_app_creates_missing_tables_once_and_commits_them(monkeypatch):
+    """On an older database a page's open transaction must not be what creates a table: a background
+    run on another connection would wait for that page forever."""
+    from delivery_assurance.web import core
+    done = []
+
+    class Fake:
+        def begin(self):
+            return self
+
+        def __enter__(self):
+            return "conn"
+
+        def __exit__(self, *error):
+            done.append("committed")
+
+    fake = Fake()
+    monkeypatch.setattr(core, "get_engine", lambda: fake)
+    monkeypatch.setattr(core, "ensure_review_tables", lambda conn: done.append(conn))
+    assert core.engine.__wrapped__() is fake and done == ["conn", "committed"]

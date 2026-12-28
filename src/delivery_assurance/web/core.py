@@ -30,8 +30,15 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 @cache
 def engine() -> Engine:
-    """One engine (and its connection pool) for the whole app."""
-    return get_engine()
+    """One engine (and its connection pool) for the whole app.
+
+    Missing tables are created here, once, and committed. A page that created them in its own open
+    transaction would make a background run, which has its own connection, wait for the page forever.
+    """
+    found = get_engine()
+    with found.begin() as conn:
+        ensure_review_tables(conn)
+    return found
 
 
 def db() -> Iterator[Connection]:
