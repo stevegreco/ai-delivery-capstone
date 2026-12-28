@@ -26,8 +26,8 @@
 {% endmacro %}
 
 {% macro release_tabs(release, current) %}
-{{ tabs("Release " ~ release, [("/releases/" ~ release, "Readiness", none), ("/releases/" ~ release ~ "/coverage", "Coverage", none),
-                               ("/explore?release=" ~ release, "Traceability", none)], current) }}
+{{ tabs("Release " ~ release, [(in_project("/releases/" ~ release), "Readiness", none), (in_project("/releases/" ~ release ~ "/coverage"), "Coverage", none),
+                               (in_project("/traceability?release=" ~ release), "Traceability", none)], current) }}
 {% endmacro %}
 
 {% macro review_tabs(current, stale=0) %}
@@ -141,7 +141,7 @@
       <li class="row sp top nw g16"><div class="col g4">
         <span class="sm mut">{{ id_link(c.ac) }}{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}</span>
         <p>{{ c.text }}</p></div>
-        <span class="fixed">{{ go(action, href ~ c.ac) }}</span></li>
+        {% if is_reference() %}<span class="fixed">{{ go(action, href ~ c.ac) }}</span>{% endif %}</li>
       {% endfor %}
     </ul>
   {% endcall %}</li>
@@ -154,7 +154,7 @@
 <section class="li col">
   <div class="row sp top nw g16">
     <div class="col g4"><span class="sm mut">{{ id_link(ac) }} · {{ label(status) | lower }}</span><p>{{ text }}</p></div>
-    <span class="fixed">{% if status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac) }}{% endif %}</span>
+    {% if is_reference() %}<span class="fixed">{% if status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac) }}{% endif %}</span>{% endif %}
   </div>
   {{ caller() }}
 </section>

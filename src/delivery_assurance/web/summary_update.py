@@ -5,6 +5,7 @@ The reference project only, like every other paid action.
 """
 
 import logging
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -12,7 +13,7 @@ from sqlalchemy import Connection
 
 from delivery_assurance import readiness_summary
 from delivery_assurance.readiness import assess
-from delivery_assurance.web.core import PROJECT, db, engine, href_for, page, read_form
+from delivery_assurance.web.core import PROJECT, db, engine, in_project, page, read_form
 
 router = APIRouter(prefix="/summary")
 log = logging.getLogger(__name__)
@@ -52,4 +53,5 @@ def update(request: Request, release: str, form: dict = Depends(read_form), conn
         response = confirm_page(request, conn, release, failed=str(e))
         response.status_code = 502
         return response
-    return RedirectResponse(f"{href_for(release)}?updated={done.summary_id}#why", status_code=303)
+    address = in_project(f"/releases/{quote(release)}", PROJECT)
+    return RedirectResponse(f"{address}?updated={done.summary_id}#why", status_code=303)

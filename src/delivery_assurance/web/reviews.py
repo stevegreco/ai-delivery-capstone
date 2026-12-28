@@ -125,7 +125,10 @@ class Draft:
 def load_draft(conn: Connection, ref: str) -> Draft:
     try:
         kind, id_ = parse_item(ref)
-        return Draft(kind, load_test(conn, id_) if kind == "test" else load_state(conn, id_))
+        state = load_test(conn, id_) if kind == "test" else load_state(conn, id_)
+        if state.project != PROJECT:      # its IDs would be read as the reference project's
+            raise ReviewError(f"draft {ref} belongs to {state.project}. Review it with `uv run review`")
+        return Draft(kind, state)
     except (ValueError, ReviewError) as e:
         raise HTTPException(404, str(e)) from e
 
@@ -240,7 +243,7 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
 def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
-    rows = decisions(conn)
+    rows = decisions(conn, project=PROJECT)
     days = [(day, list(group)) for day, group in groupby(rows, key=lambda r: r["decided_at"].date())]
     return page(request, "review_history.html", conn, days=days, total=len(rows),
                 counts=Counter(r["action"] for r in rows))
@@ -250,7 +253,7 @@ def history(request: Request, conn: Connection = Depends(db)):
 def stale(request: Request, conn: Connection = Depends(db)):
     """Approvals made on another version of their requirement: the list `review stale` prints."""
     ensure_review_tables(conn)
-    rows = stale_approvals(conn)
+    rows = stale_approvals(conn, PROJECT)
     title_ids = [r["external_id"] for r in rows] + [r["requirement"] for r in rows]
     return page(request, "review_stale.html", conn, rows=rows,
                 item_titles=items.titles(conn, title_ids, PROJECT))

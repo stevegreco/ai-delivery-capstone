@@ -93,6 +93,7 @@
 </div>
 
 <div class="col g24">
+{% if summary or is_reference() %}
 <section class="card pad col g16" aria-labelledby="why">
   <div class="row sp"><h2 id="why">Why, in plain words</h2>{% if summary and summary.sections %}{{ ai() }}{% endif %}</div>
   {% if summary and request.query_params.get("updated") == summary.id | string %}
@@ -130,8 +131,9 @@
   {% else %}
   <p class="mut">No AI summary has been written for this release yet.</p>
   {% endif %}
-  <div class="row g16">{{ go("Update summary" if summary else "Write a summary", "/summary/" ~ result.release) }}{{ go("Ask a question", "/ask") }}</div>
+  {% if is_reference() %}<div class="row g16">{{ go("Update summary" if summary else "Write a summary", "/summary/" ~ result.release) }}{{ go("Ask a question", "/ask") }}</div>{% endif %}
 </section>
+{% endif %}
 
 <section class="card pad col g12">
   <h2>Requirements with an active test</h2>

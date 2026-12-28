@@ -224,14 +224,14 @@ def test_every_past_run_opens(client):
 
 def test_requirements_with_an_eligible_test_link_here(client):
     link = 'href="/agent?requirement={}"'
-    assert link.format("REQ-042") in client.get("/items/REQ-042").text
-    assert link.format("REQ-065") not in client.get("/items/REQ-065").text
+    assert link.format("REQ-042") in client.get("/p/REFERENCE/items/REQ-042").text
+    assert link.format("REQ-065") not in client.get("/p/REFERENCE/items/REQ-065").text
 
 
 def test_readiness_pages_do_not_change(client, model):
     def shown():
         return [re.search(r"<main.*</main>", client.get(p).text, re.DOTALL)[0]
-                for p in ("/", "/releases/R27.01", "/releases/R26.10")]
+                for p in ("/p/REFERENCE/releases", "/p/REFERENCE/releases/R27.01", "/p/REFERENCE/releases/R26.10")]
     before = shown()
     run_id = start(client, model)
     model("RESULT", DONE)

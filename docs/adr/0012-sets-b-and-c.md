@@ -29,7 +29,7 @@ Set A showed that one config file can onboard a Jira export. Sets B and C test w
 | D8 | Value maps | **B:** P0 → release-blocking. **C:** gate "Must Pass" → release-blocking; a test's last result counts toward its feature's train; change decision Review → PROPOSED; Security review → SECURITY_CHANGE, the other two reasons → RULE_CHANGE; stories → READY. All stated assumptions | |
 | D9 | B's card history | **Not loaded.** No rule reads it, and the policy prefers the board | A history table with no reader |
 | D10 | Adapter | **Extend `tabular`:** JSON files, `explode` (one row per list item), `distinct` (one row per key). No new dependency | One adapter class per set |
-| D11 | Left out | PDFs stay unmapped, as in Set A; no project switcher in the app | |
+| D11 | Left out | PDFs stay unmapped, as in Set A; no project switcher in the app (amended Dec 28, see below) | |
 
 Choices made while building, within these decisions (confirmed by Steve with the ADR):
 - **Each undated run is a data-quality WARNING** (`undated_run`). It used to be an ERROR for a run to have no date, so letting blanks through without a word would have weakened the check for the reference project.
@@ -52,3 +52,13 @@ Choices made while building, within these decisions (confirmed by Steve with the
 - **So the claim to defend is narrower than "no core changes".** Terminology and file formats needed none: they are all in `set_b.toml`, `set_c.toml` and the adapter. Missing evidence did, because the core had assumed every run has a date and every release has a scope.
 - **Known gap:** Set C's scope requires "current acceptance criteria + regression + security review". No file supplies a security review and no rule checks for one, so Train-7's reasons don't mention it. The text is kept in `source_payload`.
 - **Covered is still weaker than evidenced.** A Set B test exists only because a run exists, so its coverage number counts cards that were ever run, not planned tests.
+
+## Amendment, 2026-12-28 (W8-09): a project switcher
+
+Approved by Steve. It replaces the second half of D11, "no project switcher in the app". The sets and the demo could only be shown from the command line.
+
+- **The project is part of the address.** Releases, coverage, items, traceability and changes live under `/p/{PROJECT}/`, for example `/p/SET_A/releases/R24.11`. The key is checked against the database, and an unknown one is a 404. A link or bookmark always means the same project, which a choice kept only in a cookie can't promise. Old addresses redirect to the reference project and keep their query.
+- **Every query on those pages takes the project.** IDs are unique only within a project: `CR-901` is one change in `DEMO` and another in `SET_C`. An item's kind comes from the table it is in, not from its prefix.
+- **Two new pages.** Changes shows what `uv run change-impact` prints, from the same function. Projects lists what is loaded and how each source is mapped, read from the adapter's own config file.
+- **Drafting, review, Ask and the test agent stay on the reference project.** Their addresses have no project, and a page opened from another project says so. The release pages of other projects offer no drafting steps.
+- **Cookies only remember.** The last project and each project's last release are kept to fill in pickers and the sidebar. They never decide which project a page reads.

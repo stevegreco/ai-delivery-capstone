@@ -95,6 +95,7 @@ h1 .id, h2 .id { font-size: .92em; line-height: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--fg); font-size: 1rem; font-weight: 650; text-decoration: none; }
 .brand .mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ds-semantic-color-background-brand-default); color: var(--ds-semantic-color-foreground-on-brand); }
 .proj { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--rc); color: var(--fg); line-height: 1.25; text-decoration: none; }
+.proj:hover { background: var(--well); }
 .proj small { display: block; color: var(--mut); font-size: .78125rem; }
 .navs { display: flex; flex-direction: column; gap: 20px; }
 .navs p { padding: 0 10px 4px; color: var(--mut); font-size: .78125rem; font-weight: 600; }
@@ -141,7 +142,7 @@ h1 .id, h2 .id { font-size: .92em; line-height: inherit; }
 .half { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 24px; align-items: start; }
 /* A draft: the queue, the text, what was checked. */
 .rev { display: grid; grid-template-columns: 264px minmax(0, 1fr) 328px; gap: 20px; align-items: start; }
-.rev .queue { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+.rev .queue, .chg .queue { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
 /* A list to pick from beside what was picked. */
 .chg { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
 
@@ -318,7 +319,8 @@ blockquote.quote { white-space: pre-wrap; }
 @media (max-width: 900px) {
   body { flex-direction: column; }
   .side { position: static; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 4px 10px; width: auto; height: auto; overflow: visible; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .side .proj, .navs p, .navs svg { display: none; }
+  .navs p, .navs svg, .proj small, .proj svg { display: none; }
+  .proj { margin-right: auto; }
   .brand { min-height: 44px; padding: 0; }
   .foot { margin: 0; padding: 0; }
   .navs { flex-direction: row; order: 1; gap: 4px; width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -327,6 +329,7 @@ blockquote.quote { white-space: pre-wrap; }
   .main { flex: none; width: 100%; padding: 20px 16px 40px; }
   h1 { font-size: 1.5rem; }
   .rev, .chg, .chain { grid-template-columns: minmax(0, 1fr); }
+  .chg .queue { position: relative; top: 0; max-height: 300px; }
   .chain { gap: 14px; }
   .chain > * + *::before { display: block; top: -15px; left: 20px; width: 2px; height: 14px; }
   .stats > * + * { border-top: 1px solid var(--line); border-left: 0; }
@@ -356,6 +359,12 @@ blockquote.quote { white-space: pre-wrap; }
   .stack tbody th, .stack td { display: block; padding: 2px 0 !important; border: 0; text-align: left !important; overflow-wrap: anywhere; }
   .stack td[data-l] { display: inline-block; margin-right: 18px; }
   .stack td[data-l]::before { content: attr(data-l) " "; color: var(--mut); font-size: .8125rem; }
+}
+
+/* The project's name takes the room of the theme button's words, which a screen reader still reads. */
+@media (max-width: 480px) {
+  .theme { justify-content: center; min-width: 44px; }
+  #theme-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

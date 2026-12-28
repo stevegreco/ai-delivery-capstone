@@ -14,7 +14,7 @@ from delivery_assurance.llm import complete
 from delivery_assurance.readiness import assess
 from delivery_assurance.web import quality
 from delivery_assurance.web.app import app
-from delivery_assurance.web.core import href_for
+from delivery_assurance.web.core import in_project
 from test_readiness_summary import GOOD, PACK, cleanup, fake_client, verdicts  # noqa: F401  (fixture)
 from test_web_reviews import client, conn  # noqa: F401  (fixtures)
 
@@ -103,7 +103,7 @@ def seen(page: str) -> str:
 
 def test_the_release_leads_to_a_free_page_with_the_price(browser, provider, monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "claude-haiku-5-5")
-    release = browser.get(href_for(RELEASE), follow_redirects=True).text
+    release = browser.get(in_project(f"/releases/{RELEASE}", "REFERENCE"), follow_redirects=True).text
     assert f'href="{URL}"' in release and "uv run readiness-summary" not in release
     page = browser.get(URL).text
     assert "claude-haiku-5-5" in page and "for about $0.00" in page and "Blocked" in page
@@ -113,10 +113,10 @@ def test_the_release_leads_to_a_free_page_with_the_price(browser, provider, monk
 def test_a_double_post_pays_once(browser, provider):
     form = {"seen": seen(browser.get(URL).text)}
     done = browser.post(URL, data=form)
-    assert done.status_code == 303 and done.headers["location"].startswith(f"{href_for(RELEASE)}?updated=")
+    assert done.status_code == 303 and done.headers["location"].startswith(f"{in_project(f"/releases/{RELEASE}", "REFERENCE")}?updated=")
     page = browser.get(done.headers["location"], follow_redirects=True).text
     assert 'label="Summary updated"' in page and "It cost $" in page
-    assert 'label="Summary updated"' not in browser.get(href_for(RELEASE), follow_redirects=True).text
+    assert 'label="Summary updated"' not in browser.get(in_project(f"/releases/{RELEASE}", "REFERENCE"), follow_redirects=True).text
     again = browser.post(URL, data=form)
     assert again.status_code == 409 and "Nothing was run" in again.text
     assert f"summary of {RELEASE} has changed" in again.text
