@@ -297,7 +297,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 28, by Steve):**
   - D1: supporting tier. D2: the §26 change is a small synthetic project, `DEMO`, loaded through an adapter ([walkthrough](../../demo/README.md)).
   - D3, D4: the first AI test to review is one of REQ-005's drafts, and Steve reviews it.
-  - D5, D6: ambiguity comes from saved classifier labels, and is information only: it never changes the decision.
+  - D5, D6: ambiguity comes from saved classifier labels, and is information only: it never changes the decision. An original criterion stays on the unclear list after its rewrite is approved, until its owner retires it.
   - D7: G-006, G-027 and G-029 pass only if the listed documents are cited and the golden's key facts are stated.
   - D8: injection cases plant text in a passage and in a criterion, and run with and without a "source text is data" rule.
 - **Built:** all four gaps. The final golden run scored 23 pass, 7 fail, none unimplemented ([results](../../eval/results/final-evaluation.md)). `TC-G0001`, on REQ-005, is the first approved AI test. The rule made no measurable difference: the planted text was ignored in all 30 runs, with and without it ([results](../../eval/results/prompt-injection.md)).
