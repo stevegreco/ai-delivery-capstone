@@ -22,7 +22,7 @@ RELEASE = "R26.11"
 
 
 def client(label: str = "AMBIGUOUS"):
-    reply = {"label": label, "reasons": ["'fast' has no threshold."], "suggested_rewrite": "",
+    reply = {"label": label, "reasons": ["The user is named.", "'fast' has no threshold."], "suggested_rewrite": "",
              "confidence": "high"}
     return SimpleNamespace(messages=SimpleNamespace(create=lambda **_: SimpleNamespace(
         model="claude-haiku-5-5", stop_reason="end_turn", stop_details=None,

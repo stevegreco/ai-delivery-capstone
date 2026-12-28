@@ -253,7 +253,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ul>
     <li><b>The corpus is thin and templated.</b> Several answers stop at "the documents don't say", and that's the correct output (Checkpoint 04's document gaps).</li>
     <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 AC-generation targets, 6 test-generation targets. Tuning on them means the numbers describe fit.</li>
-    <li><b>The classifier may be too strict on new wording.</b> It rates 20 of 21 approved AI-written criteria as unclear. The held-out labels will show which side is wrong (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</li>
+    <li><b>The classifier may be too strict on new wording.</b> It rates 20 of 22 approved AI-written criteria as unclear. The held-out labels will show which side is wrong (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</li>
     <li><b>Only the test judge has an answer key,</b> and it's small: 36 cases labeled by Claude, 12 with planted errors. The other judges are unmeasured (W6-03).</li>
     <li><b>The model choice rests on small samples.</b> 15 ACs, 4 ACs for drafting tests and 3 summaries per model. Haiku also misses the bar proposed before the runs (ADR 0007).</li>
     <li><b>The mappings are assumptions.</b> Four projects load, but choices such as "P0 means release-blocking" on the Kanban board would need its own team to confirm them.</li>

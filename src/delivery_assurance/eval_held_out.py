@@ -8,7 +8,7 @@ W5-02 run on 2026-12-08, made after the prompt's last tuned version (v6) and nev
     uv run eval-held-out             # then: rate each 3 times and compare (paid, about $0.02)
 
 The order matters. Labels come first, and the model isn't run until every case has one, so nobody
-can label with the answer in view. eval/labels/held_out_cases.csv is the frozen sample: the 27
+can label with the new ratings in view. eval/labels/held_out_cases.csv is the frozen sample: the 27
 criteria of runs 90 to 98, ordered by md5 of their ID, at most two per original criterion.
 """
 
@@ -17,16 +17,19 @@ import csv
 import textwrap
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from datetime import datetime, timezone
 from pathlib import Path
 
 from delivery_assurance.ac_classifier import PROMPT_VERSION, classify_ac
 from delivery_assurance.ac_rule import classify_by_rule
 from delivery_assurance.golden import ROOT
-from delivery_assurance.llm import LLMRefusal, MalformedOutput, default_model
+from delivery_assurance.llm import LLMRefusal, MalformedOutput, default_model, eval_run
 
 CASES = ROOT / "eval" / "labels" / "held_out_cases.csv"
 LABELS = ROOT / "eval" / "labels" / "held_out_labels.csv"
 OUT = ROOT / "eval" / "results" / "held-out.md"
+RAW = ROOT / "eval" / "results" / "held-out-outputs.csv"   # every rating, so a new report needs no new calls
 FIELDS = ["case", "label", "reason", "unsure"]
 KEYS = {"t": "TESTABLE", "a": "AMBIGUOUS", "i": "INCOMPLETE"}
 REPEAT = 3
@@ -44,6 +47,8 @@ def label_all(cases: list[dict], path: Path = LABELS, ask=input) -> int:
     """Ask for each case that has no label yet, saving after every answer. Returns how many are left."""
     done = {r["case"] for r in read(path)}
     todo = [c for c in cases if c["case"] not in done]
+    if not todo:
+        return 0
     print("Can a tester observe pass or fail without guessing what the criterion means?\n"
           "  t  TESTABLE    every outcome that matters can be observed\n"
           "  a  AMBIGUOUS   the test can be run, but two testers could disagree on the verdict\n"
@@ -59,7 +64,7 @@ def label_all(cases: list[dict], path: Path = LABELS, ask=input) -> int:
         if answer == "q":
             return len(cases) - n + 1
         reason = ask("Which words decided it? ").strip()
-        new = not path.exists()
+        new = not path.exists() or path.stat().st_size == 0
         with path.open("a", newline="") as f:
             w = csv.DictWriter(f, FIELDS)
             if new:
@@ -69,12 +74,13 @@ def label_all(cases: list[dict], path: Path = LABELS, ask=input) -> int:
     return 0
 
 
-def rate(case: dict) -> tuple[str, str, float]:
+def rate(case: dict) -> tuple[str, str, float, int]:
+    """(label, every reason, cost, llm_call id). The first reason alone can be about what is clear."""
     try:
         answer, call = classify_ac(case["criterion"], case["requirement"])
-        return answer.label, answer.reasons[0], float(call.cost_usd or 0)
+        return answer.label, " ".join(answer.reasons), float(call.cost_usd or 0), call.call_id
     except (MalformedOutput, LLMRefusal) as e:      # counts as a disagreement
-        return type(e).__name__, "", float(e.result.cost_usd or 0)
+        return type(e).__name__, " ".join(str(e).split())[:200], float(e.result.cost_usd or 0), e.result.call_id
 
 
 def report(cases: list[dict], labels: dict[str, dict], rated: dict[str, list[tuple]], model: str) -> str:
@@ -85,7 +91,7 @@ def report(cases: list[dict], labels: dict[str, dict], rated: dict[str, list[tup
     # Two cheap rivals. The rule only knows TESTABLE and AMBIGUOUS; "always" knows your commonest label.
     rule = sum(classify_by_rule(c["criterion"]).label == human[c["case"]] for c in cases)
     common, always = Counter(human.values()).most_common(1)[0]
-    two_way = sum((r[0] == "TESTABLE") == (human[k] == "TESTABLE") for k, r in runs)
+    two_way = sum(r[0] in KEYS.values() and (r[0] == "TESTABLE") == (human[k] == "TESTABLE") for k, r in runs)
     names = [*KEYS.values(), *sorted({r[0] for _, r in runs} - set(KEYS.values()))]
     table = Counter((human[k], r[0]) for k, r in runs)
     lines = ["# Held-out check of the AC classifier (W8-02)", "",
@@ -108,11 +114,17 @@ def report(cases: list[dict], labels: dict[str, dict], rated: dict[str, list[tup
                   f"  - {c['criterion']}", f"  - Label: {row['reason'] or 'no reason given'}",
                   f"  - Rating: {next(r[1] for r in rated[c['case']] if r[0] != row['label'])}"]
     lines += [] if off else ["None."]
+    placeholders = sum("<" in c["criterion"] for c in cases)
+    requirement, most = Counter(c["requirement"] for c in cases).most_common(1)[0]
     lines += ["", "## Limits", "",
               f"- {n} criteria from {len({c['source_ac'] for c in cases})} originals, one person's labels.",
               "- They are AI-written. The dataset's own criteria are five templates, all seen in tuning.",
-              "- Earlier ratings of these criteria, by Opus 5.5 with the v6 prompt, were already in "
-              "[ac-generation.md](ac-generation.md) and the database when the labels were made.",
+              f"- {placeholders} of {n} contain a `<placeholder>`, which may be easier to spot than unclear wording.",
+              f"- {most} of {n} come from one requirement: {requirement.partition(':')[0]}.",
+              "- They come from runs 90 to 98. [ac-generation.md](ac-generation.md) shows a later run, 112 to 120.",
+              "- Opus 5.5 with the v6 prompt had already rated 12 of the 15 sampled criteria. Those ratings were in "
+              "the database when the labels were made. The other 3 were blocked drafts, never rated.",
+              f"- Every rating, with its llm_call id: [{RAW.name}]({RAW.name}).",
               f"- Cost: ${sum(r[2] for _, r in runs):.4f}."]
     return "\n".join(lines) + "\n"
 
@@ -132,14 +144,23 @@ def main() -> None:
     labels = {r["case"]: r for r in read(LABELS)}
     if missing := [c["case"] for c in cases if c["case"] not in labels]:
         ap.error(f"{len(missing)} of {len(cases)} cases have no label yet: run with --label first")
+    if bad := [k for k, r in labels.items() if r["label"] not in KEYS.values()]:
+        ap.error(f"not a label in {LABELS.name}: {', '.join(bad)}. Use {', '.join(KEYS.values())}")
     load_dotenv()
     print(f"{len(cases) * REPEAT} calls on {default_model()}, about "
           f"${len(cases) * REPEAT * EST_COST:.2f} at Haiku 5.5 prices")
-    with ThreadPoolExecutor(6) as pool:
-        got = list(pool.map(rate, [c for c in cases for _ in range(REPEAT)]))
+    jobs = [c for c in cases for _ in range(REPEAT)]
+    tag = f"held-out@{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    with eval_run(tag), ThreadPoolExecutor(6) as pool:      # a thread doesn't inherit eval_run by itself
+        got = [f.result() for f in [pool.submit(copy_context().run, rate, c) for c in jobs]]
+    with RAW.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["case", "run", "human", "rating", "reasons", "cost_usd", "call_id"])
+        w.writerows([c["case"], i % REPEAT + 1, labels[c["case"]]["label"], *g]
+                    for i, (c, g) in enumerate(zip(jobs, got)))
     rated = {c["case"]: got[i * REPEAT:(i + 1) * REPEAT] for i, c in enumerate(cases)}
     OUT.write_text(report(cases, labels, rated, default_model()))
-    print(f"Wrote {OUT.relative_to(ROOT)}")
+    print(f"Wrote {OUT.name} and {RAW.name} in {OUT.parent.relative_to(ROOT)}, logged as {tag}")
 
 
 if __name__ == "__main__":
