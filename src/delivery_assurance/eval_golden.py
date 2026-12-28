@@ -13,7 +13,8 @@ Scoring (ADR 0006):
 
 AMBIGUITY scenarios call Claude (6 calls, about $0.08 on Opus 5.5). G-005 and G-009 generate
 tests for 4 ACs and match them to the golden (10 calls, about $0.55, estimated);
---reuse-tests scores the stored tests instead (2 calls). --skip-llm marks all of these
+--reuse-tests scores the stored tests instead (2 calls). G-010 runs the agent (about 5 calls).
+--skip-llm marks all of these
 SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABEL.
 """
 
@@ -40,6 +41,7 @@ EST_COST_PER_AC = Decimal("0.014")   # measured in W3-03: 15 ACs ~ $0.21 on Opus
 EST_COST_PER_TEST_AC = Decimal("0.12")  # Opus drafting and judging; gen-tests' own figure is for Sonnet
 EST_COST_PER_MATCH = Decimal("0.03")  # W5-03, estimated
 EST_COST_SUMMARY = Decimal("0.13")  # W6-02: G-030, one summary + judge, measured $0.13 on Opus 5.5
+EST_COST_AGENT = Decimal("0.10")  # W8-04: G-010, up to 8 short turns, estimated for Opus
 KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
                           "The rules follow Doc 05 §4: S3/S4 are INFO and closed defects don't count. "
                           "W6-02 D1 (Steve, 2026-12-17): the governing document wins; these goldens "
@@ -150,10 +152,10 @@ def main() -> None:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
         acs = 0 if args.reuse_tests else sum(len(a) for a in GOLDEN_ACS.values())
         cost = (n * EST_COST_PER_AC + acs * EST_COST_PER_TEST_AC
-                + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY)
+                + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY + EST_COST_AGENT)
         print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs"
               f"{f' (drafted by {drafting})' if drafting else ''}, "
-              f"{len(GOLDEN_ACS)} test matches, one readiness summary. Estimated at most ${cost:.2f} (Opus prices). "
+              f"{len(GOLDEN_ACS)} test matches, one readiness summary, one agent run. Estimated at most ${cost:.2f} (Opus prices). "
               "Use --skip-llm for a free run.")
     rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
                        judge_model=args.judge_model))

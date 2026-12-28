@@ -90,6 +90,47 @@ class LLMDecision:
     call_id: int
 
 
+@dataclass(frozen=True)
+class ToolSpec:
+    """A tool offered to the model (W8-04). parameters is a JSON Schema object."""
+    name: str
+    description: str
+    parameters: dict
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    """A tool the model asked for. Asking runs nothing: the caller decides."""
+    id: str
+    name: str
+    arguments: dict
+
+
+@dataclass(frozen=True)
+class ToolOutput:
+    """The caller's answer to one ToolCall."""
+    call_id: str
+    text: str
+    is_error: bool = False
+
+
+@dataclass(frozen=True)
+class ToolTurn:
+    """One model reply in a tool-calling conversation.
+
+    calls is empty unless the model stopped to use a tool, so a reply that was cut off never
+    leaves half a call to run. provider_content is the adapter's own copy of the reply; it must
+    go back unchanged on the next turn, and nothing outside the adapter reads it.
+    """
+    result: LLMResult
+    calls: tuple[ToolCall, ...]
+    provider_content: object
+
+
+# What a conversation is made of: the user's text, model turns, and the outputs of a turn's calls.
+History = list[str | ToolTurn | list[ToolOutput]]
+
+
 def judge_options(answer_options: dict, judge_model: str | None) -> dict:
     """Options for a judge call (W6-03).
 
@@ -101,10 +142,10 @@ def judge_options(answer_options: dict, judge_model: str | None) -> dict:
     return {**{k: v for k, v in answer_options.items() if k != "effort"}, "model": judge_model}
 
 
-from delivery_assurance.llm.claude import (PRICES_PER_MTOK, complete, default_model,  # noqa: E402  (needs the types above)
+from delivery_assurance.llm.claude import (PRICES_PER_MTOK, complete, converse, default_model,  # noqa: E402  (needs the types above)
                                            model_for)
 from delivery_assurance.llm.openai_decisions import decide  # noqa: E402
 from delivery_assurance.llm.usage import eval_run, trace  # noqa: E402
 
-__all__ = ["Attachment", "LLMDecision", "LLMResult", "LLMRefusal", "MalformedOutput",
-           "PRICES_PER_MTOK", "complete", "decide", "default_model", "eval_run", "judge_options", "model_for", "trace"]
+__all__ = ["Attachment", "History", "LLMDecision", "LLMResult", "LLMRefusal", "MalformedOutput",
+           "PRICES_PER_MTOK", "ToolCall", "ToolOutput", "ToolSpec", "ToolTurn", "complete", "converse", "decide", "default_model", "eval_run", "judge_options", "model_for", "trace"]

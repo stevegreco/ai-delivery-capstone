@@ -25,6 +25,7 @@ PROMPT_TASKS = {
     "ac-label-decisions": "Check AC clarity (comparison)",
     "golden-test-match": "Match golden test scenario",
     "workflow-diagram": "Read workflow diagram",
+    "test-execution-agent": "Run a test (mock agent)",
     "ungrounded-test": "Baseline test (ungrounded)",
     "ungrounded-test-cited": "Baseline test (cited)",
 }
@@ -33,7 +34,7 @@ STOP_REASONS = {
     "end_turn": "Completed",
     "max_tokens": "Hit length limit",
     "stop_sequence": "Stopped",
-    "tool_use": "Structured output",
+    "tool_use": "Called a tool",
 }
 
 

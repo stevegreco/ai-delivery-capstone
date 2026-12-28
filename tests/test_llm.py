@@ -17,8 +17,8 @@ from sqlalchemy import delete, select
 
 from delivery_assurance import models
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import (Attachment, LLMRefusal, MalformedOutput, complete, eval_run,
-                                    judge_options, trace)
+from delivery_assurance.llm import (Attachment, LLMRefusal, MalformedOutput, ToolOutput, ToolSpec, complete,
+                                    converse, eval_run, judge_options, trace)
 from delivery_assurance.llm.claude import estimate_cost
 from delivery_assurance.llm.usage import LlmCall, prompt_hash
 
@@ -184,6 +184,41 @@ def test_a_fixed_judge_ignores_the_answer_settings():
     answer = {"model": "claude-sonnet-5-6", "effort": "low"}
     assert judge_options(answer, None) == answer
     assert judge_options(answer, "claude-haiku-5-5") == {"model": "claude-haiku-5-5"}
+
+
+SPEC = ToolSpec("look_up", "Look something up.", {"type": "object", "properties": {"id": {"type": "string"}},
+                                                   "required": ["id"], "additionalProperties": False})
+
+
+def tool_client(stop_reason="tool_use"):
+    client, sent = fake_client(stop_reason=stop_reason)
+    reply = client.messages.create()
+    reply.content = [SimpleNamespace(type="thinking", thinking="", signature="sig"),
+                     SimpleNamespace(type="tool_use", id="toolu_1", name="look_up", input={"id": "A"})]
+    return client, sent, reply
+
+
+def test_a_tool_conversation_sends_the_model_turn_back_unchanged(logged):
+    client, sent, reply = tool_client()
+    turn = converse("test@v1", INSTRUCTIONS, ["go"], [SPEC], client=client)
+    logged.append(turn.result.call_id)
+    assert [(c.id, c.name, c.arguments) for c in turn.calls] == [("toolu_1", "look_up", {"id": "A"})]
+    assert sent["tools"][0]["strict"] and sent["tool_choice"]["disable_parallel_tool_use"]
+
+    history = ["go", turn, [ToolOutput("toolu_1", "not found", is_error=True)]]
+    logged.append(converse("test@v1", INSTRUCTIONS, history, [SPEC], client=client).result.call_id)
+    user, assistant, output = sent["messages"]
+    assert user == {"role": "user", "content": "go"}
+    assert assistant["content"] is reply.content     # thinking block included
+    assert output["content"] == [{"type": "tool_result", "tool_use_id": "toolu_1",
+                                  "content": "not found", "is_error": True}]
+
+
+def test_a_reply_that_was_cut_off_leaves_no_call_to_run(logged):
+    client, _, _ = tool_client(stop_reason="max_tokens")
+    turn = converse("test@v1", INSTRUCTIONS, ["go"], [SPEC], client=client)
+    logged.append(turn.result.call_id)
+    assert turn.calls == () and turn.result.stop_reason == "max_tokens"
 
 
 def test_only_the_adapter_imports_anthropic():
