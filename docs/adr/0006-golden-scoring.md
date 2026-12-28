@@ -76,3 +76,9 @@ G-006, G-027 and G-029 ask a question in prose. Each runs the real grounded-answ
 Only claims the judge marked `SUPPORTED` count. The search returns 10 passages, not the Ask page's 5, because these questions span several documents. The number was chosen after looking at what the search returns for them, so it isn't a blind choice.
 
 **Consequences.** The patterns can miss a fact in unusual words, which fails a good answer. The scorecard names what was missing, so a person can tell the two apart. The search doesn't return DOC-05 for G-027 even at 20 passages, so that scenario fails until retrieval changes.
+
+## Amendment, 2026-12-28: results are also saved as data (W8-14)
+
+*Approved by Steve, 2026-12-28. Adds to D7.*
+
+`uv run golden-eval` also saves each run as data in `eval/results/golden-runs/`. The AI quality page shows the newest run that scored every scenario.
