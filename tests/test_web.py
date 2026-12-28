@@ -320,7 +320,7 @@ def test_release_pages_when_nothing_blocks():
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 
             # Down to one requirement no rule has anything to say about: ready.
-            named = [r["requirement"] for r in assess(conn, "R26.10").reasons]
+            named = [r["requirement"] for r in assess(conn, "R26.10").reasons if r["impact"] != "INFO"]
             conn.execute(text("""UPDATE release_scope SET in_scope = false WHERE requirement_id <> (
                 SELECT r.id FROM requirement r JOIN release_scope rs ON rs.requirement_id = r.id AND rs.in_scope
                 JOIN release rel ON rel.id = rs.release_id AND rel.external_id = 'R26.10'
@@ -413,7 +413,7 @@ def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of
             page = client.get("/releases/R27.01").text
             assert "AI summary" in page and "An S2 defect blocks it." in page
             assert 'href="/items/DEF-0038"' in page and "Judge: Partially supported, softens" in page
-            assert "Out of date" not in page and "Ambiguity: not assessed" in page
+            assert "Out of date" not in page and "Ambiguity: " in page
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
             assert "Out of date" in client.get("/releases/R27.01").text
             # A summary whose judge call failed is withheld, and its fold counts no claims.

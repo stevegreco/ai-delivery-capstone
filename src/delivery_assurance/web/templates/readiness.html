@@ -11,6 +11,7 @@
 {% set unscoped = rows.get("NO_SCOPE", []) %}
 {% set review = unscoped | length + unreviewed | length + failed | length + stuck | length + not_run | length + stale | length %}
 {% set minor = rows.get("OPEN_MINOR_DEFECT", []) %}
+{% set unclear = rows.get("UNCLEAR_CRITERIA", []) %}
 
 {% block summary %}
 {% if blocking %}
@@ -99,10 +100,15 @@
 </details>
 {% endif %}
 <details>
+  {{ fold_title("Unclear requirements", unclear | length, "for information, they don't affect the decision") }}
+  <p class="muted">{{ ambiguity }} A test written from an unclear criterion would have to guess the rule, so clarify it first (Doc 05, Table 1).</p>
+  {% if unclear %}{{ reason_list(unclear) }}{% endif %}
+</details>
+<details>
   {% set outcomes = [] %}
   {% for r in rules %}{% set _ = outcomes.append(r.outcome) %}{% endfor %}
   {% set tally = [] %}
-  {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
+  {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("NOT_RATED", "not fully rated"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
   {{ fold_title("All rules", rules | length, tally | join(", ")) }}
   <div class="table-wrap">
     <table class="reasons">

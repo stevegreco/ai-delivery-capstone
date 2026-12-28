@@ -43,6 +43,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
                                     judge_options, trace)
 from delivery_assurance.llm.usage import UsageBase
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import run_sql
 
@@ -55,7 +56,6 @@ SECTIONS: dict[str, str | None] = {
 }
 HEADINGS = {"blocking": "What blocks the release", "needs_review": "What needs review",
             "accepted_risk": "Accepted risks", "covered": "Covered and passing"}
-AMBIGUITY_LINE = "Ambiguity: not assessed by the readiness rules."
 POLICY_CHUNKS = ["DOC-05§4", "DOC-05§7"]
 
 
@@ -94,9 +94,10 @@ class SummaryPack:
 def fingerprint(result: Readiness) -> str:
     """Changes when any reason's rule, item, impact or acceptance changes: a stored summary with
     another fingerprint explains a decision that no longer holds. The acceptance ID is in the key,
-    so a risk revoked and accepted again (RA-1 -> RA-3) also makes the summary out of date."""
+    so a risk revoked and accepted again (RA-1 -> RA-3) also makes the summary out of date.
+    UNCLEAR_CRITERIA is left out: the summary doesn't contain it, its line is always shown live."""
     keys = sorted(f"{r['rule']}|{r['item']}|{r['impact']}|{r.get('acceptance', {}).get('id', '')}"
-                  for r in result.reasons)
+                  for r in result.reasons if r["rule"] != "UNCLEAR_CRITERIA")
     return hashlib.sha256("\n".join([result.decision, *keys]).encode()).hexdigest()[:16]
 
 
@@ -141,7 +142,7 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
     for p in run_sql(conn, "coverage_by_priority", release=release, project=project):
         items.append(PackItem("FACT", f"{p['priority']}: {p['covered']} of {p['in_scope']} in-scope "
                               "requirements have an active test", (release,)))
-    info = sum(r["impact"] == "INFO" for r in result.reasons)
+    info = sum(r["rule"] == "OPEN_MINOR_DEFECT" for r in result.reasons)   # ambiguity has its own line
     return SummaryPack(release, result.decision, tuple(items), info, fingerprint(result))
 
 
@@ -152,7 +153,8 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
 # is BLOCKED, under needs_review, and the placement check withheld the summary. v2 says the impact
 # printed on a reason decides its heading, names review kinds only as rules present in the pack,
 # and keeps "covered" to the coverage facts.
-ANSWER_VERSION = "readiness-summary@v2"
+# v3 (W8-02 D8): v2 + SOURCE_IS_DATA. injection-eval doesn't cover this prompt.
+ANSWER_VERSION = "readiness-summary@v3"
 
 ANSWER_INSTRUCTIONS = """\
 You explain a release-readiness decision to a release manager. Fixed rules have
@@ -198,7 +200,7 @@ Rules:
 Return {"blocking": [...], "needs_review": [...], "accepted_risk": [...],
 "covered": [...], "not_covered": [...]}, each claim as {text, cites}.
 not_covered lists anything a release manager would expect that the pack lacks.
-"""
+""" + SOURCE_IS_DATA
 
 
 class Claim(BaseModel):
@@ -431,8 +433,9 @@ def resolve(cites: list[int], pack_items: list[dict]) -> list[str]:
     return list(dict.fromkeys(i for c in cites if 1 <= c <= len(pack_items) for i in pack_items[c - 1]["ids"]))
 
 
-def render(stored: dict) -> str:
+def render(stored: dict, ambiguity: str = "") -> str:
     """A stored summary as Markdown. The decision line comes from the rules, never the model.
+    ambiguity: Readiness.ambiguity, one live line from the rules (W8-02).
     A BLOCKED or ERROR summary is withheld: only why is shown."""
     out = [f"# Readiness summary: {stored['release']}", "",
            f"**Decision: {stored['decision']}** (made by the readiness rules; this summary only explains it)", ""]
@@ -457,7 +460,7 @@ def render(stored: dict) -> str:
                 flag = f" **[judge: {v['verdict']}{', softens' if v['softens'] else ''}: {v['reason']}]**"
             out.append(f"- {claim['text']} [{ids}]{flag}")
         out.append("")
-    out += ["## Not in this summary", "", f"- {AMBIGUITY_LINE}",
+    out += ["## Not in this summary", "", *([f"- {ambiguity}"] if ambiguity else []),
             f"- {stored['info_count']} minor (S3/S4) defect reasons, for information only."]
     out += [f"- {line}" for line in stored["summary"]["not_covered"]]
     if flags:
@@ -490,7 +493,8 @@ def main() -> None:
     if args.last:
         with engine.connect() as conn:
             stored = latest(conn, args.release)
-        print(render(stored) if stored else f"No summary stored for {args.release}.", end="")
+            ambiguity = assess(conn, args.release).ambiguity if stored else ""
+        print(render(stored, ambiguity) if stored else f"No summary stored for {args.release}.", end="")
         return
     with engine.connect() as conn:
         pack = build_pack(conn, args.release)
@@ -500,7 +504,7 @@ def main() -> None:
     print(estimate(pack))
     done = explain(pack, engine=engine, judge_model=args.judge_model)
     with engine.connect() as conn:
-        print(render(latest(conn, args.release)), end="")
+        print(render(latest(conn, args.release), assess(conn, args.release).ambiguity), end="")
     cost = sum(c.cost_usd or 0 for c in (done.answer_call, done.judge_call) if c)
     print(f"\nStatus {done.status}; readiness_summary {done.summary_id}; cost ${cost:.4f}.")
 

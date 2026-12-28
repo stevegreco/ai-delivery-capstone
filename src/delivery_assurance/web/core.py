@@ -94,7 +94,7 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
     releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
     chosen = chosen_release(request) if release is None else release
     site = {"releases": releases, "release": chosen if chosen in releases else "",
-            "waiting": len(ac_rows(conn)) + len(test_rows(conn)),
+            "waiting": len(ac_rows(conn, project=PROJECT)) + len(test_rows(conn, project=PROJECT)),
             "stale": len(stale_approvals(conn))}
     response = templates.TemplateResponse(request, name, {"site": site, **context})
     if release is not None:
@@ -133,6 +133,7 @@ LABEL = {
     "PASS": "Pass",
     "FAIL": "Fail",
     "NOT_RUN": "Not run",
+    "NOT_RATED": "Not fully rated",
     "OK": "Passed",
     "FLAGGED": "Flagged",
     "EDITED": "Edited",

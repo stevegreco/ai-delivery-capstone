@@ -17,4 +17,5 @@ ADAPTERS: list[Adapter] = [
     TabularAdapter(HERE / "set_a.toml"),
     TabularAdapter(HERE / "set_b.toml"),
     TabularAdapter(HERE / "set_c.toml"),
+    TabularAdapter(HERE / "demo.toml"),   # synthetic, for the §26 walkthrough (W8-02)
 ]

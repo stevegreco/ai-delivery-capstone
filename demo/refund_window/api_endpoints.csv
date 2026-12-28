@@ -1,0 +1,3 @@
+endpoint_id,path,method,domain,purpose,response_codes,authentication,idempotency_required
+API-005,/api/v2/refunds,POST,refunds,Create refund,"201,202,400,409,422",OAuth2/JWT,YES
+API-006,/api/v2/refunds/{id},GET,refunds,Get refund state,"200,404",OAuth2/JWT,NO

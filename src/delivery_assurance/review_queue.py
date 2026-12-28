@@ -6,6 +6,8 @@ review.py and review_tests.py.
 
 By default only each AC's latest generation run is listed: an older run was replaced.
 Tests stored as EVAL (golden scoring) never need a review and are left out.
+The command line lists every project's drafts; the web app passes its own project, because its
+item pages show no other (W8-02).
 """
 
 import re
@@ -32,7 +34,7 @@ def item_ref(kind: str, id_: int) -> str:
 
 
 def test_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
-              all_runs: bool = False) -> Sequence[RowMapping]:
+              all_runs: bool = False, project: str | None = None) -> Sequence[RowMapping]:
     return conn.execute(text("""
         WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
                         FROM test_candidate WHERE status <> 'EVAL' GROUP BY project, source_ac)
@@ -42,15 +44,16 @@ def test_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
         WHERE (:all_runs OR c.grounded_output_id = l.run) AND c.status <> 'EVAL'
           AND (:status = 'ALL' OR c.status = :status)
           AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
+          AND (CAST(:project AS text) IS NULL OR c.project = :project)
         ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
-        {"all_runs": all_runs, "status": status, "ac": ac}).mappings().all()
+        {"all_runs": all_runs, "status": status, "ac": ac, "project": project}).mappings().all()
 
 
 test_rows.__test__ = False  # not a pytest test, despite the name
 
 
 def ac_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
-            all_runs: bool = False) -> Sequence[RowMapping]:
+            all_runs: bool = False, project: str | None = None) -> Sequence[RowMapping]:
     return conn.execute(text("""
         WITH latest AS (SELECT project, source_ac, max(grounded_output_id) AS run
                         FROM ac_candidate GROUP BY project, source_ac)
@@ -65,8 +68,9 @@ def ac_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
         WHERE (:all_runs OR c.grounded_output_id = l.run)
           AND (:status = 'ALL' OR c.status = :status)
           AND (CAST(:ac AS text) IS NULL OR c.source_ac = :ac)
+          AND (CAST(:project AS text) IS NULL OR c.project = :project)
         ORDER BY c.source_ac, c.grounded_output_id, c.position"""),
-        {"all_runs": all_runs, "status": status, "ac": ac}).mappings().all()
+        {"all_runs": all_runs, "status": status, "ac": ac, "project": project}).mappings().all()
 
 
 def requirement_standing(conn: Connection, project: str) -> dict[str, dict]:

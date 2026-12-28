@@ -110,7 +110,8 @@ def test_accepting_the_last_blocker_gives_ready_with_risk():
         accept(conn, "R26.11", "UNCOVERED_P0", "REQ-090")
         result = assess(conn, "R26.11")
     assert result.decision == "READY_WITH_RISK"
-    assert [(r["rule"], r["impact"]) for r in result.reasons] == [("UNCOVERED_P0", "ACCEPTED_RISK")]
+    assert [(r["rule"], r["impact"]) for r in result.reasons
+            if r["impact"] != "INFO"] == [("UNCOVERED_P0", "ACCEPTED_RISK")]   # saved clarity labels add INFO
 
 
 def test_unknown_release_and_bad_action_are_acceptance_errors():

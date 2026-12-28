@@ -27,6 +27,7 @@ from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, 
                                           Verdict, build_pack, check_citations, judge_support)
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
                                     judge_options, trace)
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 
 
 # --- The AC being rewritten ----------------------------------------------------
@@ -115,7 +116,8 @@ def build_target_pack(conn: Connection, target: Target, k: int = 6,
 # v2 (2026-12-08): one rule added, keep the topic. In v1, "fast and user friendly"
 # became candidates about duplicate submits and timeout messages, because that is
 # what the pack happened to cover: grounded, but no longer testing the AC.
-PROMPT_VERSION = "ac-generation@v2"
+# v3 (W8-02 D8): v2 + SOURCE_IS_DATA. injection-eval doesn't cover this prompt.
+PROMPT_VERSION = "ac-generation@v3"
 
 INSTRUCTIONS = """\
 You help a delivery team replace an acceptance criterion (AC) that is not
@@ -152,7 +154,7 @@ Return:
 - candidates: list of {given, when, then, cites}.
 - open_questions: what the requirement owner must decide before these can be
   approved (may be empty).
-"""
+""" + SOURCE_IS_DATA
 
 
 class Candidate(BaseModel):

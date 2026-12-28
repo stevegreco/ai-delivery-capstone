@@ -76,7 +76,7 @@ def home(request: Request, conn: Connection = Depends(db)):
 class Rule:
     """How one readiness rule is shown. Display only: the SQL decides."""
     impact: str
-    sql: str      # its query under sql/, without .sql
+    sql: str      # its query under sql/, without .sql; "" when the rule isn't a query
     title: str    # plain-English name for the rule
     check: str    # what must be true for it to pass
 
@@ -106,6 +106,8 @@ RULES = {
                         "Every P0 and P1 test's last pass is known to follow its requirement's current version and agreed changes"),
     "OPEN_MINOR_DEFECT": Rule("INFO", "readiness/open_defects", "Open minor defect",
                               "No requirement in scope has an open S3 or S4 defect"),
+    "UNCLEAR_CRITERIA": Rule("INFO", "", "Unclear acceptance criteria",
+                             "Every rated criterion in scope can be tested as written. An AI model rated them, so this never affects the decision"),
 }
 
 
@@ -116,6 +118,8 @@ def rule_results(result: Readiness) -> list[dict]:
     # A rule's outcome is the worst impact it gave: all of its rows accepted reads "Risk accepted".
     worst = {name: min((r["impact"] for r in result.reasons if r["rule"] == name),
                        key=IMPACT_ORDER.index, default="PASS") for name in RULES}
+    if worst["UNCLEAR_CRITERIA"] == "PASS" and result.unrated:   # not looked at isn't clear
+        worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
     return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
 
@@ -165,7 +169,7 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
                 scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
                 rules=rule_results(result), summary=stored_summary(conn, result),
-                ambiguity=readiness_summary.AMBIGUITY_LINE)
+                ambiguity=result.ambiguity)
 
 
 @app.get("/releases/{release}/coverage", response_class=HTMLResponse)
@@ -214,12 +218,16 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
     if context["reasons"]:
         context["effects"] = [(r, reasons.reason_rows(conn, r["release"], [r])[r["rule"]][0])
                               for r in context["reasons"]]
+        for r, row in context["effects"]:
+            if r["rule"] == "UNCLEAR_CRITERIA":   # the release page lists the IDs; here is why
+                row.more = r["detail"].partition(". ")[2]
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request),
                                                       IMPACTS.index(r["impact"])))
         file = RULES[lead["rule"]].sql
         context["lead"] = lead
-        context["query"] = {"file": f"sql/{file}.sql", "text": (SQL_DIR / f"{file}.sql").read_text()}
+        if file:
+            context["query"] = {"file": f"sql/{file}.sql", "text": (SQL_DIR / f"{file}.sql").read_text()}
     if kind == "REQ":
         # One row per AC and test, with what the test's latest run showed.
         runs = {r["test"]: r for r in requirement_evidence(conn, item, PROJECT)}

@@ -1,0 +1,3 @@
+release,requirement_id,in_scope,release_blocking,business_owner
+D27.01,REQ-901,YES,YES,Refunds
+D27.01,REQ-902,YES,NO,Refunds

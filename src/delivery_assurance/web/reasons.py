@@ -72,6 +72,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
                     else "Last pass predates a requirement change")
             more = [reason["detail"].split(" is stale: ", 1)[-1]]
+        elif reason["rule"] == "UNCLEAR_CRITERIA":   # W8-02: which criteria; the requirement's page says why
+            what, more = reason["detail"].partition(". ")[0], [", ".join(reason["criteria"])]
         elif d := defects.get(about):
             area = f" {d['domain'].lower()}" if d["domain"] else ""
             state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
@@ -124,7 +126,7 @@ def gap_rows(conn: Connection, gaps: list[dict]) -> list[Row]:
             WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": PROJECT, "reqs": reqs}).mappings():
         criteria[r["requirement"]].append(r)
     drafts = {kind: defaultdict(list) for kind in ("test", "ac")}
-    for kind, rows in (("test", test_rows(conn)), ("ac", ac_rows(conn))):
+    for kind, rows in (("test", test_rows(conn, project=PROJECT)), ("ac", ac_rows(conn, project=PROJECT))):
         for r in rows:
             drafts[kind][r["source_ac"]].append(item_ref(kind, r["id"]))
 
@@ -164,7 +166,7 @@ def criteria_by_requirement(conn: Connection, rows: list[dict], kind: str) -> li
     """Criteria from ac_gaps, grouped by requirement, worst priority first. `kind` says which
     AI drafts to count as already waiting for each: "test" or "ac"."""
     words = items.titles(conn, [r["ac"] for r in rows] + [r["requirement"] for r in rows], PROJECT)
-    waiting = Counter(r["source_ac"] for r in (test_rows if kind == "test" else ac_rows)(conn))
+    waiting = Counter(r["source_ac"] for r in (test_rows if kind == "test" else ac_rows)(conn, project=PROJECT))
     groups: dict[str, dict] = {}
     for r in sorted(rows, key=lambda r: (r["priority"], r["requirement"])):
         group = groups.setdefault(r["requirement"], {

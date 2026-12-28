@@ -1,0 +1,3 @@
+requirement_id,epic_id,domain,title,description,requirement_type,priority,status,release,owner,version,effective_date,approval_status
+REQ-901,EPIC-90,refunds,Refund window,"Refunds may be submitted within 14 days of delivery for standard customers and within 30 days of delivery for premium customers.",FUNCTIONAL,P1,APPROVED,D27.01,Refunds Team,2.0,2026-12-10,APPROVED
+REQ-902,EPIC-90,refunds,Partial refund amount,"A partial refund must not exceed the remaining refundable amount.",FUNCTIONAL,P1,APPROVED,D27.01,Refunds Team,1.0,2026-10-01,APPROVED

@@ -124,10 +124,11 @@ def test_a_clean_summary_is_ok_and_renders_the_rules_decision(cleanup):
     done = explain(PACK, client=client)
     assert done.status == "OK" and len(sent) == 2
     row = stored(done.summary_id)
-    md = render(row)
+    assert "\n- \n" not in render(row)               # no ambiguity line, no empty bullet
+    md = render(row, "Ambiguity: 2 of 9.")
     assert md.startswith("# Readiness summary: R99.01\n\n**Decision: BLOCKED** (made by the readiness rules")
     assert "[DEF-1, TC-1, REQ-2, DOC-05§4]" in md
-    assert "Ambiguity: not assessed by the readiness rules." in md and "3 minor (S3/S4)" in md
+    assert "- Ambiguity: 2 of 9." in md and "3 minor (S3/S4)" in md
 
 
 def test_a_softening_claim_is_flagged_and_named(cleanup):
@@ -142,7 +143,7 @@ def test_a_blocked_summary_is_withheld_and_not_judged(cleanup):
     client, sent = fake_client({**GOOD, "blocking": []})
     done = explain(PACK, client=client)
     assert done.status == "BLOCKED" and len(sent) == 1 and done.judge_call is None
-    md = render(stored(done.summary_id))
+    md = render(stored(done.summary_id), "")
     assert "Summary withheld (BLOCKED)" in md and "What blocks the release" not in md
 
 

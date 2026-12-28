@@ -32,6 +32,7 @@ from delivery_assurance.grounded_output import record_output
 
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
                                     judge_options, trace)
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 from delivery_assurance.retrieval import Hit, search
 
 
@@ -73,7 +74,8 @@ def build_pack(conn: Connection, question: str, k: int = 5, method: str = "hybri
 
 # --- 2. Answer -----------------------------------------------------------------
 
-ANSWER_VERSION = "grounded-answer@v1"
+# v2 (W8-02 D8): v1 + SOURCE_IS_DATA. injection-eval compares the two.
+ANSWER_VERSION = "grounded-answer@v2"
 
 ANSWER_INSTRUCTIONS = """\
 You answer questions for a software delivery team using ONLY the evidence pack
@@ -95,7 +97,7 @@ Rules:
 Return:
 - claims: the answer, as a list of {text, cites}.
 - not_covered: what the question asked that the pack does not answer (may be empty).
-"""
+""" + SOURCE_IS_DATA
 
 
 class Claim(BaseModel):
