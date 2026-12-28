@@ -356,3 +356,42 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Do:** Add deny rules in `.claude/settings.json` that block agent edits and writes under `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` and to `.env`.
 - **Decided (Dec 28):** deny rules plus a hook (`.claude/hooks/protect_files.py`) that refuses shell commands such as `sed -i` or `rm` on the same files. It catches common commands, not every possible one.
 - **Done when:** An agent's attempt to edit a dataset file or `.env` is refused by the harness, not by the agent's own judgment.
+
+### W8-09 · Change impact and project switcher in the app
+`week-8` `build`
+**Status:** Remaining (2nd in the order)
+> **Added Dec 28**, after the final evaluation. The app shows only the reference project, and change impact has no page, so the §26 scenario and Sets A, B and C can only be shown from the command line.
+- **Learn:** Carrying one context (the project) through every page and query without mixing rows from two projects.
+- **Do:** Let the reviewer choose a loaded project, and show that project's releases, coverage and readiness. Add a change impact page with the impacted items, their action and the stale tests. Reuse the functions behind `uv run change-impact` and `uv run readiness`.
+- **Decide first:** the depth tier; how the project is carried (URL or saved choice); which pages support other projects (drafting, review and Ask rely on the reference documents); and where change impact sits in the navigation.
+- **Done when:** The §26 steps that need no new drafts can be shown in the browser on `DEMO`, Sets A, B and C open in the app, and the pages agree with the command-line reports.
+- **Check yourself:** What stops a row from one project appearing as evidence in another?
+
+### W8-10 · Show a risk acceptance end to end
+`week-8` `build` `stretch`
+**Status:** Stretch
+> **Added Dec 28.** `READY_WITH_RISK` is reached only in tests. In the reference data, accepting every acceptable reason would still leave each release at `REVIEW_REQUIRED` ([ADR 0010](../adr/0010-readiness-explanation.md)).
+- **Do:** Add a small synthetic release where the only blocker is one a person may accept, then record the acceptance and show the decision before and after.
+- **Decide first:** extend `DEMO` or add a second synthetic project, and which reason is accepted (an open S2 defect or an uncovered P0). A person makes the acceptance.
+- **Done when:** The release moves from `BLOCKED` to `READY_WITH_RISK`, and the acceptance is listed as a reason with who accepted it and why.
+- **Check yourself:** Why is an accepted risk still shown as a reason?
+
+### W8-11 · Fix the G-027 search miss
+`week-8` `build` `eval` `stretch`
+**Status:** Stretch
+> **Added Dec 28.** G-027's claims were all supported, but the search never returned Doc 05, which the golden requires ([results](../../eval/results/final-evaluation.md)).
+- **Learn:** Finding out why retrieval missed a document before changing anything.
+- **Do:** Find where Doc 05 ranked and why, choose a fix, and measure it on all the retrieval questions, not only this one.
+- **Decide first:** the fix, once the cause is known. Changing the golden is also an option.
+- **Done when:** The cause is written down, and recall@k is reported before and after. 23 of 30 stays the final evaluation score; any later run is reported separately, as tuned on G-027.
+- **Check yourself:** Why can't a rerun after this fix replace the final score?
+
+### W8-12 · Required evidence in the readiness rules
+`week-8` `build` `decide` `stretch`
+**Status:** Stretch
+> **Added Dec 28.** Set C's scope asks for a security review, no file supplies one, and no rule reports it ([ADR 0012](../adr/0012-sets-b-and-c.md)). It also bears on §1P question 8, on combining functional, API, security and NFR evidence.
+- **Learn:** Telling "no problem found" apart from "nobody looked".
+- **Do:** Add a deterministic rule that reports evidence a release's scope requires and no source supplies.
+- **Decide first:** whether missing evidence blocks, needs review or is information only; how required evidence is stored in the model; and whether this amends ADR 0012 or needs its own ADR.
+- **Done when:** Set C's release reports the missing security review with the scope row that asks for it, and releases that require no such evidence keep their decision.
+- **Check yourself:** Should a missing review count the same as a failed one?

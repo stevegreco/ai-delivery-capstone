@@ -18,9 +18,10 @@ The order is deliberate:
 
 | # | Issue | Tier | Why it's here |
 |---|---|---|---|
-| 1 | W8-02 Final evaluation and defense prep | Human | Closes the project |
+| 1 | W8-02 Final evaluation and defense prep | Human | Closes the original scope |
+| 2 | W8-09 Change impact and project switcher in the app | Decide first | The §26 scenario and Sets A–C only run from the command line |
 
-**Stretch:** W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
+**Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
 **Dropped:** W4-05 requirement extraction ([ADR 0005](../adr/0005-no-requirement-extraction.md)) and W5-05 conflicts between current documents.
 
@@ -43,6 +44,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 22 · Model comparison.** W6-03 starts with Haiku 5.5 for both answers and judging, and moves a task to Sonnet 5.6 or Opus 5.6 only if the evaluation shows it needs one. Token use and cost per useful result are the main output.
 - **Dec 28 · Agentic execution.** W8-04 is core and v1 only. The mock runner replays recorded runs, which never count as readiness evidence, and a person approves every run.
 - **Dec 28 · Final review.** Re-checked against the use case. Four gaps added to W8-02: the §26 scenario end to end, a first approved AI test, ambiguity in readiness, and a current scorecard with every golden scored.
+- **Dec 28 · Additions after the final evaluation.** W8-09 to W8-12 added from the gaps the final evaluation left open. W8-09 comes right after W8-02; the other three are stretch, ahead of W8-03 and W8-04 v2.
 
 ## The original plan
 
