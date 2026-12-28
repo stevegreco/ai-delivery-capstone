@@ -258,9 +258,44 @@ def render(runs: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_report() -> None:
-    runs = sorted((json.loads(p.read_text()) for p in RUNS.glob("*.json")),
+def load_runs() -> list[dict]:
+    """The saved runs, oldest first."""
+    return sorted((json.loads(p.read_text()) for p in RUNS.glob("*.json")),
                   key=lambda r: r["meta"]["tag"].split("@")[-1])
+
+
+def comparison(runs: list[dict]) -> list[dict]:
+    """The report's main figures as data, for the AI quality page (W8-14): one row per run and job.
+    `good` of `total` is labels right, or outputs that passed the checks in code. As in the report,
+    cost covers the judge, and a clear-or-not check that a golden asks for counts as useful too."""
+    rows = []
+    for r in runs:
+        labels, tests, summaries = r["labels"], r["tests"], r["summaries"]
+        goldens = sum(g["category"] == "AMBIGUITY" and g["status"] == "PASS" for g in r["goldens"])
+        missed, flagged = clear_or_not(labels["answers"])
+        for workflow, good, total, useful, extra in (
+                ("ac-classifier", labels["right"], labels["total"], labels["right"] + goldens,
+                 {"unclear_passed": missed, "clear_flagged": flagged}),
+                ("test-generation", tests["usable"], tests["total"], tests["usable"],
+                 {"flagged": tests["flagged"], "golden_covered": r["matched"]["covered"],
+                  "golden_items": r["matched"]["items"]}),
+                ("readiness-summary", summaries["usable"], summaries["total"], summaries["usable"],
+                 {"flagged": summaries["flagged"]})):
+            w = r["workflows"].get(workflow)
+            cost = w["cost"] if w else None
+            rows.append({"task": workflow, "model": r["meta"]["model"], "effort": r["meta"]["effort"],
+                         "judge_model": r["meta"]["judge"], "good": good, "total": total,
+                         "cost_usd": cost, "cost_per_useful_usd": cost / useful if cost is not None and useful else None,
+                         "median_ms": w["p50_ms"] if w else None,
+                         "prompt_versions": sorted(p["prompt_version"] for p in r["prompts"]
+                                                   if p["prompt_version"].startswith(workflow + "@")),
+                         "run": r["meta"]["tag"], "commit": r["meta"]["commit"], "repeats": r["meta"]["repeat"],
+                         **extra})
+    return rows
+
+
+def write_report() -> None:
+    runs = load_runs()
     OUT_MD.write_text(render(runs))
     print(f"Wrote {OUT_MD.relative_to(ROOT)}")
 
