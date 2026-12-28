@@ -15,7 +15,7 @@
 {% block content %}
 {% set total = run.items | length %}
 {% set was = result(run, run.original) %}{% set now = result(run, run.corrected) %}
-{{ page_head(scenario.request, scenario.expected_analysis, [("Golden matches", "/review/golden")], run.golden) }}
+{{ page_head(scenario.request, scenario.expected_analysis, [("AI quality", "/quality"), ("Golden matches", "/review/golden")], run.golden) }}
 
 <dl class="card stats">
   <div><dt class="sm mut">From AI matches</dt><dd>{{ status(was) }}</dd></div>

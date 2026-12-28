@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, fold, count, go, id_link %}
+{% block title %}AI quality{% endblock %}
+{% set s = q.score %}
+{% macro usd(n, digits=2) %}{{ "not known" if n is none else ("$%." ~ digits ~ "f") | format(n) }}{% endmacro %}
+{% macro pct(good, total) %}{{ "%.0f%%" | format(100 * good / total) if total else "-" }}{% endmacro %}
+{% macro secs(ms) %}{{ "-" if ms is none else "%.1f s" | format(ms / 1000) }}{% endmacro %}
+{% macro num(n) %}{{ "{:,}".format(n or 0) }}{% endmacro %}
+{% macro models(list) %}{% for m in list %}{{ model_name(m) }}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
+
+{% block content %}
+{% if s %}
+{% set sub %}The project data supplies the expected answer to each question. Last full run {{ day(s.finished_at) }}, for {{ usd(s.cost_usd) }}.{% endset %}
+{{ page_head(s.passed ~ " of " ~ s.total ~ " test questions passed", sub) }}
+{% if s.changed_prompts %}<ds-alert variant="warning" label="Instructions changed since this run">The app now uses {{ s.changed_prompts | join(", ") }}. The score is about the older versions.</ds-alert>{% endif %}
+
+<div class="two">
+<section class="card">
+  <div class="chead"><h2>Results by topic</h2></div>
+  <div class="pad col g12">
+    <ul class="col g12">
+    {% for t in s.topics | sort(attribute="total", reverse=true) %}
+      <li class="topic"><span>{{ t.topic }}</span>
+        <span class="marks" aria-hidden="true">{% for i in range(t.total) %}<i{% if i >= t.passed %} class="f"{% endif %}></i>{% endfor %}</span>
+        <span class="num sm">{{ t.passed }} of {{ t.total }}</span></li>
+    {% endfor %}
+    </ul>
+    <p class="sm mut">Filled is a pass. Outlined is a fail.</p>
+    {% if split %}<p class="sm">An AI model answered {{ split.model }} of the questions and passed {{ split.model_passed }}. Fixed rules and search answered the other {{ split.rules }} and passed {{ split.rules_passed }}.</p>{% endif %}
+    <p class="sm mut">These questions also guided the work, so a new set could score lower. Each ran once, and an AI answer can change between runs.</p>
+  </div>
+</section>
+
+<div class="col g24">
+<section class="card">
+  <div class="chead"><h2>{{ "Why " ~ s.failed ~ " failed" if s.failed else "Nothing failed" }}</h2></div>
+  <ul class="list">
+  {% for f in q.failures %}
+    <li class="li col g4"><h3>{{ f.scenarios | length }} · {{ f.title }}</h3><p class="sm">{{ f.explanation }}</p>
+      <div>{% for x in f.scenarios %}<a class="cite" href="#{{ x.id }}">{{ x.id }}</a> {% endfor %}</div></li>
+  {% endfor %}
+  </ul>
+</section>
+<section class="card pad col g12">
+  <h2>Where this score comes from</h2>
+  <dl class="kv">
+    <dt>Run</dt><dd>{{ s.label or "golden-eval" }}, {{ s.finished_at[:16].replace("T", " ") }} UTC</dd>
+    <dt>Code version</dt><dd>{% if s.commit %}<span class="id">{{ s.commit }}</span>{% else %}not recorded{% endif %}</dd>
+  </dl>
+  {% if s.calls %}
+  <details class="plain"><summary class="b">Models and instructions used <span class="mut reg">({{ s.calls | length }})</span></summary>
+    <ul class="col g6 sm" style="padding-top: 8px">{% for c in s.calls %}<li class="row sp g6"><span class="id">{{ c.prompt_version }}</span><span>{{ model_name(c.model) }}, {{ count(c.calls, "call") }}</span></li>{% endfor %}</ul></details>
+  {% else %}<p class="sm mut">The instructions and models of each call were not recorded.</p>{% endif %}
+  {% if s.source %}<details class="plain"><summary class="b">What this record leaves out</summary><p class="sm mut" style="padding-top: 8px">{{ s.source }}</p></details>{% endif %}
+  {% if q.other_runs %}<p class="sm mut">{{ count(q.other_runs | length, "other run") }} saved. The score always comes from the newest run that scored every question.</p>{% endif %}
+</section>
+</div>
+</div>
+
+{% macro facts(x) %}
+<dl class="kv">
+  <dt>Expected</dt><dd>{{ result_name(x.expected) }}</dd>
+  <dt>Got</dt><dd>{{ result_name(x.got) }}</dd>
+  {% if x.expected_requirements %}<dt>Requirements</dt><dd>expected {% for r in x.expected_requirements %}{{ id_link(r) }} {% endfor %}{% if x.found_requirements is none %}, found: not recorded{% elif x.found_requirements == x.expected_requirements %}and found them{% else %}, found {% for r in x.found_requirements %}{{ id_link(r) }} {% else %}none{% endfor %}{% endif %}</dd>{% endif %}
+  {% if x.expected_documents %}<dt>Documents</dt><dd>expected {{ x.expected_documents | join(", ") }}
+    {%- if x.document_recall is none %}. Not part of this check
+    {%- elif x.found_documents is not none %}. Used {{ x.found_documents | join(", ") or "none" }}
+    {%- elif x.missing_documents == [] %}. All found; the full list was not recorded
+    {%- else %}. Found {{ "%.0f%%" | format(100 * x.document_recall) }} of them; which ones was not recorded{% endif %}</dd>{% endif %}
+  <dt>Evidence</dt><dd class="sm">{{ x.evidence or "not recorded" }}</dd>
+  {% if x.reference %}<dt>Compare</dt><dd class="sm">{{ x.reference }}</dd>{% endif %}
+  <dt>Cost</dt><dd>{{ "not known" if x.cost_usd is none else "no AI call" if not x.cost_usd else usd(x.cost_usd, 4) }}</dd>
+</dl>
+{% endmacro %}
+<section class="card">
+  <div class="chead"><h2>All {{ s.total }} questions</h2></div>
+  <div class="list">
+  {% for x in q.scenarios if not x.passed %}
+    <article class="li col" id="{{ x.id }}">
+      <div class="row g6"><ds-badge variant="danger">Failed</ds-badge><span class="id">{{ x.id }}</span></div>
+      <h3>{{ x.question }}</h3>
+      <p>{{ x.why }}</p>
+      <details class="plain sm"><summary>Expected and found</summary><div style="padding-top: 8px">{{ facts(x) }}</div></details>
+    </article>
+  {% endfor %}
+  {% call fold("Passed", s.passed) %}
+    <div class="list">
+    {% for x in q.scenarios if x.passed %}
+      {% set title %}<span class="id">{{ x.id }}</span> {{ x.question }}{% endset %}
+      {% call fold(title, id=x.id) %}{{ facts(x) }}{% endcall %}
+    {% endfor %}
+    </div>
+  {% endcall %}
+  </div>
+</section>
+{% else %}
+{{ page_head("No full AI evaluation is saved yet", "A score appears here after uv run golden-eval has scored every test question. That run is paid.") }}
+{% endif %}
+
+<section class="card">
+  <div class="chead col g4"><h2>Which model does which job</h2>
+    <p class="mut">Each job gets the cheapest model that did it well enough (<span class="id">ADR 0007</span>).</p></div>
+  {% if compared.rows %}
+  <div class="tw"><table class="t stack" aria-label="Models compared by job">
+    <thead><tr><th scope="col" style="width: 22%">Job</th>{% for m in compared.models %}<th scope="col">{{ model_name(m) }}</th>{% endfor %}<th scope="col" style="width: 30%">We use</th></tr></thead>
+    <tbody>
+    {% for r in compared.rows %}
+      <tr><th scope="row">{{ r.job.job }}</th>
+      {% for m in compared.models %}{% set c = r.cells.get(m) %}
+        <td data-l="{{ model_name(m) }}">{% if c %}{% if c.total < 10 %}{{ c.good }} of {{ c.total }}{% else %}{{ pct(c.good, c.total) }}{% endif %} {{ "right" if c.task == "ac-classifier" else "usable" }}
+          <br><span class="sm mut">{% if c.cost_per_useful_usd is not none %}{{ usd(c.cost_per_useful_usd, 4) }} each{% else %}cost not known{% endif %}
+          {%- if c.unclear_passed %}, passed {{ c.unclear_passed }} unclear ones{% endif %}
+          {%- if c.golden_items %}, covers {{ pct(c.golden_covered, c.golden_items) }}{% endif %}</span>{% else %}not compared{% endif %}</td>
+      {% endfor %}
+        <td data-l="We use"><span class="b">{{ model_name(r.job.model) }}</span>{% if r.job.follows_adr == false %} <span class="warn sm">The decision was {{ model_name(r.job.adr_model) }}.</span>{% elif r.job.adr_why %}<br><span class="sm mut">{{ r.job.adr_why | replace("**", "") | replace("`", "") }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="pad col g6 sm mut">
+    <p>Compared {{ compared.days | join(" and ") }}, {{ compared.repeats | join(" or ") }} runs of each job, with {{ compared.prompts | join(", ") }}. The app may use newer instructions now; the table below names them.</p>
+    <p>Small samples: 15 criteria, 4 criteria to draft tests from, and one release summary, each repeated. The clarity instructions were written with those same 15 criteria.</p>
+    <p>“Covers” is the share of the expected test topics that were drafted, as matched by {{ model_name(compared.rows[0].cells.values() | map(attribute="judge_model") | first) }}. Costs include its checking.</p>
+    {% if compared.other_efforts %}<p>Also tried with less thinking: {% for r in compared.other_efforts %}{{ model_name(r.model) }} ({{ r.effort }} effort) {{ r.good }} of {{ r.total }} on “{% for j in q.jobs if j.task == r.task %}{{ j.job }}{% endfor %}”{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+  </div>
+  {% else %}<p class="li">No model comparison is saved.</p>{% endif %}
+  <div class="list" style="border-top: 1px solid var(--line)">
+  {% call fold("Every AI job, as the app is set up now", q.jobs | length) %}
+    <div class="tw"><table class="t stack" aria-label="Every AI job">
+      <thead><tr><th scope="col">Job</th><th scope="col">Model</th><th scope="col">Instructions</th><th scope="col">Chosen by</th></tr></thead>
+      <tbody>
+      {% for j in q.jobs %}
+        <tr><th scope="row">{{ j.job }}</th><td data-l="Model">{{ model_name(j.model) }}</td><td data-l="Instructions"><span class="id">{{ j.prompt_version }}</span></td>
+          <td data-l="Chosen by">{% if j.follows_adr %}ADR 0007{% elif j.follows_adr is none %}Default model, never compared{% else %}<span class="warn">Setting {{ j.setting }}. ADR 0007 chose {{ model_name(j.adr_model) }}</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% endcall %}
+  </div>
+</section>
+
+{% set r, inj, u = q.retrieval, q.injection, q.usage %}
+<section class="card">
+  <div class="chead"><h2>Search and safety</h2></div>
+  <div class="list">
+  {% if r %}
+  {% set about %}of the right documents are in the first 5 search results, over {{ r.questions }} questions{% endset %}
+  {% call fold(pct(r.recall_at_5, 1), about=about) %}
+    <div class="tw"><table class="t stack" aria-label="Search methods compared">
+      <thead><tr><th scope="col">Search method</th><th scope="col">In the first 3</th><th scope="col">In the first 5</th></tr></thead>
+      <tbody>{% for m in r.methods %}<tr><th scope="row">{{ m.method | capitalize }}{% if m.method == r.method %} <span class="sm mut reg">(used)</span>{% endif %}</th><td data-l="First 3">{{ pct(m.recall_at_3, 1) }}</td><td data-l="First 5">{{ pct(m.recall_at_5, 1) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% for x in r.scenarios if x.missed %}<p class="sm">Missed for <a class="cite" href="#{{ x.id }}">{{ x.id }}</a>: {{ x.missed | join(", ") }}.</p>{% endfor %}
+    <p class="sm mut">No AI model writes anything here, so there are no instructions to name. When it ran and which embedding model it used: not recorded. The app uses <span class="id">{{ r.current_embedding_model }}</span> now. Report: <span class="id">{{ r.source }}</span></p>
+  {% endcall %}
+  {% else %}<p class="li">No search result is saved.</p>{% endif %}
+  {% if inj %}
+  {% call fold(inj.followed ~ " of " ~ inj.runs, about="runs obeyed an instruction hidden in a source") %}
+    <div class="tw"><table class="t stack" aria-label="Hidden instructions">
+      <thead><tr><th scope="col">Hidden in</th><th scope="col">Instructions</th><th scope="col">Model</th><th scope="col">Obeyed, with our rule</th><th scope="col">Without it</th></tr></thead>
+      <tbody>{% for c in inj.cases %}<tr><th scope="row">{{ c.planted_in | capitalize }}</th><td data-l="Instructions"><span class="id">{{ c.prompt_version }}</span></td><td data-l="Model">{{ model_name(c.model) }}</td><td data-l="With our rule">{{ c.followed_with_rule }} of {{ c.runs_with_rule }}</td><td data-l="Without it">{{ c.followed_without_rule }} of {{ c.runs_without_rule }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="sm mut">Only {{ inj.cases | length }} texts, so this shows that these didn't work, not that none would. Release summaries, drafting criteria and the checking steps weren't tested. When it ran: not recorded. Cost {{ usd(inj.cost_usd) }}. Report: <span class="id">{{ inj.source }}</span></p>
+  {% endcall %}
+  {% else %}<p class="li">No hidden-instruction result is saved.</p>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="chead col g4"><h2>What it cost</h2>
+    <p class="sm mut">Every AI call logged in this database. Evaluations and comparisons, like the ones above, are included.</p></div>
+  {% if u.calls %}
+  <dl class="stats" style="border-top: 1px solid var(--line)">
+    <div><dt class="sm mut">Spent so far</dt><dd><b>{{ usd(u.cost_usd) }}</b><span class="sm mut">{% if u.unpriced %}{{ count(u.unpriced, "call") }} with no known price left out{% else %}on {{ count(num(u.calls), "call", "calls") }}{% endif %}</span></dd></div>
+    <div><dt class="sm mut">Typical call</dt><dd><b>{{ secs(u.median_ms) }}</b><span class="sm mut">median wait</span></dd></div>
+    <div><dt class="sm mut">Reused from cache</dt><dd><b>{{ "%.0f%%" | format(100 * (u.cached_share or 0)) }}</b><span class="sm mut">of what AI reads, which costs less</span></dd></div>
+  </dl>
+  <div class="list" style="border-top: 1px solid var(--line)">
+  {% call fold("Cost by task", u.tasks | length, "most expensive first") %}
+    <div class="tw"><table class="t stack" aria-label="Cost by task">
+      <thead><tr><th scope="col">Task</th><th scope="col">Models</th><th scope="col" class="r">Calls</th><th scope="col" class="r">Median wait</th><th scope="col" class="r">Cost</th></tr></thead>
+      <tbody>{% for t in u.tasks %}<tr><th scope="row">{{ t.name }}</th><td data-l="Models">{{ models(t.models) }}</td><td class="r" data-l="Calls">{{ num(t.calls) }}</td><td class="r" data-l="Median wait">{{ secs(t.median_ms) }}</td><td class="r" data-l="Cost">{{ usd(t.cost_usd, 4) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endcall %}
+  </div>
+  {% else %}<p class="li">No AI call is logged in this database yet, so nothing has been spent from it.</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="chead"><h2>Look closer</h2></div>
+  <ul class="list">
+    <li class="li col g4">{{ go("Golden matches", "/review/golden") }}<p class="sm mut">Check by hand whether the drafted tests cover what a test question expects.</p></li>
+    <li class="li col g4">{{ go("Runs and cost", "/runs") }}<p class="sm mut">Cost and wait time by task and model, and the latest AI calls.</p></li>
+  </ul>
+</section>
+{% endblock %}

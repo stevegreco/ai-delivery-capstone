@@ -22,7 +22,7 @@ from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readi
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import drafting, explore, golden_pages, items, reasons, reviews, runs
+from delivery_assurance.web import drafting, explore, golden_pages, items, quality, reasons, reviews, runs
 from delivery_assurance.web.core import (HERE, PROJECT, TAPROOT, chosen_release, db, engine, from_this_app, page,
                                          read_form, taproot_url, templates)
 
@@ -36,6 +36,7 @@ app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)
 app.include_router(runs.router)
+app.include_router(quality.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too

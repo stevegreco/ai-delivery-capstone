@@ -5,7 +5,7 @@
 {% macro usd(n, digits=4) %}{{ "-" if n is none else ("$%." ~ digits ~ "f") | format(n) }}{% endmacro %}
 {% macro secs(ms) %}{{ "-" if ms is none else "%.1f s" | format(ms / 1000) }}{% endmacro %}
 {% block content %}
-{{ page_head("Runs and cost", "What every AI call in this project cost, and how long it took. Opening this page calls no AI.") }}
+{{ page_head("Runs and cost", "What every AI call in this project cost, and how long it took. Opening this page calls no AI.", [("AI quality", "/quality")], "Runs and cost") }}
 
 <dl class="card stats">
   <div><dt class="sm mut">Spend so far</dt><dd><b>{{ usd(total.cost_usd, 2) }}</b><span class="sm mut">{% if total.unpriced %}{{ total.unpriced }} calls have no known price{% else %}every call has a price{% endif %}</span></dd></div>
