@@ -1,6 +1,6 @@
 # Statement of Work: AI Delivery Assurance Copilot
 
-Oct 27, 2026 · Steve Greco · revised Dec 17, 2026
+Oct 27, 2026 · Steve Greco · revised Dec 28, 2026
 
 This SOW commits to delivering a working, evaluated AI delivery-assurance copilot, started Oct 19, 2026 and built from the plan in [ROADMAP.md](plan/ROADMAP.md). It is the single statement of work for the project; the current order of the remaining issues is in the roadmap.
 
@@ -61,6 +61,10 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 
 **Stretch**
 
+- Change impact and a project switcher in the app (W8-09), planned next after the final evaluation
+- A risk acceptance shown end to end (W8-10)
+- A fix for the G-027 search miss (W8-11)
+- Required evidence in the readiness rules (W8-12)
 - Traceability graph view (W8-03)
 
 Onboarding Sets A, B and C is not stretch.
@@ -90,7 +94,7 @@ Each deliverable maps to an issue in [ISSUES.md](plan/ISSUES.md) and lands throu
 | 5 | Citation and unsupported-claim checks, generated ACs and test cases, review queue | W5-01 to W5-04 |
 | 6 | Change impact and stale-test lists, cited readiness summary, model comparison ADR | W6-01 to W6-03 |
 | 7 | Before/after TokenOps table, adapter contract and onboarding of Sets A, B and C | W7-01, W7-02, W7-03 |
-| 8 | Coverage and readiness view, review workspace, drafting in the app, agentic test execution, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02, W8-04, W8-05, W8-06 (W8-03 stretch) |
+| 8 | Coverage and readiness view, review workspace, drafting in the app, agentic test execution, final evaluation vs baseline, retrospective and walkthrough | W8-01, W8-02, W8-04, W8-05, W8-06 (W8-03 and W8-09 to W8-12 stretch) |
 
 
 ## Schedule and milestones
