@@ -20,7 +20,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Engine
 
-from delivery_assurance.ac_generation import Target
+from delivery_assurance.ac_generation import (Progress, Target, judged, reason, ruled, saved, silent,
+                                              written)
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounded_output import record_output
 from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, GroundedAnswer,
@@ -227,30 +228,39 @@ class TestRun:
 @trace("test-generation")
 def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
               status: str = "DRAFT", engine: Engine | None = None,
-              judge_model: str | None = None, **llm_options) -> TestRun:
+              judge_model: str | None = None, progress: Progress = silent,
+              **llm_options) -> TestRun:
     """status="EVAL" keeps tests made for scoring out of the review queue (D8).
     A refused or malformed reply is recorded, not raised: it was paid for.
 
     With no model given, drafting uses its own model and the judge the default one (ADR 0007).
-    A caller that names a model gets it for both, unless it names a judge too."""
+    A caller that names a model gets it for both, unless it names a judge too.
+
+    progress hears about the steps write, check, judge and save as they happen (W8-16)."""
     engine = engine or get_engine()
     if not llm_options.get("model"):
         llm_options["model"] = model_for("test-generation")
         judge_model = judge_model or default_model()
     run = TestRun(target, pack)
     judge_call = None
+    progress("write", "STARTED", None)
     try:
         run.draft, call = generate_tests(pack, focus, engine=engine, **llm_options)
         run.calls.append(call)
+        progress("write", "DONE", written(len(run.draft.tests), len(run.draft.open_questions)))
     except (MalformedOutput, LLMRefusal) as e:
         run.calls.append(e.result)
         run.error = f"{type(e).__name__}: {e}"
+        progress("write", "FAILED", reason(e))
 
     if run.draft:
+        progress("check", "STARTED", None)
         run.checked = [CheckedTest(t, check_test(i, t.model_dump(), pack))
                        for i, t in enumerate(run.draft.tests, start=1)]
         clean = [c for c in run.checked if not c.problems]
+        progress("check", "DONE", ruled(len(run.checked), len(clean)))
         if clean:
+            progress("judge", "STARTED", None)
             claims = GroundedAnswer(claims=[Claim(text=c.test.claim, cites=c.test.cites)
                                             for c in clean], not_covered=[])
             options = judge_options(llm_options, judge_model)
@@ -260,11 +270,15 @@ def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
                     engine=engine, **options)
                 for c, v in zip(clean, verdicts):   # renumber: claim = position in the draft
                     c.verdict = v.model_copy(update={"claim": run.checked.index(c) + 1})
+                progress("judge", "DONE", judged([c.verdict for c in clean]))
             except (MalformedOutput, LLMRefusal) as e:
                 judge_call = e.result               # tests stay unjudged, so FLAGGED
                 run.error = f"judge {type(e).__name__}: {e}"
+                progress("judge", "FAILED", reason(e))
             run.calls.append(judge_call)
+    progress("save", "STARTED", None)
     save(run, status, judge_call, engine)
+    progress("save", "DONE", saved(len(run.checked)))
     return run
 
 
