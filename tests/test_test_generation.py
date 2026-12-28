@@ -189,6 +189,7 @@ def models_used(monkeypatch, own: str | None, **options) -> list[str]:
 def test_drafting_has_its_own_model_and_the_judge_keeps_the_default(cleanup, monkeypatch):
     assert models_used(monkeypatch, "claude-sonnet-5-6") == ["claude-sonnet-5-6", "claude-haiku-5-5"]
     assert models_used(monkeypatch, None) == ["claude-haiku-5-5", "claude-haiku-5-5"]
+    assert models_used(monkeypatch, "claude-sonnet-5-6", model=None) == ["claude-sonnet-5-6", "claude-haiku-5-5"]
 
 
 def test_a_model_named_by_the_caller_beats_the_setting(cleanup, monkeypatch):

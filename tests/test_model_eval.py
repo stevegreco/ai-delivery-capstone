@@ -27,3 +27,8 @@ def test_only_errors_that_cross_the_testable_line_are_counted():
     from delivery_assurance.model_eval import clear_or_not
     pairs = [("AMBIGUOUS", "TESTABLE"), ("AMBIGUOUS", "INCOMPLETE"), ("TESTABLE", "AMBIGUOUS"), ("TESTABLE", "TESTABLE")]
     assert clear_or_not([{"human": h, "got": g} for h, g in pairs]) == (1, 1)
+
+
+def test_coverage_is_out_of_what_the_goldens_ask_for():
+    from delivery_assurance.model_eval import items_asked
+    assert items_asked(3) == 27     # G-005 asks for 4 and G-009 for 5, whatever was matched

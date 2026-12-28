@@ -1,6 +1,7 @@
 """W6-03: scoring a judge against the labels. No database, no LLM."""
 
-from delivery_assurance.eval_judge import score
+from delivery_assurance.eval_judge import CURRENT, PROMPTS, score
+from delivery_assurance.test_generation import JUDGE_INSTRUCTIONS, JUDGE_VERSION
 
 CASES = [{"case": "J1", "planted": "INVENTS"}, {"case": "J2", "planted": None},
          {"case": "J3", "planted": None}, {"case": "J4", "planted": None}]
@@ -24,3 +25,8 @@ def test_the_two_errors_are_counted_apart_and_planted_beats_the_label():
 
 def test_a_missing_verdict_counts_as_flagged():
     assert score(answers(J3=["MISSING"]), CASES, LABELS)["false_alarm"] == [1, 1]
+
+
+def test_the_live_prompt_is_named_by_its_own_version():
+    assert PROMPTS[CURRENT] == (JUDGE_VERSION, JUDGE_INSTRUCTIONS)
+    assert JUDGE_VERSION.endswith(f"@{CURRENT}") and PROMPTS["v1"][0].endswith("@v1")

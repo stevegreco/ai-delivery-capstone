@@ -29,15 +29,15 @@ from sqlalchemy import Connection
 
 from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
-from delivery_assurance.gen_tests_cli import EST_COST_PER_AC as EST_COST_PER_TEST_AC
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
 from delivery_assurance.golden_scorers import Options, scorer_for
-from delivery_assurance.llm import default_model
+from delivery_assurance.llm import default_model, model_for
 
 OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
 BASELINES = ROOT / "eval" / "baselines"
 EST_COST_PER_AC = Decimal("0.014")   # measured in W3-03: 15 ACs ~ $0.21 on Opus 5.5
+EST_COST_PER_TEST_AC = Decimal("0.12")  # Opus drafting and judging; gen-tests' own figure is for Sonnet
 EST_COST_PER_MATCH = Decimal("0.03")  # W5-03, estimated
 EST_COST_SUMMARY = Decimal("0.13")  # W6-02: G-030, one summary + judge, measured $0.13 on Opus 5.5
 KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
@@ -107,7 +107,8 @@ def render(rows: list[dict], meta: dict) -> str:
     acc = f"{s['state_accuracy']:.0%}" if s["state_accuracy"] is not None else "—"
     lines = ["# Golden-scenario scorecard (W3-04)", "",
              f"Run: commit `{meta['commit']}`, classifier `{meta['prompt_version']}` on "
-             f"`{meta['model']}`{' (LLM skipped)' if meta['skip_llm'] else ''}. "
+             f"`{meta['model']}`{' (LLM skipped)' if meta['skip_llm'] else ''}"
+             f"{', tests drafted by `' + meta['drafting_model'] + '`' if meta.get('drafting_model') else ''}. "
              "Scoring rules: [ADR 0006](../../docs/adr/0006-golden-scoring.md).", "",
              "| | |", "|---|---|",
              *[f"| {k} | {s.get(k, 0)} |" for k in ("PASS", "FAIL", "ERROR", "SKIPPED", "NOT_IMPLEMENTED")],
@@ -143,13 +144,15 @@ def main() -> None:
     args = parser.parse_args()
     load_dotenv()
     model = args.model or default_model()
+    drafting = None if args.skip_llm or args.reuse_tests else args.model or model_for("test-generation")
     llm_options = {k: v for k, v in (("model", args.model), ("effort", args.effort)) if v}
     if not args.skip_llm:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
         acs = 0 if args.reuse_tests else sum(len(a) for a in GOLDEN_ACS.values())
-        cost = (n * EST_COST_PER_AC + acs * Decimal(str(EST_COST_PER_TEST_AC))
+        cost = (n * EST_COST_PER_AC + acs * EST_COST_PER_TEST_AC
                 + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY)
-        print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs, "
+        print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs"
+              f"{f' (drafted by {drafting})' if drafting else ''}, "
               f"{len(GOLDEN_ACS)} test matches, one readiness summary. Estimated at most ${cost:.2f} (Opus prices). "
               "Use --skip-llm for a free run.")
     rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
@@ -157,7 +160,7 @@ def main() -> None:
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True, cwd=ROOT).stdout.strip()
     meta = {"commit": commit, "prompt_version": PROMPT_VERSION, "model": model,
-            "skip_llm": args.skip_llm}
+            "drafting_model": drafting, "skip_llm": args.skip_llm}
     OUT_MD.write_text(render(rows, meta))
     print(f"Wrote {OUT_MD.relative_to(ROOT)}")
     if args.baseline:

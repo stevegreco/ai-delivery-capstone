@@ -232,7 +232,7 @@ def run_tests(target: Target, pack: EvidencePack, *, focus: str | None = None,
     With no model given, drafting uses its own model and the judge the default one (ADR 0007).
     A caller that names a model gets it for both, unless it names a judge too."""
     engine = engine or get_engine()
-    if "model" not in llm_options:
+    if not llm_options.get("model"):
         llm_options["model"] = model_for("test-generation")
         judge_model = judge_model or default_model()
     run = TestRun(target, pack)

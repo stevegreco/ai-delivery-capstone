@@ -26,10 +26,11 @@ from contextvars import copy_context
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from delivery_assurance.db import get_engine
 from delivery_assurance.golden import ROOT
 from delivery_assurance.grounding import Judgement
-from delivery_assurance.llm import complete, default_model, eval_run
-from delivery_assurance.llm.claude import PRICES_PER_MTOK
+from delivery_assurance.llm import PRICES_PER_MTOK, complete, default_model, eval_run
+from delivery_assurance.llm.usage import ensure_table
 from delivery_assurance.test_generation import JUDGE_INSTRUCTIONS, JUDGE_VERSION
 
 CASES = ROOT / "eval" / "labels" / "judge_cases.json"
@@ -42,18 +43,36 @@ OPUS_COST_PER_REPEAT = Decimal("0.35")  # 9 calls at $0.0335 (Opus 5.5 average),
 ASK_ABOVE = Decimal("1.50")
 
 
-# v1 is kept only so its result can be reproduced. v2, the app's prompt, replaced this paragraph with
-# numbered rules on placeholders, plain success codes and outcomes a stated rule implies.
-_V1_RULES = """\
+# v1, frozen, so its result can be reproduced. v2 replaced its placeholder and status-code
+# paragraph with numbered rules.
+V1_INSTRUCTIONS = """\
+You check the expected results of test cases against the sources they cite. You
+are given numbered claims. Each claim is one test case: its setup, its steps and
+its expected result. Under each are the exact source passages it cites.
+
+Judge ONLY the expected result, using ONLY the cited passages:
+- SUPPORTED: the passages state every expected outcome, or each follows directly
+  from them for this setup.
+- PARTIAL: some expected outcomes are supported; another is not.
+- UNSUPPORTED: the passages don't state the expected outcome, or say something else.
+
+Setup and steps are the tester's choice: do not mark a test down because the
+passages don't describe its test data or procedure. A value one step past a stated
+limit is a fair test of that limit.
+
 An outcome written as a <placeholder> claims nothing: ignore it. A status code is
 supported only if a passage says when that code applies, or it is the plain success
 of the operation. A code merely listed for an endpoint does not show it is returned
 in this situation.
+
+A passage marked ARCHIVED is no longer approved and supports nothing.
+
+Return one verdict per claim: {claim, verdict, reason}. claim is the claim's
+number; reason is one sentence naming what is or isn't in the passages.
 """
-_V2_START, _V2_END = "Apply these rules in order:\n", "Nor is anything that contradicts a passage.\n"
-_before, _rest = JUDGE_INSTRUCTIONS.split(_V2_START)
-PROMPTS = {"v1": ("test-oracle-judge@v1", _before + _V1_RULES + _rest.split(_V2_END)[1]),
-           "v2": (JUDGE_VERSION, JUDGE_INSTRUCTIONS)}
+# The app's live prompt goes by its own version, so a v3 can't be run or saved as "v2".
+CURRENT = JUDGE_VERSION.split("@")[1]
+PROMPTS = {"v1": ("test-oracle-judge@v1", V1_INSTRUCTIONS), CURRENT: (JUDGE_VERSION, JUDGE_INSTRUCTIONS)}
 
 
 def batch_input(cases: list[dict]) -> str:
@@ -163,7 +182,9 @@ def render(runs: list[dict], cases: list[dict], labels: dict[str, dict]) -> str:
 
 def write_report() -> None:
     cases, labels = json.loads(CASES.read_text()), load_labels()
-    runs = sorted((json.loads(p.read_text()) for p in RUNS.glob("*.json")), key=lambda r: r["tag"].split("@")[-1])
+    # By file name first: runs started together share a timestamp, and glob's order varies by machine.
+    runs = sorted((json.loads(p.read_text()) for p in sorted(RUNS.glob("*.json"))),
+                  key=lambda r: r["tag"].split("@")[-1])
     OUT_MD.write_text(render(runs, cases, labels))
     print(f"Wrote {OUT_MD.relative_to(ROOT)}")
 
@@ -172,7 +193,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model")
     ap.add_argument("--effort", default="medium")
-    ap.add_argument("--prompt", choices=list(PROMPTS), default="v2")
+    ap.add_argument("--prompt", choices=list(PROMPTS), default=CURRENT)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--yes", action="store_true", help=f"go ahead above ${ASK_ABOVE}")
     ap.add_argument("--report", action="store_true", help="only rebuild the report; no cost")
@@ -188,12 +209,15 @@ def main() -> None:
         sys.exit("Re-run with --yes to spend that.")
     name = f"{model.removeprefix('claude-')} ({a.effort}), {a.prompt}"
     tag = f"judge {name}@{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    with get_engine().begin() as conn:  # once, before the threads could race to do it
+        ensure_table(conn)
     answers, calls = run({"model": model, "effort": a.effort}, a.repeat, a.prompt, tag)
     RUNS.mkdir(parents=True, exist_ok=True)
     file = f"{model.removeprefix('claude-')}_{a.effort}_{a.prompt}.json"
     (RUNS / file).write_text(json.dumps(
         {"tag": tag, "name": name, "prompt": PROMPTS[a.prompt][0], "answers": answers, "calls": calls},
         indent=1, ensure_ascii=False) + "\n")
+    write_report()
     print(f"{name}: spent ${sum(c['cost'] for c in calls):.4f}")
 
 

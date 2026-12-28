@@ -34,11 +34,12 @@ from delivery_assurance.ac_rule import classify_by_rule
 from delivery_assurance.db import get_engine
 from delivery_assurance.eval_ac_classifier import load_cases, run_claude
 from delivery_assurance.eval_golden import run_scenario
+from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, load_scenarios
 from delivery_assurance.golden_match import ensure_golden_tables
 from delivery_assurance.golden_scorers import Options
-from delivery_assurance.llm import default_model, eval_run
-from delivery_assurance.llm.claude import PRICES_PER_MTOK
+from delivery_assurance.golden_tests import expected_items
+from delivery_assurance.llm import PRICES_PER_MTOK, default_model, eval_run
 from delivery_assurance.llm.usage import ensure_table
 
 RUNS = ROOT / "eval" / "model_runs"
@@ -119,7 +120,7 @@ TESTS = """
     JOIN llm_call c ON c.id = g.answer_call_id WHERE c.eval_run = :tag"""
 
 MATCHED = """
-    SELECT count(*) AS items, count(m.test_candidate_id) AS covered
+    SELECT count(m.test_candidate_id) AS covered
     FROM golden_match m JOIN llm_call c ON c.id = m.match_call_id WHERE c.eval_run = :tag"""
 
 SUMMARIES = """
@@ -128,15 +129,24 @@ SUMMARIES = """
     FROM readiness_summary s JOIN llm_call c ON c.id = s.answer_call_id WHERE c.eval_run = :tag"""
 
 
+def items_asked(repeat: int) -> int:
+    """What the goldens ask for, over all repeats. Counted from the goldens, not from
+    golden_match: a repeat with no usable tests writes no rows there, and would drop out of
+    the total instead of counting as nothing covered."""
+    return repeat * sum(len(expected_items(s.expected_analysis)) for s in load_scenarios()
+                        if s.id in GOLDEN_ACS)
+
+
 def plain(row) -> dict:
     return {k: float(v) if isinstance(v, (Decimal, float)) else v for k, v in row.items()}
 
 
-def measure(conn: Connection, tag: str) -> dict:
+def measure(conn: Connection, tag: str, repeat: int) -> dict:
     def rows(sql: str) -> list[dict]:
         return [plain(r) for r in conn.execute(text(sql), {"tag": tag}).mappings()]
     return {"prompts": rows(BY_PROMPT), "workflows": {r["workflow"]: r for r in rows(BY_WORKFLOW)},
-            "tests": rows(TESTS)[0], "matched": rows(MATCHED)[0], "summaries": rows(SUMMARIES)[0]}
+            "tests": rows(TESTS)[0], "matched": {"items": items_asked(repeat), **rows(MATCHED)[0]},
+            "summaries": rows(SUMMARIES)[0]}
 
 
 def label_quality(labels: list[dict]) -> dict:
@@ -250,7 +260,7 @@ def render(runs: list[dict]) -> str:
 
 def write_report() -> None:
     runs = sorted((json.loads(p.read_text()) for p in RUNS.glob("*.json")),
-                  key=lambda r: r["meta"]["tag"].split("@")[1])
+                  key=lambda r: r["meta"]["tag"].split("@")[-1])
     OUT_MD.write_text(render(runs))
     print(f"Wrote {OUT_MD.relative_to(ROOT)}")
 
@@ -287,7 +297,7 @@ def main() -> None:
         result = {"meta": {"tag": tag, "model": model, "effort": a.effort, "judge": judge,
                            "repeat": a.repeat, "commit": commit},
                   "labels": {**label_quality(labels), "answers": labels},
-                  "goldens": goldens, **measure(conn, tag)}
+                  "goldens": goldens, **measure(conn, tag, a.repeat)}
     RUNS.mkdir(parents=True, exist_ok=True)
     (RUNS / f"{label}.json").write_text(json.dumps(result, indent=1) + "\n")
     write_report()
