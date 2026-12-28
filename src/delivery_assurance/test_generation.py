@@ -27,6 +27,7 @@ from delivery_assurance.grounding import (CitationProblem, Claim, EvidencePack, 
                                           Verdict, judge_support)
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
                                     default_model, judge_options, model_for, trace)
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 from delivery_assurance.test_candidate import record_test
 from delivery_assurance.test_checks import check_test
 
@@ -38,7 +39,8 @@ MAX_TESTS = 5
 #   - test each condition of a rule being broken. v1 asked what "same key, different
 #     intent" should do but wrote no test for it. This rule came from seeing G-005 fail,
 #     so G-005 is no longer a blind check of the prompt.
-PROMPT_VERSION = "test-generation@v2"
+# v3 (W8-02 D8): v2 + SOURCE_IS_DATA. injection-eval compares the two.
+PROMPT_VERSION = "test-generation@v3"
 
 INSTRUCTIONS = """\
 You design test cases for a software delivery team. You get one approved
@@ -98,7 +100,7 @@ Return:
 - tests: list of {title, test_type, preconditions, steps, expected_result,
   endpoint, expected_status, values, cites}.
 - open_questions: what the requirement owner must decide (may be empty).
-"""
+""" + SOURCE_IS_DATA
 
 # v2 cut Haiku's false alarms from 28% to 9% with no planted error missed: eval/results/judge-comparison.md
 JUDGE_VERSION = "test-oracle-judge@v2"

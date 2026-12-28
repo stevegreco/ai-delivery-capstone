@@ -18,6 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from delivery_assurance.llm import LLMResult, MalformedOutput, complete, trace
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 
 # v6 (2026-12-08) = v5 with its second sentence replaced. v5 said a behaviour phrase
 # "is an outcome, even when vague"; Claude read that as permission and kept pattern 2
@@ -26,7 +27,8 @@ from delivery_assurance.llm import LLMResult, MalformedOutput, complete, trace
 # v5 = v4 narrowed: a phrase that only qualifies listed items doesn't make an AC
 # AMBIGUOUS (pattern 4). v4 = v3 + that rule; v3 = v1 + the AMBIGUOUS/INCOMPLETE
 # tie-break. One change per version; earlier versions are in git history.
-PROMPT_VERSION = "ac-classifier@v6"
+# v7 (W8-02 D8): v6 + SOURCE_IS_DATA. injection-eval compares the two.
+PROMPT_VERSION = "ac-classifier@v7"
 
 INSTRUCTIONS = """\
 You review acceptance criteria (ACs) for a software delivery team. Decide whether
@@ -63,7 +65,7 @@ Return:
   write a placeholder in angle brackets (e.g. <max latency in ms>) instead of
   inventing one. Empty string if the label is TESTABLE.
 - confidence: low, medium or high.
-"""
+""" + SOURCE_IS_DATA
 
 
 class ACQuality(BaseModel):

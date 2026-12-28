@@ -14,6 +14,7 @@ Scoring (ADR 0006):
 AMBIGUITY scenarios call Claude (6 calls, about $0.08 on Opus 5.5). G-005 and G-009 generate
 tests for 4 ACs and match them to the golden (10 calls, about $0.55, estimated);
 --reuse-tests scores the stored tests instead (2 calls). G-010 runs the agent (about 5 calls).
+G-006, G-027 and G-029 each ask one grounded question and judge the answer (6 calls).
 --skip-llm marks all of these
 SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABEL.
 """
@@ -32,7 +33,7 @@ from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
-from delivery_assurance.golden_scorers import Options, scorer_for
+from delivery_assurance.golden_scorers import KEY_FACTS, Options, scorer_for
 from delivery_assurance.llm import default_model, model_for
 
 OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
@@ -42,6 +43,7 @@ EST_COST_PER_TEST_AC = Decimal("0.12")  # Opus drafting and judging; gen-tests' 
 EST_COST_PER_MATCH = Decimal("0.03")  # W5-03, estimated
 EST_COST_SUMMARY = Decimal("0.13")  # W6-02: G-030, one summary + judge, measured $0.13 on Opus 5.5
 EST_COST_AGENT = Decimal("0.10")  # W8-04: G-010, up to 8 short turns, estimated for Opus
+EST_COST_QUESTION = Decimal("0.05")  # W8-02: one grounded answer over 10 passages + judge, estimated for Opus
 KNOWN = {"DEFECT_IMPACT": "Golden expects REVIEW_REQUIRED for every S3/S4 defect, even closed ones. "
                           "The rules follow Doc 05 §4: S3/S4 are INFO and closed defects don't count. "
                           "W6-02 D1 (Steve, 2026-12-17): the governing document wins; these goldens "
@@ -107,7 +109,7 @@ def summary(rows: list[dict]) -> dict:
 def render(rows: list[dict], meta: dict) -> str:
     s = summary(rows)
     acc = f"{s['state_accuracy']:.0%}" if s["state_accuracy"] is not None else "—"
-    lines = ["# Golden-scenario scorecard (W3-04)", "",
+    lines = ["# Golden-scenario scorecard", "",
              f"Run: commit `{meta['commit']}`, classifier `{meta['prompt_version']}` on "
              f"`{meta['model']}`{' (LLM skipped)' if meta['skip_llm'] else ''}"
              f"{', tests drafted by `' + meta['drafting_model'] + '`' if meta.get('drafting_model') else ''}. "
@@ -152,10 +154,11 @@ def main() -> None:
         n = sum(s.category == "AMBIGUITY" for s in load_scenarios())
         acs = 0 if args.reuse_tests else sum(len(a) for a in GOLDEN_ACS.values())
         cost = (n * EST_COST_PER_AC + acs * EST_COST_PER_TEST_AC
-                + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY + EST_COST_AGENT)
+                + len(GOLDEN_ACS) * EST_COST_PER_MATCH + EST_COST_SUMMARY + EST_COST_AGENT
+                + len(KEY_FACTS) * EST_COST_QUESTION)
         print(f"Calling Claude ({model}): {n} AMBIGUITY scenarios, tests for {acs} ACs"
               f"{f' (drafted by {drafting})' if drafting else ''}, "
-              f"{len(GOLDEN_ACS)} test matches, one readiness summary, one agent run. Estimated at most ${cost:.2f} (Opus prices). "
+              f"{len(GOLDEN_ACS)} test matches, one readiness summary, one agent run, {len(KEY_FACTS)} grounded questions. Estimated at most ${cost:.2f} (Opus prices). "
               "Use --skip-llm for a free run.")
     rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
                        judge_model=args.judge_model))

@@ -43,6 +43,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
                                     judge_options, trace)
 from delivery_assurance.llm.usage import UsageBase
+from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.traceability import run_sql
 
@@ -151,7 +152,8 @@ def build_pack(conn: Connection, release: str, project: str = "REFERENCE") -> Su
 # is BLOCKED, under needs_review, and the placement check withheld the summary. v2 says the impact
 # printed on a reason decides its heading, names review kinds only as rules present in the pack,
 # and keeps "covered" to the coverage facts.
-ANSWER_VERSION = "readiness-summary@v2"
+# v3 (W8-02 D8): v2 + SOURCE_IS_DATA. injection-eval doesn't cover this prompt.
+ANSWER_VERSION = "readiness-summary@v3"
 
 ANSWER_INSTRUCTIONS = """\
 You explain a release-readiness decision to a release manager. Fixed rules have
@@ -197,7 +199,7 @@ Rules:
 Return {"blocking": [...], "needs_review": [...], "accepted_risk": [...],
 "covered": [...], "not_covered": [...]}, each claim as {text, cites}.
 not_covered lists anything a release manager would expect that the pack lacks.
-"""
+""" + SOURCE_IS_DATA
 
 
 class Claim(BaseModel):

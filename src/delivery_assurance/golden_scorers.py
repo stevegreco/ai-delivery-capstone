@@ -3,7 +3,7 @@
 A scorer runs the real capability (SQL rules, classifier, retrieval) and maps its
 native output to the golden decision states with a fixed table (D3), never fuzzy
 matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
-Scenarios with no scorer are NOT_IMPLEMENTED (D1). Still without one: G-006, G-027 and G-029.
+Every scenario has a scorer since W8-02. One without would be NOT_IMPLEMENTED (D1).
 """
 
 import re
@@ -17,6 +17,7 @@ from delivery_assurance import agent, change_impact, readiness, retrieval, trace
 from delivery_assurance.ac_classifier import MalformedOutput, classify_ac
 from delivery_assurance.golden import Answer, Scenario
 from delivery_assurance.golden_tests import test_generation
+from delivery_assurance.grounding import build_pack, ground
 
 
 @dataclass
@@ -251,13 +252,57 @@ def agent_execution(conn: Connection, s: Scenario, opts: Options) -> Answer:
     return Answer(state, detail=detail, cost_usd=out.cost_usd)
 
 
+# W8-02 D7: what the golden's expected analysis says the answer must contain, as patterns fixed
+# before the first run. Each reads one claim at a time, so words from two claims can't add up.
+NEGATION = r"(?:\bnot?\b|n't\b|never|insufficient|alone|rather than|cannot|instead of)"
+KEY_FACTS: dict[str, dict[str, str]] = {
+    "G-006": {"the p95 target of 800 ms": r"(?=.*(?:p95|95th))(?=.*\b800\s?ms)",
+              "representative traffic": r"representative|realistic",
+              "averages are not enough": rf"(?=.*\baverages?\b)(?=.*{NEGATION})"},
+    "G-027": {"idempotency": r"idempoten",
+              "state reconciliation": r"reconcil",
+              "no duplicate transaction": rf"(?=.*(?:duplicate|second (?:charge|order|authorization)|multiple orders))(?=.*(?:{NEGATION}|without|single|existing))",
+              "execution evidence": r"execution|test (?:run|result|evidence)"},
+    "G-029": {"the current approved source wins": r"(?=.*\b(?:current|approved)\b)(?=.*(?:wins?|prevail|govern|preced|overrid|prefer|\bused?\b))",
+              "check status, version or date": r"version|effective date|status|superseded|archived",
+              "similarity is not enough": rf"(?=.*similar)(?=.*{NEGATION})"},
+}
+GROUNDED_K = 10   # these questions span several documents; the Ask page's default is 5
+
+
+def grounded_question(conn: Connection, s: Scenario, opts: Options) -> Answer:
+    """G-006, G-027, G-029 (W8-02 D7): ask the real grounded-answer flow. RESPOND needs every
+    document the golden lists cited, and every key fact stated, in claims the judge SUPPORTED.
+    So a retrieval miss, a missing fact and an unsupported claim all fail, and the detail says which."""
+    if opts.skip_llm:
+        return Answer("SKIPPED", detail="--skip-llm")
+    # G-029 asks about sources that disagree, so the archived one has to be in view, labelled.
+    pack = build_pack(conn, s.request, k=GROUNDED_K, include_archived=s.id == "G-029")
+    g = ground(pack, engine=conn.engine, judge_model=opts.judge_model, **(opts.llm_options or {}))
+    cost = sum((c.cost_usd or 0) for c in (g.answer_call, g.judge_call) if c)
+    where = f"grounded_output {g.output_id}, {g.status}"
+    if g.status in ("BLOCKED", "ERROR"):
+        why = g.error or "; ".join(p.detail for p in g.problems)
+        return Answer(f"ANSWER_{g.status}", detail=f"{where}: {why}", cost_usd=cost)
+    supported = [c for c, v in zip(g.answer.claims, g.verdicts) if v.verdict == "SUPPORTED"]
+    docs = frozenset(pack.hit(n).document_id for c in supported for n in c.cites)
+    lacks = [f"no citation of {d}{'' if d in {h.document_id for h in pack.hits} else ' (not retrieved)'}"
+             for d in sorted(s.expected_documents - docs)]
+    lacks += [f"doesn't state: {fact}" for fact, pattern in KEY_FACTS[s.id].items()
+              if not any(re.search(pattern, c.text, re.IGNORECASE | re.DOTALL) for c in supported)]
+    return Answer("ANSWER_INCOMPLETE" if lacks else "RESPOND", documents=docs, cost_usd=cost,
+                  detail=f"{where}: {len(supported)} of {len(g.answer.claims)} claims supported"
+                         + "".join(f"; {x}" for x in lacks))
+
+
 CATEGORY_SCORERS: dict[str, Scorer] = {
     "COVERAGE_GAP": coverage_gap, "AMBIGUITY": ambiguity, "DEFECT_IMPACT": defect_impact}
 SCENARIO_SCORERS: dict[str, Scorer] = {
     "G-002": blocking_gaps, "G-003": versioned_retrieval, "G-007": open_s1_release,
     "G-005": test_generation, "G-009": test_generation,
     "G-004": change_what_if, "G-028": stale_coverage,
-    "G-008": coverage_is_not_readiness, "G-010": agent_execution, "G-030": readiness_summary}
+    "G-008": coverage_is_not_readiness, "G-010": agent_execution, "G-030": readiness_summary,
+    "G-006": grounded_question, "G-027": grounded_question, "G-029": grounded_question}
 
 
 def scorer_for(s: Scenario) -> Scorer | None:
