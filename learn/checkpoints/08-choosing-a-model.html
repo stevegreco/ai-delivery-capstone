@@ -86,7 +86,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>The judge evaluation</h3>
   <p><code>uv run eval-judge</code> tests the model that checks drafted tests. It uses 36 frozen cases: 24 real drafts, and 12 where an error was planted, so the right answer is known.</p>
   <h3>A model setting for one task</h3>
-  <p><code>LLM_MODEL</code> covers everything. <code>LLM_MODEL_TEST_GENERATION</code> overrides it for drafting tests, and the judge stays on <code>LLM_MODEL</code>. A model named in code beats both, so the setting can't change what a comparison measures.</p>
+  <p><code>LLM_MODEL</code> covers everything. <code>LLM_MODEL_TEST_GENERATION</code> overrides it for drafting tests, <code>LLM_MODEL_AC_CLASSIFIER</code> (added Dec 28) for rating criteria, and the judge stays on <code>LLM_MODEL</code>. A model named in code beats both, so the setting can't change what a comparison measures.</p>
 </section>
 
 <section id="decisions">
@@ -95,7 +95,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <div class="scroll"><table>
     <thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>Check whether an AC is clear</td><td>Haiku 5.5</td><td>Sonnet, Opus</td><td>Good enough at about a twentieth of Opus's cost. It isn't more accurate</td></tr>
+      <tr><td>Check whether an AC is clear</td><td>Haiku 5.5</td><td>Sonnet, Opus</td><td>Good enough at about a twentieth of Opus's cost. It isn't more accurate. <b>Changed Dec 28:</b> Sonnet 5.6, because Haiku flagged most clear criteria it hadn't been tuned on (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>)</td></tr>
       <tr><td>Draft tests</td><td>Sonnet 5.6</td><td>Haiku, Opus</td><td>Haiku left out tests that matter, and a missing test is hard to notice. Opus cost about twice as much for similar results</td></tr>
       <tr><td>Explain readiness</td><td>Haiku 5.5</td><td>Sonnet, Opus</td><td>All its summaries passed the code checks, at about a ninth of Sonnet's cost</td></tr>
       <tr><td>Judge</td><td>Haiku 5.5 with a clearer prompt</td><td>Sonnet 5.6</td><td>It missed no planted error, at about a fifteenth of Sonnet's cost. It raises more false alarms</td></tr>
@@ -157,7 +157,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>Haiku seemed to beat the bigger models. It hadn't</h3>
     <p>Haiku matched more of your labels than Sonnet and passed no unclear AC as testable, while Opus passed two. You didn't believe it, and you were right. Opus's two were one AC, wrong in 2 of 3 runs. All 10 of Sonnet's misses mixed up the two kinds of unclear, which sends the AC back to its owner either way.</p>
     <p class="ev">Evidence: AC-0020 in the Opus run. An earlier Haiku run scored 39/45, so a gap of 2 is within its own variation.</p>
-    <p class="now"><b>Now:</b> the claim is "good enough at a twentieth of the cost", never "more accurate". Read the misses before quoting a score.</p>
+    <p class="now"><b>Now:</b> read the misses before quoting a score. <b>Dec 28:</b> on criteria nobody tuned for, "good enough" didn't hold either, and Sonnet took over (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</p>
   </div>
   <div class="gotcha">
     <h3>The judge broke its own rules</h3>

@@ -124,8 +124,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>Other measurements</h3>
   <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
 <tr><td>Planted instructions followed</td><td>0 of 15 runs without the "source text is data" rule, 0 of 15 with it</td></tr>
-<tr><td>Classifier against the 15 criteria it was tuned on, 3 runs each</td><td>40 of 45 with the new prompt, 41 of 45 before</td></tr>
-<tr><td>R26.10 criteria rated unclear</td><td>125 of 137</td></tr>
+<tr><td>Classifier (Haiku) against the 15 criteria it was tuned on, 3 runs each</td><td>40 of 45 with the new prompt, 41 of 45 before</td></tr>
+<tr><td>R26.10 criteria rated unclear</td><td>125 of 137 on Haiku, 112 on Sonnet</td></tr>
 <tr><td>Boundary tests drafted for the refund rule</td><td>5, covering days 14, 15, 30 and 31, in one run</td></tr>
 </tbody></table></div>
   <p class="limit">What this doesn't show: how the system does on material nobody tuned for. Prompts were changed after seeing golden and labelled cases, and each golden scenario ran once.</p>
@@ -137,9 +137,16 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>The check is now built, with 15 of those criteria frozen as the sample. A person labels them first, and the command refuses to call the model until all 15 are done, so no one can label with the answer in view.</p>
   <pre data-copy="uv run eval-held-out --label">uv run eval-held-out --label</pre>
   <pre data-copy="uv run eval-held-out">uv run eval-held-out</pre>
-  <p>The classifier matched Steve's exact label in <b>23 of 45</b> ratings, against 40 of 45 on the criteria it was tuned on. Always answering <code>AMBIGUOUS</code> would score 60%, more than its 51%.</p>
-  <p>The misses have a pattern. It flagged all 10 criteria that contain an unfilled placeholder. The other 5 were called testable by Steve, and by a Claude agent that labelled the same 15 from the guide alone. The classifier agreed in 2 of 15 ratings.</p>
-  <p class="limit"><b>Limits:</b> 15 criteria, one pass by each labeller. The agent is also Claude, so it's a second opinion and Steve's labels stay the answer key. The prompt wasn't changed after seeing the score. Every rating is in <code>held-out-outputs.csv</code>.</p>
+  <p>On whether a criterion is testable, which decides whether the app flags it, Haiku agreed with Steve in only <b>29 of 45</b> ratings. It flagged all 10 criteria with an unfilled placeholder, and most of the clear ones too.</p>
+  <p>Steve moved the classifier to Sonnet, with the same prompt. It agreed in <b>39 of 45</b>.</p>
+  <div class="scroll"><table><thead><tr><th>15 held-out criteria, 3 runs each</th><th>Haiku 5.5</th><th>Sonnet 5.6</th></tr></thead><tbody>
+<tr><td>Testable or not, matching Steve</td><td>29/45</td><td>39/45</td></tr>
+<tr><td>Exact label, matching Steve</td><td>23/45</td><td>26/45</td></tr>
+<tr><td>Unclear criteria passed as testable</td><td>0</td><td>0</td></tr>
+<tr><td>Cost per criterion</td><td>$0.0004</td><td>about $0.006</td></tr>
+</tbody></table></div>
+  <p>A Claude agent labelled the same 15 from the guide alone, as a second opinion. It agreed with Steve on testable or not in 14 of 15. On the 5 criteria both called testable, Haiku agreed in 2 of 15 ratings and Sonnet in 12.</p>
+  <p class="limit"><b>Limits:</b> 15 criteria, one pass by each labeller. The agent is also Claude, so it's a second opinion and Steve's labels stay the answer key. The same 15 criteria exposed Haiku and picked Sonnet, so Sonnet's score is slightly flattering. Every rating is in <code>eval/results/</code>, one file per model.</p>
 </section>
 
 <section id="code">
@@ -157,8 +164,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <section id="gotchas">
   <h2>Gotchas</h2>
 <div class="gotcha"><h3>The held-out set had no answer key</h3><p>The plan had named the W5-02 criteria as the held-out test. Review decisions looked like labels, but approving a draft asks whether the documents support it, not only whether it's clear.</p><p class="ev">Evidence: 82 stored drafts, none labelled for clarity by a person.</p><p class="now"><b>Now:</b> Steve labelled 15 before the model rated them, and the score is in.</p></div>
-<div class="gotcha"><h3>The classifier disagrees with our own approvals</h3><p>It rates almost every approved AI-written criterion as unclear. Eight of them were approved exactly as drafted, and an earlier model and prompt had rated all eight testable.</p><p class="ev">Evidence: 20 of 22 rated <code>AMBIGUOUS</code>. For <code>AC-0044-G3</code> it accepts the 800 ms target as "concrete and observable", then objects that "representative traffic mix" and "realistic payloads" have no defined profile.</p><p class="now"><b>Now:</b> the held-out check points to the classifier being too strict. Read the unclear list as things to check, not as a measurement.</p></div>
-<div class="gotcha"><h3>125 of 137 unclear says more about the data than the release</h3><p>The dataset's criteria are copies of five templates, and Steve labelled four of the five unclear.</p><p class="ev">Evidence: on the fifth, the audit template, the classifier called 34 of 48 copies testable, so it isn't steady on near-identical text.</p><p class="now"><b>Now:</b> the count is shown with the note that an AI rated them, and it never affects the decision.</p></div>
+<div class="gotcha"><h3>The classifier disagreed with our own approvals</h3><p>On Haiku, it rated almost every approved AI-written criterion as unclear. Eight of them were approved exactly as drafted, and an earlier model and prompt had rated all eight testable.</p><p class="ev">Evidence: 20 of 22 rated <code>AMBIGUOUS</code>. For <code>AC-0044-G3</code> it accepts the 800 ms target as "concrete and observable", then objects that "representative traffic mix" and "realistic payloads" have no defined profile.</p><p class="now"><b>Now:</b> the held-out check showed Haiku was too strict. On Sonnet, 5 of the 22 are rated unclear.</p></div>
+<div class="gotcha"><h3>112 of 137 unclear says more about the data than the release</h3><p>The dataset's criteria are copies of five templates, and Steve labelled four of the five unclear.</p><p class="ev">Evidence: on the fifth, the audit template, Haiku called 34 of 48 copies testable, so it wasn't steady on near-identical text. Sonnet called 46 testable.</p><p class="now"><b>Now:</b> the count is shown with the note that an AI rated them, and it never affects the decision.</p></div>
 <div class="gotcha"><h3>The injection defence made no measurable difference</h3><p>The models ignored the planted text without the rule too. The test can't tell a good rule from an unnecessary one.</p><p class="ev">Evidence: 0 of 15 runs followed it, with and without the rule.</p><p class="now"><b>Now:</b> the rule stays because it costs almost nothing. The real protection is that model output is checked by code and approved by a person.</p></div>
 <div class="gotcha"><h3>An approved test didn't unblock anything</h3><p>It's tempting to demo this as a release turning green. It shows the chain working, no more.</p><p class="ev">Evidence: uncovered blockers went from 5 to 4, tests not run from 9 to 10, and R26.10 stayed <code>BLOCKED</code>.</p><p class="now"><b>Now:</b> say both numbers together.</p></div>
 <div class="gotcha"><h3>Tests that depended on an empty review queue</h3><p>Four automated tests assumed nobody had ever approved an AI test. The first approval would have broken them.</p><p class="ev">Evidence: found while fixing review comments on the pull request, by running the suite on a copy of the live database.</p><p class="now"><b>Now:</b> they set up their own data.</p></div>
@@ -169,7 +176,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ol>
     <li>Someone reads "77% correct" and asks whether to trust the system. What do you say about the seven failures before you say yes or no?</li>
     <li>Why is 40 of 45 not an accuracy figure, and what would make it one?</li>
-    <li>Your held-out labels disagree with the classifier in about half its ratings. What changes in the product, and what doesn't have to?</li>
+    <li>The held-out check moved the classifier to a model that costs about 15 times more. What result would have made you keep Haiku?</li>
     <li>G-027 fails on retrieval though its answer was right. Would you fix the search, the golden, or neither?</li>
     <li>Both arms of the injection test scored zero. How would you design a test that could show the rule matters?</li>
     <li>The model could have written a plausible cart rule. Which part of the design made it ask, and what would have caught it if it hadn't?</li>

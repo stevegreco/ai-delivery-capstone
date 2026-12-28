@@ -1,6 +1,6 @@
 # ADR 0007: Which model handles which task
 
-- **Status:** Accepted, 2026-12-23 (drafted by Claude from Steve's decision of 2026-12-22; corrected after Steve questioned the Haiku result; approved by Steve)
+- **Status:** Accepted, 2026-12-23 (drafted by Claude from Steve's decision of 2026-12-22; corrected after Steve questioned the Haiku result; approved by Steve). **Amended 2026-12-28:** the AC classifier moves to Sonnet 5.6. Steve made the decision; Claude drafted the wording, which waits for Steve's approval
 - **Date:** 2026-12-22
 - **Decider:** Steve Greco
 - **Issue:** W6-03 (Compare two or more models)
@@ -50,6 +50,22 @@ The judge was tested first, on 36 drafted tests labeled by a Claude subagent tha
 | Judge | **Haiku 5.5**, prompt v2 for drafted tests | It missed no planted error, at about a fifteenth of Sonnet's cost. The extra false alarms cost some reviewer time |
 
 **Effort is medium for all of them.** Low effort made Haiku cheaper but worse at checking ACs and drafting tests.
+
+## Amendment, 2026-12-28: the AC classifier moves to Sonnet 5.6
+
+The first row of the decision table no longer holds. It rested on 15 ACs the prompt had been tuned on. W8-02 checked the classifier on 15 AI-written criteria it had never seen, labelled by Steve first, with the same prompt and 3 runs each:
+
+| | Haiku 5.5 | Sonnet 5.6 |
+|---|---|---|
+| Testable or not, matching Steve | 29/45 | 39/45 |
+| Exact label, matching Steve | 23/45 | 26/45 |
+| Unclear criteria passed as testable | 0 | 0 |
+| Cost per criterion | $0.0004 | about $0.006 |
+
+- **Why:** Haiku flagged almost everything as unclear, and a flag on every criterion tells a reviewer nothing.
+- **Not taken:** changing the prompt, which would need newly labelled criteria to prove; Opus, which wasn't run on this set because Sonnet passed the 80% bar proposed before it ran; keeping Haiku and reporting the score.
+- **How:** `LLM_MODEL_AC_CLASSIFIER` sets the model. A saved label counts only for the model that made it, so changing the model means rating the criteria again (443 criteria, $2.22).
+- **Risk:** the 15 criteria that exposed Haiku also picked Sonnet, so its score is slightly flattering.
 
 ## Options considered
 
