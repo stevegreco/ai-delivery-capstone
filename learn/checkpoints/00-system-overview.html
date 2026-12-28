@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 23 after W6-03 (model comparison)</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 28 after W8-07 (tests in CI)</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -175,6 +175,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Model comparison, a model per task</td><td>W6-03</td><td>Built (ADR 0007 accepted)</td><td><a href="https://claude.ai/artifact/Jw6zBPAJC4zfHWXGqE5VY2">Checkpoint 08</a></td></tr>
       <tr><td>Reviewer view, review workspace, drafting in the app, plain-language redesign</td><td>W8-01, W8-05, W8-06, #47, #51</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
+      <tr><td>Tests run on every PR</td><td>W8-07</td><td>Built, in review</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
       <tr><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Built (ADR 0011 and ADR 0012 accepted)</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a></td></tr>
       <tr class="bad"><td>Agentic test execution against the mock runner</td><td>W8-04</td><td>Planned (out of stretch Dec 17); decisions first</td><td>Roadmap</td></tr>
@@ -240,7 +241,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
       <tr><td>Readiness summary cost</td><td class="num">$0.004</td><td>Answer + judge on Haiku 5.5, 3 runs, none withheld. On Opus 5.5 it was $0.12–0.13</td></tr>
       <tr><td>Drafting tests for one AC</td><td class="num">$0.036</td><td>Sonnet 5.6 drafts, Haiku 5.5 judges; 12 runs on 4 ACs</td></tr>
-      <tr><td>Automated tests</td><td class="num">389</td><td>LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Automated tests</td><td class="num">391</td><td>Run on every PR (W8-07). LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>

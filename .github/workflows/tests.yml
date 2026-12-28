@@ -1,0 +1,78 @@
+# Runs the whole test suite on every PR and every push to main (W8-07).
+# Free and self-contained: a throwaway database, a local embedding model, no API keys.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # No path filter: a required check that never starts leaves a PR waiting forever.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: pgvector/pgvector:pg16 # the same image as docker-compose.yml
+        env:
+          POSTGRES_USER: capstone
+          POSTGRES_PASSWORD: capstone
+          POSTGRES_DB: capstone
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U capstone -d capstone"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql+psycopg://capstone:capstone@localhost:5432/capstone
+    steps:
+      - uses: actions/checkout@v5
+
+      # The web tests render pages with the design system packages in ui/.
+      - uses: pnpm/action-setup@v5
+        with:
+          package_json_file: ui/package.json # pins the pnpm version
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ui
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked
+
+      # The embedding model (~70 MB) is reused until the model or fastembed's version changes.
+      # GitHub also deletes caches unused for 7 days, so a quiet repo downloads it again.
+      - name: Name the model cache
+        id: model
+        run: |
+          uv run python -c "
+          from importlib.metadata import version
+          from delivery_assurance.embed import MODEL
+          print(f'key=fastembed-{version(\"fastembed\")}-{MODEL}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/fastembed
+          key: ${{ steps.model.outputs.key }}
+
+      - name: Load the source data
+        run: uv run rebuild-db
+      - name: Build the search index
+        run: uv run index-docs
+      # The one paid test stays skipped: it needs RUN_LIVE_LLM and an API key.
+      - name: Run the tests
+        run: uv run pytest -ra --durations=10
