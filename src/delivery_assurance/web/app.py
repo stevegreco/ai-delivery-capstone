@@ -118,6 +118,8 @@ def rule_results(result: Readiness) -> list[dict]:
     # A rule's outcome is the worst impact it gave: all of its rows accepted reads "Risk accepted".
     worst = {name: min((r["impact"] for r in result.reasons if r["rule"] == name),
                        key=IMPACT_ORDER.index, default="PASS") for name in RULES}
+    if worst["UNCLEAR_CRITERIA"] == "PASS" and result.unrated:   # not looked at isn't clear
+        worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
     return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
 

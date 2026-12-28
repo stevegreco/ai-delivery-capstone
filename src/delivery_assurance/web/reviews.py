@@ -155,8 +155,8 @@ def waiting(conn: Connection) -> list[Draft]:
     def draft(kind: str, state: State | TestState) -> Draft:
         return Draft(kind, state, standing.get(state.requirement, {}))
 
-    drafts = [draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn)]
-    drafts += [draft("test", load_test(conn, r["id"])) for r in test_rows(conn)]
+    drafts = [draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn, project=PROJECT)]
+    drafts += [draft("test", load_test(conn, r["id"])) for r in test_rows(conn, project=PROJECT)]
     return sorted(drafts, key=lambda d: (not d.standing.get("blocks"), d.standing.get("priority", "P9"),
                                          d.state.requirement, d.state.source_ac))
 

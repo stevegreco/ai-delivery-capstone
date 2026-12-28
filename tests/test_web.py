@@ -320,7 +320,7 @@ def test_release_pages_when_nothing_blocks():
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 
             # Down to one requirement no rule has anything to say about: ready.
-            named = [r["requirement"] for r in assess(conn, "R26.10").reasons]
+            named = [r["requirement"] for r in assess(conn, "R26.10").reasons if r["impact"] != "INFO"]
             conn.execute(text("""UPDATE release_scope SET in_scope = false WHERE requirement_id <> (
                 SELECT r.id FROM requirement r JOIN release_scope rs ON rs.requirement_id = r.id AND rs.in_scope
                 JOIN release rel ON rel.id = rs.release_id AND rel.external_id = 'R26.10'

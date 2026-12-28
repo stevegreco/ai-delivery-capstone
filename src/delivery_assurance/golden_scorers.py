@@ -254,7 +254,7 @@ def agent_execution(conn: Connection, s: Scenario, opts: Options) -> Answer:
 
 # W8-02 D7: what the golden's expected analysis says the answer must contain, as patterns fixed
 # before the first run. Each reads one claim at a time, so words from two claims can't add up.
-NEGATION = r"(?:\bnot?\b|n't\b|never|insufficient|alone|rather than|cannot|instead of)"
+NEGATION = r"(?:\bnot?\b|n't\b|never|insufficient|rather than|cannot|instead of)"
 KEY_FACTS: dict[str, dict[str, str]] = {
     "G-006": {"the p95 target of 800 ms": r"(?=.*(?:p95|95th))(?=.*\b800\s?ms)",
               "representative traffic": r"representative|realistic",

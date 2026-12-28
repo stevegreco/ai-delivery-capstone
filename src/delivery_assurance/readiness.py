@@ -51,6 +51,7 @@ class Readiness:
     reasons: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     ambiguity: str = ""                # one line: how many criteria were rated, how many are unclear
+    unrated: int = 0                   # criteria in scope with no clarity label yet
 
 
 def decide(reasons: list[dict]) -> str:
@@ -118,7 +119,7 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     for name in RULE_FILES:
         reasons += run_sql(conn, f"readiness/{name}", release=release, project=project)
     reasons += stale_reasons(conn, release, project)
-    unclear, ambiguity = ac_labels.unclear_criteria(conn, release, project)
+    unclear, ambiguity, unrated = ac_labels.unclear_criteria(conn, release, project)
     reasons += unclear
     accepted = risk_acceptance.current(conn, release, project)
     notes = apply_acceptances(reasons, accepted)
@@ -126,7 +127,8 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     n = len(accepted) - len(notes)
     notes.insert(0, f"{n} documented risk acceptance{'' if n == 1 else 's'} applied."
                  if n else "No documented risk acceptance applies to this release.")
-    return Readiness(release, decide(reasons), reasons, notes=notes, ambiguity=ambiguity)
+    return Readiness(release, decide(reasons), reasons, notes=notes, ambiguity=ambiguity,
+                     unrated=unrated)
 
 
 def render(result: Readiness) -> str:

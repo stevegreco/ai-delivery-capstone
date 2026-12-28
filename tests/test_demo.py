@@ -2,6 +2,7 @@
 synthetic DEMO project. Generating the boundary tests is paid, so a crafted draft stands in here."""
 
 import pytest
+from sqlalchemy import text
 
 from delivery_assurance.change_impact import impacted_items, render, stale_tests
 from delivery_assurance.db import get_engine
@@ -67,3 +68,25 @@ def test_a_day_15_boundary_test_passes_the_value_checks_and_day_16_does_not(conn
 def test_the_demo_never_reaches_the_reference_project(conn):
     assert "CR-901" not in {r["change_id"] for r in impacted_items(conn)}
     assert not {s["test"] for s in stale_tests(conn)} & {"TC-901", "TC-902", "TC-903"}
+
+
+def test_demo_drafts_stay_out_of_the_web_apps_queue(conn):
+    """The app shows the reference project only, so a DEMO draft would link to a missing page."""
+    from fastapi.testclient import TestClient
+
+    from delivery_assurance.review_queue import test_rows
+    from delivery_assurance.web.app import app
+    from delivery_assurance.web.core import db
+    from test_review_tests import generated
+
+    made = generated(conn)                       # rolled back when the fixture's connection closes
+    conn.execute(text("UPDATE test_candidate SET project = 'DEMO', source_ac = 'AC-902', "
+                      "requirement = 'REQ-901' WHERE id = :id"), {"id": made})
+    assert made in {r["id"] for r in test_rows(conn)}
+    assert made not in {r["id"] for r in test_rows(conn, project="REFERENCE")}
+    app.dependency_overrides[db] = lambda: conn
+    try:
+        page = TestClient(app, base_url="http://localhost").get("/review")
+        assert page.status_code == 200 and f"/review/T{made}" not in page.text
+    finally:
+        app.dependency_overrides.pop(db)

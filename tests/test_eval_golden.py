@@ -74,6 +74,13 @@ def test_g006_must_give_the_p95_target_and_reject_averages(monkeypatch):
     assert status == "FAIL" and "averages are not enough" in why
 
 
+def test_only_the_average_or_only_the_similar_passage_is_not_a_rejection(monkeypatch):
+    status, why = ask(monkeypatch, "G-006", [P95, TRAFFIC, ("Rely on average latency alone.", "DOC-06")])
+    assert status == "FAIL" and "averages are not enough" in why
+    _, why = ask(monkeypatch, "G-029", [("Choose the most similar passage alone.", "DOC-05")])
+    assert "similarity is not enough" in why
+
+
 def test_a_fact_in_an_unsupported_claim_does_not_count(monkeypatch):
     good = [P95, TRAFFIC, ("Averages alone are not sufficient for release gates.", "DOC-06")]
     assert ask(monkeypatch, "G-006", good, verdict="UNSUPPORTED")[0] == "FAIL"

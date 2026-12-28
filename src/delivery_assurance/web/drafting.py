@@ -88,7 +88,7 @@ def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "") -> Job:
     except ValueError as e:              # the rule lives in load_test_target: APPROVED ACs only
         blocked = str(e)
     rows = test_rows if kind.key == "test" else ac_rows
-    return Job(kind, target, pack, focus, blocked, latest_run(conn, kind, ac), len(rows(conn, ac=ac)))
+    return Job(kind, target, pack, focus, blocked, latest_run(conn, kind, ac), len(rows(conn, ac=ac, project=PROJECT)))
 
 
 def latest_run(conn: Connection, kind: Kind, ac: str) -> int:

@@ -22,7 +22,7 @@ from sqlalchemy import ARRAY, Connection, DateTime, Engine, ForeignKey, Index, T
 from sqlalchemy.orm import Mapped, mapped_column
 
 from delivery_assurance.ac_classifier import PROMPT_VERSION, classify_ac, user_input
-from delivery_assurance.llm import LLMRefusal, MalformedOutput
+from delivery_assurance.llm import LLMRefusal, MalformedOutput, default_model
 from delivery_assurance.llm.usage import UsageBase
 
 EST_COST = 0.0004   # per criterion on Haiku 5.5; W6-03 measured about $0.0003
@@ -44,7 +44,6 @@ class AcLabel(UsageBase):
 @dataclass(frozen=True)
 class Criterion:
     ac: str
-    status: str
     requirement: str
     priority: str
     ac_text: str
@@ -58,7 +57,7 @@ class Criterion:
 def in_scope(conn: Connection, release: str | None, project: str = "REFERENCE") -> list[Criterion]:
     """The criteria of every requirement in a release's scope; None means every release."""
     rows = conn.execute(text("""
-        SELECT DISTINCT a.external_id, a.status, r.external_id AS requirement, r.priority, a.criterion,
+        SELECT DISTINCT a.external_id, r.external_id AS requirement, r.priority, a.criterion,
                r.title || ': ' || coalesce(r.description, '') AS req_text
         FROM release_scope rs
         JOIN release rel ON rel.id = rs.release_id
@@ -81,12 +80,16 @@ def saved(conn: Connection, hashes: list[str]) -> dict[str, dict]:
     return {r["input_hash"]: dict(r) for r in rows}
 
 
-def unclear_criteria(conn: Connection, release: str, project: str = "REFERENCE") -> tuple[list[dict], str]:
-    """The UNCLEAR_CRITERIA reasons for a release and one line on how much was rated.
+def unclear_criteria(conn: Connection, release: str, project: str = "REFERENCE") -> tuple[list[dict], str, int]:
+    """The UNCLEAR_CRITERIA reasons for a release, one line on how much was rated, and how many
+    criteria have no label yet (so "no reasons" isn't read as "all clear").
 
     One reason per requirement, naming its unclear criteria. INFO (D6): Doc 05 asks for ambiguity
     to be shown and clarified, and names no release impact, so a model's label never moves the
-    decision. T1's rule for it is about tests: an unclear criterion is no test oracle."""
+    decision. T1's rule for it is about tests: an unclear criterion is no test oracle.
+
+    Every criterion on the requirement counts, whatever its status. An approved rewrite sits
+    beside the original (W5-04 D3), so the original stays listed until its owner retires it."""
     criteria = in_scope(conn, release, project)
     labels = saved(conn, [c.input_hash for c in criteria])
     unclear: dict[str, list[tuple[Criterion, dict]]] = {}
@@ -115,7 +118,7 @@ def unclear_criteria(conn: Connection, release: str, project: str = "REFERENCE")
                 "An AI model rated them; this doesn't affect the decision.")
         if rated < len(criteria):
             line += f" {len(criteria) - rated} more are not rated yet."
-    return reasons, line
+    return reasons, line, len(criteria) - rated
 
 
 def save(engine: Engine, c: Criterion, label: str, reasons: list[str], call_id: int) -> None:
@@ -167,7 +170,8 @@ def main() -> None:
         if not in_scope(conn, a.release, a.project):
             ap.error(f"no criteria in scope for {a.release or 'any release'} in {a.project}")
         todo = missing(conn, a.release, a.project)
-    print(f"{len(todo)} criteria to rate, one call each, about ${len(todo) * EST_COST:.2f} on Haiku 5.5")
+    print(f"{len(todo)} criteria to rate, one call each, on {default_model()}. "
+          f"About ${len(todo) * EST_COST:.2f} at Haiku 5.5 prices; other models cost more.")
     if a.dry_run or not todo:
         return
     ok, failed, cost = label_missing(engine, todo)

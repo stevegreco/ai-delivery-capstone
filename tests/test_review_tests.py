@@ -142,6 +142,8 @@ def test_a_decision_names_exactly_one_item(conn):
 
 
 def test_a_w5_04_table_is_upgraded_in_place(conn):
+    conn.execute(text("DELETE FROM trace_link WHERE origin <> 'HUMAN'"))
+    conn.execute(text("DELETE FROM test_case WHERE origin <> 'HUMAN'"))
     conn.execute(text("DELETE FROM review_decision WHERE test_candidate_id IS NOT NULL"))
     for ddl in ("DROP CONSTRAINT ck_review_decision_one_item", "DROP COLUMN test_candidate_id",
                 "ALTER COLUMN candidate_id SET NOT NULL"):

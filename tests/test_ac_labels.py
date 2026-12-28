@@ -13,6 +13,8 @@ from delivery_assurance.ac_labels import AcLabel, in_scope, label_missing, missi
 from delivery_assurance.db import get_engine
 from delivery_assurance.llm.usage import LlmCall, UsageBase
 from delivery_assurance.readiness import assess, render
+from delivery_assurance.readiness_summary import fingerprint
+from delivery_assurance.web.app import rule_results
 from delivery_assurance.web.core import db
 
 REQUEST_ID = "req_test_ac_labels"
@@ -42,8 +44,10 @@ def conn(monkeypatch):
 
 
 def test_no_label_means_not_rated_never_clear(conn):
-    reasons, line = unclear_criteria(conn, RELEASE)
-    assert reasons == [] and "has been rated yet" in line
+    reasons, line, unrated = unclear_criteria(conn, RELEASE)
+    assert reasons == [] and "has been rated yet" in line and unrated == len(in_scope(conn, RELEASE))
+    [rule] = [r for r in rule_results(assess(conn, RELEASE)) if r["name"] == "UNCLEAR_CRITERIA"]
+    assert rule["outcome"] == "NOT_RATED"
 
 
 def test_an_unclear_criterion_is_a_reason_that_never_moves_the_decision(conn):
@@ -54,6 +58,7 @@ def test_an_unclear_criterion_is_a_reason_that_never_moves_the_decision(conn):
     [r] = [r for r in after.reasons if r["rule"] == "UNCLEAR_CRITERIA"]
     assert (r["impact"], r["item"], r["evidence"]) == ("INFO", c.requirement, [c.requirement, c.ac])
     assert c.ac in r["detail"] and "'fast' has no threshold." in r["detail"]
+    assert fingerprint(after) == fingerprint(before)     # so a stored AI summary stays current
     assert after.decision == before.decision and len(after.reasons) == len(before.reasons) + 1
     assert "1 of 1 rated criteria" in after.ambiguity and "not rated yet" in after.ambiguity
     assert after.ambiguity in render(after)
@@ -61,7 +66,7 @@ def test_an_unclear_criterion_is_a_reason_that_never_moves_the_decision(conn):
 
 def test_a_clear_label_gives_no_reason(conn):
     label_missing(get_engine(), in_scope(conn, RELEASE)[:1], client=client("TESTABLE"))
-    reasons, line = unclear_criteria(conn, RELEASE)
+    reasons, line, _ = unclear_criteria(conn, RELEASE)
     assert reasons == [] and "0 of 1 rated" in line
 
 
@@ -94,3 +99,10 @@ def test_the_app_lists_unclear_requirements_and_their_page_opens(conn):
         assert "&#39;fast&#39; has no threshold." in browser.get(f"/items/{c.requirement}").text
     finally:
         app.dependency_overrides.pop(db)
+
+
+def test_with_every_criterion_rated_clear_the_rule_passes(conn):
+    label_missing(get_engine(), missing(conn, RELEASE, "REFERENCE"), client=client("TESTABLE"))
+    result = assess(conn, RELEASE)
+    [rule] = [r for r in rule_results(result) if r["name"] == "UNCLEAR_CRITERIA"]
+    assert result.unrated == 0 and rule["outcome"] == "PASS"

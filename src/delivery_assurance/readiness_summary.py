@@ -94,9 +94,10 @@ class SummaryPack:
 def fingerprint(result: Readiness) -> str:
     """Changes when any reason's rule, item, impact or acceptance changes: a stored summary with
     another fingerprint explains a decision that no longer holds. The acceptance ID is in the key,
-    so a risk revoked and accepted again (RA-1 -> RA-3) also makes the summary out of date."""
+    so a risk revoked and accepted again (RA-1 -> RA-3) also makes the summary out of date.
+    UNCLEAR_CRITERIA is left out: the summary doesn't contain it, its line is always shown live."""
     keys = sorted(f"{r['rule']}|{r['item']}|{r['impact']}|{r.get('acceptance', {}).get('id', '')}"
-                  for r in result.reasons)
+                  for r in result.reasons if r["rule"] != "UNCLEAR_CRITERIA")
     return hashlib.sha256("\n".join([result.decision, *keys]).encode()).hexdigest()[:16]
 
 
@@ -432,8 +433,9 @@ def resolve(cites: list[int], pack_items: list[dict]) -> list[str]:
     return list(dict.fromkeys(i for c in cites if 1 <= c <= len(pack_items) for i in pack_items[c - 1]["ids"]))
 
 
-def render(stored: dict, ambiguity: str) -> str:
-    """A stored summary as Markdown. ambiguity: Readiness.ambiguity, a fact from the rules (W8-02). The decision line comes from the rules, never the model.
+def render(stored: dict, ambiguity: str = "") -> str:
+    """A stored summary as Markdown. The decision line comes from the rules, never the model.
+    ambiguity: Readiness.ambiguity, one live line from the rules (W8-02).
     A BLOCKED or ERROR summary is withheld: only why is shown."""
     out = [f"# Readiness summary: {stored['release']}", "",
            f"**Decision: {stored['decision']}** (made by the readiness rules; this summary only explains it)", ""]
@@ -458,7 +460,7 @@ def render(stored: dict, ambiguity: str) -> str:
                 flag = f" **[judge: {v['verdict']}{', softens' if v['softens'] else ''}: {v['reason']}]**"
             out.append(f"- {claim['text']} [{ids}]{flag}")
         out.append("")
-    out += ["## Not in this summary", "", f"- {ambiguity}",
+    out += ["## Not in this summary", "", *([f"- {ambiguity}"] if ambiguity else []),
             f"- {stored['info_count']} minor (S3/S4) defect reasons, for information only."]
     out += [f"- {line}" for line in stored["summary"]["not_covered"]]
     if flags:
