@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, sources, ai, fold, table %}
+{% from "macros.html" import page_head, sources, ai, fold, table, go %}
 {% from "icons.html" import icon %}
 {% block title %}Ask{% endblock %}
 {% block content %}
-{{ page_head("Ask", "Every sentence in the answer names its source. If the documents don't say, the answer says so.") }}
+{{ page_head("Ask", "AI answers from the policy documents only, and names a source for every sentence. If they don't say, the answer says so.") }}
 
 <form method="get" action="/ask" class="col g12" role="search">
   <div class="ask">
@@ -22,6 +22,22 @@
 {% if pack %}
 <div class="two">
 <div class="col g24">
+{% if named %}
+<section class="card" aria-labelledby="records">
+  <div class="chead col g4"><h2 id="records">Your project's records may answer this</h2>
+    <p class="sm mut">Free. AI doesn't read these records when it answers here.</p></div>
+  <div class="list">
+  {% for r in named %}
+    <div class="li col g6"><p><span class="id">{{ r.id }}</span> {% if r.title %}<span class="b">{{ r.title }}</span>{% endif %}</p>
+      <div class="row g16">
+      {% if r.kind == "RELEASE" %}{{ go("Requirements with no active test", href_for(r.id) ~ "/coverage") }}{{ go("What blocks the release", href_for(r.id)) }}
+      {% elif r.kind == "CR" %}{{ go("What the change affects", in_project("/changes/" ~ (r.id | urlencode))) }}
+      {% else %}{{ go("Open its record", href_for(r.id)) }}{% endif %}
+      </div></div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% if grounded %}
 <article class="card pad col g16">
   <div class="row sp"><h2 style="font-size: 1.1875rem">{{ q }}</h2>{% if grounded.answer %}{{ ai() }}{% endif %}</div>
@@ -47,12 +63,16 @@
   <div class="quote col g4"><h3>What the documents don't say</h3>{% for line in grounded.answer.not_covered %}<p>{{ line }}</p>{% endfor %}</div>
   {% endif %}
   {% set backed = verdicts.values() | selectattr("verdict", "equalto", "SUPPORTED") | list | length %}
+  {% if grounded.answer.claims %}
   <div class="prov"><span class="{{ "ok" if grounded.status == "OK" else "warn" }}">{{ icon("check" if grounded.status == "OK" else "warn", 14) }}</span>
     <span>{{ backed }} of {{ grounded.answer.claims | length }} claims supported by their sources</span><span>{{ pack.hits | length }} passages read</span></div>
+  {% else %}
+  <p class="sm mut">AI read {{ pack.hits | length }} passages and found no answer in them, so there was nothing to fact-check.</p>
+  {% endif %}
   {% endif %}
   <details class="plain sm"><summary class="b">How this answer was made, and what it cost</summary>
     <div class="col g12" style="padding-top: 10px">
-    <ol class="numbers"><li>Search found {{ pack.hits | length }} passages, by meaning and by keyword.</li><li>AI wrote an answer from those passages only.</li><li>Fixed rules checked that each citation exists.</li><li>A second AI call compared each claim with its source.</li></ol>
+    <ol class="numbers"><li>Search found {{ pack.hits | length }} passages, by meaning and by keyword.</li><li>AI wrote an answer from those passages only.</li>{% if grounded.answer and grounded.answer.claims %}<li>Fixed rules checked that each citation exists.</li>{% endif %}{% if grounded.judge_call %}<li>A second AI call compared each claim with its source.</li>{% endif %}</ol>
     {% if verdicts %}<ul class="col g4">{% for v in verdicts.values() %}<li>Claim {{ v.claim }}: {{ label(v.verdict) | lower }}. <span class="mut">{{ v.reason }}</span></li>{% endfor %}</ul>{% endif %}
     <div class="tw"><table class="t stack" aria-label="AI calls">
       <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
@@ -80,7 +100,7 @@
   <form method="post" action="/ask">
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
-    <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
+    <ds-button type="submit" variant="{{ "secondary" if named else "primary" }}">Answer from this evidence (paid)</ds-button>
   </form>
   <p class="sm mut">1 or 2 paid calls, usually a few cents. Each one is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
 </section>

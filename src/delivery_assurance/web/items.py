@@ -5,6 +5,7 @@ test or defect, come from traceability.py; this module only adds the record itse
 the few neighbours the chain queries don't show (a test's runs, a run's test).
 """
 
+import re
 from collections.abc import Iterable
 from urllib.parse import quote
 
@@ -35,6 +36,24 @@ def kinds(conn: Connection, ids: Iterable[str], project: str) -> dict[str, str]:
     """What each ID is in this project. IDs it doesn't have are left out."""
     rows = conn.execute(text(KINDS), {"project": project, "ids": sorted({i for i in ids if i})})
     return {r.id: r.kind for r in rows}
+
+
+# What an ID looks like inside a sentence: it starts with a letter and ends with a digit, as in
+# R27.01, REQ-117 or TC-G0001. A match is only a candidate; `named_in` keeps the IDs that exist.
+ID_IN_TEXT = re.compile(r"\b[A-Z][\w.-]*\d\b")
+
+
+def named_in(conn: Connection, question: str, project: str) -> list[dict]:
+    """The project's own records a question names, in the order it names them. No AI: an ID is
+    looked up, never guessed."""
+    ids = list(dict.fromkeys(ID_IN_TEXT.findall(question.upper())))
+    rows = kinds(conn, ids, project)
+    for table, kind in (("release", "RELEASE"), ("requirement_change", "CR")):
+        rows |= {i: kind for i in conn.execute(text(
+            f"SELECT x.external_id FROM {table} x JOIN project p ON p.id = x.project_id AND p.key = :project "
+            "WHERE x.external_id = ANY(:ids)"), {"project": project, "ids": ids}).scalars()}
+    named = titles(conn, rows, project)
+    return [{"id": i, "kind": rows[i], "title": named.get(i, "")} for i in ids if i in rows]
 
 
 def own_page(conn: Connection, item: str, project: str) -> str | None:
