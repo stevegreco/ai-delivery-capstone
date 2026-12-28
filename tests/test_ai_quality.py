@@ -154,6 +154,9 @@ def test_jobs_use_the_live_settings_next_to_the_adr(monkeypatch):
     assert jobs["test-generation"]["adr_model"] == "claude-sonnet-5-6" and jobs["test-generation"]["follows_adr"]
     assert all(j["follows_adr"] in (True, None) for j in jobs.values())
     assert jobs["grounded-answer"]["follows_adr"] is None        # never compared
+    clarity = jobs["ac-classifier"]                              # the amendment, not the first table
+    assert clarity["model"] == clarity["adr_model"] == "claude-sonnet-5-6"
+    assert "29/45" in clarity["adr_why"] and "39/45" in clarity["adr_why"]
     monkeypatch.setenv("LLM_MODEL_TEST_GENERATION", "claude-opus-5-6")
     [drafting] = [j for j in ai_quality.jobs() if j["task"] == "test-generation"]
     assert drafting["model"] == "claude-opus-5-6" and drafting["follows_adr"] is False

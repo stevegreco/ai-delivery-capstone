@@ -130,6 +130,10 @@ def adr_decisions(path: Path = ADR_0007) -> dict[str, dict]:
     rows = re.findall(r"^\| ([^|]+?) \| \*\*([^*|]+)\*\*[^|]*\| (.+?) \|$", section, re.MULTILINE)
     for model, why in re.findall(r"^## Amendment[^\n]*the AC classifier moves to ([^\n]+)\n.*?^- \*\*Why:\*\* ([^\n]+)",
                                  adr, re.MULTILINE | re.DOTALL):
+        # The comparison used criteria the prompt was tuned on, so say what changed the choice.
+        if new := re.search(r"^\| Testable or not, matching Steve \| (\d+/\d+) \| (\d+/\d+) \|$", adr, re.MULTILINE):
+            why = (f"A later check on 15 criteria the instructions weren't written with changed the choice: "
+                   f"Haiku 5.5 was right on clear or unclear {new[1]} times, {model} {new[2]}. {why}")
         rows.append(("Check whether an AC is clear", model, why))
     return {task: {"model": "claude-" + model.strip().lower().replace(" ", "-").replace(".", "-"), "why": why}
             for task, model, why in rows}
