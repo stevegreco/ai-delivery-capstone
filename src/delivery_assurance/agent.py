@@ -38,7 +38,7 @@ REJECTED = "REJECTED"                # the person said no
 NO_EVIDENCE = "NO_EVIDENCE"          # nothing recorded to replay, or it was recorded as NOT_RUN
 NOTHING_TO_RUN = "NOTHING_TO_RUN"    # no linked test is ACTIVE and AUTOMATED
 LIMIT_REACHED = "LIMIT_REACHED"      # out of turns, or a second run was attempted
-INCOMPLETE = "INCOMPLETE"            # the model stopped early, was cut off or declined
+INCOMPLETE = "INCOMPLETE"            # the model stopped early, was cut off or declined, or nobody answered
 
 INSTRUCTIONS = """\
 You run one existing test for a requirement and explain what the result shows.
@@ -132,11 +132,12 @@ def summary_problems(summary: str, result: dict) -> list[str]:
     """What makes a summary unsafe to show. The rule on releases is a word check that works because
     the prompt bans the subject outright: there is no allowed way to mention it."""
     problems = []
-    said = {"PASS": "PASS|passed", "FAIL": "FAIL|failed"}     # both words say the same, truthfully
+    # Ways to state an outcome. Lowercase "pass" and "fail" are left out: "did not pass" isn't a PASS.
+    said = {"PASS": "PASS|Pass|(?i:passed)", "FAIL": "FAIL|Fail|(?i:failed)", "BLOCKED": "(?i:blocked)"}
     for what in ("outcome", "replay_of", "test_case_id"):
         if not re.search(rf"\b({said.get(result[what], re.escape(result[what]))})\b", summary):
             problems.append(f"doesn't give the {what} ({result[what]})")
-    if result["outcome"] != "PASS" and re.search(r"\bPASS\b|\bpassed\b", summary):
+    if result["outcome"] != "PASS" and re.search(rf"\b({said['PASS']})\b", summary):
         problems.append(f"says the test passed; the outcome is {result['outcome']}")
     if re.search(r"\breleas|\breadiness\b|\bready\b|\bgo/no-go\b", summary, re.IGNORECASE):
         problems.append("talks about releases or readiness")
@@ -169,7 +170,8 @@ class Session:
         """Two of the stops can be seen before paying for a model call or asking anyone."""
         eligible = [t for t in self.tests if t["eligible"]]
         if not eligible:
-            why = "; ".join(f"{t['test_case_id']}: {t['not_eligible_because']}" for t in self.tests)
+            why = "; ".join(f"{t['test_case_id']}: {t['not_eligible_because']}"
+                            for t in self.tests) or "no test is linked to it"
             raise Stop(NOTHING_TO_RUN, f"no eligible test for {self.requirement} ({why})")
         if not any(t["builds"] for t in eligible):
             raise Stop(NO_EVIDENCE, f"no eligible test for {self.requirement} has a recorded "
@@ -237,9 +239,13 @@ class Session:
 
     def newer_run(self, test: str, build: str) -> list[str]:
         """Warn when the proposed build isn't the test's newest run: an old PASS can hide a new FAIL.
-        The model did this on every try before it was shown dates (ADR 0013)."""
+        The model did this on every try before it was shown dates (ADR 0013). A build with no
+        recorded run gets its own warning: there is nothing to replay."""
         builds = next(t["builds"] for t in self.tests if t["test_case_id"] == test)
-        if not builds or builds[0]["build_id"] == build:
+        if build not in {b["build_id"] for b in builds}:
+            return [f"No recorded run: {test} has none in {self.environment} on {build}, so approving "
+                    f"this can only end in {NO_EVIDENCE}"]
+        if builds[0]["build_id"] == build or not builds[0]["last_run"]:    # undated: can't tell
             return []
         return [f"Not the newest run: {test} last ran in {self.environment} on {builds[0]['build_id']}, "
                 f"{builds[0]['last_run']}"]
@@ -313,10 +319,18 @@ def ask_at_terminal(reviewer: str) -> Approver:
     def ask(p: Proposal) -> Decision:
         print(show_proposal(p))
         while True:
-            answer = input(f"Approve this run as {reviewer}? [approve/reject] ").strip().lower()
-            if answer in ("approve", "reject"):
-                note = input("Reason (optional): ").strip() if answer == "reject" else ""
-                return Decision(answer == "approve", reviewer, note)
+            try:
+                answer = input(f"Approve this run as {reviewer}? [approve/reject] ").strip().lower()
+            except (EOFError, KeyboardInterrupt):     # Ctrl+D, Ctrl+C: no answer, so nothing runs
+                raise Stop(INCOMPLETE, "the approval prompt was closed without an answer") from None
+            if answer == "approve":
+                return Decision(True, reviewer)
+            if answer == "reject":
+                try:
+                    note = input("Reason (optional): ").strip()
+                except (EOFError, KeyboardInterrupt):     # the rejection stands without a reason
+                    note = ""
+                return Decision(False, reviewer, note)
             print("Type approve or reject.")
     return ask
 
@@ -335,7 +349,7 @@ def render(out: Outcome) -> str:
 def main() -> None:
     import argparse
 
-    from delivery_assurance.review import default_reviewer
+    from delivery_assurance.review import ReviewError, default_reviewer
 
     ap = argparse.ArgumentParser(description="Let the agent propose, and on approval replay, one test run.")
     ap.add_argument("requirement", help="e.g. REQ-042")
@@ -345,7 +359,13 @@ def main() -> None:
     if not sys.stdin.isatty():      # `yes approve | agent-run` is not a person
         sys.exit("agent-run needs a person at a terminal to approve the run.")
     try:
-        print(render(run_agent(args.requirement, ask_at_terminal(args.by or default_reviewer()),
+        reviewer = (default_reviewer() if args.by is None else args.by).strip()
+    except ReviewError:
+        reviewer = ""
+    if not reviewer:        # before any model call: an approval must name a person
+        sys.exit("No approver: set git config user.name or pass --by with a name.")
+    try:
+        print(render(run_agent(args.requirement, ask_at_terminal(reviewer),
                                environment=args.environment)))
     except RunnerError as e:
         sys.exit(str(e))

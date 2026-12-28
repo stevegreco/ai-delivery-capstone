@@ -3,7 +3,7 @@
 A scorer runs the real capability (SQL rules, classifier, retrieval) and maps its
 native output to the golden decision states with a fixed table (D3), never fuzzy
 matching. The one exception is generated tests (golden_tests.py, ADR 0006 amendment).
-Scenarios with no scorer are NOT_IMPLEMENTED (D1). Since W8-04 every scenario has one.
+Scenarios with no scorer are NOT_IMPLEMENTED (D1). Still without one: G-006, G-027 and G-029.
 """
 
 import re
@@ -241,7 +241,7 @@ def agent_execution(conn: Connection, s: Scenario, opts: Options) -> Answer:
     if opts.skip_llm:
         return Answer("SKIPPED", detail="--skip-llm")
     out = agent.run_agent(EXECUTION_REQUIREMENT, scripted_approver, environment="QA", project=PROJECT,
-                          llm_options=opts.llm_options)
+                          llm_options=opts.llm_options, engine=conn.engine)
     state, detail = out.state, f"agent_run {out.run_id}, {EXECUTION_REQUIREMENT}: {out.detail}"
     done = iter(step["tool"] for step in out.steps if step["ok"])
     if state == agent.COMPLETE and not all(tool in done for tool in TRAJECTORY):   # in this order

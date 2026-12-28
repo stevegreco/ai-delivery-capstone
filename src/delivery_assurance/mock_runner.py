@@ -13,6 +13,7 @@ No LLM here, and no knowledge of one.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -148,12 +149,12 @@ class MockRunner:
         rows = run_sql(self.conn, "agent/requirement_tests", requirement=requirement_id,
                        environment=self.environment, project=self.project)
         if not rows:
-            raise RunnerError(f"{requirement_id} has no linked test in project {self.project}")
+            raise RunnerError(f"no requirement {requirement_id} in project {self.project}")
         return {"requirement_id": requirement_id, "title": rows[0]["requirement_title"],
                 "priority": rows[0]["priority"], "environment": self.environment,
                 "tests": [{"test_case_id": r["test"], "title": r["title"], "test_type": r["test_type"],
                            "eligible": why_not_eligible(r) is None, "not_eligible_because": why_not_eligible(r),
-                           "builds": r["builds"]} for r in rows]}
+                           "builds": r["builds"]} for r in rows if r["test"]]}
 
     def get_test_case(self, test_case_id: str) -> dict:
         row = self.conn.execute(text("""
@@ -167,10 +168,11 @@ class MockRunner:
         return dict(row)
 
     def get_execution_result(self, execution_id: str) -> dict:
-        number = execution_id.removeprefix("AX-")
+        # At most 9 digits, so the number always fits the integer id.
+        match = re.fullmatch(r"AX-([1-9][0-9]{0,8})", execution_id)
         row = self.conn.execute(select(AgentExecution).where(
-            AgentExecution.id == int(number), AgentExecution.project == self.project)
-            ).mappings().first() if number.isdecimal() else None
+            AgentExecution.id == int(match[1]), AgentExecution.project == self.project)
+            ).mappings().first() if match else None
         if row is None:
             raise RunnerError(f"no execution {execution_id}")
         return {"execution_id": execution_id, "label": row["label"],
@@ -207,6 +209,11 @@ class MockRunner:
         if (approval is None or approval["decision"] != "APPROVED"
                 or approval["tool"] != "run_test_case" or approval["arguments"] != wanted):
             raise RunnerError("no approval for exactly this run")
+        asked = self.conn.execute(select(AgentRun).where(
+            AgentRun.id == approval["agent_run_id"])).mappings().one()
+        if (asked["project"], asked["requirement"], asked["environment"]) != (
+                self.project, self.requirement, self.environment):
+            raise RunnerError("no approval for exactly this run: it was given for another request")
         if self.conn.execute(select(AgentExecution.id).where(
                 AgentExecution.approval_id == approval_id)).first():
             raise RunnerError(f"approval {approval_id} was already used")

@@ -12,6 +12,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.mock_runner import (AgentApproval, AgentRun, ContractTool, MockRunner, RunnerError,
                                             ensure_tables, load_contract)
 from delivery_assurance.readiness import assess
+from delivery_assurance.traceability import run_sql
 
 # REQ-042: TC-0058 can run (QA: build-2127 FAIL, build-2213 PASS); TC-0059 is only a CANDIDATE.
 RUN = {"test_case_id": "TC-0058", "environment": "QA", "build_id": "build-2127"}
@@ -61,6 +62,26 @@ def test_builds_are_ordered_by_run_date_not_number():
         ("build-2135", "2026-10-10"), ("build-2202", "2026-09-12"), ("build-2265", "2026-09-06")]
 
 
+def test_an_undated_run_never_counts_as_the_newest():
+    """Sets B and C have undated runs, and Postgres sorts NULL first in descending order."""
+    with runner("REQ-015") as r:
+        twice = r.conn.execute(text("""
+            SELECT t.external_id AS test, e.environment, e.build_id AS build,
+                   (array_agg(e.external_id ORDER BY e.executed_at DESC))[1:2] AS runs
+            FROM test_execution e JOIN test_case t ON t.id = e.test_case_id
+            JOIN project p ON p.id = t.project_id AND p.key = 'REFERENCE'
+            WHERE e.build_id IS NOT NULL GROUP BY 1, 2, 3 HAVING count(*) > 1 LIMIT 1""")).mappings().one()
+        r.conn.execute(text("""UPDATE test_execution e SET executed_at = NULL FROM test_case t, project p
+            WHERE t.id = e.test_case_id AND p.id = t.project_id AND p.key = 'REFERENCE'
+              AND (e.external_id = :newest OR (t.external_id = 'TC-0021' AND e.build_id = 'build-2135'))"""),
+                       {"newest": twice["runs"][0]})
+        [test] = r.get_requirement_trace("REQ-015")["tests"]
+        [row] = run_sql(r.conn, "agent/recorded_run", project="REFERENCE",
+                        **{k: twice[k] for k in ("test", "environment", "build")})
+    assert [b["build_id"] for b in test["builds"]] == ["build-2202", "build-2265", "build-2135"]
+    assert row["replay_of"] == twice["runs"][1]
+
+
 def test_a_run_replays_the_recorded_row():
     with runner() as r:
         done = r.run_test_case(**RUN, approval_id=approve(r))
@@ -89,6 +110,13 @@ def test_an_approval_covers_one_exact_run_once():
             r.run_test_case(**RUN, approval_id=good)
 
 
+def test_an_approval_given_for_another_request_is_refused():
+    with runner() as r:
+        given = approve(MockRunner(r.conn, "REQ-015"))
+        with pytest.raises(RunnerError, match="another request"):
+            r.run_test_case(**RUN, approval_id=given)
+
+
 @pytest.mark.parametrize("change, why", [
     ({"test_case_id": "TC-0059"}, "CANDIDATE"),
     ({"test_case_id": "TC-0008"}, "NEEDS_REVIEW"),
@@ -107,7 +135,7 @@ def test_other_requirements_and_unknown_executions_are_refused():
     with runner() as r:
         with pytest.raises(RunnerError, match="about REQ-042"):
             r.get_requirement_trace("REQ-001")
-        for bad in ("AX-0", "EX-00173", "AX-x"):
+        for bad in ("AX-0", "EX-00173", "AX-x", "1", "AX-\u0661", "AX-9999999999"):
             with pytest.raises(RunnerError, match="no execution"):
                 r.get_execution_result(bad)
 

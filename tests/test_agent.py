@@ -183,6 +183,15 @@ def test_summary_rules():
     assert len(summary_problems("All good.", result)) == 3
 
 
+@pytest.mark.parametrize("outcome, says, ok", [
+    ("FAIL", "Failed", True), ("BLOCKED", "It was blocked", True), ("PASS", "Outcome: Pass", True),
+    ("FAIL", "FAIL: it did not pass", True), ("FAIL", "FAIL. Passed", False), ("FAIL", "FAIL. Outcome: Pass", False),
+    ("BLOCKED", "BLOCKED. It PASSED", False), ("PASS", "It did not pass", False)])
+def test_outcome_words_count_in_any_usual_case(outcome, says, ok):
+    result = {"outcome": outcome, "replay_of": "EX-00173", "test_case_id": "TC-0058"}
+    assert (summary_problems(f"{says}. TC-0058, EX-00173.", result) == []) is ok
+
+
 def test_a_stale_test_is_flagged_to_the_approver(go):
     from delivery_assurance.change_impact import stale_tests
     with get_engine().connect() as conn:
@@ -210,8 +219,20 @@ def test_the_approver_is_told_when_a_newer_run_exists(go):
     assert "build-2135, 2026-10-10" in old[0] and newest == []
 
 
+def test_the_approver_is_told_when_there_is_nothing_to_replay(go):
+    person = Person(approved=False)
+    go(propose(build_id="build-0000"), person=person)
+    [warning] = [w for w in person.asked[0].warnings if "Stale" not in w]
+    assert "No recorded run" in warning and "build-0000" in warning
+
+
+def test_a_requirement_with_no_linked_test_has_nothing_to_run(go):
+    out = go(turn(text="unused"), requirement="REQ-065")
+    assert out.state == agent.NOTHING_TO_RUN and "no test is linked" in out.detail and out.cost_usd == 0
+
+
 def test_unknown_requirement_records_no_run():
-    with pytest.raises(RunnerError, match="REQ-999"):
+    with pytest.raises(RunnerError, match="no requirement REQ-999"):
         run_agent("REQ-999", Person(), turn_fn=script(TRACE))
 
 
@@ -221,7 +242,8 @@ def golden(monkeypatch, go, *turns):
     monkeypatch.setattr(agent, "run_agent", lambda _, approver, *, llm_options, **kw: go(
         *turns, person=approver, **kw))          # the scripted turns are about REQ-042
     s = next(s for s in load_scenarios() if s.id == "G-010")
-    return gs.scorer_for(s)(None, s, gs.Options()), s.expected_state
+    with get_engine().connect() as conn:
+        return gs.scorer_for(s)(conn, s, gs.Options()), s.expected_state
 
 
 def test_golden_g010_passes_on_the_right_trajectory(monkeypatch, go):
@@ -252,3 +274,41 @@ def test_only_approve_approves(monkeypatch, capsys):
     decision = agent.ask_at_terminal("Test Fixture")(agent.Proposal("run_test_case", "WRITE_LOW", RUN, "", "t"))
     assert decision == Decision(False, "Test Fixture", "wrong build")
     assert "build-2127" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("closed", [EOFError, KeyboardInterrupt])
+def test_closing_the_prompt_runs_nothing_and_finishes_the_record(monkeypatch, go, closed):
+    def close(_):
+        raise closed
+    monkeypatch.setattr("builtins.input", close)
+    out = go(propose(), person=agent.ask_at_terminal("Test Fixture"))
+    assert out.state == agent.INCOMPLETE and "without an answer" in out.detail and executions(out) == []
+    assert stored(out, AgentRun, AgentRun.id)[0]["state"] == agent.INCOMPLETE
+    assert stored(out, AgentApproval, AgentApproval.agent_run_id) == []
+
+
+def test_a_rejection_stands_when_the_reason_is_skipped(monkeypatch):
+    answers = iter(["reject"])
+
+    def answer(_):
+        try:
+            return next(answers)
+        except StopIteration:
+            raise EOFError from None
+    monkeypatch.setattr("builtins.input", answer)
+    decision = agent.ask_at_terminal("Test Fixture")(agent.Proposal("run_test_case", "WRITE_LOW", RUN, "", "t"))
+    assert decision == Decision(False, "Test Fixture", "")
+
+
+@pytest.mark.parametrize("by", [[], ["--by", "   "]])
+def test_the_command_needs_an_approver_before_any_model_call(monkeypatch, by):
+    from delivery_assurance import review
+
+    def nobody():
+        raise review.ReviewError("no name")
+    monkeypatch.setattr(review, "default_reviewer", nobody)
+    monkeypatch.setattr(agent, "run_agent", lambda *a, **kw: pytest.fail("the agent started"))
+    monkeypatch.setattr("sys.argv", ["agent-run", "REQ-042", *by])
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    with pytest.raises(SystemExit, match="--by"):
+        agent.main()
