@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, criteria, count %}
+{% from "macros.html" import page_head, criteria, count, go %}
 {% block title %}Draft with AI{% endblock %}
 
 {% macro work(id, step, title, about, job, href, action, empty) %}
@@ -26,6 +26,18 @@
 
 {% block content %}
 {{ page_head("Draft with AI", "Pick a criterion. You see the sources and the price before anything runs.", [("AI drafts", "/review")], "New") }}
+
+{% if going %}
+<section class="card" id="going">
+  <div class="chead"><h2>Being drafted now <span class="mut reg">({{ going | length }})</span></h2></div>
+  <ul class="list">
+    {% for r in going %}
+    <li class="li row sp"><p>{{ kinds[r.kind].noun | capitalize }} from <span class="id">{{ r.ac }}</span>{% if r.focus %} <span class="sm mut">about {{ r.focus }}</span>{% endif %}</p>
+      {{ go("Watch it work", "/draft/runs/" ~ r.id) }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <form method="get" action="/draft" class="filters">
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">

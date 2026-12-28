@@ -9,7 +9,7 @@ from threading import Event
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, insert, select, update
 
 from delivery_assurance import drafting_runs as runs
 from delivery_assurance.ac_candidate import AcCandidate
@@ -81,6 +81,7 @@ def model(monkeypatch):
     monkeypatch.setattr(runs, "run_tests", lambda *a, **kw: run_tests(*a, client=model, **kw))
     yield model
     model.gate.set()
+    runs.wait_for_runs()     # before monkeypatch takes the fake away: a run still going would really pay
 
 
 GOOD = {"candidates": [cand("the page is quick", [1]), cand("it answers within 2 seconds", [1])],
@@ -174,7 +175,7 @@ def test_a_reply_that_cannot_be_used_is_a_failed_run_with_its_output(engine, mod
     assert view["state"] == "FAILED" and view["error"].startswith("MalformedOutput")
     assert states(view) == {"evidence": "DONE", "write": "FAILED", "check": "NOT_RUN", "judge": "NOT_RUN",
                             "rate": "NOT_RUN", "save": "DONE"}
-    assert view["next"] == f"/draft/ac/{AC}?failed={view['output_id']}"
+    assert view["next"] == f"/draft/ac/{AC}"
     with pytest.raises(Refused):                      # it was paid for, so the old page is out of date
         start(engine, "ac", AC, seen=opened)
 
@@ -203,9 +204,9 @@ def test_starting_twice_gives_one_run(engine, model):
 def test_the_database_refuses_a_second_running_row(engine):
     row = dict(project="REFERENCE", kind="ac", source_ac=AC, started_by="test")
     with engine.connect() as conn:
-        conn.execute(runs.insert(DraftingRun).values(**row))
+        conn.execute(insert(DraftingRun).values(**row))
         with pytest.raises(Exception, match="uq_drafting_run_going"):
-            conn.execute(runs.insert(DraftingRun).values(**row))
+            conn.execute(insert(DraftingRun).values(**row))
 
 
 def test_only_what_may_be_drafted_starts(engine, model):
@@ -276,6 +277,20 @@ def test_a_run_that_died_after_saving_still_leads_to_its_drafts(engine, model):
     view = read(engine, run_id)
     assert view["state"] == "INTERRUPTED" and "its 2 drafts had been saved" in view["error"]
     assert view["drafts"] == 2 and view["next"].startswith("/review?") and view["cost_usd"] > 0
+
+
+def test_a_run_that_died_before_its_first_call_claims_no_older_call(engine):
+    """Calls logged before W6-03 have no trace_id, and neither has this run."""
+    with engine.connect() as conn:                     # rolled back
+        for _ in range(2):
+            call = conn.execute(insert(LlmCall).values(**CALL).returning(LlmCall.id)).scalar_one()
+            conn.execute(insert(GroundedOutput).values(
+                question="q", retrieval_method="hybrid", k=1, include_archived=False, chunk_ids=[],
+                prompt_version="t@v1", answer_call_id=call, citation_problems=[], verdicts=[], status="OK"))
+        run_id = conn.execute(insert(DraftingRun).values(
+            project="REFERENCE", kind="ac", source_ac=AC, started_by="app").returning(DraftingRun.id)).scalar_one()
+        view = read_run(conn, run_id)
+    assert (view["state"], view["output_id"], view["cost_usd"]) == ("INTERRUPTED", None, 0)
 
 
 def test_a_missed_progress_update_does_not_end_a_paid_run(engine, model, monkeypatch):
