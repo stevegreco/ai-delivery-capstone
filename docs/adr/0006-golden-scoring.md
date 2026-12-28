@@ -66,7 +66,7 @@ D4 left open whether to change the defect rule or the goldens. [ADR 0010](0010-r
 
 ## Amendment, 2026-12-28: scoring the last three questions (W8-02)
 
-*Draft, waiting for Steve's approval. Records W8-02 decision D7.*
+*Approved by Steve, 2026-12-28. Records W8-02 decision D7.*
 
 G-006, G-027 and G-029 ask a question in prose. Each runs the real grounded-answer flow and passes only if:
 
