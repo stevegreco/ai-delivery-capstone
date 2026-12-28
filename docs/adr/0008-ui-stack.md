@@ -74,6 +74,16 @@ The app was rebuilt for people who don't know the data model: release managers a
 
 The deviation above is fixed. Explore takes its labels from `readiness.assess` for the chosen release: the worst impact a requirement gets is Blocked, Needs attention or Risk accepted, and a requirement with none reads "No issues found by the rules". Across all releases it shows no readiness label. A test checks that the labels match the rule rows for each release. See [ADR 0010](0010-readiness-explanation.md) D9.
 
+## Amendment, 2026-12-28: one look, with a sidebar (W8-13)
+
+*Approved by Steve, 2026-12-28.*
+
+- **Tidal is the only palette.** The palette picker is gone and the app loads one palette file.
+- **Light is the default.** One button switches between light and dark, and the browser remembers it. A saved "system" choice or an old palette now gives the light Tidal page.
+- **A sidebar holds the navigation,** in three groups: Release work, Find out and System. The links are one list, `web/nav.py`. On a phone they become a row under the name. The release picker moved to the release pages.
+- **Changes to Taproot are in one file,** `static/taproot-overrides.css`: a neutral page, sans headings, tighter corners, the link color and a 44px touch height on phones. Delete each block when Taproot has its own answer. The app's layout and patterns are in `static/app.css`.
+- **Violet means an AI wrote it,** always with a "Written by AI" label. No status uses that color.
+
 ## Amendment, 2026-12-28: drafting runs in the background (W8-16)
 
 *Approved by Steve, 2026-12-28. Decided: drafting runs inside the app, with no new service.*

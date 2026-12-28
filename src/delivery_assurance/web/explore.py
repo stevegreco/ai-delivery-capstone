@@ -38,7 +38,7 @@ LABEL_FILTERS = ("issues", "accepted", "healthy")
 LABELS = {
     "BLOCKED": ("blocked", "Blocked", "danger"),
     "REVIEW_REQUIRED": ("attention", "Needs attention", "warning"),
-    "ACCEPTED_RISK": ("accepted", "Risk accepted", "info"),
+    "ACCEPTED_RISK": ("accepted", "Risk accepted", "default"),
     None: ("healthy", "No issues found by the rules", "success"),
 }
 

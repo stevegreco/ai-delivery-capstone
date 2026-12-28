@@ -1,31 +1,34 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link, review_tabs, count %}
+{% from "macros.html" import page_head, id_link, review_tabs, count, status %}
+{% from "icons.html" import icon %}
 {% block title %}Decision history{% endblock %}
 {% block content %}
-<h1>Decision history</h1>
-<p>{{ count(total, "decision") }}
-  {%- if total %}: {% for action, name in [("APPROVE", "approved"), ("REJECT", "rejected"), ("EDIT", "edited")] if counts[action] %}{{ counts[action] }} {{ name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}.</p>
-<p class="muted small">Decisions are never changed or deleted. Names are as typed, or from git when the command line was used.</p>
+{% set sub %}{{ count(total, "decision") }}
+  {%- if total %}: {% for action, name in [("APPROVE", "approved"), ("REJECT", "rejected"), ("EDIT", "edited")] if counts[action] %}{{ counts[action] }} {{ name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}.{% endset %}
+{{ page_head("Decision history", sub, [("AI drafts", "/review")], "Decision history") }}
 {{ review_tabs("/review/history", site.stale) }}
 
 {% for day, rows in days %}
-<h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="muted small">({{ rows | length }})</span></h2>
-<ul class="rows folded">
+<section class="card">
+<div class="chead"><h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="mut reg">({{ rows | length }})</span></h2></div>
+<div class="list">
   {% for d in rows %}
   {% set test = d.test_candidate_id is not none %}
   {% set ref = "T%d" | format(d.test_candidate_id) if test else d.candidate_id %}
-  <li><details>
-    <summary class="split"><span><span class="row-title">{{ (d.headline[:1] | upper ~ d.headline[1:] if d.headline else "No text kept") | gaps }}</span>
-      <span class="small muted">{{ "Test" if test else "Criterion" }} <span class="id">{{ ref }}</span> · {{ d.reviewer }} · {{ d.decided_at.strftime("%H:%M") }} UTC</span></span>
-      <ds-badge variant="{{ badge(d.action) }}">{{ label(d.action) }}</ds-badge></summary>
-    <div class="fold-body">
-      {% if d.note %}<p>{{ d.note }}</p>{% elif not d.diff %}<p class="muted">No note.</p>{% endif %}
-      {% if d.diff %}<h3>What was edited</h3><pre class="diff small">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
-      <p class="small"><ds-link href="/review/{{ ref }}">Read the draft</ds-link>{% if d.external_id %} · now {{ id_link(d.external_id) }}{% endif %}
-        <span class="muted">· for {{ d.requirement }} v{{ d.requirement_version }} · checks {{ label(d.check_status) | lower }} · decision #{{ d.id }}</span></p>
+  <details class="fold">
+    <summary class="pick"><span class="col g4"><span>{{ (d.headline[:1] | upper ~ d.headline[1:] if d.headline else "No text kept") | gaps }}</span>
+      <span class="sm mut">{{ "Test" if test else "Criterion" }} <span class="id">{{ ref }}</span> · {{ d.reviewer }} · {{ d.decided_at.strftime("%H:%M") }} UTC</span></span>
+      <span class="row nw">{{ status(d.action) }}{{ icon("down", class="turn") }}</span></summary>
+    <div class="fold-body col g12">
+      {% if d.note %}<p>{{ d.note }}</p>{% elif not d.diff %}<p class="mut">No note.</p>{% endif %}
+      {% if d.diff %}<h3>What was edited</h3><pre class="quote">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
+      <p class="sm"><ds-link href="/review/{{ ref }}">Read the draft</ds-link>{% if d.external_id %} · now {{ id_link(d.external_id) }}{% endif %}
+        <span class="mut">· for {{ d.requirement }} v{{ d.requirement_version }} · checks {{ label(d.check_status) | lower }} · decision #{{ d.id }}</span></p>
     </div>
-  </details></li>
+  </details>
   {% endfor %}
-</ul>
+</div>
+</section>
 {% else %}<p>Nothing has been decided yet.</p>{% endfor %}
+<p class="mut sm">Decisions are never changed or deleted. Names are as typed, or from git when the command line was used.</p>
 {% endblock %}

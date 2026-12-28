@@ -142,7 +142,7 @@ def test_a_decision_opens_the_next_draft_of_its_kind_and_the_queue_after_the_las
     ac = candidate(conn)
     queue = client.get("/review").text
     for ref, kind in ((f"T{test}", r"T\d+"), (str(ac), r"\d+")):
-        order = re.findall(rf'<li><a href="/review/({kind})">', queue)
+        order = re.findall(rf'<li><a href="/review/({kind})"', queue)
         here = order.index(ref)
         following = (order[here + 1:] + order[:here] + [None])[0]
         page = client.get(f"/review/{ref}").text

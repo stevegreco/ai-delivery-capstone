@@ -94,6 +94,37 @@ def related(conn: Connection, item: str, kind: str, project: str) -> list[dict]:
                                           {"item": item, "project": project}).mappings()]
 
 
+def story(conn: Connection, requirement: str, project: str) -> dict | None:
+    """The user story written for a requirement (the dataset has one each)."""
+    row = conn.execute(text("""
+        SELECT s.external_id AS id, s.story, s.status FROM user_story s
+        JOIN requirement r ON r.id = s.requirement_id
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        WHERE r.external_id = :requirement ORDER BY s.external_id LIMIT 1"""),
+        {"requirement": requirement, "project": project}).mappings().first()
+    return dict(row) if row else None
+
+
+def trail(conn: Connection, requirement: str, chain: list[dict], project: str) -> dict:
+    """How far the evidence for a requirement goes, counted from its chain. A test counts as
+    active the way the coverage query counts it: an ACTIVE test on an ACTIVE link."""
+    acs = {r["ac"]: r["ac_status"] for r in chain if r["ac"]}
+    tests: dict[str, bool] = {}
+    for r in chain:
+        if r["test"]:
+            tests[r["test"]] = tests.get(r["test"], False) or (
+                r["test_status"] == "ACTIVE" and r["link_status"] == "ACTIVE")
+    defects = [dict(r) for r in conn.execute(text("""
+        SELECT d.external_id AS defect, d.severity, d.status FROM defect d
+        JOIN requirement r ON r.id = d.requirement_id
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        WHERE r.external_id = :requirement AND d.status IN ('OPEN', 'IN_PROGRESS')
+        ORDER BY d.severity, d.external_id"""), {"requirement": requirement, "project": project}).mappings()]
+    return {"acs": list(acs), "approved": [a for a, status in acs.items() if status == "APPROVED"],
+            "tests": list(tests), "active": [t for t, active in tests.items() if active],
+            "defects": defects, "story": story(conn, requirement, project)}
+
+
 def test_runs(conn: Connection, test: str, project: str) -> list[dict]:
     """Every execution of one test, newest first, with defects raised against the test."""
     return [dict(r) for r in conn.execute(text("""

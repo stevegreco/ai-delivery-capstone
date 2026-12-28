@@ -1,7 +1,13 @@
 """W8-01: smoke tests for the reviewer view. Each route renders against the reference data."""
 
+import json
 import re
+import shutil
+import subprocess
 from collections import Counter
+from pathlib import Path
+
+import pytest
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -11,6 +17,7 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
 from delivery_assurance.web.core import PROJECT, db, engine, taproot_url
+from delivery_assurance.web.nav import NAV, current
 from delivery_assurance.web.reasons import gap_rows, reason_rows
 from test_review_tests import generated
 
@@ -20,7 +27,7 @@ client = TestClient(app, base_url="http://localhost")   # the app answers only t
 def test_home_renders():
     response = client.get("/")
     assert response.status_code == 200
-    assert "<h1>Releases</h1>" in response.text
+    assert "<h1>No release is ready yet</h1>" in response.text
 
 
 def test_design_system_assets_are_served():
@@ -112,12 +119,21 @@ def browser() -> TestClient:
 
 
 def test_navigation_marks_where_you_are():
-    new = browser()
-    assert '<a href="/" aria-current="page">Readiness</a>' in new.get("/").text
-    assert '<a href="/" aria-current="true">Readiness</a>' in new.get("/items/REQ-009").text
-    golden = new.get("/review/golden").text
-    assert '<a href="/review/golden" aria-current="page">' in golden
-    assert '<a href="/review">' in golden
+    def here(path: str) -> list[tuple[str, str]]:
+        nav = browser().get(path).text.split('aria-label="Main"')[1].split("</nav>")[0]
+        return re.findall(r'<a href="([^"]+)" aria-current="(\w+)"', nav)
+
+    assert here("/") == [("/", "page")]
+    assert here("/items/REQ-009") == here("/releases/R26.11") == [("/", "true")]
+    assert here("/review") == [("/review", "page")]
+    assert here("/draft") == here("/review/history") == [("/review", "true")]
+    assert here("/review/golden") == [("/review/golden", "page")]      # the longest address wins
+
+
+def test_every_navigation_entry_leads_to_its_page():
+    for _, links in NAV:
+        for link in links:
+            assert current(link.href) == link and client.get(link.href).status_code == 200, link
 
 
 def test_the_release_you_opened_stays_chosen():
@@ -125,13 +141,11 @@ def test_the_release_you_opened_stays_chosen():
     coverage = new.get("/releases/R26.11/coverage").text
     assert 'label="Release" value="/releases/R26.11/coverage"' in coverage
     assert '<option value="/releases/R27.01/coverage">R27.01</option>' in coverage
-    runs = new.get("/runs").text
-    assert 'label="Release" value="/releases/R26.11"' in runs
-    assert '<a href="/releases/R26.11">Readiness</a>' in runs
+    assert 'label="Release" name="release" value="R26.11"' in new.get("/draft").text
     new.get("/")                                   # all releases
-    assert 'label="Release" value="/"' in new.get("/runs").text
+    assert 'label="Release" name="release" value="all"' in new.get("/draft").text
     # Not a release: ignored.
-    assert "R99.99" not in browser().get("/runs", headers={"cookie": "release=R99.99"}).text
+    assert "R99.99" not in browser().get("/draft", headers={"cookie": "release=R99.99"}).text
 
 
 def test_item_page_leads_with_the_release_you_came_from():
@@ -140,7 +154,7 @@ def test_item_page_leads_with_the_release_you_came_from():
     new = browser()
     new.get("/releases/R27.01")
     crumbs = new.get("/items/REQ-117").text
-    assert "R27.01 · Blocked" in crumbs and "Exact SQL query (UNCOVERED_RELEASE_BLOCKING)" in crumbs
+    assert "R27.01 · Blocked" in crumbs and "SQL query (UNCOVERED_RELEASE_BLOCKING)" in crumbs
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -171,35 +185,75 @@ def test_every_rule_is_listed_with_its_own_impact():
 
 def test_the_theme_is_set_before_the_page_is_drawn():
     text = client.get("/").text
-    assert text.index("theme.js") < text.index("tokens.css") < text.index('<ds-select id="theme"')
+    assert '<html lang="en" data-palette="tidal" data-theme="light">' in text
+    assert text.index("theme.js") < text.index("tokens.css") < text.index('id="theme"')
 
 
-def test_palette_stylesheets_and_picker_are_served():
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_an_old_saved_theme_or_palette_still_gives_a_working_page():
+    """theme.js in a stand-in browser. Earlier versions could save "system" and other palettes."""
+    script = Path(__file__).parents[1] / "src/delivery_assurance/web/static/theme.js"
+    run = """
+const [file, saved] = process.argv.slice(1);
+const store = JSON.parse(saved), root = { dataset: { palette: "tidal", theme: "light" } }, on = {};
+const label = {}, button = { addEventListener: (_, f) => (on.click = f) };
+globalThis.localStorage = { getItem: (k) => { if (store.blocked) throw 1; return store[k] ?? null; },
+                            setItem: (k, v) => { if (store.blocked) throw 1; store[k] = v; } };
+globalThis.document = { documentElement: root, addEventListener: (_, f) => (on.ready = f),
+                        getElementById: (id) => ({ theme: button, "theme-label": label })[id] };
+globalThis.addEventListener = () => {};
+eval(require("fs").readFileSync(file, "utf8"));
+on.ready();
+const first = { ...root.dataset };
+on.click();
+console.log(JSON.stringify([first.theme, first.palette, root.dataset.theme, label.textContent]));
+"""
+    for saved, theme in (({}, "light"), ({"theme": "system"}, "light"), ({"theme": "dark"}, "dark"),
+                         ({"palette": "pine", "theme": "system"}, "light"), ({"blocked": True}, "light")):
+        out = subprocess.run(["node", "-e", run, str(script), json.dumps(saved)], capture_output=True, text=True, check=True)
+        other = {"light": "dark", "dark": "light"}[theme]
+        assert json.loads(out.stdout) == [theme, "tidal", other, f"{theme.capitalize()} theme"], saved
+
+
+def test_only_the_tidal_palette_is_loaded_and_our_overrides_come_after_it():
     text = client.get("/").text
-    assert '<ds-select id="palette"' in text
-    assert text.index('id="palette"') < text.index('id="theme"')
-    for palette in ("pine", "spruce", "tidal"):
-        path = f"{taproot_url('tokens')}/dist/css/palettes/{palette}.css"
-        assert path in text and client.get(path).status_code == 200
-        assert f'<option value="{palette}">' in text
+    assert re.findall(r"palettes/(\w+)\.css", text) == ["tidal"]
+    assert text.index("palettes/tidal.css") < text.index("taproot-overrides.css") < text.index("app.css")
+    assert client.get(f"{taproot_url('tokens')}/dist/css/palettes/tidal.css").status_code == 200
+    assert client.get("/static/app/taproot-overrides.css").status_code == 200
 
 
-def test_sidebar_separates_release_work_from_ai_audit():
+def test_sidebar_groups_its_links():
     text = client.get("/").text
-    assert "Release work" in text and "AI audit" in text
-    assert text.index("Release work") < text.index("Readiness") < text.index("AI audit") < text.index("Golden matches")
+    assert (text.index("Release work") < text.index("AI drafts") < text.index("Find out")
+            < text.index("Traceability") < text.index("System") < text.index("Golden matches"))
+
+
+def test_ai_text_is_labeled_and_a_decision_is_not():
+    page = client.get("/releases/R26.11").text
+    assert "Written by AI" in page or "No AI summary has been written" in page
+    # Violet (the "info" badge) is only for text an AI wrote.
+    for path in ("/", "/releases/R26.10/coverage", "/items/DEF-0010", "/explore?release=R26.11", "/review/history"):
+        assert 'variant="info"' not in client.get(path).text, path
 
 
 def test_item_page_folds_technical_details_and_explains_the_rule():
     text = client.get("/items/DEF-0010").text
-    assert "How this rule works" in text
-    assert "the exact SQL rule and every stored field" in text
+    assert "The rule</h2>" in text and "the same data always gives the same answer" in text
+    assert "The exact SQL rule" in text and "Every stored field" in text
 
 
-def test_ask_page_shows_numbered_steps_without_cli_jargon():
+def test_a_requirement_shows_where_its_evidence_stops():
+    gap = client.get("/items/REQ-090").text
+    assert "Where the evidence stops" in gap and "2 linked, 0 active" in gap and "The gap" in gap
+    assert "How to close the gap" in gap
+    covered = client.get("/items/REQ-009").text
+    assert "The gap" not in covered and "How to close the gap" not in covered
+
+
+def test_ask_page_says_which_step_is_free_without_cli_jargon():
     text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text
-    assert "Step 1: Search the documents (free)" in text
-    assert "Step 2: Write a cited answer (uses AI)" in text
+    assert "Find sources, free" in text and "Answer from this evidence (paid)" in text
     assert "uv run ground" not in text
 
 
@@ -252,11 +306,11 @@ def test_coverage_tables_link_straight_to_drafting():
 
 def test_home_lists_the_work_that_waits_and_where_to_do_it():
     text = client.get("/").text
-    needs = text[text.index("What needs you"):text.index("How this app works")]
+    needs = text[text.index("Needs a person"):text.index("How this app works")]
     assert 'href="/draft?release=all#tests"' in needs and 'href="/draft?release=all#criteria"' in needs
     hub = client.get("/draft?release=all").text
-    for section, what in (("tests", "approved criteria with no active test"), ("criteria", "criteria still in draft")):
-        n = re.search(rf'(\d+)</strong><span>{what}', needs)[1]      # the same number where the link leads
+    for section, what in (("tests", "approved criteria have no active test"), ("criteria", "criteria are still drafts")):
+        n = re.search(rf'(\d+)</span> {what}', needs)[1]      # the same number where the link leads
         assert f"({n})</span>" in hub[hub.index(f'id="{section}"'):].split("</h2>")[0]
 
 
@@ -267,8 +321,7 @@ def test_every_reason_is_on_the_release_page_once_with_its_rule_to_link_to():
             rows = reason_rows(conn, release, result.reasons)
             assert {rule: len(r) for rule, r in rows.items()} == Counter(r["rule"] for r in result.reasons)
             text = client.get(f"/releases/{release}").text
-            lists = text[text.index("What's blocking it"):text.index("All rules")]
-            assert lists.count('<span class="row-action">') == len(result.reasons)
+            assert text.count('<tr class="reason"') == len(result.reasons)
             for r in result.reasons:
                 assert text.count(f'id="{r["impact"]}-{r["rule"]}"') == 1
 
@@ -298,8 +351,8 @@ def test_coverage_agrees_with_the_rule_about_what_blocks():
             blocking = [r for r in assess(conn, release).reasons
                         if r["rule"] in BLOCKING_GAP_RULES and r["impact"] == "BLOCKED"]
             text = client.get(f"/releases/{release}/coverage").text
-            group = text[text.index("Requirements with no active test"):].split("</ul>")[0]
-            assert group.count('<span class="row-action">') == len(blocking)
+            group = text[text.index("Requirements with no active test"):].split("</table>")[0]
+            assert group.count('<tr class="reason"') == len(blocking)
             assert all(r["requirement"] in group for r in blocking)
 
 
@@ -316,7 +369,7 @@ def test_release_pages_when_nothing_blocks():
                               "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
             page = client.get("/releases/R26.10").text
             assert "Nothing blocks this release, but 16 things need a person" in page   # 14 + 2 stale (W6-02)
-            assert "<details open>" in page and "What's blocking it" not in page
+            assert re.search(r'<details class="fold"[^>]* open>', page) and "What blocks it" not in page
             assert "block this release" not in client.get("/releases/R26.10/coverage").text
 
             # Down to one requirement no rule has anything to say about: ready.
@@ -326,7 +379,8 @@ def test_release_pages_when_nothing_blocks():
                 JOIN release rel ON rel.id = rs.release_id AND rel.external_id = 'R26.10'
                 WHERE r.external_id <> ALL(:named) ORDER BY r.id LIMIT 1)"""), {"named": named})
             assert "Nothing blocks this release or needs review." in client.get("/releases/R26.10").text
-            assert "Nothing blocking, nothing to review" in re.sub(r"\s+", " ", client.get("/").text)
+            home = client.get("/").text
+            assert "1 of 3 releases ready" in home and "The rules call R26.10 ready" in home
 
             # Nothing in scope means nothing was checked, so it is not ready (W7-03 D7).
             conn.execute(text("UPDATE release_scope SET in_scope = false"))
@@ -372,7 +426,7 @@ def test_an_accepted_risk_is_shown_apart_with_who_and_why():
                         accepted_by="Test Fixture", reason="workaround in runbook")
             page = client.get("/releases/R27.01").text
             assert "Accepted risks" in page and f"accepted by Test Fixture (RA-{ra}): workaround in runbook" in page
-            blocking = page[page.index("What's blocking it"):page.index("Accepted risks")]
+            blocking = page[page.index("What blocks it"):page.index("Accepted risks")]
             assert "DEF-0038" not in blocking and "DEF-0042" in blocking
             # Cut the release down to that one defect: ready, with the risk named.
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id <> 'DEF-0038'"))
@@ -411,17 +465,17 @@ def test_the_release_page_shows_the_latest_ai_summary_and_says_when_it_is_out_of
                        status="FLAGGED")
             conn.execute(ReadinessSummary.__table__.insert().values(**row))
             page = client.get("/releases/R27.01").text
-            assert "AI summary" in page and "An S2 defect blocks it." in page
+            assert "Written by AI" in page and "An S2 defect blocks it." in page
             assert 'href="/items/DEF-0038"' in page and "Judge: Partially supported, softens" in page
             assert "Out of date" not in page and "Ambiguity: " in page
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id = 'DEF-0038'"))
             assert "Out of date" in client.get("/releases/R27.01").text
-            # A summary whose judge call failed is withheld, and its fold counts no claims.
+            # A summary whose judge call failed is withheld, claims and label too.
             conn.execute(ReadinessSummary.__table__.insert().values(**{**row, "status": "ERROR", "verdicts": [],
                                                                        "error": "MalformedOutput: judge"}))
             page = client.get("/releases/R27.01").text
             assert "Summary withheld" in page and "An S2 defect blocks it." not in page
-            assert re.search(r"AI summary <span class=\"muted small\">\(0\)", page)
+            assert "Written by AI" not in page
         finally:
             app.dependency_overrides.clear()
             tx.rollback()
@@ -445,7 +499,7 @@ def test_an_accepted_p0_gap_keeps_its_words_and_stops_blocking_on_every_page():
             assert 'id="ACCEPTED_RISK-UNCOVERED_P0"' in page and 'href="#ACCEPTED_RISK-UNCOVERED_P0"' in page
             # The coverage page agrees: REQ-090 no longer blocks, REQ-074 still does.
             coverage = client.get("/releases/R26.11/coverage").text
-            group = coverage[coverage.index("Requirements with no active test"):].split("</ul>")[0]
+            group = coverage[coverage.index("Requirements with no active test"):].split("</table>")[0]
             assert "REQ-074" in group and "REQ-090" not in group
         finally:
             app.dependency_overrides.clear()

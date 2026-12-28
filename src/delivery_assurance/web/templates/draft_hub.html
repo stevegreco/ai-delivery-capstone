@@ -1,22 +1,23 @@
 {% extends "base.html" %}
-{% from "macros.html" import criteria, count %}
+{% from "macros.html" import page_head, criteria, count %}
 {% block title %}Draft with AI{% endblock %}
 
 {% macro work(id, step, title, about, job, href, action, empty) %}
 {% set rest = job.rest | sum(attribute="criteria", start=[]) | length %}
-<section class="panel job" id="{{ id }}">
-  <p class="eyebrow">Step {{ step }} · about ${{ "%.2f" | format(job.cost) }} a run</p>
-  <h2>{{ title }} <span class="muted small">({{ job.total }})</span></h2>
-  <p>{{ about }}</p>
-  {% if not job.total %}<p class="muted">{{ empty }}</p>{% endif %}
+<section class="card" id="{{ id }}">
+  <div class="chead col g4">
+    <div class="row sp"><h2>{{ step }}. {{ title }} <span class="mut reg">({{ job.total }})</span></h2><p class="sm mut">about ${{ "%.2f" | format(job.cost) }} a run</p></div>
+    <p class="mut">{{ about }}</p>
+    {% if not job.total %}<p class="mut">{{ empty }}</p>{% endif %}
+  </div>
   {% if job.first %}
-  <h3>Start here: {{ "this requirement blocks" if job.first | length == 1 else "these " ~ job.first | length ~ " requirements block" }} a release</h3>
-  <p class="muted">{{ "It has" if job.first | length == 1 else "They have" }} no active test.</p>
+  <div class="pad col g4" style="border-top: 1px solid var(--line)"><h3>Start here: {{ "this requirement blocks" if job.first | length == 1 else "these " ~ job.first | length ~ " requirements block" }} a release</h3>
+  <p class="sm mut">{{ "It has" if job.first | length == 1 else "They have" }} no active test.</p></div>
   {{ criteria(job.first, href, action, open=q != "") }}
   {% endif %}
   {% if job.rest %}
-  <details class="job-list"{% if q or not job.first %} open{% endif %}>
-    <summary>{{ "All" if not job.first else "The other" }} {{ count(rest, "criterion", "criteria") }}, across {{ count(job.rest | length, "requirement") }}</summary>
+  <details class="plain" style="border-top: 1px solid var(--line)"{% if q or not job.first %} open{% endif %}>
+    <summary class="li b">{{ "All" if not job.first else "The other" }} {{ count(rest, "criterion", "criteria") }}, across {{ count(job.rest | length, "requirement") }}</summary>
     {{ criteria(job.rest, href, action, open=q != "") }}
   </details>
   {% endif %}
@@ -24,9 +25,7 @@
 {% endmacro %}
 
 {% block content %}
-<h1>Draft with AI</h1>
-<p>Pick a criterion to see the documents AI would use and what it costs. That preview is free, and you decide there whether to run it.</p>
-<p class="small muted by-model">Nothing AI writes counts until a person approves it in the <ds-link href="/review">Review queue</ds-link>.</p>
+{{ page_head("Draft with AI", "Pick a criterion. You see the sources and the price before anything runs.", [("AI drafts", "/review")], "New") }}
 
 <form method="get" action="/draft" class="filters">
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">
@@ -41,9 +40,9 @@
 {{ work("tests", 2, "Draft tests", "These criteria are approved but have no active test. AI writes tests that would prove one.", tests, "/draft/test/", "Draft tests", "Every approved criterion here has an active test.") }}
 
 {% if all_acs %}
-<details class="how">
-  <summary>Draft from any other criterion</summary>
-  <p class="muted">To add tests to a criterion that already has some, or rewrite an approved one.</p>
+<section class="card pad col g12">
+  <h2>Draft from any other criterion</h2>
+  <p class="mut">To add tests to a criterion that already has some, or rewrite an approved one.</p>
   <form method="get" action="/draft/go" class="filters">
     <ds-select label="Acceptance criterion" name="ac" value="{{ all_acs[0].ac }}">
       {% for row in all_acs %}
@@ -56,6 +55,6 @@
     </ds-select>
     <ds-button type="submit" variant="secondary">Open the free preview</ds-button>
   </form>
-</details>
+</section>
 {% endif %}
 {% endblock %}

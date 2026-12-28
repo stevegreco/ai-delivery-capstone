@@ -1,157 +1,207 @@
 {% extends "base.html" %}
-{% from "macros.html" import table, id_link, branch_head, run_result %}
+{% from "macros.html" import page_head, table, id_link, branch, run_result, go, fold, status, count, ai %}
 {% set kinds = {"REQ": "Requirement", "AC": "Acceptance criterion", "TC": "Test case",
                 "DEF": "Defect", "EX": "Test run", "TR": "Trace link"} %}
 {% block title %}{{ item }}{% endblock %}
 
 {% macro traced(tests) %}
 {% if tests | selectattr("test") | list %}
-<ul>
+<ul class="col g12">
   {% for t in tests if t.test %}
-  <li>{{ item_titles.get(t.test, t.test) }}
-    <span class="small muted">{{ id_link(t.test) }} · {{ label(t.test_status) | lower }}{% if t.link_status != "ACTIVE" %} · its link {{ id_link(t.link) }} is {{ label(t.link_status) | lower }}{% endif %} ·
+  <li class="quote col g4"><span>{{ item_titles.get(t.test, t.test) }}</span>
+    <span class="sm mut">{{ id_link(t.test) }} · {{ label(t.test_status) | lower }}{% if t.link_status != "ACTIVE" %} · its link {{ id_link(t.link) }} is {{ label(t.link_status) | lower }}{% endif %} ·
       {% if t.latest_run %}{{ run_result(t.latest_outcome) }} in {{ id_link(t.latest_run) }}, {{ [t.latest_release, t.latest_environment, t.latest_build, t.latest_run_at.strftime("%Y-%m-%d")] | select | join(", ") }}{% else %}never run{% endif %}</span>
-    {% if t.defects %}<span class="small muted">Defects: {% for d in t.defects.split(", ") %}{% set id, severity, status = d.split(" ") %}{{ id_link(id) }} {{ severity }} {{ label(status) | lower }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
-    {% if t.latest_evidence %}<span class="small muted">Evidence: <code>{{ t.latest_evidence }}</code></span>{% endif %}</li>
+    {% if t.defects %}<span class="sm mut">Defects: {% for d in t.defects.split(", ") %}{% set id, severity, state = d.split(" ") %}{{ id_link(id) }} {{ severity }} {{ label(state) | lower }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
+    {% if t.latest_evidence %}<span class="sm mut">Evidence: <code>{{ t.latest_evidence }}</code></span>{% endif %}</li>
   {% endfor %}
 </ul>
-{% else %}<p class="small muted">No test yet.</p>{% endif %}
+{% else %}<p class="sm mut">No test yet.</p>{% endif %}
 {% endmacro %}
+
+{# Up to two IDs, then how many more. #}
+{% macro some(ids) %}{% for i in ids[:2] %}{{ id_link(i) }}{{ ", " if not loop.last }}{% endfor %}{% if ids | length > 2 %} and {{ ids | length - 2 }} more{% endif %}{% endmacro %}
+
 {% block content %}
 {% set f = rec.fields %}
-<nav class="crumbs small" aria-label="Breadcrumb">
-  {% if lead %}
-  <ds-link href="/releases/{{ lead.release }}">{{ lead.release }} · {{ label(lead.decision) }}</ds-link> <span aria-hidden="true">/</span>
-  <ds-link href="/releases/{{ lead.release }}#{{ lead.impact }}-{{ lead.rule }}">{{ rules_map[lead.rule].title if lead.rule in rules_map else lead.rule }}</ds-link>
-  {% else %}
-  <ds-link href="/">Releases</ds-link> <span aria-hidden="true">/</span> <span>{{ kinds[rec.kind] }}</span>
-  {% endif %}
-  <span aria-hidden="true">/</span> <strong>{{ item }}</strong>
-</nav>
+{% set untested = lead and lead.rule.startswith("UNCOVERED") and rec.kind == "REQ" and lead.impact != "ACCEPTED_RISK" %}
+{% set crumbs = [("Releases", "/")] %}
+{% if lead %}{% set _ = crumbs.append((lead.release ~ " · " ~ label(lead.decision), "/releases/" ~ lead.release)) %}{% endif %}
+{% set right %}{% for release in (effects or []) | map("first") | selectattr("impact", "equalto", "BLOCKED") | map(attribute="release") | unique %}<ds-badge variant="danger">Blocks {{ release }}</ds-badge>{% endfor %}{% endset %}
+{% if untested %}
+{% set title = item ~ " has no active test" %}
+{% set sub = f.title ~ ". It is " ~ f.priority ~ (", so " ~ lead.release ~ " can't ship without one." if lead.impact == "BLOCKED" else ", so " ~ lead.release ~ " needs a person to accept the gap.") %}
+{% elif f.title %}
+{% set title, sub = item ~ ": " ~ f.title, "" %}
+{% else %}
+{% set title, sub = kinds[rec.kind] ~ " " ~ item, "" %}
+{% endif %}
+{{ page_head(title, sub, crumbs, item, right) }}
 
-<div class="lead">
-  <section class="panel">
-    <ul class="badges">
-      <li><span class="small muted">{{ kinds[rec.kind] }}</span></li>
-      {% if f.title %}<li><span class="chip id">{{ item }}</span></li>{% endif %}
-      {% for key in ("priority", "severity", "status", "outcome", "requirement_type", "criterion_type", "test_type", "link_type") if f[key] %}
-      <li><ds-badge variant="{{ badge(f[key]) }}">{{ label(f[key]) }}</ds-badge></li>
-      {% endfor %}
-    </ul>
-    {# Only a title is short enough to be the heading; a criterion or a summary is a sentence. #}
-    {% if f.title %}<h1>{{ f.title }}</h1>{% else %}<h1><span class="id">{{ item }}</span></h1>{% endif %}
-    {% for body in (f.description, f.summary, f.criterion) if body %}<p>{{ body }}</p>{% endfor %}
-    {% for r, row in effects or [] if r.impact == "BLOCKED" %}
-    <p class="danger"><strong>Blocks {{ r.release }}:</strong> {% if r.rule.startswith("UNCOVERED") %}no active test{% else %}{{ row.what[:1] | lower }}{{ row.what[1:] }}{% endif %}</p>
-    {% endfor %}
-    {% if step %}<p><a class="action-btn solid" href="{{ step.href }}">{{ step.action }}</a></p>{% endif %}
-  </section>
-  <aside class="panel">
-    <h2 class="eyebrow">Source and links</h2>
-    <dl class="facts small">
-      {% for r in related %}<dt>{{ r.label }}</dt><dd>{{ id_link(r.item) }}{% if item_titles.get(r.item) %}<br><span class="muted">{{ shorten(item_titles[r.item], 70) }}</span>{% endif %}</dd>{% endfor %}
-      {% if f.source_section %}<dt>Section</dt><dd>{{ f.source_section }}</dd>{% endif %}
-      {% if f.version %}<dt>Version</dt><dd>{{ f.version }}{% if f.effective_date %}, from {{ f.effective_date }}{% endif %}</dd>{% endif %}
-      {% if f.origin %}<dt>Origin</dt><dd>{{ label(f.origin) }}</dd>{% endif %}
-      {% if rec.source_file %}<dt>File</dt><dd>{{ rec.source_file.split("/")[-1] }}, row {{ f.source_row }}</dd>{% endif %}
-    </dl>
-  </aside>
-</div>
-
-{% if effects %}
-<h2>What it does to a release</h2>
-<ul class="rows wide">
-  {% for r, row in effects %}
-  <li><a href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}">
-    <span><strong>{{ r.release }}</strong> <ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></span>
-    <span>{% if r.rule.startswith("UNCOVERED") %}No active test<span class="small muted">{{ row.what }}{{ " · " if row.more }}{% else %}{{ row.what }}<span class="small muted">{% endif %}{% if row.action.startswith(("DEF", "TC")) and row.action != item %}<span class="id">{{ row.action }}</span>{{ " · " if row.more }}{% endif %}{{ row.more }}</span></span>
-    <span class="row-action">See release <span aria-hidden="true">→</span></span>
-  </a></li>
-  {% endfor %}
-</ul>
+{% if trail %}
+<section class="col g12">
+  <h2>{{ "The trail, from requirement to defects" if trail.active else "Where the evidence stops" }}</h2>
+  <div class="chain">
+    <div class="card"><span class="sm mut">Requirement</span><span class="id">{{ item }}{% if f.version %} v{{ f.version }}{% endif %}</span>
+      <p class="sm">{{ shorten(f.description or f.title, 120) }}</p>{{ status(f.approval_status or f.status) }}</div>
+    <div class="card"><span class="sm mut">Story</span>
+      {% if trail.story %}<span class="id">{{ trail.story.id }}</span><p class="sm">{{ shorten(trail.story.story, 90) }}</p>{{ status(trail.story.status) }}
+      {% else %}<span class="b">None</span>{% endif %}</div>
+    <div class="card"><span class="sm mut">Criteria</span><span class="b">{{ trail.acs | length }} written, {{ trail.approved | length }} approved</span>
+      <p class="sm">{% if trail.approved %}{{ some(trail.approved) }} {{ "is" if trail.approved | length == 1 else "are" }} approved.{% elif trail.acs %}A test needs an approved one.{% else %}Nobody has written any.{% endif %}</p></div>
+    <div class="card{{ " stop" if not trail.active }}"><span class="sm mut">Tests</span><span class="b">{{ trail.tests | length }} linked, {{ trail.active | length }} active</span>
+      <p class="sm">{% if trail.active %}{{ some(trail.active) }} count{{ "s" if trail.active | length == 1 }} as coverage.{% elif trail.tests %}{{ some(trail.tests) }} {{ "isn't" if trail.tests | length == 1 else "aren't" }} active.{% else %}No test is linked.{% endif %}</p>
+      {% if not trail.active %}<ds-badge variant="danger">The gap</ds-badge>{% endif %}</div>
+    <div class="card"><span class="sm mut">Open defects</span><span class="b">{{ trail.defects | length or "None" }}</span>
+      {% if trail.defects %}<p class="sm">{% for d in trail.defects[:3] %}{{ id_link(d.defect) }} {{ d.severity }}{{ ", " if not loop.last }}{% endfor %}{% if trail.defects | length > 3 %} and {{ trail.defects | length - 3 }} more{% endif %}</p>{% endif %}</div>
+  </div>
+</section>
 {% endif %}
 
-{% if rec.kind == "REQ" %}
-<h2>Its criteria and tests</h2>
-<p class="muted">Each acceptance criterion, the tests linked to it, and their latest run in any release.</p>
-<div class="panel">
-{% for ac, tests in trace | groupby("ac", default="") if ac %}
-<section class="branch">
-  {{ branch_head(ac, tests[0].ac_status, item_titles.get(ac, "")) }}
-  {{ traced(tests) }}
+<div class="two">
+<div class="col g24">
+
+{% if untested %}
+<section class="card">
+  <div class="chead"><h2>How to close the gap</h2></div>
+  <div class="list">
+    {% if step %}
+    <div class="pad col g6"><h3>{{ step.what }}</h3><p>{{ step.more }}.</p>{{ go(step.action, step.href) }}</div>
+    {% elif trail.tests %}
+    <div class="pad col g6"><h3>Review the {{ "test" if trail.tests | length == 1 else trail.tests | length ~ " tests" }} you already have</h3>
+      <p>A person reads {{ "it and sets it" if trail.tests | length == 1 else "them and sets them" }} to active in the team's test records. This costs nothing.</p>
+      <ul class="col g6">{% for t in trail.tests %}<li>{{ id_link(t) }} {{ item_titles.get(t, "") }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    {% if trail.approved and not (step and step.href.startswith("/draft")) %}
+    <div class="pad col g6"><h3>Draft new tests with AI</h3>
+      <p>AI reads the approved criteria and the policy documents, then writes drafts. Nothing counts until a person approves it.</p>
+      <div class="row">{{ go("Draft tests", "/draft?q=" ~ item ~ "&release=all#tests") }}<span class="sm mut">About ${{ "%.2f" | format(draft_cost) }} for each criterion</span></div></div>
+    {% endif %}
+  </div>
 </section>
-{% endfor %}
-{% set direct = trace | rejectattr("ac") | selectattr("test") | list %}
-{% if direct %}<section class="branch"><h3>Linked to the requirement itself</h3>{{ traced(direct) }}</section>{% endif %}
-{% if not trace | selectattr("ac") | list and not direct %}<p>It has no acceptance criteria or tests.</p>{% endif %}
-</div>
+{% endif %}
+
+{% if f.description or f.summary or f.criterion %}
+<section class="card pad col g12">
+  <h2>What it says</h2>
+  {% for body in (f.description, f.summary, f.criterion) if body %}<p class="big">{{ body }}</p>{% endfor %}
+</section>
 {% endif %}
 
 {% if rec.kind == "AC" %}
-<section class="panel draft-cta">
+<section class="card pad col g12">
   <h2>Draft with AI</h2>
-  <p>The preview is free. Drafts go to the <ds-link href="/review">Review queue</ds-link> and don't count until a person approves them.</p>
-  <ul class="inline-list">
-    <li><a class="action-btn secondary" href="/draft/ac/{{ item }}">Clarify this criterion</a></li>
-    {% if f.status == "APPROVED" %}
-    <li><a class="action-btn solid" href="/draft/test/{{ item }}">Draft tests</a></li>
-    {% else %}
-    <li><span class="muted small">Tests can be drafted once this acceptance criterion is approved.</span></li>
-    {% endif %}
-  </ul>
+  <p>The preview is free. Drafts go to <ds-link href="/review">AI drafts</ds-link> and don't count until a person approves them.</p>
+  <div class="row g24">
+    {% if f.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ item) }}{% endif %}
+    {{ go("Clarify this criterion", "/draft/ac/" ~ item) }}
+  </div>
+  {% if f.status != "APPROVED" %}<p class="sm mut">Tests can be drafted once this acceptance criterion is approved.</p>{% endif %}
 </section>
+{% endif %}
 
-<h2>Linked tests</h2>
-<p class="muted small">Only an active test on an active trace link counts as coverage.</p>
-{{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
-         link_cols=("test", "link"), label_cols=("test_status", "link_status"),
-         empty="No test is linked to this criterion.") }}
+{% if effects %}
+<section class="card">
+  <div class="chead"><h2>What it does to a release</h2></div>
+  <div class="tw"><table class="t stack" aria-label="What it does to a release">
+    <thead><tr><th scope="col">Release</th><th scope="col">Effect</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+    {% for r, row in effects %}
+    <tr><th scope="row"><ds-link href="/releases/{{ r.release }}#{{ r.impact }}-{{ r.rule }}">{{ r.release }}</ds-link></th>
+      <td data-l="Effect"><ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></td>
+      <td><div class="col g4"><span>{{ "No active test" if r.rule.startswith("UNCOVERED") else row.what }}{% if row.item not in (item, row.requirement) %}, {{ id_link(row.item) }}{% endif %}</span>
+        <span class="sm mut">{{ [row.what if r.rule.startswith("UNCOVERED") else "", row.owner if rec.kind == "DEF" else "", row.more] | select | join(" · ") }}</span></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if rec.kind == "REQ" %}
+<section class="card">
+  <div class="chead col g4"><h2>Its criteria and tests</h2><p class="sm mut">Each acceptance criterion, the tests linked to it, and their latest run in any release.</p></div>
+  <div class="list">
+  {% for ac, tests in trace | groupby("ac", default="") if ac %}
+  {% call branch(ac, tests[0].ac_status, item_titles.get(ac, "")) %}{{ traced(tests) }}{% endcall %}
+  {% endfor %}
+  {% set direct = trace | rejectattr("ac") | selectattr("test") | list %}
+  {% if direct %}<section class="li col"><h3>Linked to the requirement itself</h3>{{ traced(direct) }}</section>{% endif %}
+  {% if not trace | selectattr("ac") | list and not direct %}<p class="li">It has no acceptance criteria or tests.</p>{% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if rec.kind == "AC" %}
+<section class="card">
+  <div class="chead col g4"><h2>Linked tests</h2><p class="sm mut">Only an active test on an active trace link counts as coverage.</p></div>
+  {{ table(tests, [("test", "Test"), ("test_status", "Test status"), ("link", "Link"), ("link_status", "Link status")],
+           link_cols=("test", "link"), label_cols=("test_status", "link_status"),
+           empty="No test is linked to this criterion.", label="Linked tests") }}
+</section>
 {% endif %}
 
 {% if rec.kind == "TC" %}
-<h2>Runs</h2>
-{{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),
-                ("executed_at", "Executed"), ("environment", "Environment"), ("build_id", "Build")],
-         link_cols=("run", "release"), label_cols=("outcome",), empty="Never run.") }}
-
-<h2>Defects</h2>
-{{ table(defects, [("defect", "Defect"), ("severity", "Severity"), ("status", "Status"), ("summary", "Summary")],
-         link_cols=("defect",), label_cols=("status",), empty="No defects raised against this test.") }}
+<section class="card">
+  <div class="chead"><h2>Runs</h2></div>
+  {{ table(runs, [("run", "Run"), ("release", "Release"), ("outcome", "Outcome"),
+                  ("executed_at", "Executed"), ("environment", "Environment"), ("build_id", "Build")],
+           link_cols=("run", "release"), label_cols=("outcome",), empty="Never run.", label="Runs") }}
+</section>
+<section class="card">
+  <div class="chead"><h2>Defects</h2></div>
+  {{ table(defects, [("defect", "Defect"), ("severity", "Severity"), ("status", "Status"), ("summary", "Summary")],
+           link_cols=("defect",), label_cols=("status",), empty="No defects raised against this test.", label="Defects") }}
+</section>
 {% endif %}
 
 {% if upstream is defined %}
-<h2>What it affects</h2>
-<p class="muted small">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement.</p>
-{{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "Criterion"),
-                    ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
-         link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",)) }}
+<section class="card">
+  <div class="chead col g4"><h2>What it affects</h2>
+    <p class="sm mut">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement.</p></div>
+  {{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "Criterion"),
+                      ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
+           link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",), label="What it affects") }}
+</section>
 {% endif %}
 
-<div class="folds">
-{% if query %}
-<details>
-  <summary><h2>How this rule works</h2></summary>
-  <p><strong>{{ rules_map[lead.rule].title if lead.rule in rules_map else lead.rule }}:</strong> {{ rules_map[lead.rule].check if lead.rule in rules_map else "" }}. Fixed rules run directly against project records, so the same data always gives the same answer.</p>
-</details>
-{% endif %}
-<details>
-  <summary><h2>Technical details</h2> <span class="muted">{{ "the exact SQL rule and every stored field" if query else "every stored field" }}</span></summary>
-  <div class="{{ "lead" if query }}">
-    {% if query %}
-    <div>
-      <h3 class="eyebrow by-rule">Exact SQL query ({{ lead.rule }})</h3>
-      <pre class="small" tabindex="0" aria-label="SQL query">{{ query.text }}</pre>
-      <p class="small muted"><code>{{ query.file }}</code></p>
-    </div>
-    {% endif %}
-    <div>
-      <h3 class="eyebrow">Every stored field</h3>
-      <dl class="facts small">
-        {% for k, v in f.items() %}<dt>{{ k.replace("_", " ") }}</dt><dd>{{ v }}</dd>{% endfor %}
-      </dl>
-      {% if rec.source_file %}<p class="small muted">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
-    </div>
+<section class="card list">
+  {% if query %}
+  {% call fold("The exact SQL rule", about=lead.rule) %}
+    <pre class="quote" tabindex="0" aria-label="SQL query ({{ lead.rule }})">{{ query.text }}</pre>
+    <p class="sm mut"><code>{{ query.file }}</code></p>
+  {% endcall %}
+  {% endif %}
+  {% call fold("Every stored field") %}
+    <dl class="kv">{% for k, v in f.items() %}<dt>{{ k.replace("_", " ") }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    {% if rec.source_file %}<p class="sm mut">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
+  {% endcall %}
+</section>
+</div>
+
+<div class="col g24">
+<section class="card pad col g12">
+  <h2>{{ kinds[rec.kind] }}</h2>
+  <div class="row g6">
+    {% for key in ("priority", "severity", "status", "outcome", "requirement_type", "criterion_type", "test_type", "link_type") if f[key] %}
+    <ds-badge variant="{{ badge(f[key]) }}">{{ label(f[key]) }}</ds-badge>
+    {% endfor %}
   </div>
-</details>
+  <dl class="kv">
+    {% for r in related %}<dt>{{ r.label }}</dt><dd>{{ id_link(r.item) }}{% if item_titles.get(r.item) %}<br><span class="sm mut">{{ shorten(item_titles[r.item], 70) }}</span>{% endif %}</dd>{% endfor %}
+    {% if f.owner or f.owner_team %}<dt>Owner</dt><dd>{{ f.owner or f.owner_team }}</dd>{% endif %}
+    {% if f.version %}<dt>Version</dt><dd>{{ f.version }}{% if f.effective_date %}, from {{ f.effective_date }}{% endif %}</dd>{% endif %}
+    {% if f.source_section %}<dt>Section</dt><dd>{{ f.source_section }}</dd>{% endif %}
+    {% if f.origin %}<dt>Origin</dt><dd>{{ label(f.origin) }}</dd>{% endif %}
+    {% if rec.source_file %}<dt>File</dt><dd>{{ rec.source_file.split("/")[-1] }}, row {{ f.source_row }}</dd>{% endif %}
+  </dl>
+</section>
+{% if lead and lead.rule in rules_map %}
+<section class="card pad col g12">
+  <h2>The rule</h2>
+  <div class="quote"><strong>{{ rules_map[lead.rule].title }}.</strong> {{ rules_map[lead.rule].check }}.</div>
+  <p class="sm mut">{% if query %}Fixed rules run directly against project records, so the same data always gives the same answer.{% else %}An AI model rated this, so it never affects the decision.{% endif %}</p>
+  {{ go("See it on " ~ lead.release, "/releases/" ~ lead.release ~ "#" ~ lead.impact ~ "-" ~ lead.rule) }}
+</section>
+{% endif %}
+</div>
 </div>
 {% endblock %}
