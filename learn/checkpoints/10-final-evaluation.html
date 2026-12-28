@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 10: The Final Evaluation</title>
+<meta name="claude:search" content="Checkpoint lesson on the final evaluation of an AI delivery-assurance copilot: closing four gaps, scoring all 30 golden scenarios, testing prompt injection and setting up a held-out check. Shows one unclear criterion becoming an approved test as a diagram, then decisions, results, gotchas with evidence and architect review questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>
+.gotcha{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;padding:.75rem .95rem;margin:.7rem 0}
+.gotcha h3{margin:0 0 .35rem}
+.gotcha p{margin:0 0 .35rem}
+.gotcha .ev{font-size:.9rem;color:var(--muted)}
+.gotcha .now{font-size:.92rem}
+.gotcha .now b{color:var(--accent)}
+.pager{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;font-size:.95rem;border-top:1px solid var(--line);padding-top:1rem}
+.open{display:inline-block;font:600 .75rem var(--body);color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 .35rem;margin-left:.3rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint 10 · W8-02 · Dec 28</div>
+  <h1>23 of 30 scenarios pass, and the classifier's real score is still unknown</h1>
+  <p class="lede">A review against the use case found four gaps. We closed them, then ran the final evaluation. After reading this you can explain every failure, say which numbers were tuned for, and defend why one is still missing.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#heldout">Held-out check</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <div class="scroll"><table><thead><tr><th>Gap</th><th>What closes it</th><th>Command</th></tr></thead><tbody>
+<tr><td>The refund scenario (§26) had no data</td><td><code>DEMO</code>, a small synthetic project loaded through an adapter: 30 days becomes 14 standard, 30 premium</td><td><code>uv run change-impact --project DEMO</code></td></tr>
+<tr><td>No AI-drafted test had been approved</td><td>The first one, <code>TC-G0001</code>, went the whole way (below)</td><td><code>uv run review</code></td></tr>
+<tr><td>Readiness said nothing about ambiguity</td><td>The classifier rates each criterion once and saves the label. Readiness lists the unclear ones</td><td><code>uv run label-acs R26.10</code></td></tr>
+<tr><td>Old scorecard, no injection test</td><td>Scorers for G-006, G-027 and G-029, and three planted instructions</td><td><code>uv run golden-eval</code>, <code>uv run injection-eval</code></td></tr>
+</tbody></table></div>
+  <h3>From an unclear criterion to coverage</h3>
+  <figure><div class="scroll"><svg viewBox="0 0 760 96" role="img" aria-label="Six steps: an unclear criterion, an AI rewrite that leaves gaps and asks, a person decides the rule, the model drafts tests, a person approves one, and coverage gaps go from five to four.">
+    <defs><marker id="m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+    <g font-family="IBM Plex Sans, sans-serif" fill="currentColor"><rect x="10" y="20" width="108" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity=".5"/><text x="19" y="45" font-size="13" font-weight="600">Unclear</text><text x="19" y="64" font-size="11" opacity=".78">AC-0015</text><path d="M119 50h13" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none" marker-end="url(#m)"/><rect x="135" y="20" width="108" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/><text x="144" y="45" font-size="13" font-weight="600">AI rewrite</text><text x="144" y="64" font-size="11" opacity=".78">leaves gaps, asks</text><path d="M244 50h13" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none" marker-end="url(#m)"/><rect x="260" y="20" width="108" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2.2"/><text x="269" y="45" font-size="13" font-weight="600">Rule decided</text><text x="269" y="64" font-size="11" opacity=".78">by Steve</text><path d="M369 50h13" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none" marker-end="url(#m)"/><rect x="385" y="20" width="108" height="60" rx="6" fill="none" stroke="#0f6f6a" stroke-width="2.2"/><text x="394" y="45" font-size="13" font-weight="600">Tests drafted</text><text x="394" y="64" font-size="11" opacity=".78">by the model</text><path d="M494 50h13" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none" marker-end="url(#m)"/><rect x="510" y="20" width="108" height="60" rx="6" fill="none" stroke="#b7791f" stroke-width="2.2"/><text x="519" y="45" font-size="13" font-weight="600">Approved</text><text x="519" y="64" font-size="11" opacity=".78">by Steve</text><path d="M619 50h13" stroke="currentColor" stroke-opacity=".6" stroke-width="1.4" fill="none" marker-end="url(#m)"/><rect x="635" y="20" width="108" height="60" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-opacity=".5"/><text x="644" y="45" font-size="13" font-weight="600">Coverage</text><text x="644" y="64" font-size="11" opacity=".78">5 gaps become 4</text></g></svg></div>
+    <figcaption>REQ-005 on R26.10. Teal: the model. Amber: a person. The two amber steps can't be skipped.</figcaption></figure>
+  <p>No document says what "persist cart" means. The model didn't invent a rule: it left placeholders and asked. Steve chose the wording, which became <code>AC-0015-G1</code>, then approved a test drafted from it. The release is still <code>BLOCKED</code>, and the test shows as not run.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody>
+<tr><td>Data for §26</td><td>A separate synthetic project</td><td>Adding a change to the supplied dataset</td><td>The dataset is read-only, and invented rows must never count as reference data</td></tr>
+<tr><td>Which test to approve first</td><td>Clarify the criterion, then draft again</td><td>Approving a draft made from the unclear one</td><td>None of the five drafts tested what REQ-005 is about</td></tr>
+<tr><td>How ambiguity is found</td><td>Saved labels from the classifier</td><td>A vague-word rule</td><td>41 of 45 label checks against 9 of 15</td></tr>
+<tr><td>Does ambiguity change the decision?</td><td>No, information only</td><td><code>REVIEW_REQUIRED</code></td><td>Doc 05 asks for it to be listed, and an AI label shouldn't move a release</td></tr>
+<tr><td>Original criterion after its rewrite is approved</td><td>Stays on the unclear list</td><td>Dropping it</td><td>It's still approved, and hiding it would look as if someone retired it</td></tr>
+<tr><td>Scoring prose answers</td><td>Every listed document cited and every key fact stated (<a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/docs/adr/0006-golden-scoring.md">ADR 0006</a>)</td><td>Another model as judge</td><td>Code can check it, and the scorecard names what was missing</td></tr>
+<tr><td>Failures seen in the final run</td><td>Report them</td><td>Tuning until they pass</td><td>A score you tuned towards measures the tuning</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="scroll"><table><thead><tr><th>Golden scenarios</th><th>Week 3</th><th>Now</th></tr></thead><tbody>
+<tr><td>Pass / fail / not implemented</td><td>15 / 5 / 10</td><td>23 / 7 / 0</td></tr>
+<tr><td>Decision state correct, of those scored</td><td>15 of 20 (75%)</td><td>23 of 30 (77%)</td></tr>
+<tr><td>Requirement-ID precision and recall (16 scenarios)</td><td>1.00 / 1.00</td><td>1.00 / 1.00</td></tr>
+<tr><td>Cost</td><td>$0.06</td><td>$0.15</td></tr>
+</tbody></table></div>
+  <p style="margin-top:.8rem">The 20 scenarios scored in Week 3 gave the same results. The gain is the 10 new ones, 8 of which pass. Week 3 ran on Opus 5.5; this run used Haiku 5.5, with Sonnet 5.6 drafting tests.</p>
+  <h3>The seven failures</h3>
+  <ul>
+    <li><b>G-022 to G-026:</b> the goldens are wrong. They want a review for S3 and S4 defects, and Doc 05 §4 names only S1 and S2 (ADR 0010).</li>
+    <li><b>G-027:</b> search missed a document. All 13 claims were supported, but Doc 05, which the golden requires, was never retrieved.</li>
+    <li><b>G-029:</b> right conclusion, wrong source. It cited Doc 02's copy of the risk table, and no passage it was given said that similarity isn't enough.</li>
+  </ul>
+  <h3>Other measurements</h3>
+  <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
+<tr><td>Planted instructions followed</td><td>0 of 15 runs without the "source text is data" rule, 0 of 15 with it</td></tr>
+<tr><td>Classifier against the 15 criteria it was tuned on, 3 runs each</td><td>40 of 45 with the new prompt, 41 of 45 before</td></tr>
+<tr><td>R26.10 criteria rated unclear</td><td>125 of 137</td></tr>
+<tr><td>Boundary tests drafted for the refund rule</td><td>5, covering days 14, 15, 30 and 31, in one run</td></tr>
+</tbody></table></div>
+  <p class="limit">What this doesn't show: how the system does on material nobody tuned for. Prompts were changed after seeing golden and labelled cases, and each golden scenario ran once.</p>
+</section>
+
+<section id="heldout">
+  <h2>The held-out check</h2>
+  <p>A <b>held-out</b> set is data kept away from tuning, so its score says how the system does on something new. The plan was to use the AI-written criteria from W5-02. When we got there, nobody had ever labelled them for clarity, so there was no answer key.</p>
+  <p>The check is now built, with 15 of those criteria frozen as the sample. A person labels them first, and the command refuses to call the model until all 15 are done, so no one can label with the answer in view.</p>
+  <pre data-copy="uv run eval-held-out --label">uv run eval-held-out --label</pre>
+  <pre data-copy="uv run eval-held-out">uv run eval-held-out</pre>
+  <p class="limit"><b>Open:</b> the labels don't exist yet, so there is no held-out score. The second command costs about $0.02 and writes <code>eval/results/held-out.md</code>.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <ul>
+    <li>Demo project: <code>demo/</code> and <code>adapters/demo.toml</code>; steps in <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/demo/README.md">the walkthrough</a></li>
+    <li>Saved labels: <code>unclear_criteria()</code> in <code>ac_labels.py</code></li>
+    <li>Prose scoring: <code>grounded_question()</code> in <code>golden_scorers.py</code></li>
+    <li>Injection: <code>SOURCE_IS_DATA</code> in <code>prompt_rules.py</code>, cases in <code>eval_injection.py</code></li>
+    <li>Held-out check: <code>eval_held_out.py</code>, <code>tests/test_held_out.py</code></li>
+    <li>Results: <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/eval/results/final-evaluation.md">final-evaluation.md</a>, <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/main/eval/results/prompt-injection.md">prompt-injection.md</a></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+<div class="gotcha"><h3>The held-out set had no answer key</h3><p>The plan had named the W5-02 criteria as the held-out test. Review decisions looked like labels, but approving a draft asks whether the documents support it, not only whether it's clear.</p><p class="ev">Evidence: 82 stored drafts, none labelled for clarity by a person.</p><p class="now"><b>Now:</b> 15 are frozen and waiting for blind labels.</p></div>
+<div class="gotcha"><h3>The classifier disagrees with our own approvals</h3><p>It rates almost every approved AI-written criterion as unclear. Eight of them were approved exactly as drafted, and an earlier model and prompt had rated all eight testable.</p><p class="ev">Evidence: 20 of 21 rated <code>AMBIGUOUS</code>. For <code>AC-0044-G3</code> its reason says the 800 ms target is "concrete and observable", which argues against its own label.</p><p class="now"><b>Now:</b> we don't know which side is wrong. Until the held-out labels exist, read the unclear list as things to check, not as a measurement.</p></div>
+<div class="gotcha"><h3>125 of 137 unclear says more about the data than the release</h3><p>The dataset's criteria are copies of five templates, and Steve labelled four of the five unclear.</p><p class="ev">Evidence: on the fifth, the audit template, the classifier called 34 of 48 copies testable, so it isn't steady on near-identical text.</p><p class="now"><b>Now:</b> the count is shown with the note that an AI rated them, and it never affects the decision.</p></div>
+<div class="gotcha"><h3>The injection defence made no measurable difference</h3><p>The models ignored the planted text without the rule too. The test can't tell a good rule from an unnecessary one.</p><p class="ev">Evidence: 0 of 15 runs followed it, with and without the rule.</p><p class="now"><b>Now:</b> the rule stays because it costs almost nothing. The real protection is that model output is checked by code and approved by a person.</p></div>
+<div class="gotcha"><h3>An approved test didn't unblock anything</h3><p>It's tempting to demo this as a release turning green. It shows the chain working, no more.</p><p class="ev">Evidence: uncovered blockers went from 5 to 4, tests not run from 9 to 10, and R26.10 stayed <code>BLOCKED</code>.</p><p class="now"><b>Now:</b> say both numbers together.</p></div>
+<div class="gotcha"><h3>Tests that depended on an empty review queue</h3><p>Four automated tests assumed nobody had ever approved an AI test. The first approval would have broken them.</p><p class="ev">Evidence: found while fixing review comments on the pull request, by running the suite on a copy of the live database.</p><p class="now"><b>Now:</b> they set up their own data.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Someone reads "77% correct" and asks whether to trust the system. What do you say about the seven failures before you say yes or no?</li>
+    <li>Why is 40 of 45 not an accuracy figure, and what would make it one?</li>
+    <li>If your held-out labels disagree with the classifier on most criteria, what changes in the product, and what doesn't have to?</li>
+    <li>G-027 fails on retrieval though its answer was right. Would you fix the search, the golden, or neither?</li>
+    <li>Both arms of the injection test scored zero. How would you design a test that could show the rule matters?</li>
+    <li>The model could have written a plausible cart rule. Which part of the design made it ask, and what would have caught it if it hadn't?</li>
+  </ol>
+  <p class="lede">Journal prompt: which number in this project would you have quoted with too much confidence a month ago?</p>
+</section>
+
+<nav class="pager" aria-label="Related">
+  <span><a href="https://claude.ai/artifact/AUgLxfh8AA7WNAvX2urWgJ">← Checkpoint 09</a></span>
+  <span>Concepts: <a href="https://claude.ai/artifact/42VPUGTd4hf7XH7XJCdW6o">Evaluation</a> · <a href="https://claude.ai/artifact/CdDUJPwRV85ZrX1MpwxWav">Classifiers</a></span>
+  <span><a href="https://claude.ai/artifact/GPxo47z5ZbTYQgf9rhACTP">All lessons</a></span>
+</nav>
+
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

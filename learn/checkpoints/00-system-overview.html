@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 28 after W8-08 (dataset guard)</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 28 after the W8-02 evaluation</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -177,7 +177,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Prompt caching</td><td>W7-01</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Tests run on every PR</td><td>W8-07</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
       <tr><td>Agents can't edit the dataset or .env</td><td>W8-08</td><td>Built</td><td><a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a></td></tr>
-      <tr class="bad"><td>Final evaluation</td><td>W8-02</td><td>Planned</td><td>Checkpoint 06</td></tr>
+      <tr><td>§26 demo project, ambiguity in readiness, first approved AI test, final golden run</td><td>W8-02</td><td>Built</td><td><a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a></td></tr>
+      <tr class="bad"><td>Held-out check of the classifier</td><td>W8-02</td><td>Built, waiting for 15 labels</td><td><a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a></td></tr>
       <tr><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Built (ADR 0011 and ADR 0012 accepted)</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a></td></tr>
       <tr><td>Agentic test execution against the mock runner</td><td>W8-04</td><td>Built, v1 (ADR 0013 accepted)</td><td><a href="https://claude.ai/artifact/AUgLxfh8AA7WNAvX2urWgJ">Checkpoint 09</a></td></tr>
       <tr><td>Out of scope</td><td>Requirement extraction, document conflicts</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
@@ -187,7 +188,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="story">
   <h2>The end-to-end story (use case §26)</h2>
-  <p>The demo scenario: refunds go from "within 30 days" to "14 days standard, 30 days premium". Each step and the part that handles it:</p>
+  <p>The demo scenario: refunds go from "within 30 days" to "14 days standard, 30 days premium". The supplied data has no such change, so a small synthetic project, <code>DEMO</code>, carries it (W8-02). Each step and the part that handles it:</p>
   <div class="scroll"><table>
     <thead><tr><th>#</th><th>Step</th><th>Handled by</th><th>State</th></tr></thead>
     <tbody>
@@ -196,7 +197,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>3</td><td>Find related acceptance criteria</td><td><code>requirement_chain</code></td><td>Built</td></tr>
       <tr><td>4</td><td>Find tests that assume a single 30-day rule</td><td><code>impacted_items.sql</code>: every linked test, with an action (W6-01). By links, not by reading the test text</td><td>Built</td></tr>
       <tr><td>5</td><td>Mark those tests potentially stale</td><td><code>stale_tests.sql</code>: STALE_VERSION and STALE_CHANGE (W6-01). TC-0072 is stale on both</td><td>Built</td></tr>
-      <tr><td>6</td><td>Recommend new boundary cases</td><td><code>gen-tests</code> from approved ACs (W5-03); not run on the refund rule yet</td><td>Partly</td></tr>
+      <tr><td>6</td><td>Recommend new boundary cases</td><td><code>gen-tests --project DEMO</code> drafted five tests for days 14, 15, 30 and 31 in one run (W8-02). They stay drafts until approved</td><td>Built</td></tr>
       <tr><td>7</td><td>Find affected API tests</td><td>API changes widen to the domain's endpoints and tests, marked POSSIBLE (W6-01). Endpoints link only by domain</td><td>Built</td></tr>
       <tr><td>8</td><td>Check whether the release scope includes it</td><td><code>release_scope</code></td><td>Built</td></tr>
       <tr><td>9</td><td>Reassess coverage</td><td><code>requirement_gaps</code>, <code>ac_gaps</code>, readiness rules</td><td>Built</td></tr>
@@ -222,8 +223,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>9</td><td>How do you stop AI-generated tests silently redefining business intent?</td><td>Checkpoint 04 (approved ACs only, value origins checked by code, no placeholder in an approved expected result, review gate)</td><td>Ready</td></tr>
       <tr><td>10–12</td><td>What changes did onboarding Sets A, B and C require?</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a>; ADR 0011 (Set A), ADR 0012 (Sets B and C)</td><td>Ready</td></tr>
       <tr><td>13</td><td>Did onboarding need core business-logic changes?</td><td>Not for vocabulary or file formats. Yes for missing evidence: undated runs, and two general rules (STALE_UNDATED, NO_SCOPE). ADR 0012</td><td>Ready</td></tr>
-      <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01); G-008 and G-030 pass, G-022 to G-026 recorded as wrong goldens (W6-02)</td><td>Partly</td></tr>
-      <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baseline <code>golden-w3-04</code>; three models and the test judge compared (<a href="https://claude.ai/artifact/Jw6zBPAJC4zfHWXGqE5VY2">Checkpoint 08</a>); final re-run in W8-02</td><td>Partly</td></tr>
+      <tr><td>14</td><td>How do you know the readiness conclusion is correct?</td><td>Golden runner (Checkpoint 02); manual baseline (Checkpoint 01); 23 of 30 pass and each failure is explained (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>). The classifier has no held-out score yet</td><td>Partly</td></tr>
+      <tr><td>15</td><td>What evidence and evaluation results support it?</td><td>Golden baselines <code>golden-w3-04</code> and <code>golden-w8-02</code>; three models and the test judge compared (<a href="https://claude.ai/artifact/Jw6zBPAJC4zfHWXGqE5VY2">Checkpoint 08</a>); final run (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>)</td><td>Ready</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -236,13 +237,13 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Reference data</td><td class="num">135 reqs · 421 ACs</td><td>The 421 ACs are 31 distinct texts from 5 templates</td></tr>
       <tr><td>Indexed chunks</td><td class="num">52</td><td>After cutting 179 copies of boilerplate</td></tr>
       <tr><td>Retrieval recall@5, hybrid</td><td class="num">0.95</td><td>10 golden questions</td></tr>
-      <tr><td>AC classifier vs your labels</td><td class="num">41/45</td><td>Haiku 5.5, the default since W6-03; Opus 5.5 got 42/45. Tuned on those 15 ACs: a fit, not a rate</td></tr>
-      <tr><td>Golden scenarios passing</td><td class="num">16/22</td><td>Last full run. 5 fails are G-022 to G-026, recorded as wrong goldens (W6-02 D1); the sixth is G-009 (no expired-session test). G-008 and G-030 (W6-02) pass when run on their own; full re-run pending</td></tr>
+      <tr><td>AC classifier vs your labels</td><td class="num">40/45</td><td>Haiku 5.5 with the W8-02 prompt; 41/45 before it, and Opus 5.5 got 42/45. Tuned on those 15 ACs: a fit, not a rate</td></tr>
+      <tr><td>Golden scenarios passing</td><td class="num">23/30</td><td>Final run, Dec 28, none unimplemented. Five fails are wrong goldens (G-022 to G-026), G-027 is a retrieval miss, and G-029 cited the wrong document</td></tr>
       <tr><td>Vague ACs with a testable candidate</td><td class="num">5/9</td><td>A demo set; the other 4 lack facts in the documents</td></tr>
-      <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs; none reviewed yet</td></tr>
+      <tr><td>Generated tests approvable as written</td><td class="num">14/26</td><td>One run on 6 ACs. One test, drafted later, has been approved: <code>TC-G0001</code></td></tr>
       <tr><td>Readiness summary cost</td><td class="num">$0.004</td><td>Answer + judge on Haiku 5.5, 3 runs, none withheld. On Opus 5.5 it was $0.12–0.13</td></tr>
       <tr><td>Drafting tests for one AC</td><td class="num">$0.036</td><td>Sonnet 5.6 drafts, Haiku 5.5 judges; 12 runs on 4 ACs</td></tr>
-      <tr><td>Automated tests</td><td class="num">535</td><td>Run on every PR (W8-07). LLM tests use a fake client; live runs are separate</td></tr>
+      <tr><td>Automated tests</td><td class="num">570</td><td>Run on every PR (W8-07). LLM tests use a fake client; live runs are separate</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -252,6 +253,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ul>
     <li><b>The corpus is thin and templated.</b> Several answers stop at "the documents don't say", and that's the correct output (Checkpoint 04's document gaps).</li>
     <li><b>Small evaluation sets.</b> 15 labelled ACs, 10 retrieval questions, 9 AC-generation targets, 6 test-generation targets. Tuning on them means the numbers describe fit.</li>
+    <li><b>The classifier may be too strict on new wording.</b> It rates 20 of 21 approved AI-written criteria as unclear. The held-out labels will show which side is wrong (<a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a>).</li>
     <li><b>Only the test judge has an answer key,</b> and it's small: 36 cases labeled by Claude, 12 with planted errors. The other judges are unmeasured (W6-03).</li>
     <li><b>The model choice rests on small samples.</b> 15 ACs, 4 ACs for drafting tests and 3 summaries per model. Haiku also misses the bar proposed before the runs (ADR 0007).</li>
     <li><b>The mappings are assumptions.</b> Four projects load, but choices such as "P0 means release-blocking" on the Kanban board would need its own team to confirm them.</li>
