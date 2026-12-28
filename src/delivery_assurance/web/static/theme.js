@@ -1,4 +1,4 @@
-// Theme (light, dark, system) and Taproot color palette, kept in this browser (localStorage).
+// Theme (light by default, dark, or follow the system) and Taproot color palette, kept in this browser (localStorage).
 // Loaded in <head> before the stylesheets, so a page never flashes the default theme or palette first.
 // Taproot reads data-theme and data-palette on <html>.
 (() => {
@@ -8,9 +8,9 @@
   const readTheme = () => {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      return saved === "light" || saved === "dark" ? saved : "system";
+      return saved === "dark" || saved === "system" ? saved : "light";
     } catch {
-      return "system"; // storage is blocked: the choice lasts for this page only
+      return "light"; // storage is blocked: the choice lasts for this page only
     }
   };
 
