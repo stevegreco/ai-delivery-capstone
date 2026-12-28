@@ -28,20 +28,20 @@ jobs:
           POSTGRES_DB: capstone
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U capstone"
+          --health-cmd "pg_isready -h 127.0.0.1 -U capstone -d capstone"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
     env:
       DATABASE_URL: postgresql+psycopg://capstone:capstone@localhost:5432/capstone
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The web tests render pages with the design system packages in ui/.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
-          package_json_file: site/package.json # pins the pnpm version
-      - uses: actions/setup-node@v4
+          package_json_file: ui/package.json # pins the pnpm version
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
@@ -55,11 +55,19 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
 
-      # The embedding model (~70 MB) is downloaded once, then reused until embed.py changes.
-      - uses: actions/cache@v4
+      # The embedding model (~70 MB) is reused until the model or fastembed's version changes.
+      # GitHub also deletes caches unused for 7 days, so a quiet repo downloads it again.
+      - name: Name the model cache
+        id: model
+        run: |
+          uv run python -c "
+          from importlib.metadata import version
+          from delivery_assurance.embed import MODEL
+          print(f'key=fastembed-{version(\"fastembed\")}-{MODEL}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
         with:
           path: ~/.cache/fastembed
-          key: fastembed-${{ hashFiles('src/delivery_assurance/embed.py') }}
+          key: ${{ steps.model.outputs.key }}
 
       - name: Load the source data
         run: uv run rebuild-db
