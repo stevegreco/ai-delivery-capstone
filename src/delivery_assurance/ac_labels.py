@@ -100,7 +100,7 @@ def unclear_criteria(conn: Connection, release: str, project: str = "REFERENCE")
     reasons = []
     for requirement, found in unclear.items():
         total = sum(c.requirement == requirement for c in criteria)
-        named = " ".join(f"{c.ac} ({label['label'].lower()}): {label['reasons'][0]}" for c, label in found)
+        named = " ".join(f"{c.ac} ({label['label'].lower()}): {' '.join(label['reasons'])}" for c, label in found)
         reasons.append({"rule": "UNCLEAR_CRITERIA", "impact": "INFO", "requirement": requirement,
                         "priority": found[0][0].priority, "item": requirement,
                         "detail": f"{len(found)} of {total} criteria can't be tested as written. {named}",
