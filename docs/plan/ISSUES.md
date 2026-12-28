@@ -298,7 +298,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-04 · Agentic test execution with approval gates
 `week-8` `build`
-**Status:** Built, not merged yet · core. v1 only; G-010 passes ([ADR 0013](../adr/0013-agentic-test-execution.md), Checkpoint 09)
+**Status:** Done (#61) · core. v1 only; G-010 passes ([ADR 0013](../adr/0013-agentic-test-execution.md), Checkpoint 09)
 - **Learn:** Agent loops, tool calling, and stop conditions.
 - **Do:** Focused on golden scenario G-010. **v1** is a hand-written tool loop on the Messages API: an agent proposes test runs through `api/mock_test_runner_contract.json`, an approval gate driven by the contract's risk levels stops for a person, the results are captured as evidence, and the loop stops when evidence is missing or a gate fails. **v2** runs the same agent on Claude Managed Agents with permission policies, to compare a hand-built loop with the platform's. AI_SAFETY (G-029) is covered by W4-04.
 - **Decided (Dec 28):** D1 core tier, v1 only, v2 stays stretch; D2 replay recorded runs, labelled mock and kept out of readiness; D3 a person approves every write; D4 active and automated tests only; D5 start from a requirement, the model picks the test and build; D6 approve on the command line.
@@ -336,7 +336,8 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-08 · Guard the read-only dataset
 `week-8` `build`
-**Status:** Remaining, small · supporting
+**Status:** Built, not merged yet · supporting
 > **Added Dec 17**, from suggestion S16. AGENTS.md says the dataset is read-only, but nothing enforces it.
 - **Do:** Add deny rules in `.claude/settings.json` that block agent edits and writes under `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` and to `.env`.
+- **Decided (Dec 28):** deny rules plus a hook (`.claude/hooks/protect_files.py`) that refuses shell commands such as `sed -i` or `rm` on the same files. It catches common commands, not every possible one.
 - **Done when:** An agent's attempt to edit a dataset file or `.env` is refused by the harness, not by the agent's own judgment.
