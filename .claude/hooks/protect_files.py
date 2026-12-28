@@ -18,8 +18,12 @@ DATASET = "Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset"
 ANY_ARG = {"rm", "rmdir", "unlink", "shred", "mv", "touch", "tee", "truncate", "chmod", "chown",
            "mkdir", "patch", "dd"}                          # change every path they are given
 LAST_ARG = {"cp", "ln", "install", "rsync", "scp", "ditto"}  # change only the destination
-OUTPUT_FLAG = {"curl": {"-o", "--output", "--output-dir"}, "wget": {"-O", "-P"},
+OUTPUT_FLAG = {"curl": {"-o", "--output", "--output-dir"},
+               "wget": {"-O", "-P", "--output-document", "--directory-prefix"},
                "sort": {"-o", "--output"}, "unzip": {"-d"}, "tar": {"-C", "--directory"}}
+# rsync flags whose value is the next word, so it isn't mistaken for the destination.
+RSYNC_VALUE = {"--exclude", "--include", "--filter", "-f", "-e", "--rsh", "--exclude-from",
+               "--include-from", "--files-from"}
 GIT_WRITES = {"checkout", "restore", "rm", "mv"}
 SHELLS = {"bash", "sh", "zsh"}
 INTERPRETER = re.compile(r"(python|node|ruby|perl)[\d.]*$")
@@ -65,12 +69,33 @@ def is_protected(word, cwd):
 
 
 def holds_dataset(word, cwd):
-    """True for a folder above the dataset: deleting or moving it takes the dataset along."""
-    return any(os.path.isdir(os.path.join(p, DATASET)) for p in resolve(word, cwd))
+    """True for any folder above a dataset copy: changing all of it changes the dataset too."""
+    above = [cwd]
+    while above[-1] != os.path.dirname(above[-1]):
+        above.append(os.path.dirname(above[-1]))
+    copies = [d for d in above if os.path.isdir(os.path.join(d, DATASET))]
+    return any(os.path.isdir(os.path.join(p, DATASET))
+               or any(d == p or d.startswith(p.rstrip(os.sep) + os.sep) for d in copies)
+               for p in resolve(word, cwd))
 
 
 def short_flag(args, letter):
     return any(re.match(rf"-[A-Za-z]*{letter}", a) for a in args)
+
+
+def flag_values(args, flags):
+    """The values given to these flags, in any spelling: -o x, -ox, -sSo x, --output x, --output=x."""
+    found = []
+    for arg, following in zip(args, [*args[1:], ""]):
+        for flag in flags:
+            if flag.startswith("--"):
+                if arg == flag:
+                    found.append(following)
+                elif arg.startswith(flag + "="):
+                    found.append(arg[len(flag) + 1:])
+            elif m := re.match(rf"-[A-Za-z]*?{flag[1]}(.*)", arg, re.S):
+                found.append(m.group(1) or following)
+    return found
 
 
 def writes(words, cwd):
@@ -82,7 +107,7 @@ def writes(words, cwd):
     if not words:
         return False
     name, args = os.path.basename(words[0]), words[1:]
-    paths = [a for a in args if not a.startswith("-") or "=" in a]
+    paths = [a for a in args if not a.startswith("-")]
     hit = any(is_protected(a, cwd) for a in paths)
 
     if name in ANY_ARG:
@@ -90,8 +115,13 @@ def writes(words, cwd):
     if name in LAST_ARG:
         if name == "rsync" and "--remove-source-files" in args and hit:
             return True
-        target = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "-t"), None)
-        return bool(paths) and is_protected(target or paths[-1], cwd)
+        if name == "rsync":
+            paths = [a for before, a in zip(["", *args], args)
+                     if not a.startswith("-") and before not in RSYNC_VALUE]
+            targets = []   # its -t means "keep times"
+        else:
+            targets = flag_values(args, {"-t", "--target-directory"})
+        return any(is_protected(t, cwd) for t in targets or paths[-1:])
     if name in {"sed", "gsed", "perl", "ruby"}:
         return hit and (short_flag(args, "i") or any(a.startswith("--in-place") for a in args))
     if name in {"awk", "gawk"}:
@@ -102,11 +132,14 @@ def writes(words, cwd):
         changes = "-delete" in args or any(r in ANY_ARG | {"sed", "perl"} for r in runs)
         return hit and changes
     if name in OUTPUT_FLAG:
-        if name == "tar" and not (short_flag(args[:1], "x") or args[:1] and "x" in args[0]
-                                  or "--extract" in args):
-            return False
-        return any(a in OUTPUT_FLAG[name] and is_protected(args[i + 1], cwd)
-                   for i, a in enumerate(args[:-1])) or (
+        flags = OUTPUT_FLAG[name]
+        if name == "tar":
+            if args and not args[0].startswith("-"):   # the old spelling: tar xzf a.tgz
+                args = ["-" + args[0], *args[1:]]
+            if not (short_flag(args, "x") or {"--extract", "--get"} & set(args)):
+                return any(is_protected(v, cwd) for v in flag_values(args, {"-f", "--file"})) \
+                    and not (short_flag(args, "t") or "--list" in args)
+        return any(is_protected(v, cwd) for v in flag_values(args, flags)) or (
             name in {"tar", "unzip", "wget"} and is_protected(".", cwd))
     if name == "git":
         while len(args) > 1 and args[0] in {"-C", "-c"}:
@@ -115,7 +148,11 @@ def writes(words, cwd):
             args = args[2:]
         if args[:1] == ["clean"]:   # -x also deletes ignored files, and .env is one
             return short_flag(args[1:], "[xX]") and not short_flag(args[1:], "n")
-        return args[:1] != [] and args[0] in GIT_WRITES and any(is_protected(a, cwd) for a in args[1:])
+        if args[:1] == ["restore"] and (short_flag(args, "S") or "--staged" in args) \
+                and not (short_flag(args, "W") or "--worktree" in args):
+            return False            # only unstages
+        return args[:1] != [] and args[0] in GIT_WRITES and any(
+            is_protected(a, cwd) or holds_dataset(a, cwd) for a in args[1:] if not a.startswith("-"))
     return False
 
 
@@ -129,23 +166,33 @@ def code_writes(code, cwd):
             continue
         if CODE_WRITES.search(line):
             return True
+        # A name bound to what was read (`rows = open(...).read()`) is data, not a path to write to.
+        if re.search(r"read|load|open\(", CODE_PATH.sub("", line)):
+            continue
         if m := re.search(r"(?:^|\bfor\s+|\bconst\s+|\blet\s+)\s*(\w+)\s*(?:=|\bin\b)", line):
             names.add(m.group(1))
     return False
 
 
-def is_blocked(command, cwd):
-    heredocs = iter([m.group(4) for m in HEREDOC.finditer(command)])
-    script = HEREDOC.sub(lambda m: "<<" + m.group(3) + "\n", command)
-    variables, words, bodies, redirect = {}, [], [], False
-    everything = []
+def is_blocked(command, cwd, heredocs=()):
+    heredocs = list(heredocs)
+
+    def lift(match):
+        """Swap a heredoc's body for its number, so each command finds its own, even when nested."""
+        heredocs.append(match.group(4))
+        return f"<<@{len(heredocs) - 1}@{match.group(3)}\n"
+
+    script = HEREDOC.sub(lift, command)
+    variables, words, bodies, redirect = {}, [], [], ""
+    pipeline = []          # every word since the last ; && || or newline
+    home, previous, outer = os.path.expanduser("~"), cwd, []   # outer: folders to return to after )
 
     def expand(word):
         return re.sub(r"\$\{?(\w+)\}?", lambda m: variables.get(m.group(1), m.group(0)), word)
 
     def finish():
         """Judge the command collected so far. `cd` and assignments carry on to the next one."""
-        nonlocal cwd, words, bodies
+        nonlocal cwd, previous, words, bodies
         done, words = words, []
         inputs, bodies = bodies, []
         if not done:
@@ -158,18 +205,20 @@ def is_blocked(command, cwd):
         if done[0] == "for" and "in" in done:
             items = done[done.index("in") + 1:]
             variables[done[1]] = next((i for i in items if is_protected(i, cwd)), "")
-        if done[0] in {"cd", "pushd"} and len(done) > 1:
-            cwd = os.path.normpath(os.path.join(cwd, os.path.expanduser(done[-1])))
+        if done[0] in {"cd", "pushd"}:
+            target = next((w for w in done[1:] if w == "-" or not w.startswith("-")), home)
+            target = previous if target == "-" else os.path.expanduser(target)
+            previous, cwd = cwd, os.path.normpath(os.path.join(cwd, target))
         if writes(done, cwd):
             return True
         # `find Dataset | xargs rm`: the path is in one command and the write in the next.
         if "xargs" in done and any(w in ANY_ARG | {"sed"} for w in done) \
-                and any(is_protected(w, cwd) for w in everything):
+                and any(is_protected(w, cwd) for w in pipeline):
             return True
         names = [os.path.basename(w) for w in done]
         if SHELLS & set(names[:3]):
             inner = inputs + [done[i + 1] for i, w in enumerate(done[:-1]) if re.match(r"-\w*c$", w)]
-            if any(is_blocked(code, cwd) for code in inner):
+            if any(is_blocked(code, cwd, heredocs) for code in inner):
                 return True
         if any(INTERPRETER.match(n) for n in names[:4]):
             if code_writes("\n".join(inputs + done), cwd):
@@ -179,25 +228,35 @@ def is_blocked(command, cwd):
     for token in TOKEN.finditer(script):
         text = token.group()
         if token.lastgroup == "redirect":
-            redirect = ">" in text
-            if text == "<<":
-                bodies.append(next(heredocs, ""))
+            redirect = text
         elif token.lastgroup == "end":
-            redirect = False
+            redirect = ""
+            blank = not words and not text.strip("\n")   # a line break right after a pipe
             if finish():
                 return True
+            if not blank and re.search(r"\|\||&&|;|\n|(?<!\|)&", text.rstrip("\n") or "\n"):
+                pipeline = []
+            for char in text:
+                if char == "(":
+                    outer.append(cwd)
+                elif char == ")" and outer:
+                    cwd = outer.pop()
         elif token.lastgroup == "word":
+            if redirect == "<<" and (m := re.fullmatch(r"@(\d+)@", text)):
+                bodies.append(heredocs[int(m.group(1))])
+                redirect = ""
+                continue
             word = expand(unquote(text))
             if not text.startswith("'"):   # "$(rm .env)" runs too
                 for inner in re.findall(r"\$\((.*)\)|`([^`]*)`", word, re.S):
-                    if is_blocked(inner[0] or inner[1], cwd):
+                    if is_blocked(inner[0] or inner[1], cwd, heredocs):
                         return True
-            if redirect and is_protected(word, cwd):
+            if ">" in redirect and is_protected(word, cwd):
                 return True
             if not redirect:
                 words.append(word)
-                everything.append(word)
-            redirect = False
+                pipeline.append(word)
+            redirect = ""
     return finish()
 
 

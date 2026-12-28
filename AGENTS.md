@@ -44,7 +44,7 @@ Issues the agent builds are tagged in [ROADMAP.md](docs/plan/ROADMAP.md#depth-ti
 - "Quiz me": ask questions about the system as it stands, without giving answers first.
 
 ### Hard boundaries
-- `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` is **read-only**. Never edit, move or regenerate the source data. The harness refuses edits to it and to `.env` (deny rules in `.claude/settings.json`, and a hook that checks shell commands). If either really must change, including creating `.env` in a new worktree, ask the user to do it.
+- `Capstone4_AI_Delivery_Assurance_Test_Engineering_Dataset/` is **read-only**. Never edit, move or regenerate the source data. Claude Code refuses edits to it and to `.env` (deny rules in `.claude/settings.json`, and a hook that checks shell commands); other agents have only this rule. If either really must change, including creating `.env` in a new worktree, ask the user to do it.
 - Never create GitHub issues, milestones, PRs or labels, and never push, without explicit approval each time.
 - Never commit API keys. Secrets go in `.env` (gitignored), with an `.env.example` beside it.
 - Never call a paid LLM API in a loop or at batch scale without stating the expected cost first.
