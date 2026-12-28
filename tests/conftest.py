@@ -1,10 +1,16 @@
 """Shared by the tests that check the reference data's known answers."""
 
+import os
 from contextlib import contextmanager
 
 from sqlalchemy import text
 
 from delivery_assurance.db import get_engine
+
+# No test may pay by accident. load_dotenv() finds the real keys in a parent folder's .env, but it
+# never replaces a variable that is already set. So a call that slips past a fake is refused.
+if not os.environ.get("RUN_LIVE_LLM"):
+    os.environ["ANTHROPIC_API_KEY"] = os.environ["OPENAI_API_KEY"] = "no-paid-calls-in-tests"
 
 
 @contextmanager

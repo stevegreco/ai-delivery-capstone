@@ -120,6 +120,8 @@ def test_a_failed_run_says_where_and_what_was_spent_and_can_be_tried_again(live,
         assert re.search(r"Spent \$0\.\d{3}", page) and f'href="{AC}"' in page
     model.queue = [GOOD, SUPPORTED, TESTABLE]
     assert begin(live) != address
+    runs.wait_for_runs()
+    assert model.sent == 5
 
 
 def test_a_run_that_died_stays_and_says_so(live, engine):  # noqa: F811

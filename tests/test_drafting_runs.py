@@ -81,6 +81,7 @@ def model(monkeypatch):
     monkeypatch.setattr(runs, "run_tests", lambda *a, **kw: run_tests(*a, client=model, **kw))
     yield model
     model.gate.set()
+    runs.wait_for_runs()     # before monkeypatch takes the fake away: a run still going would really pay
 
 
 GOOD = {"candidates": [cand("the page is quick", [1]), cand("it answers within 2 seconds", [1])],
