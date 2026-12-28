@@ -14,6 +14,7 @@ Retrieval plus generation, built on W5-01's grounding (decisions D1-D7, 2026-12-
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -234,6 +235,47 @@ def check_numbers(draft: ACDraft, pack: EvidencePack, target: Target) -> list[Ci
     return problems
 
 
+# --- Progress (W8-16) ----------------------------------------------------------
+
+# Called as progress(step, state, outcome) when a step starts (STARTED, no outcome) and when it
+# ends (DONE or FAILED, with what came of it). A step that is skipped is never reported, and an
+# exception that ends the run is the caller's to report: the step it broke has no end.
+Progress = Callable[[str, str, str | None], None]
+
+
+def silent(step: str, state: str, outcome: str | None = None) -> None:
+    """The default: nobody is watching."""
+
+
+def counted(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
+def reason(e: Exception) -> str:
+    """The first line of an error. A validation error goes on for many."""
+    return f"{type(e).__name__}: {e}".splitlines()[0]
+
+
+def written(drafts: int, questions: int) -> str:
+    return f"Wrote {counted(drafts, 'draft')}" + (
+        f" and {counted(questions, 'open question')}" if questions else "")
+
+
+def ruled(total: int, clean: int) -> str:
+    return (f"{total - clean} of {counted(total, 'draft')} blocked by the rules" if clean < total
+            else f"No problems in {counted(total, 'draft')}")
+
+
+def judged(verdicts: list[Verdict | None]) -> str:
+    supported = sum(v is not None and v.verdict == "SUPPORTED" for v in verdicts)
+    return f"{supported} of {counted(len(verdicts), 'draft')} fully supported by the sources"
+
+
+def saved(drafts: int) -> str:
+    return (f"Saved {counted(drafts, 'draft')}" if drafts
+            else "No drafts to save. The model call is on record")
+
+
 # --- The whole flow for one AC -------------------------------------------------
 
 @dataclass
@@ -280,7 +322,8 @@ def as_answer(candidates: list[Candidate], open_questions: list[str]) -> Grounde
 
 @trace("ac-generation")
 def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
-            judge_model: str | None = None, **llm_options) -> Generation:
+            judge_model: str | None = None, progress: Progress = silent,
+            **llm_options) -> Generation:
     """Generate, check, judge, classify, record (D4, D5).
 
     1. generate         1 call
@@ -294,34 +337,45 @@ def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
     A refused or malformed reply is recorded, not raised, like W5-01: the call was
     paid for, so the run must be traceable. A blocked candidate is still stored,
     with its problems, so a reviewer can see what was rejected and why.
+
+    progress hears about the steps write, check, judge, rate and save as they happen.
     """
     engine = engine or get_engine()
     run = Generation(target, pack, None)
     judge_call = None
+    progress("write", "STARTED", None)
     try:
         run.draft, generate_call = generate_candidates(target, pack, engine=engine, **llm_options)
         run.calls.append(generate_call)
+        progress("write", "DONE", written(len(run.draft.candidates), len(run.draft.open_questions)))
     except (MalformedOutput, LLMRefusal) as e:
         run.calls.append(e.result)
         run.error = f"{type(e).__name__}: {e}"
+        progress("write", "FAILED", reason(e))
 
     if run.draft:
+        progress("check", "STARTED", None)
         answer = as_answer(run.draft.candidates, run.draft.open_questions)
         problems = check_citations(answer, pack) + check_numbers(run.draft, pack, target)
         run.rated = [Rated(c, [p for p in problems if p.claim == i])
                      for i, c in enumerate(run.draft.candidates, start=1)]
         clean = [r for r in run.rated if not r.problems]
+        progress("check", "DONE", ruled(len(run.rated), len(clean)))
         if clean:
+            progress("judge", "STARTED", None)
             judge_kw = judge_options(llm_options, judge_model)
             try:
                 verdicts, judge_call = judge_support(as_answer([r.candidate for r in clean], []),
                                                      pack, engine=engine, **judge_kw)
                 for r, v in zip(clean, verdicts):   # renumber: claim = candidate position
                     r.verdict = v.model_copy(update={"claim": run.rated.index(r) + 1})
+                progress("judge", "DONE", judged([r.verdict for r in clean]))
             except (MalformedOutput, LLMRefusal) as e:
                 judge_call = e.result     # candidates stay unjudged, so FLAGGED
                 run.error = f"judge {type(e).__name__}: {e}"
+                progress("judge", "FAILED", reason(e))
             run.calls.append(judge_call)
+            progress("rate", "STARTED", None)
         for r in clean:
             try:
                 r.quality, r.classifier_call = classify_ac(r.candidate.text,
@@ -330,11 +384,20 @@ def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
             except (MalformedOutput, LLMRefusal) as e:
                 r.classifier_call, r.classifier_error = e.result, f"{type(e).__name__}: {e}"
             run.calls.append(r.classifier_call)
+        if clean:
+            unrated = [r for r in clean if r.classifier_error]
+            if unrated:
+                progress("rate", "FAILED", f"{len(unrated)} of {counted(len(clean), 'draft')} not rated. "
+                                           + unrated[0].classifier_error.splitlines()[0])
+            else:
+                testable = sum(r.quality.label == "TESTABLE" for r in clean)
+                progress("rate", "DONE", f"{testable} of {counted(len(clean), 'draft')} rated clear and testable")
 
     statuses = [r.check_status for r in run.rated]
     run_status = ("ERROR" if run.draft is None else
                   "BLOCKED" if "BLOCKED" in statuses else
                   "FLAGGED" if "FLAGGED" in statuses else "OK")
+    progress("save", "STARTED", None)
     with engine.begin() as conn:
         run.output_id = record_output(
             conn, question=target.query, retrieval_method=pack.method, k=pack.k,
@@ -358,4 +421,5 @@ def run_one(target: Target, pack: EvidencePack, *, engine: Engine | None = None,
                 classifier_reasons=(r.quality.reasons if r.quality else
                                     [r.classifier_error] if r.classifier_error else None),
                 classifier_call_id=r.classifier_call.call_id if r.classifier_call else None)
+    progress("save", "DONE", saved(len(run.rated)))
     return run
