@@ -313,7 +313,8 @@ def ask(request: Request, q: str = "", archived: bool = False, conn: Connection 
     A GET, so a search can be bookmarked and reloaded at no cost.
     """
     pack = build_pack(conn, q, include_archived=archived) if q.strip() else None
-    return page(request, "ask.html", conn, q=q, archived=archived, pack=pack, grounded=None)
+    return page(request, "ask.html", conn, q=q, archived=archived, pack=pack, grounded=None,
+                named=items.named_in(conn, q, PROJECT))
 
 
 @app.post("/ask", response_class=HTMLResponse)
@@ -330,7 +331,7 @@ async def ask_answer(request: Request):
     grounded = await run_in_threadpool(answer_question, q, archived)
     with engine().connect() as conn:
         return page(request, "ask.html", conn, q=q, archived=archived, pack=grounded.pack,
-                    grounded=grounded, verdicts={v.claim: v for v in grounded.verdicts},
+                    named=items.named_in(conn, q, PROJECT), grounded=grounded, verdicts={v.claim: v for v in grounded.verdicts},
                     calls=[c for c in (grounded.answer_call, grounded.judge_call) if c])
 
 

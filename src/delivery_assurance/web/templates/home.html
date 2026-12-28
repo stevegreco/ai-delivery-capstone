@@ -24,7 +24,7 @@
 {% if is_reference() %}
 <form class="ask" method="get" action="/ask" role="search">
   <label for="q" class="sr">Ask a question</label>{{ icon("ask", 18, "mut") }}
-  <input id="q" name="q" type="text" required placeholder="Ask about a requirement, a test or a policy">
+  <input id="q" name="q" type="text" required placeholder="Ask what a policy says, or name a release, requirement or test">
   <ds-button type="submit" variant="primary">Ask</ds-button>
 </form>
 {% endif %}

@@ -564,3 +564,27 @@ def test_the_app_creates_missing_tables_once_and_commits_them(monkeypatch):
     finally:
         core.open_engine.cache_clear()
     assert done == ["conn", "committed"]
+
+
+def test_ask_points_to_the_records_a_question_names_before_anyone_pays():
+    text = client.get("/ask", params={"q": "What tests are need for r27.01?"}).text
+    assert 'href="/p/REFERENCE/releases/R27.01/coverage"' in text and 'href="/p/REFERENCE/releases/R27.01"' in text
+    assert text.index("/releases/R27.01/coverage") < text.index("Answer from this evidence")
+    text = client.get("/ask", params={"q": "Do CR-011 and REQ-117 matter, unlike REQ-9999 or P1?"}).text
+    assert 'href="/p/REFERENCE/changes/CR-011"' in text and 'href="/p/REFERENCE/items/REQ-117"' in text
+    assert "/items/REQ-9999" not in text and "/items/P1" not in text
+    assert "Your project's records" not in client.get("/ask", params={"q": "What happens after a timeout?"}).text
+
+
+def test_an_answer_with_no_claims_does_not_look_checked(monkeypatch):
+    from types import SimpleNamespace as Made
+
+    from delivery_assurance.web import app as web
+
+    call = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=None, call_id=1, prompt_version="p@v1")
+    monkeypatch.setattr(web, "ground", lambda pack, **kw: Made(
+        status="OK", pack=pack, error=None, output_id=7, answer_call=call, judge_call=None, problems=[], verdicts=[],
+        answer=Made(claims=[], not_covered=["Nothing on R27.01."])))
+    page = client.post("/ask", data={"q": "What tests are needed for R27.01?"}, headers={"origin": "http://localhost"}).text
+    assert "0 of 0" not in page and "nothing to fact-check" in page
+    assert "A second AI call compared" not in page and "/releases/R27.01/coverage" in page
