@@ -85,7 +85,7 @@ def test_a_run_shows_its_step_while_it_goes_and_no_second_button_is_offered(live
     assert "<html" not in now.text and now.text.count('<li class="step"') == 6
     assert 'data-state="RUNNING" data-next="" data-said="Step 2 of 6: Write the criteria."' in now.text
     assert "Found 2 sources" in step(now.text, "evidence") and "Happening now" in step(now.text, "write")
-    assert "Waiting" in step(now.text, "judge") and "Spent so far $0.000" in now.text
+    assert "Waiting" in step(now.text, "judge") and "Spent so far $0.0000" in now.text
 
     preview, hub = live.get(AC).text, live.get("/draft").text
     assert f'href="{address}"' in preview and 'id="draft"' not in preview
@@ -116,8 +116,9 @@ def test_a_failed_run_says_where_and_what_was_spent_and_can_be_tried_again(live,
     runs.wait_for_runs()
     for page in (live.get(address).text, live.get(f"{address}/live").text):
         assert 'data-state="FAILED"' in page and "No drafts were saved" in page
+        assert "The run failed at step “Check the facts”. ConnectionError" in page
         assert "no network" in step(page, "judge") and "Not run" in step(page, "save")
-        assert re.search(r"Spent \$0\.\d{3}", page) and f'href="{AC}"' in page
+        assert re.search(r"Spent \$0\.\d{4}", page) and f'href="{AC}"' in page
     model.queue = [GOOD, SUPPORTED, TESTABLE]
     assert begin(live) != address
     runs.wait_for_runs()
@@ -133,6 +134,7 @@ def test_a_run_that_died_stays_and_says_so(live, engine):  # noqa: F811
             .returning(DraftingRun.id)).scalar_one()
     page = live.get(f"/draft/runs/{run_id}").text
     assert 'data-state="INTERRUPTED"' in page and "The app stopped before this run ended" in page
+    assert "at step “Read the sources”" in page and "Took" not in page
     assert "Interrupted" in step(page, "evidence") and "draft_run.js" not in page
     assert 'href="/draft/test/AC-0092?focus=duplicate+payment"' in page
 

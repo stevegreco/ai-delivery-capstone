@@ -14,15 +14,15 @@
     <p>{{ run.drafts }} draft{{ "s" if run.drafts != 1 }} saved. Nothing counts until a person approves it.</p>
     {{ go("Check the drafts", run.next) }}
     {% else %}
-    <h2>{{ "The run failed" if run.state == "FAILED" else "The run was interrupted" }}</h2>
+    <h2>{{ ended }}</h2>
     <ds-alert variant="{{ "danger" if run.state == "FAILED" else "warning" }}" label="{{ "Drafts were saved" if run.drafts else "No drafts were saved" }}">{{ run.error }}</ds-alert>
     {% if run.drafts %}{{ go("Check the drafts", run.next) }}
-    {% else %}<p>Nothing starts again by itself. The preview is free and shows the price of a new try.</p>
+    {% else %}<p>The preview is free and shows the price of a new try.</p>
     {{ go("Open the preview", run.next) }}{% endif %}
     {% endif %}
   </div>
-  <p class="prov num" id="run-facts"><span>{{ "Running for" if run.going else "Took" }} {{ run.seconds | round | int }} s</span>
-    <span>{% if run.cost_usd is none %}Cost not known{% else %}{{ "Spent so far" if run.going else "Spent" }} ${{ "%.3f" | format(run.cost_usd) }}{% endif %}{% if run.going %} of about ${{ "%.2f" | format(kind.cost) }}{% endif %}</span></p>
+  <p class="prov num" id="run-facts">{# When an interrupted run stopped isn't known, only when that was found out. #}{% if run.state != "INTERRUPTED" %}<span>{{ "Running for" if run.going else "Took" }} {{ run.seconds | round | int }} s</span>{% endif %}
+    <span>{% if run.cost_usd is none %}Cost not known{% else %}{{ "Spent so far" if run.going else "Spent" }} ${{ "%.4f" | format(run.cost_usd) }}{% endif %}{% if run.going %} of about ${{ "%.2f" | format(kind.cost) }}{% endif %}</span></p>
   <ol class="steps">
     {% for s in run.steps %}
     {% set css, sign, words = DOT[s.state] %}

@@ -191,7 +191,15 @@ def run_or_404(conn: Connection, run_id: int) -> dict:
 
 
 def run_context(run: dict) -> dict:
-    return {"run": run, "kind": KINDS[run["kind"]], "about": ABOUT, "said": said(run)}
+    return {"run": run, "kind": KINDS[run["kind"]], "about": ABOUT, "said": said(run),
+            "ended": ended(run)}
+
+
+def ended(run: dict) -> str:
+    """How a run without a good end stopped, and at which step."""
+    step = next((s["title"] for s in run["steps"] if s["state"] == run["state"]), None)
+    what = "The run failed" if run["state"] == "FAILED" else "The run was interrupted"
+    return f"{what} at step “{step}”" if step else what
 
 
 def said(run: dict) -> str:
@@ -199,7 +207,7 @@ def said(run: dict) -> str:
     if run["state"] == "DONE":
         return "The drafts are ready."
     if not run["going"]:
-        return run["error"]
+        return f"{ended(run)}. {run['error']}"
     at = next((n for n, s in enumerate(run["steps"], start=1) if s["key"] == run["current_step"]), None)
     if at is None:                       # between two steps, or not at the first one yet
         return "Working."
