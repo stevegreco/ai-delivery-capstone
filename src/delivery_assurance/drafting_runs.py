@@ -253,6 +253,8 @@ def now() -> str:
 
 def cost_so_far(conn: Connection, trace_id: str | None) -> Decimal | None:
     """What the run's recorded calls cost. None: there are calls, but no price is known for them."""
+    if trace_id is None:         # it ended before its first call; old calls have no trace_id either
+        return Decimal(0)
     calls, cost = conn.execute(select(func.count(), func.sum(LlmCall.cost_usd))
                                .where(LlmCall.trace_id == trace_id)).one()
     return cost if calls else Decimal(0)
@@ -278,7 +280,7 @@ def end_dead_runs(conn: Connection) -> None:
         if row is None:
             continue
         # It may have died after saving its drafts and before saying so.
-        output_id = conn.execute(select(GroundedOutput.id).join(
+        output_id = row["trace_id"] and conn.execute(select(GroundedOutput.id).join(
             LlmCall, LlmCall.id == GroundedOutput.answer_call_id).where(
             LlmCall.trace_id == row["trace_id"])).scalar_one_or_none()
         saved = drafts_of(conn, row["kind"], output_id)
@@ -350,6 +352,4 @@ def next_page(row, drafts: int) -> str:
     kind, ac = row["kind"], row["source_ac"]
     if drafts:
         return f"/review?{urlencode({'type': kind, 'ac': ac, 'drafted': row['output_id']})}"
-    query = {"focus": row["focus"], "failed": row["output_id"]}
-    query = urlencode({k: v for k, v in query.items() if v})
-    return f"/draft/{kind}/{ac}" + (f"?{query}" if query else "")
+    return f"/draft/{kind}/{ac}" + (f"?{urlencode({'focus': row['focus']})}" if row["focus"] else "")
