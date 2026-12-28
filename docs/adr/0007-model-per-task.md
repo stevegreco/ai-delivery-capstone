@@ -1,6 +1,6 @@
 # ADR 0007: Which model handles which task
 
-- **Status:** Accepted, 2026-12-23 (drafted by Claude from Steve's decision of 2026-12-22; corrected after Steve questioned the Haiku result; approved by Steve). **Amended 2026-12-28:** the AC classifier moves to Sonnet 5.6. drafted by Claude from Steve's decision; approved by Steve
+- **Status:** Accepted, 2026-12-23 (drafted by Claude from Steve's decision of 2026-12-22; corrected after Steve questioned the Haiku result; approved by Steve). **Amended 2026-12-28:** the AC classifier moves to Sonnet 5.6 (drafted by Claude from Steve's decision; approved by Steve)
 - **Date:** 2026-12-22
 - **Decider:** Steve Greco
 - **Issue:** W6-03 (Compare two or more models)
