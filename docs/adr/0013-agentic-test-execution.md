@@ -1,6 +1,6 @@
 # ADR 0013: Agentic test execution on the mock runner
 
-- **Status:** Proposed, 2026-12-28 (drafted by Claude from Steve's decisions D1–D6; the build choices below wait for Steve's approval)
+- **Status:** Accepted, 2026-12-28 (Steve approved D1–D6 and the build choices below; drafted by Claude)
 - **Date:** 2026-12-28
 - **Decider:** Steve Greco
 - **Issue:** W8-04 (agentic test execution with approval gates)
@@ -27,7 +27,7 @@ Golden scenario G-010 asks the system to run one approved test in QA and summari
 | D5 | What the model controls | A person names the requirement. The model picks the test and build and says why. It gets the three read tools and `run_test_case`. Code owns the stops, the final state and the outcome | A person names the test and build; a search tool outside the contract |
 | D6 | Where the approval happens | The command line: `uv run agent-run REQ-042` waits for `approve` or `reject` | A page in the app, which needs save and resume |
 
-Choices made while building, within these decisions (**to be confirmed by Steve**):
+Choices made while building, within these decisions (confirmed by Steve, 2026-12-28):
 - **The trace hides outcomes and shows run dates.** With outcomes, the model could pick a build because it passed. Without dates, it picked the wrong build (see Consequences).
 - **The approver is warned when a newer run exists** for the proposed test.
 - **`reason` is an extra argument** the model must fill in. The approver sees it, and the runner never does, because it isn't in the contract.
