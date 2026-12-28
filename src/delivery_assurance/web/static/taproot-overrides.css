@@ -63,6 +63,7 @@ ds-link::part(link) {
   ds-link[variant="standalone"]::part(link) {
     display: inline-flex;
     align-items: center;
+    gap: .25em;
     min-height: 44px;
   }
 }

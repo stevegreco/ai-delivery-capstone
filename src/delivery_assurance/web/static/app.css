@@ -297,6 +297,7 @@ blockquote.quote { white-space: pre-wrap; }
 
 /* Tall enough that the decision can stay in sight without hiding the draft. */
 @media (min-width: 1281px) and (min-height: 860px) {
+  html:has(.bar.stick) { scroll-padding-bottom: 320px; }      /* what has focus stays above it */
   .bar.stick { position: sticky; z-index: 2; bottom: 0; box-shadow: var(--ds-semantic-elevation-lg); }
 }
 

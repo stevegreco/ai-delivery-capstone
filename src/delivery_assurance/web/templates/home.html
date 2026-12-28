@@ -52,7 +52,7 @@
       {% if r.blockers %}
       <details class="blocks sm"{% if loop.first %} open{% endif %}><summary>What blocks it<span class="sr"> ({{ r.release }})</span> {{ icon("down", 14, "turn") }}</summary>
         <ul class="col g6">
-          {% for b in r.blockers %}<li class="row g6">{{ id_link(b.item) }}<span>{{ b.title }}</span><span class="mut">{{ b.owner ~ ", " if b.owner }}{{ b.what[:1] | lower }}{{ b.what[1:] }}</span></li>
+          {% for b in r.blockers %}<li>{{ id_link(b.item) }} {{ b.title }} · <span class="mut">{{ b.owner ~ ", " if b.owner }}{{ b.what[:1] | lower }}{{ b.what[1:] }}</span></li>
           {% endfor %}
         </ul></details>
       {% endif %}
