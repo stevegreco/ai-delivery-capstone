@@ -66,7 +66,7 @@ ACTION_ORDER = ["NEW_TEST_REQUIRED", "REGENERATE", "REVALIDATE", "NO_ACTION"]
 
 
 def render(conn: Connection, change_ids: list[str] | None = None, release: str | None = None,
-           what_if: tuple[str, str] | None = None) -> str:
+           what_if: tuple[str, str] | None = None, project: str = "REFERENCE") -> str:
     """The impact list and the stale-test list as Markdown. Formatting only: every row and
     action comes from the queries above."""
     from collections import Counter
@@ -74,10 +74,10 @@ def render(conn: Connection, change_ids: list[str] | None = None, release: str |
 
     from delivery_assurance.report import table
 
-    rows = impacted_items(conn, change_ids, what_if)
+    rows = impacted_items(conn, change_ids, what_if, project)
     if release:
         rows = [r for r in rows if r["target_release"] == release]
-    stale = [] if what_if else stale_tests(conn, release)
+    stale = [] if what_if else stale_tests(conn, release, project)
     if change_ids:   # stale tests on the changed requirements only, not on widened ones
         changed = {r["item_id"] for r in rows if r["item_type"] == "REQUIREMENT"}
         stale = [s for s in stale if s["requirement"] in changed]
@@ -101,7 +101,7 @@ def render(conn: Connection, change_ids: list[str] | None = None, release: str |
     if what_if:
         out += [f"No change in requirement_changes.csv is a {what_if[0]} on {what_if[1]}: this is a "
                 "hypothetical change applied to every requirement in the domain.", ""]
-    else:
+    elif project == "REFERENCE":   # Doc 07's table names the reference project's changes only
         conflicts = doc07_conflicts(conn)
         out += ["## Doc 07 against the CSV", "",
                 "Doc 07's impact table (DOC-07-T1) names four changes. The CSV wins; a row that "
@@ -116,7 +116,7 @@ def render(conn: Connection, change_ids: list[str] | None = None, release: str |
     for change_id, group in groupby(rows, key=lambda r: r["change_id"]):
         group = list(group)
         c = group[0]
-        cites = doc07_citations(conn, c["change_type"], _description(conn, change_id, what_if))
+        cites = doc07_citations(conn, c["change_type"], _description(conn, change_id, what_if, project))
         reqs = sorted({r["item_id"] for r in group if r["item_type"] == "REQUIREMENT" and r["item_id"]})
         forecast = " · **forecast**" if c["forecast"] else ""
         out += [f"### {change_id} · {c['change_type']} · {c['change_status']}{forecast}", "",
@@ -144,11 +144,13 @@ def render(conn: Connection, change_ids: list[str] | None = None, release: str |
     return "\n".join(out)
 
 
-def _description(conn: Connection, change_id: str, what_if: tuple[str, str] | None) -> str | None:
+def _description(conn: Connection, change_id: str, what_if: tuple[str, str] | None,
+                 project: str) -> str | None:
     if what_if:
         return f"{what_if[0]} on the {what_if[1]} domain"
-    return conn.execute(text("SELECT change_description FROM requirement_change "
-                             "WHERE external_id = :c"), {"c": change_id}).scalar()
+    return conn.execute(text("SELECT c.change_description FROM requirement_change c "
+                             "JOIN project p ON p.id = c.project_id AND p.key = :project "
+                             "WHERE c.external_id = :c"), {"c": change_id, "project": project}).scalar()
 
 
 def main() -> None:
@@ -162,10 +164,12 @@ def main() -> None:
                                           "on requirements in its scope")
     parser.add_argument("--what-if", nargs=2, metavar=("CHANGE_TYPE", "DOMAIN"),
                         help="a hypothetical change on every requirement in a domain")
+    parser.add_argument("--project", default="REFERENCE", help="project key, e.g. DEMO (W8-02)")
     parser.add_argument("--out", help="write the report to this file instead of stdout")
     args = parser.parse_args()
     with get_engine().connect() as conn:
-        report = render(conn, args.change, args.release, tuple(args.what_if) if args.what_if else None)
+        report = render(conn, args.change, args.release, tuple(args.what_if) if args.what_if else None,
+                        args.project)
     if args.out:
         with open(args.out, "w") as f:
             f.write(report)

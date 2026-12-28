@@ -59,12 +59,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ac", action="append", help="approved AC external ID; repeatable")
     ap.add_argument("--focus", help="what to test, in your own words; applies to every --ac")
+    ap.add_argument("--project", default="REFERENCE", help="project key, e.g. DEMO (W8-02)")
     ap.add_argument("--demo", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="print the packs, call nothing")
     ap.add_argument("--judge-model")
     a = ap.parse_args()
     if a.demo == bool(a.ac):
         ap.error("give --ac or --demo")
+    if a.demo and a.project != "REFERENCE":
+        ap.error("--demo is a fixed set of reference ACs; use --ac with --project")
     jobs = demo_set() if a.demo else [(ac, a.focus) for ac in a.ac]
     engine, runs = get_engine(), []
     if not a.dry_run:
@@ -72,7 +75,7 @@ def main() -> None:
     for ac, focus in jobs:
         with engine.connect() as conn:
             try:
-                target, domain = load_test_target(conn, ac)
+                target, domain = load_test_target(conn, ac, a.project)
             except (KeyError, ValueError) as e:
                 ap.error(str(e))
             pack = build_test_pack(conn, target, domain, focus=focus)

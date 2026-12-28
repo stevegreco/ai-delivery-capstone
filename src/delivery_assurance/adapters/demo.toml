@@ -1,0 +1,57 @@
+# The §26 end-to-end scenario as a small demo project (W8-02 D2). SYNTHETIC: written for this
+# project, not part of the supplied dataset, which has no change from a 30-day refund rule to a
+# 14/30-day one. It shows the rule after the change; the tests and runs are from before it.
+# Read by delivery_assurance.adapters.tabular. The files already use the canonical column names.
+# Walkthrough: demo/README.md
+
+[project]
+key = "DEMO"
+name = "Demo: refund window change (synthetic)"
+dir = "demo/refund_window"
+
+[files]
+requirements = "requirements.csv"
+requirement_changes = "requirement_changes.csv"
+user_stories = "user_stories.csv"
+acceptance_criteria = "acceptance_criteria.csv"
+test_cases = "test_cases.csv"
+traceability_links = "traceability_links.csv"
+test_executions = "test_executions.csv"
+release_scope = "release_scope.csv"
+api_endpoints = "api_endpoints.csv"
+
+[tables.requirements]
+from = "requirements"
+columns = { requirement_id = "requirement_id", epic_id = "epic_id", domain = "domain", title = "title", description = "description", requirement_type = "requirement_type", priority = "priority", status = "status", release = "release", owner = "owner", version = "version", effective_date = "effective_date", approval_status = "approval_status" }
+
+[tables.requirement_changes]
+from = "requirement_changes"
+columns = { change_id = "change_id", requirement_id = "requirement_id", change_type = "change_type", change_description = "change_description", requested_date = "requested_date", target_release = "target_release", status = "status", requestor = "requestor" }
+
+[tables.user_stories]
+from = "user_stories"
+columns = { story_id = "story_id", requirement_id = "requirement_id", epic_id = "epic_id", story = "story", sprint = "sprint", story_points = "story_points", status = "status" }
+
+[tables.acceptance_criteria]
+from = "acceptance_criteria"
+columns = { acceptance_criterion_id = "acceptance_criterion_id", requirement_id = "requirement_id", criterion = "criterion", criterion_type = "criterion_type", status = "status" }
+
+[tables.test_cases]
+from = "test_cases"
+columns = { test_case_id = "test_case_id", requirement_id = "requirement_id", domain = "domain", title = "title", test_type = "test_type", preconditions = "preconditions", steps = "steps", expected_result = "expected_result", automation_status = "automation_status", status = "status", owner = "owner" }
+
+[tables.traceability_links]
+from = "traceability_links"
+columns = { link_id = "link_id", requirement_id = "requirement_id", acceptance_criterion_id = "acceptance_criterion_id", test_case_id = "test_case_id", link_type = "link_type", status = "status" }
+
+[tables.test_executions]
+from = "test_executions"
+columns = { execution_id = "execution_id", test_case_id = "test_case_id", release = "release", environment = "environment", executed_at = "executed_at", outcome = "outcome", duration_seconds = "duration_seconds", build_id = "build_id", evidence_uri = "evidence_uri" }
+
+[tables.release_scope]
+from = "release_scope"
+columns = { release = "release", requirement_id = "requirement_id", in_scope = "in_scope", release_blocking = "release_blocking", business_owner = "business_owner" }
+
+[tables.api_endpoints]
+from = "api_endpoints"
+columns = { endpoint_id = "endpoint_id", path = "path", method = "method", domain = "domain", purpose = "purpose", response_codes = "response_codes", authentication = "authentication", idempotency_required = "idempotency_required" }
