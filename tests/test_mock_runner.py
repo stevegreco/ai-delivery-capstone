@@ -49,9 +49,16 @@ def test_the_trace_says_what_can_run_but_not_how_it_went():
     with runner() as r:
         trace = r.get_requirement_trace("REQ-042")
     tests = {t["test_case_id"]: t for t in trace["tests"]}
-    assert tests["TC-0058"]["eligible"] and set(tests["TC-0058"]["builds"]) == {"build-2127", "build-2213"}
+    assert tests["TC-0058"]["eligible"] and {b["build_id"] for b in tests["TC-0058"]["builds"]} == {"build-2127", "build-2213"}
     assert not tests["TC-0059"]["eligible"] and "CANDIDATE" in tests["TC-0059"]["not_eligible_because"]
     assert "PASS" not in str(trace) and "FAIL" not in str(trace)
+
+
+def test_builds_are_ordered_by_run_date_not_number():
+    with runner("REQ-015") as r:
+        [test] = r.get_requirement_trace("REQ-015")["tests"]
+    assert [(b["build_id"], b["last_run"]) for b in test["builds"]] == [
+        ("build-2135", "2026-10-10"), ("build-2202", "2026-09-12"), ("build-2265", "2026-09-06")]
 
 
 def test_a_run_replays_the_recorded_row():

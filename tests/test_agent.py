@@ -178,6 +178,7 @@ def test_a_summary_that_oversteps_is_withheld_but_kept(go):
 def test_summary_rules():
     result = {"outcome": "FAIL", "replay_of": "EX-00173", "test_case_id": "TC-0058"}
     assert summary_problems(SUMMARY, result) == []
+    assert summary_problems("TC-0058 failed (EX-00173).", result) == []
     assert any("passed" in p for p in summary_problems(SUMMARY + " It passed.", result))
     assert len(summary_problems("All good.", result)) == 3
 
@@ -200,6 +201,15 @@ def test_a_stale_test_is_flagged_to_the_approver(go):
     assert person.asked[0].warnings and "Stale test" in agent.show_proposal(person.asked[0])
 
 
+def test_the_approver_is_told_when_a_newer_run_exists(go):
+    """REQ-015: the newest QA run FAILED; the highest build number is an older PASS."""
+    person = Person(approved=False)
+    for build in ("build-2265", "build-2135"):
+        go(propose(test_case_id="TC-0021", build_id=build), person=person, requirement="REQ-015")
+    old, newest = ([w for w in p.warnings if "newest" in w] for p in person.asked)
+    assert "build-2135, 2026-10-10" in old[0] and newest == []
+
+
 def test_unknown_requirement_records_no_run():
     with pytest.raises(RunnerError, match="REQ-999"):
         run_agent("REQ-999", Person(), turn_fn=script(TRACE))
@@ -208,8 +218,8 @@ def test_unknown_requirement_records_no_run():
 def golden(monkeypatch, go, *turns):
     from delivery_assurance import golden_scorers as gs
     from delivery_assurance.golden import load_scenarios
-    monkeypatch.setattr(agent, "run_agent", lambda req, approver, *, llm_options, **kw: go(
-        *turns, person=approver, requirement=req, **kw))
+    monkeypatch.setattr(agent, "run_agent", lambda _, approver, *, llm_options, **kw: go(
+        *turns, person=approver, **kw))          # the scripted turns are about REQ-042
     s = next(s for s in load_scenarios() if s.id == "G-010")
     return gs.scorer_for(s)(None, s, gs.Options()), s.expected_state
 

@@ -141,8 +141,8 @@ class MockRunner:
     # --- READ tools ---
 
     def get_requirement_trace(self, requirement_id: str) -> dict:
-        """The tests linked to the requirement, and the builds each was run on. It lists the
-        builds without their outcomes: a model that saw them could pick a build that passed."""
+        """The tests linked to the requirement, and the builds each was run on, with dates. It
+        leaves out the outcomes: a model that saw them could pick a build that passed."""
         if requirement_id != self.requirement:
             raise RunnerError(f"this request is about {self.requirement}, not {requirement_id}")
         rows = run_sql(self.conn, "agent/requirement_tests", requirement=requirement_id,
