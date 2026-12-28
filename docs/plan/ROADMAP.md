@@ -47,6 +47,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 17 · Remaining order.** Re-checked against the use case. W8-04 back in scope, after the change-impact, readiness and Sets work. The plan documents were consolidated: one statement of work, status on every issue. The old suggestions list was triaged: S15 and S16 became W8-07 and W8-08, the held-out and injection checks went into W8-02, and the rest were applied or dropped.
 - **Dec 22 · Model comparison.** W6-03 starts with Haiku 5.5 for both answers and judging, and moves a task to Sonnet 5.6 or Opus 5.6 only if the evaluation shows it needs one. Token use and cost per useful result are the main output.
 - **Dec 28 · Agentic execution.** W8-04 is core and v1 only. The mock runner replays recorded runs, which never count as readiness evidence, and a person approves every run.
+- **Dec 28 · Final review.** Re-checked against the use case. Four gaps added to W8-02: the §26 scenario end to end, a first approved AI test, ambiguity in readiness, and a current scorecard with every golden scored.
 
 ## The original plan
 
