@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% from "macros.html" import page_head, release_tabs %}
 {% block title %}{{ result.release }}{% endblock %}
 {% block content %}
-<p class="small"><ds-link href="/">Releases</ds-link> / {{ result.release }}</p>
-<h1>Release {{ result.release }} <ds-badge variant="{{ badge(result.decision) }}">{{ label(result.decision) }}</ds-badge></h1>
-{% block summary %}{% endblock %}
-
-{# Readiness and Coverage are separate addresses, so they are links, not ds-tabs
-   (component.tabs: "Move between separate pages ... Use Link instead"). #}
-<nav class="subnav" aria-label="Release views">
-  <a href="/releases/{{ result.release }}"{% if tab == 'readiness' %} aria-current="page"{% endif %}>Readiness</a>
-  <a href="/releases/{{ result.release }}/coverage"{% if tab == 'coverage' %} aria-current="page"{% endif %}>Coverage</a>
-</nav>
-
+{% set view = "/coverage" if tab == "coverage" else "" %}
+{% set right %}
+<ds-badge variant="{{ badge(result.decision) }}">{{ label(result.decision) }}</ds-badge>
+<ds-select id="release" label="Release" value="/releases/{{ result.release }}{{ view }}" style="width: 8.5rem">
+  {% for r in site.releases | sort(reverse=true) %}<option value="/releases/{{ r }}{{ view }}">{{ r }}</option>{% endfor %}
+</ds-select>
+{% endset %}
+{% set title %}{% block heading %}{% endblock %}{% endset %}
+{% set sub %}{% block summary %}{% endblock %}{% endset %}
+{{ page_head(title, sub, [("Releases", "/")], result.release, right) }}
+{{ release_tabs(result.release, "/releases/" ~ result.release ~ view) }}
 {% block release_content %}{% endblock %}
 {% endblock %}

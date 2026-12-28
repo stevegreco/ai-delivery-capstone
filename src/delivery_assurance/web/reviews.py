@@ -161,6 +161,11 @@ def waiting(conn: Connection) -> list[Draft]:
                                          d.state.requirement, d.state.source_ac))
 
 
+def by_requirement(drafts: list[Draft]) -> list[tuple[str, list[Draft]]]:
+    """Drafts in queue order, grouped: a requirement's drafts are already together."""
+    return [(req, list(g)) for req, g in groupby(drafts, key=lambda d: d.state.requirement)]
+
+
 @dataclass
 class Job:
     """One of the two kinds of decision, and the drafts waiting for it."""
@@ -169,7 +174,7 @@ class Job:
 
     @property
     def groups(self) -> list[tuple[str, list[Draft]]]:
-        return [(req, list(g)) for req, g in groupby(self.drafts, key=lambda d: d.state.requirement)]
+        return by_requirement(self.drafts)
 
     @property
     def counts(self) -> Counter:
@@ -189,16 +194,22 @@ class Place:
     total: int
     previous: str | None      # both wrap around, so a skipped draft comes up again
     next: str | None
+    drafts: list[Draft]       # the ones it stands among, for the list beside it
+
+    @property
+    def groups(self) -> list[tuple[str, list[Draft]]]:
+        return by_requirement(self.drafts)
 
 
 def place(conn: Connection, d: Draft, filters: Filters) -> Place:
     drafts = [x for x in waiting(conn) if x.kind == d.kind]
-    shown = [x.ref for x in drafts if filters.keep(x)]
+    near = [x for x in drafts if filters.keep(x)]
+    shown = [x.ref for x in near]
     # Start from every draft of its kind: it may be outside the filters it was opened with.
     at = next((i for i, x in enumerate(drafts) if x.ref == d.ref), len(drafts))
     others = [x.ref for x in drafts[at + 1:] + drafts[:at] if filters.keep(x)]
     return Place(shown.index(d.ref) + 1 if d.ref in shown else None, len(shown),
-                 others[-1] if others else None, others[0] if others else None)
+                 others[-1] if others else None, others[0] if others else None, near)
 
 
 def just_recorded(conn: Connection, id_: int | None) -> dict | None:

@@ -58,16 +58,27 @@ def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
                                       status_code=exc.status_code, headers=exc.headers)
 
 
+def coverage(conn: Connection, release: str) -> list[dict]:
+    """Requirements in scope and with an active test, by priority."""
+    return run_sql(conn, "coverage_by_priority", release=release, project=PROJECT)
+
+
 # --- Pages ----------------------------------------------------------------------
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, conn: Connection = Depends(db)):
     """Every release with its readiness decision and reason counts."""
     releases = []
-    for row in run_sql(conn, "releases", project=PROJECT):
+    for row in reversed(run_sql(conn, "releases", project=PROJECT)):      # newest first
         result = assess(conn, row["release"], PROJECT)
-        counts = Counter(r["impact"] for r in result.reasons)
-        releases.append({**row, "decision": result.decision, "counts": counts})
+        blocking = [r for r in result.reasons if r["impact"] == "BLOCKED"]
+        rows = reasons.reason_rows(conn, row["release"], blocking)
+        releases.append({
+            **row, "decision": result.decision, "counts": Counter(r["impact"] for r in result.reasons),
+            "covered": sum(p["covered"] for p in coverage(conn, row["release"])),
+            "defects": sum(r["rule"] not in BLOCKING_GAP_RULES for r in blocking),
+            "gaps": sum(r["rule"] in BLOCKING_GAP_RULES for r in blocking),
+            "blockers": [r for group in rows.values() for r in group]})
     return page(request, "home.html", conn, release="", releases=releases,
                 todo=explore.criteria_to_work_on(conn))
 
@@ -169,6 +180,7 @@ def release_readiness(request: Request, release: str, conn: Connection = Depends
     return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
                 scope=scope, rows=reasons.reason_rows(conn, release, result.reasons),
                 rules=rule_results(result), summary=stored_summary(conn, result),
+                by_priority=coverage(conn, release),
                 ambiguity=result.ambiguity)
 
 
@@ -182,7 +194,7 @@ def release_coverage(request: Request, release: str, conn: Connection = Depends(
     gaps = requirement_gaps(conn, release, PROJECT)
     by_priority = [{**p, "blocking": sum(g["priority"] == p["priority"] and g["requirement"] in blocking
                                          for g in gaps)}
-                   for p in run_sql(conn, "coverage_by_priority", release=release, project=PROJECT)]
+                   for p in coverage(conn, release)]
     acs = ac_gaps(conn, release, PROJECT)
     hygiene = test_hygiene(conn, PROJECT)
     return page(request, "coverage.html", conn, release=release, result=result, tab="coverage",
@@ -233,6 +245,7 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         runs = {r["test"]: r for r in requirement_evidence(conn, item, PROJECT)}
         context["trace"] = [row | runs.get(row["test"], {})
                             for row in requirement_chain(conn, item, PROJECT)]
+        context["trail"] = items.trail(conn, item, context["trace"], PROJECT)
         context["step"] = next((row for r, row in context.get("effects", ())
                                 if r["rule"].startswith("UNCOVERED") and row.href != f"/items/{item}"), None)
     if kind == "AC":
@@ -250,6 +263,8 @@ def item_page(request: Request, item: str, conn: Connection = Depends(db)):
         title_ids += [t["ac"] for t in context["trace"] if t.get("ac")]
         title_ids += [t["test"] for t in context["trace"] if t.get("test")]
     context["item_titles"] = items.titles(conn, title_ids, PROJECT)
+    if "trail" in context:      # what a run would cost, beside the link that leads to its free preview
+        context["draft_cost"] = drafting.KINDS["test"].cost
     return page(request, "item.html", conn, **context)
 
 

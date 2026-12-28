@@ -15,6 +15,9 @@ from delivery_assurance.web import items
 from delivery_assurance.web.core import PROJECT, label
 
 SEVERITY = {"S1": "Critical", "S2": "High-severity", "S3": "Medium-severity", "S4": "Low-severity"}
+# What a person does about a defect. A documented risk acceptance can clear an S2, never an S1.
+DEFECT_STEP = {"OPEN_S1_DEFECT": "Fix and close the defect",
+               "OPEN_S2_DEFECT": "Fix the defect, or record an accepted risk"}
 OUTCOME = {"FAIL": "Latest run failed", "BLOCKED": "Latest run was blocked", "NOT_RUN": "Marked as not run"}
 
 
@@ -24,20 +27,33 @@ class Row:
     title: str
     priority: str
     what: str            # what is wrong
-    more: str            # who owns it, or where it happened
+    more: str            # where it happened, or why
     action: str          # an item ID, or a verb
     href: str
     anchor: str = ""     # the first row of a rule, so other pages can link to the rule
     impact: str = ""     # the reason's impact; ACCEPTED_RISK rows are shown apart (W6-02)
+    item: str = ""       # the ID the row is about: a defect, a test or the requirement itself
+    owner: str = ""      # the team that owns that defect or requirement
+    step: str = ""       # what to do next in words, when there is no page that does it
 
 
 def count(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else many or one + 's'}"
 
 
+def owners(conn: Connection, reqs: list[str]) -> dict[str, str]:
+    """The team that owns each requirement, where the records name one."""
+    return {r["id"]: r["owner"] for r in conn.execute(text("""
+        SELECT r.external_id AS id, r.owner FROM requirement r
+        JOIN project p ON p.id = r.project_id AND p.key = :project
+        WHERE r.external_id = ANY(:reqs) AND r.owner IS NOT NULL"""),
+        {"project": PROJECT, "reqs": sorted(set(reqs))}).mappings()}
+
+
 def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str, list[Row]]:
     """Every reason as a row, by rule."""
     titles = items.titles(conn, [r["requirement"] for r in reasons], PROJECT)
+    owner = owners(conn, [r["requirement"] for r in reasons])
     ids = [e for r in reasons for e in r["evidence"]]
     defects = {d["id"]: d for d in conn.execute(text("""
         SELECT d.external_id AS id, d.severity, d.status, d.owner_team, r.domain, rel.external_id AS logged
@@ -59,7 +75,7 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
         req = reason["requirement"]
         if reason["rule"] == "NO_SCOPE":     # about the release, not a requirement (W7-03)
             return Row(release, "Release scope", "release", reason["detail"], "", "Explore",
-                       f"/explore?release={release}")
+                       f"/explore?release={release}", item=release)
         a = reason.get("acceptance")
         if req in gaps and reason["rule"].startswith("UNCOVERED"):
             if not a:
@@ -68,6 +84,7 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             note = f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}"
             return replace(gaps[req], more=" · ".join(m for m in (note, gaps[req].more) if m))
         about = reason["evidence"][0]        # the defect or the test this reason is about
+        team, step = owner.get(req, ""), ""
         if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
             what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
                     else "Last pass predates a requirement change")
@@ -78,7 +95,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
             area = f" {d['domain'].lower()}" if d["domain"] else ""
             state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
             what = f"{SEVERITY.get(d['severity'], d['severity'])}{area} defect, {state}"
-            more = [d["owner_team"], f"logged in {d['logged']}" if d["logged"] != release else None]
+            more = [f"logged in {d['logged']}" if d["logged"] != release else None]
+            team, step = d["owner_team"] or "", "" if a else DEFECT_STEP.get(reason["rule"], "")
         elif run := next((runs[e] for e in reason["evidence"] if e in runs), None):
             what = OUTCOME.get(run["outcome"], label(run["outcome"]))
             more = [run["environment"], run["build_id"]]
@@ -89,7 +107,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict]) -> dict[str
         if a:                                # W6-02: who accepted the risk, and why
             more = [f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}", *more]
         return Row(req, titles.get(req, req), reason["priority"], what,
-                   " · ".join(m for m in more if m), about, f"/items/{about}")
+                   " · ".join(m for m in more if m), about, f"/items/{about}",
+                   item=about, owner=team, step=step)
 
     found: dict[str, list[Row]] = defaultdict(list)
     anchored: set[tuple[str, str]] = set()
@@ -108,7 +127,7 @@ def gap_rows(conn: Connection, gaps: list[dict]) -> list[Row]:
     """Requirements with no active test, each with the nearest next step: review the AI drafts
     that already wait, look at the tests that aren't active, draft one, or clarify the criteria."""
     reqs = [g["requirement"] for g in gaps]
-    titles = items.titles(conn, reqs, PROJECT)
+    titles, owner = items.titles(conn, reqs, PROJECT), owners(conn, reqs)
     tests, criteria = defaultdict(list), defaultdict(list)
     for r in conn.execute(text("""
             SELECT DISTINCT r.external_id AS requirement, t.external_id AS id, t.status
@@ -159,7 +178,8 @@ def gap_rows(conn: Connection, gaps: list[dict]) -> list[Row]:
         return "No test written", "It has no acceptance criteria either", "See requirement", f"/items/{req}"
 
     return [Row(g["requirement"], titles.get(g["requirement"], g["requirement"]), g["priority"],
-                *step(g["requirement"])) for g in gaps]
+                *step(g["requirement"]), item=g["requirement"], owner=owner.get(g["requirement"], ""))
+            for g in gaps]
 
 
 def criteria_by_requirement(conn: Connection, rows: list[dict], kind: str) -> list[dict]:

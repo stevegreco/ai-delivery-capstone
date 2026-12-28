@@ -1,84 +1,84 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import reason_list, criteria, fold_title, count %}
+{% from "macros.html" import reason_table, criteria, fold, count, status, id_link %}
 
 {% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
 {% set missing = blocking | length + others | length %}
 
+{% block heading %}{{ covered }} of {{ total }} requirements have an active test{% endblock %}
 {% block summary %}
-<p>{{ covered }} of {{ total }} requirements have an active test.
-  {%- if missing %} Of the {{ missing }} without one, {{ blocking | length or "none" }} block{{ "s" if blocking | length == 1 }} the release.{% endif %}</p>
-<p class="small muted by-rule">Only active tests count. Tests still waiting for review don't. <ds-link href="/explore?release={{ result.release }}">Browse every requirement</ds-link></p>
+{%- if missing %}Of the {{ missing }} without one, {{ blocking | length or "none" }} block{{ "s" if blocking | length == 1 }} {{ result.release }}.{% else %}Every requirement in {{ result.release }} has one.{% endif -%}
 {% endblock %}
 
-{% macro tests(rows) %}
-<ul class="rows wide">
-  {% for t in rows %}
-  <li><a href="/items/{{ t.test }}"><span>{{ t.title | replace("_", " ") }}</span>
-    <span class="small muted">{{ label(t.test_status) }}{% if t.requirements %} · <span class="id">{{ t.requirements }}</span>{% endif %}</span>
-    <span class="row-action"><span class="id">{{ t.test }}</span> <span aria-hidden="true">→</span></span></a></li>
-  {% endfor %}
-</ul>
+{% macro tests(rows, label) %}
+<div class="tw"><table class="t stack" aria-label="{{ label }}">
+  <thead><tr><th scope="col">Test</th><th scope="col">Status</th><th scope="col">Requirement</th></tr></thead>
+  <tbody>{% for t in rows %}
+    <tr><th scope="row">{{ id_link(t.test) }} <span class="reg">{{ t.title | replace("_", " ") }}</span></th>
+      <td data-l="Status">{{ status(t.test_status) }}</td>
+      <td data-l="Requirement"><span class="id">{{ t.requirements or "None" }}</span></td></tr>
+  {% endfor %}</tbody>
+</table></div>
 {% endmacro %}
 
 {% block release_content %}
-<h2>Coverage by priority</h2>
-<ul class="rows bars">
+<div class="two">
+<div class="col g24">
+<section class="card">
+  <div class="chead"><h2>Requirements with no active test <span class="mut reg">({{ missing }})</span></h2></div>
+  {% if blocking %}
+  <div class="pad col g4"><h3>{{ blocking | length }} block{{ "s" if blocking | length == 1 }} this release</h3>
+    <p class="sm mut">Release-blocking or P0, so each one needs an active test.</p></div>
+  {{ reason_table(blocking, "Gaps that block the release") }}
+  {% endif %}
+  {% if others %}
+  <div class="pad col g4"><h3>{{ others | length }} do{{ "es" if others | length == 1 }}n't block it</h3>
+    <p class="sm mut">{% if others | selectattr("priority", "equalto", "P1") | list %}A P1 gap still needs review. Lower priorities don't affect the decision.{% else %}Lower priority, so {{ "it doesn't" if others | length == 1 else "they don't" }} affect the decision.{% endif %}</p></div>
+  {{ reason_table(others, "Gaps that don't block the release") }}
+  {% endif %}
+  {% if not missing %}<p class="pad">Every requirement in scope has an active test.</p>{% endif %}
+</section>
+
+{% if approved or drafts or inactive or orphans %}
+<section class="card">
+  <div class="chead"><h2>Behind the numbers</h2></div>
+  <div class="list">
+  {% if approved %}
+  {% call fold("Approved criteria with no active test", approved | sum(attribute="criteria", start=[]) | length, "across " ~ count(approved | length, "requirement"), id="criteria") %}
+    <p class="sm mut">Some of these requirements already have an active test, but not one linked to the criterion.</p>
+    {{ criteria(approved, "/draft/test/", "Draft tests") }}
+  {% endcall %}
+  {% endif %}
+  {% if drafts %}
+  {% call fold("Draft criteria", drafts | sum(attribute="criteria", start=[]) | length, "not agreed yet, so not counted as gaps", id="drafts") %}
+    {{ criteria(drafts, "/draft/ac/", "Clarify") }}
+  {% endcall %}
+  {% endif %}
+  {% if inactive %}
+  {% call fold("Tests that aren't active", inactive | length, "in all releases, they don't count until they are", id="inactive") %}{{ tests(inactive, "Tests that aren't active") }}{% endcall %}
+  {% endif %}
+  {% if orphans %}
+  {% call fold("Tests with no requirement", orphans | length, "in all releases, they prove nothing until they're linked", id="unlinked") %}{{ tests(orphans, "Tests with no requirement") }}{% endcall %}
+  {% endif %}
+  </div>
+</section>
+{% endif %}
+</div>
+
+<section class="card pad col g16">
+  <h2>Coverage by priority</h2>
   {% for p in by_priority %}
-  {% set other = p.uncovered - p.blocking %}
-  <li>
-    <strong>{{ p.priority }}</strong>
-    <span class="bar" aria-hidden="true">
-      {%- for n, kind in [(p.covered, "covered"), (p.blocking, "blocking"), (other, "other")] if n %}<span class="{{ kind }}" style="flex-grow: {{ n }}"></span>{% endfor -%}
-    </span>
-    <span class="of">{{ p.covered }} of {{ p.in_scope }}</span>
-    <span class="small{{ " muted" if not p.blocking }}">
+  <div class="col g4">
+    <div class="row sp sm"><span class="b">{{ p.priority }}</span><span class="num">{{ p.covered }} of {{ p.in_scope }}</span></div>
+    <div class="meter" aria-hidden="true"><i style="width: {{ (100 * p.covered / p.in_scope) | round(1) }}%"></i>{% if p.blocking %}<i class="f" style="width: {{ (100 * p.blocking / p.in_scope) | round(1) }}%"></i>{% endif %}</div>
+    <p class="sm mut">
       {%- if not p.uncovered %}All have an active test
       {%- elif p.blocking == p.uncovered %}{{ p.uncovered }} missing, {{ "it blocks" if p.uncovered == 1 else "all block" }} the release
       {%- elif p.blocking %}{{ p.uncovered }} missing, {{ p.blocking }} block{{ "s" if p.blocking == 1 }} the release
       {%- else %}{{ p.uncovered }} missing, {{ "doesn't" if p.uncovered == 1 else "don't" }} block the release{% endif -%}
-    </span>
-  </li>
+    </p>
+  </div>
   {% endfor %}
-</ul>
-
-<h2>Requirements with no active test <span class="muted small">({{ missing }})</span></h2>
-{% if blocking %}
-<h3>{{ blocking | length }} block{{ "s" if blocking | length == 1 }} this release</h3>
-<p class="muted">Release-blocking or P0, so each one needs an active test.</p>
-{{ reason_list(blocking) }}
-{% endif %}
-{% if others %}
-<h3>{{ others | length }} do{{ "es" if others | length == 1 }}n't block it</h3>
-<p class="muted">{% if others | selectattr("priority", "equalto", "P1") | list %}A P1 gap still needs review. Lower priorities don't affect the decision.{% else %}Lower priority, so {{ "it doesn't" if others | length == 1 else "they don't" }} affect the decision.{% endif %}</p>
-{{ reason_list(others) }}
-{% endif %}
-{% if not missing %}<p>Every requirement in scope has an active test.</p>{% endif %}
-
-<div class="folds">
-{% if approved %}
-<details id="criteria">
-  {{ fold_title("Approved criteria with no active test", approved | sum(attribute="criteria", start=[]) | length, "across " ~ count(approved | length, "requirement")) }}
-  <p class="muted">Some of these requirements already have an active test, but not one linked to the criterion.</p>
-  {{ criteria(approved, "/draft/test/", "Draft tests") }}
-</details>
-{% endif %}
-{% if drafts %}
-<details id="drafts">
-  {{ fold_title("Draft criteria", drafts | sum(attribute="criteria", start=[]) | length, "across " ~ count(drafts | length, "requirement") ~ ", not agreed yet so not counted as gaps") }}
-  {{ criteria(drafts, "/draft/ac/", "Clarify") }}
-</details>
-{% endif %}
-{% if inactive %}
-<details id="inactive">
-  {{ fold_title("Tests that aren't active", inactive | length, "in all releases, they don't count until they are") }}
-  {{ tests(inactive) }}
-</details>
-{% endif %}
-{% if orphans %}
-<details id="unlinked">
-  {{ fold_title("Tests with no requirement", orphans | length, "in all releases, they prove nothing until they're linked") }}
-  {{ tests(orphans) }}
-</details>
-{% endif %}
+  <p class="sm mut">Only active tests count. Tests still waiting for review don't.</p>
+</section>
 </div>
 {% endblock %}

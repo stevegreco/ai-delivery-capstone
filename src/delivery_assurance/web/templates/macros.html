@@ -1,82 +1,190 @@
-{# Shared bits: an ID as a link, and a table of rows where ID-looking cells become links. #}
+{# Shared pieces. Class names match the design files, so their markup can be copied. #}
+{% from "icons.html" import icon %}
+
+{# --- Page ------------------------------------------------------------------ #}
+
+{# title, sub and right may hold markup: build them with {% set x %}...{% endset %}.
+   crumbs: (text, address) pairs, without the page itself. #}
+{% macro page_head(title, sub="", crumbs=(), here="", right="") %}
+<header class="head">
+  <div>
+    {% if crumbs %}<nav class="crumb" aria-label="Breadcrumb">{% for text, href in crumbs %}<ds-link href="{{ href }}">{{ text }}</ds-link><span aria-hidden="true">/</span>{% endfor %}<span>{{ here }}</span></nav>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if sub %}<p class="mut big">{{ sub }}</p>{% endif %}
+  </div>
+  {% if right %}<div class="row">{{ right }}</div>{% endif %}
+</header>
+{% endmacro %}
+
+{# Tabs are separate addresses, so they are links, not ds-tabs (component.tabs).
+   tabs: (address, text, count or none). `current` is the address of this page. #}
+{% macro tabs(label, tabs, current) %}
+<nav class="tabs" aria-label="{{ label }}">
+  {% for href, name, n in tabs %}<a href="{{ href }}"{% if href == current %} aria-current="page"{% endif %}>{{ name }}{% if n %} <ds-badge variant="warning">{{ n }}</ds-badge>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro release_tabs(release, current) %}
+{{ tabs("Release " ~ release, [("/releases/" ~ release, "Readiness", none), ("/releases/" ~ release ~ "/coverage", "Coverage", none),
+                               ("/explore?release=" ~ release, "Traceability", none)], current) }}
+{% endmacro %}
+
+{% macro review_tabs(current, stale=0) %}
+{{ tabs("Review pages", [("/review", "Drafts", none), ("/review/history", "Decision history", none),
+                         ("/review/stale", "Stale approvals", stale)], current) }}
+{% endmacro %}
+
+{# --- Words ----------------------------------------------------------------- #}
+
+{# Marks text an AI wrote. Nothing else in the app is violet. #}
+{% macro ai(text="Written by AI") %}<ds-badge variant="info">{{ text }}</ds-badge>{% endmacro %}
+
+{% macro count(n, one, many="") %}{{ n }} {{ one if n == 1 else many or one ~ "s" }}{% endmacro %}
 
 {% macro id_link(i) -%}
   {%- if i -%}<ds-link href="{{ href_for(i) }}"><span class="id">{{ i }}</span></ds-link>{%- else -%}-{%- endif -%}
 {%- endmacro %}
 
-{% macro ids(items) -%}
-  <ul class="inline-list">
-  {%- for i in items %}<li>{{ id_link(i) }}</li>{% endfor -%}
-  </ul>
+{# A link that stands on its own and leads to the next step. #}
+{% macro go(text, href) %}<ds-link variant="standalone" href="{{ href }}">{{ text }} <span aria-hidden="true">→</span></ds-link>{% endmacro %}
+
+{% macro run_result(outcome) -%}
+<span{% if outcome in ("FAIL", "BLOCKED") %} class="bad"{% endif %}>{{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "was blocked", "NOT_RUN": "marked as not run"}.get(outcome, label(outcome) | lower) }}</span>
 {%- endmacro %}
 
-{# Rows from web/reasons.py: the requirement, what is wrong with it, and the next step. #}
-{% macro reason_list(rows) -%}
-<ul class="rows wide">
+{# --- Lists and tables ------------------------------------------------------ #}
+
+{# A row of a .list that opens. The browser opens it for a link into it. #}
+{% macro fold(title, n=none, about="", id="", open=false) %}
+<details class="fold"{% if id %} id="{{ id }}"{% endif %}{% if open %} open{% endif %}>
+  <summary class="pick"><span>{% if n is not none %}<span class="count">{{ n }}</span>{% endif %}{{ title }}{% if about %} <span class="sm mut">{{ about }}</span>{% endif %}</span>{{ icon("down", class="turn") }}</summary>
+  <div class="fold-body col g12">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{% macro cell(v, link=false, code=false) -%}
+  {%- if link -%}{{ id_link(v) }}
+  {%- elif code -%}{{ status(v) }}
+  {%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no
+  {%- elif v is none -%}-
+  {%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+
+{# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes.
+   On a phone each row stacks, with the header in front of each value. #}
+{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.", label="") -%}
+<div class="tw"><table class="t stack"{% if label %} aria-label="{{ label }}"{% endif %}>
+  <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+    {% for key, header in columns %}
+      {% if loop.first %}<th scope="row">{{ cell(row[key], key in link_cols, key in label_cols) }}</th>
+      {% else %}<td data-l="{{ header }}">{{ cell(row[key], key in link_cols, key in label_cols) }}</td>{% endif %}
+    {% endfor %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ columns | length }}">{{ empty }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
+
+{% macro status(code) %}{% if code %}<ds-badge variant="{{ badge(code) }}">{{ label(code) }}</ds-badge>{% else %}-{% endif %}{% endmacro %}
+
+{# Rows from web/reasons.py: what it is about, what is wrong, who owns it and the next step.
+   where="Details" shows where it happened instead of the owner, for test runs. #}
+{% macro reason_table(rows, label, where="Owner") -%}
+{% set next = namespace(any=false) %}
+{% for r in rows if r.step or r.action != r.item %}{% set next.any = true %}{% endfor %}
+<div class="tw"><table class="t stack" aria-label="{{ label }}">
+  <thead><tr><th scope="col" style="width: 44%">Item</th><th scope="col">Priority</th><th scope="col">{{ where }}</th>{% if next.any %}<th scope="col" style="width: 26%">Next step</th>{% endif %}</tr></thead>
+  <tbody>
   {% for r in rows %}
-  <li{% if r.anchor %} id="{{ r.anchor }}"{% endif %}><a href="{{ r.href }}">
-    <span><strong>{{ r.title }}</strong>
-      <span class="small muted"><span class="id">{{ r.requirement }}</span> · {{ r.priority }}</span></span>
-    <span>{{ r.what }}
-      <span class="small muted">{{ r.more }}</span></span>
-    <span class="row-action">{{ r.action }} <span aria-hidden="true">→</span></span>
-  </a></li>
+    <tr class="reason"{% if r.anchor %} id="{{ r.anchor }}"{% endif %}>
+      <th scope="row"><div class="col g4">
+        <span>{{ id_link(r.item) }} {{ r.title }}</span>
+        <span class="sm mut reg">{{ r.what }}
+          {%- set more = r.more if where == "Owner" else "" %}
+          {%- if more or r.item != r.requirement %}<br>{% if r.item != r.requirement %}for {{ id_link(r.requirement) }}{{ " · " if more }}{% endif %}{{ more }}{% endif %}</span>
+      </div></th>
+      <td data-l="Priority">{{ r.priority }}</td>
+      <td data-l="{{ where }}">{{ (r.owner if where == "Owner" else r.more) or "-" }}</td>
+      {% if next.any %}<td>{% if r.action != r.item %}{{ go(r.action, r.href) }}{% else %}<span class="mut">{{ r.step or "None" }}</span>{% endif %}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
+
+{# Requirements with an active test, by priority. The bar repeats the numbers above it. #}
+{% macro meters(by_priority) %}
+{% for p in by_priority %}
+<div class="col g4">
+  <div class="row sp sm"><span>{{ p.priority }}</span><span class="num">{{ p.covered }} of {{ p.in_scope }}</span></div>
+  <div class="meter" aria-hidden="true"><i style="width: {{ (100 * p.covered / p.in_scope) | round(1) if p.in_scope else 0 }}%"></i></div>
+</div>
+{% endfor %}
+{% endmacro %}
+
+{# Criteria under their requirement, from reasons.criteria_by_requirement. #}
+{% macro criteria(groups, href, action, open=false) %}
+<ul class="list">
+  {% for g in groups %}
+  {% set tested = g.criteria | selectattr("active_tests") | list | length %}
+  <li>{% set title %}<span class="id">{{ g.requirement }}</span> <span class="b">{{ g.title }}</span>{% endset %}
+  {% set about %}{{ g.priority }} · {{ count(g.criteria | length, "criterion", "criteria") }}{% if tested %}, {{ tested }} with a test{% endif %}{% if g.blocks %} · blocks {{ g.blocks | join(" and ") }}{% endif %}{% endset %}
+  {% call fold(title, about=about, open=open) %}
+    <ul class="col g16">
+      {% for c in g.criteria %}
+      <li class="row sp top nw g16"><div class="col g4">
+        <span class="sm mut">{{ id_link(c.ac) }}{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}</span>
+        <p>{{ c.text }}</p></div>
+        <span class="fixed">{{ go(action, href ~ c.ac) }}</span></li>
+      {% endfor %}
+    </ul>
+  {% endcall %}</li>
   {% endfor %}
 </ul>
-{%- endmacro %}
+{% endmacro %}
 
-{# A section that starts folded. The browser opens it for a link into it. #}
-{% macro fold_title(name, n, about) -%}
-<summary><h2>{{ name }} <span class="muted small">({{ n }})</span></h2> <span class="muted">{{ about }}</span></summary>
-{%- endmacro %}
+{# A criterion and what can be done with it, above the tests that verify it (the caller). #}
+{% macro branch(ac, status, text) %}
+<section class="li col">
+  <div class="row sp top nw g16">
+    <div class="col g4"><span class="sm mut">{{ id_link(ac) }} · {{ label(status) | lower }}</span><p>{{ text }}</p></div>
+    <span class="fixed">{% if status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac) }}{% endif %}</span>
+  </div>
+  {{ caller() }}
+</section>
+{% endmacro %}
 
-{% macro count(n, one, many="") %}{{ n }} {{ one if n == 1 else many or one ~ "s" }}{% endmacro %}
+{# --- Evidence and review --------------------------------------------------- #}
 
-{# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes. #}
-{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.") -%}
-<div class="table-wrap">
-  <table>
-    <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
-    <tbody>
-    {% for row in rows %}
-      <tr>
-      {% for key, header in columns %}
-        {% set v = row[key] %}
-        <td>
-        {%- if key in link_cols -%}{{ id_link(v) }}
-        {%- elif key in label_cols -%}{{ label(v) }}
-        {%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no
-        {%- elif v is none -%}-
-        {%- else -%}{{ v }}{%- endif -%}
-        </td>
-      {% endfor %}
-      </tr>
-    {% else %}
-      <tr><td colspan="{{ columns | length }}">{{ empty }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+{# The passages AI may use: each one folded, with its first words. A link to #pack-N opens it. #}
+{% macro sources(hits) %}
+<div class="list">
+  {% for h in hits %}
+  <details class="source"><summary class="pick"><span class="b num">{{ loop.index }}</span> <span class="id">{{ h.citation }}</span>{% if h.status and h.status != "CURRENT" %} <ds-badge variant="warning">{{ label(h.status) }}</ds-badge>{% endif %} <span class="mut sm peek">{{ shorten(h.body, 140) }}</span>{{ icon("down", 14, "turn") }}</summary>
+    <blockquote class="quote" id="pack-{{ loop.index }}">{{ h.body }}</blockquote></details>
+  {% else %}<p class="li">The search found no matching passages.</p>{% endfor %}
 </div>
-{%- endmacro %}
+{% endmacro %}
 
-{# Review decisions, newest first. with_item: name the draft too (the history page). #}
-{% macro decision_list(rows, with_item=false) -%}
-{% if rows %}
-<ol class="stack decisions">
+{# Review decisions, newest first. #}
+{% macro decision_list(rows) -%}
+<ol class="list">
   {% for d in rows %}
-  {% set ref = "T%d" | format(d.test_candidate_id) if d.test_candidate_id else d.candidate_id %}
-  <li>
-    <p><ds-badge variant="{{ badge(d.action) }}">{{ label(d.action) }}</ds-badge>
-      {% if with_item %}<ds-link href="/review/{{ ref }}"><span class="id">{{ ref }}</span></ds-link>{% endif %}
-      {% if d.external_id %}→ {{ id_link(d.external_id) }}{% endif %}
-      by <strong>{{ d.reviewer }}</strong>
-      <span class="muted small">{{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC · checks {{ label(d.check_status) | lower }} · {{ d.requirement }} v{{ d.requirement_version }} · #{{ d.id }}</span></p>
+  <li class="li col">
+    <p>{{ status(d.action) }}
+      {% if d.external_id %}now {{ id_link(d.external_id) }}, {% endif %}by <strong>{{ d.reviewer }}</strong>
+      <span class="mut sm">{{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC · checks {{ label(d.check_status) | lower }} · {{ d.requirement }} v{{ d.requirement_version }} · #{{ d.id }}</span></p>
     {% if d.note %}<p>{{ d.note }}</p>{% endif %}
-    {% if d.diff %}<pre class="diff small">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
+    {% if d.diff %}<pre class="quote">{{ d.diff.splitlines()[3:] | join("\n") }}</pre>{% endif %}
   </li>
   {% endfor %}
 </ol>
-{% else %}<p>None yet.</p>{% endif %}
 {%- endmacro %}
 
 {# Confirms a decision on the page the reviewer lands on next, so it names the draft. #}
@@ -88,61 +196,11 @@
 </ds-alert>
 {%- endmacro %}
 
-{# The review pages are separate addresses, so they are links, not ds-tabs. #}
-{% macro review_tabs(current, stale=0) -%}
-<nav class="subnav" aria-label="Review pages">
-  {% for href, name in [("/review", "Drafts"), ("/review/history", "Decision history"), ("/review/stale", "Stale approvals")] %}
-  <a href="{{ href }}"{% if href == current %} aria-current="page"{% endif %}>{{ name }}{% if href == "/review/stale" and stale %} <ds-badge variant="warning">{{ stale }}</ds-badge>{% endif %}</a>
-  {% endfor %}
-</nav>
-{%- endmacro %}
-
 {# The name goes on record. Once given, it is one line, with the field behind "Change name". #}
 {% macro reviewer_field(reviewer) %}
 {% set field %}<ds-text-field label="Your name" name="reviewer" required value="{{ reviewer }}"
   hint="Goes on record with the decision. There is no sign-in, so it isn't proof of who you are."></ds-text-field>{% endset %}
 {% if reviewer %}
-<details class="signed small"><summary><span class="muted">Recorded as</span> {{ reviewer }} <span class="change">Change name</span></summary>{{ field }}</details>
+<details class="signed sm"><summary><span class="mut">Recorded as</span> <span class="b">{{ reviewer }}</span> <span class="change">Change name</span></summary>{{ field }}</details>
 {% else %}{{ field }}{% endif %}
 {% endmacro %}
-
-{# Criteria under their requirement, from reasons.criteria_by_requirement. #}
-{% macro criteria(groups, href, action, open=false) %}
-<ul class="rows folded">
-  {% for g in groups %}
-  {% set tested = g.criteria | selectattr("active_tests") | list | length %}
-  <li><details{% if open %} open{% endif %}>
-    <summary>{{ g.title }} <span class="small muted"><span class="id">{{ g.requirement }}</span> · {{ g.priority }} · {{ count(g.criteria | length, "criterion", "criteria") }}{% if tested %}, {{ tested }} with a test{% endif %}{% if g.blocks %} · blocks {{ g.blocks | join(" and ") }}{% endif %}</span></summary>
-    <ul>
-      {% for c in g.criteria %}
-      <li><span class="small"><a class="id" href="/items/{{ c.ac }}">{{ c.ac }}</a>{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}<br>{{ c.text }}</span>
-        <ds-link href="{{ href }}{{ c.ac }}">{{ action }}</ds-link></li>
-      {% endfor %}
-    </ul>
-  </details></li>
-  {% endfor %}
-</ul>
-{% endmacro %}
-
-{# The passages AI may use: each one folded, with its first words. A link to #pack-N opens it. #}
-{% macro passages(hits) %}
-<div class="sources">
-  {% for h in hits %}
-  <details class="source"><summary><span class="muted">{{ loop.index }}</span> <code>{{ h.citation }}</code>{% if h.status and h.status != "CURRENT" %} <ds-badge variant="warning">{{ label(h.status) }}</ds-badge>{% endif %} <span class="muted small peek">{{ shorten(h.body, 140) }}</span></summary>
-    <blockquote class="small" id="pack-{{ loop.index }}">{{ h.body }}</blockquote></details>
-  {% else %}<p>The search found no matching passages.</p>{% endfor %}
-</div>
-{% endmacro %}
-
-{# A criterion and what can be done with it, above the tests that verify it. #}
-{% macro branch_head(ac, status, text) %}
-<div class="branch-head">
-  <p>{{ text }}<br><span class="small muted">{{ id_link(ac) }} · {{ label(status) | lower }}</span></p>
-  {% if status == "APPROVED" %}<ds-link href="/draft/test/{{ ac }}">Draft tests</ds-link>
-  {% else %}<ds-link href="/draft/ac/{{ ac }}">Clarify</ds-link>{% endif %}
-</div>
-{% endmacro %}
-
-{% macro run_result(outcome) -%}
-<span{% if outcome in ("FAIL", "BLOCKED") %} class="danger"{% endif %}>{{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "was blocked", "NOT_RUN": "marked as not run"}.get(outcome, label(outcome) | lower) }}</span>
-{%- endmacro %}

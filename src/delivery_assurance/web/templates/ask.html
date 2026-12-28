@@ -1,86 +1,98 @@
 {% extends "base.html" %}
-{% from "macros.html" import passages %}
-{% block title %}Ask the documents{% endblock %}
+{% from "macros.html" import page_head, sources, ai, fold, table %}
+{% from "icons.html" import icon %}
+{% block title %}Ask{% endblock %}
 {% block content %}
-<h1>Ask the documents</h1>
-<p>First a free search finds the matching passages. Then, if you want, AI writes an answer from only those passages, and a second AI call fact-checks each claim.</p>
+{{ page_head("Ask", "Every sentence in the answer names its source. If the documents don't say, the answer says so.") }}
 
-<form method="get" action="/ask" class="panel stack">
-  <h2>Step 1: Search the documents (free)</h2>
-  <ds-text-area label="Question" name="q" rows="3" required
-    hint="For example: What happens after a payment timeout?" value="{{ q }}"></ds-text-area>
-  <ds-checkbox name="archived" value="true" label="Include archived documents (for history questions only)"
-    {% if archived %}checked{% endif %}></ds-checkbox>
-  <ds-button type="submit" variant="{{ "secondary" if pack else "primary" }}">Find evidence</ds-button>
+<form method="get" action="/ask" class="col g12" role="search">
+  <div class="ask">
+    <label for="q" class="sr">Your question</label>{{ icon("ask", 18, "mut") }}
+    <input id="q" name="q" type="text" required value="{{ q }}" placeholder="What happens after a payment timeout?">
+    <ds-button type="submit" variant="{{ "secondary" if pack else "primary" }}">Find sources, free</ds-button>
+  </div>
+  <div class="row sp">
+    <p class="row g6 sm"><span class="mut">Try</span>
+      {% for try in ("When does an open defect block a release?", "What happens after a gateway timeout?", "Which tests does a rule change affect?") %}<ds-link href="/ask?q={{ try | urlencode }}">{{ try }}</ds-link>{{ "·" if not loop.last }} {% endfor %}</p>
+    <ds-checkbox name="archived" value="true" label="Include archived documents" style="width: auto"
+      {% if archived %}checked{% endif %}></ds-checkbox>
+  </div>
 </form>
 
+{% if pack %}
+<div class="two">
+<div class="col g24">
 {% if grounded %}
-<section class="panel">
-  <h2>Answer <ds-badge variant="{{ badge(grounded.status) }}">{{ label(grounded.status) }}</ds-badge></h2>
-  <p>{{ {"OK": "Every claim cites a passage below, and the fact-check found it supported.",
-         "FLAGGED": "At least one claim isn't fully backed by the passages. Check it before you rely on it.",
-         "BLOCKED": "A citation is missing or wrong, so the answer is withheld."}.get(grounded.status, "") }}</p>
+<article class="card pad col g16">
+  <div class="row sp"><h2 style="font-size: 1.1875rem">{{ q }}</h2>{% if grounded.answer %}{{ ai() }}{% endif %}</div>
+  {% if grounded.status != "OK" %}
+  <ds-alert variant="{{ "warning" if grounded.status == "FLAGGED" else "danger" }}" label="{{ label(grounded.status) }}">
+    {{- {"FLAGGED": "At least one claim isn't fully backed by the passages. Check it before you rely on it.",
+         "BLOCKED": "A citation is missing or wrong, so don't rely on this answer."}.get(grounded.status, "The answer couldn't be finished.") }}
+    {%- for p in grounded.problems %} {{ label(p.problem) }}, claim {{ p.claim }}: {{ p.detail }}{% endfor %}
+    {%- if grounded.error %} The AI call failed: {{ grounded.error }}{% endif -%}
+  </ds-alert>
+  {% endif %}
   {% if grounded.answer %}
-  <ol class="stack">
+  <ol class="col g16">
     {% for c in grounded.answer.claims %}
     {% set v = verdicts.get(loop.index) %}
-    <li>
-      {{ c.text }}
-      {% for n in c.cites %}<ds-link href="#pack-{{ n }}">[{{ n }}]</ds-link> {% else %}<em>(no citation)</em>{% endfor %}
-      {% if v %}<br><ds-badge variant="{{ badge(v.verdict) }}">{{ label(v.verdict) }}</ds-badge> <span class="small muted">{{ v.reason }}</span>{% endif %}
+    <li class="col g4"><p class="big">{{ c.text }}
+      {% for n in c.cites %}<a class="cite" href="#pack-{{ n }}" aria-label="Source {{ n }}">{{ n }}</a> {% else %}<em>(no citation)</em>{% endfor %}</p>
+      {% if v and v.verdict != "SUPPORTED" %}<p class="sm"><ds-badge variant="{{ badge(v.verdict) }}">{{ label(v.verdict) }}</ds-badge> <span class="mut">{{ v.reason }}</span></p>{% endif %}
     </li>
     {% endfor %}
   </ol>
-  {% for line in grounded.answer.not_covered %}
-  <p><ds-badge variant="info">Not covered in documents</ds-badge> {{ line }}</p>
-  {% endfor %}
+  {% if grounded.answer.not_covered %}
+  <div class="quote col g4"><h3>What the documents don't say</h3>{% for line in grounded.answer.not_covered %}<p>{{ line }}</p>{% endfor %}</div>
   {% endif %}
-  {% for p in grounded.problems %}
-  <p><ds-badge variant="danger">{{ label(p.problem) }}</ds-badge> Claim {{ p.claim }}: {{ p.detail }}</p>
-  {% endfor %}
-  {% if grounded.error %}<ds-alert variant="danger" label="The AI call failed">{{ grounded.error }}</ds-alert>{% endif %}
-
-  <details class="tech-details">
-    <summary>Cost and technical details</summary>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
-        <tbody>
-        {% for c in calls %}
-          <tr>
-            <td>{{ "Answer" if loop.first else "Fact-check" }}</td>
-            <td><code>{{ c.model }}</code></td>
-            <td>{{ c.input_tokens }} / {{ c.output_tokens }}</td>
-            <td>{{ c.latency_ms }} ms</td>
-            <td>{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
-            <td>#{{ c.call_id }}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
+  {% set backed = verdicts.values() | selectattr("verdict", "equalto", "SUPPORTED") | list | length %}
+  <div class="prov"><span class="{{ "ok" if grounded.status == "OK" else "warn" }}">{{ icon("check" if grounded.status == "OK" else "warn", 14) }}</span>
+    <span>{{ backed }} of {{ grounded.answer.claims | length }} claims supported by their sources</span><span>{{ pack.hits | length }} passages read</span></div>
+  {% endif %}
+  <details class="plain sm"><summary class="b">How this answer was made, and what it cost</summary>
+    <div class="col g12" style="padding-top: 10px">
+    <ol class="numbers"><li>Search found {{ pack.hits | length }} passages, by meaning and by keyword.</li><li>AI wrote an answer from those passages only.</li><li>Fixed rules checked that each citation exists.</li><li>A second AI call compared each claim with its source.</li></ol>
+    {% if verdicts %}<ul class="col g4">{% for v in verdicts.values() %}<li>Claim {{ v.claim }}: {{ label(v.verdict) | lower }}. <span class="mut">{{ v.reason }}</span></li>{% endfor %}</ul>{% endif %}
+    <div class="tw"><table class="t stack" aria-label="AI calls">
+      <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
+      <tbody>
+      {% for c in calls %}
+        <tr>
+          <th scope="row">{{ "Answer" if loop.first else "Fact-check" }}</th>
+          <td data-l="Model">{{ c.model }}</td>
+          <td data-l="Tokens in / out">{{ c.input_tokens }} / {{ c.output_tokens }}</td>
+          <td data-l="Speed">{{ c.latency_ms }} ms</td>
+          <td data-l="Cost">{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
+          <td data-l="Call ID">#{{ c.call_id }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="mut">Saved as record #{{ grounded.output_id }}{% if grounded.answer_call %}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>{% endif %}.</p>
     </div>
-    <p class="small muted">Saved as record #{{ grounded.output_id }}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>.</p>
   </details>
-</section>
-{% endif %}
-
-{% if pack %}
-{% if not grounded and pack.hits %}
-<section class="panel">
-  <h2>Step 2: Write a cited answer (uses AI)</h2>
-  <p>Makes 1 or 2 paid calls, usually a few cents. Each one is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
+</article>
+{% elif pack.hits %}
+<section class="card pad col g12">
+  <h2 style="font-size: 1.1875rem">{{ q }}</h2>
+  <p>The search found {{ pack.hits | length }} passages. AI can write an answer from only these, and a second AI call then checks each claim.</p>
   <form method="post" action="/ask">
     <input type="hidden" name="q" value="{{ q }}">
     <input type="hidden" name="archived" value="{{ 'true' if archived else '' }}">
     <ds-button type="submit" variant="primary">Answer from this evidence (paid)</ds-button>
   </form>
+  <p class="sm mut">1 or 2 paid calls, usually a few cents. Each one is logged on <ds-link href="/runs">Runs and cost</ds-link>.</p>
 </section>
+{% else %}
+<section class="card pad col"><h2>Nothing found</h2><p>No passage matches this question, so there is nothing to answer from. Try other words.</p></section>
 {% endif %}
+</div>
 
-<section class="panel">
-  <h2>{{ "What AI could use" if grounded else "What the search found" }} <span class="muted small">({{ pack.hits | length }} passages{% if pack.include_archived %}, including archived{% endif %})</span></h2>
-  <p>AI may use only these and cites them by number. Fixed code checks every citation against this list, so it can't invent a source.</p>
-  {{ passages(pack.hits) }}
+<section class="card">
+  <div class="chead col g4"><h2>Sources</h2><p class="sm mut">{{ pack.hits | length }} passages{% if pack.include_archived %}, including archived{% endif %}. AI may use only these. Code checks every citation against this list.</p></div>
+  {{ sources(pack.hits) }}
 </section>
+</div>
 {% endif %}
 {% endblock %}

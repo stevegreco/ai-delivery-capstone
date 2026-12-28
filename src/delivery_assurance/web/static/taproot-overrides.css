@@ -1,0 +1,68 @@
+/* TAPROOT OVERRIDES (W8-13, ADR 0008): everything the app changes in the design system, and
+ * nothing else. Delete a block when Taproot ships its own answer; delete the file when all of
+ * them are gone, then its <link> in base.html.
+ *
+ * Loaded after Taproot's Tidal palette. The selectors repeat data-palette, so they are as
+ * specific as the palette's own. */
+
+/* --- 1. Tokens Taproot has, with another value ------------------------------ */
+
+:root[data-palette="tidal"] {
+  /* A neutral page with white cards, not a blue tint. */
+  --ds-semantic-color-background-default: #f7f8fa;
+  --ds-semantic-color-background-surface: #ffffff;
+  --ds-semantic-color-background-sunken: #eff2f6;
+  --ds-semantic-color-border-subtle: #dde2e8;
+  --ds-semantic-color-border-default: #7b8593;
+  /* Tighter corners for a dense app. */
+  --ds-semantic-radius-surface: 12px;
+  --ds-semantic-radius-control: 8px;
+  /* Sans headings. */
+  --ds-semantic-typography-heading-lg-font-family: var(--ds-primitives-font-sans);
+  --ds-semantic-typography-heading-md-font-family: var(--ds-primitives-font-sans);
+  --ds-semantic-typography-heading-sm-font-family: var(--ds-primitives-font-sans);
+}
+
+:root[data-palette="tidal"][data-theme="dark"] {
+  --ds-semantic-color-background-default: #11151b;
+  --ds-semantic-color-background-surface: #1b212a;
+  --ds-semantic-color-background-sunken: #232b36;
+  --ds-semantic-color-border-subtle: #36404d;
+  --ds-semantic-color-border-default: #8f99a5;
+  /* A light main button: the palette's dark blue is hard to see on a dark page. */
+  --ds-semantic-color-background-action-primary-default: #87b9e6;
+  --ds-semantic-color-background-action-primary-hover: #a5cced;
+  --ds-semantic-color-background-action-primary-pressed: #c3dff3;
+  --ds-semantic-color-foreground-on-action-primary: #0d203f;
+  --ds-semantic-color-background-action-secondary-default: #1b212a;
+}
+
+/* --- 2. Tokens Taproot doesn't have ----------------------------------------- */
+
+:root {
+  --app-selected: #e8f1fb;      /* the current or chosen item */
+}
+
+:root[data-theme="dark"] {
+  --app-selected: #1a2f4b;
+}
+
+/* --- 3. Components ---------------------------------------------------------- */
+
+/* ds-link takes the text color, so it doesn't stand out in a table or a list. */
+ds-link::part(link) {
+  color: var(--ds-semantic-color-foreground-brand-default);
+}
+
+/* Taproot sets no minimum touch size. */
+@media (max-width: 900px) {
+  ds-button::part(button) {
+    min-height: 44px;
+  }
+
+  ds-link[variant="standalone"]::part(link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

@@ -1,61 +1,53 @@
 {% extends "base.html" %}
-{% from "macros.html" import reviewer_field %}
+{% from "macros.html" import page_head, reviewer_field, fold, status, ai %}
+{% from "icons.html" import icon %}
 {% macro test_text(t) %}
-<p><strong>{{ t.title }}</strong> <span class="muted small">{{ label(t.test_type) }}, for {{ t.source_ac }}</span></p>
-<dl class="gwt">
+<div class="quote col g6">
+<p><strong>{{ t.title | gaps }}</strong> <span class="mut sm">{{ label(t.test_type) }}, for {{ t.source_ac }}</span></p>
+<dl class="kv">
   <dt>Setup</dt><dd>{{ t.preconditions | gaps }}</dd>
-  <dt>Steps</dt><dd><ol>{% for s in t.steps %}<li>{{ s | gaps }}</li>{% endfor %}</ol></dd>
-  <dt>Expected</dt><dd>{{ t.expected_result | gaps }}{% if t.expected_status %} <span class="muted small">HTTP {{ t.expected_status }}</span>{% endif %}</dd>
-</dl>
+  <dt>Steps</dt><dd><ol class="numbers">{% for s in t.steps %}<li>{{ s | gaps }}</li>{% endfor %}</ol></dd>
+  <dt>Expected</dt><dd>{{ t.expected_result | gaps }}{% if t.expected_status %} <span class="mut sm">HTTP {{ t.expected_status }}</span>{% endif %}</dd>
+</dl></div>
 {% endmacro %}
 {% macro test_link(id) %}<ds-link href="#T{{ id }}"><span class="id">T{{ id }}</span></ds-link>{% endmacro %}
 {% block title %}{{ run.golden }} matches{% endblock %}
 {% block content %}
 {% set total = run.items | length %}
-<p class="small"><ds-link href="/review/golden">Golden matches</ds-link> / {{ run.golden }}</p>
-<h1>{{ scenario.request }}</h1>
-<p>{{ scenario.expected_analysis }}</p>
-
 {% set was = result(run, run.original) %}{% set now = result(run, run.corrected) %}
-<ul class="inline-list score">
-  <li><span class="muted">From AI matches:</span> <ds-badge variant="{{ badge(was) }}">{{ label(was) }}</ds-badge></li>
-  <li><span class="muted">After checking {{ run.checked }} of {{ total }}:</span> {% if run.checked %}<ds-badge variant="{{ badge(now) }}">{{ label(now) }}</ds-badge>{% else %}not checked yet{% endif %}</li>
-</ul>
-<p class="muted small">Scored {{ run.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC. Pass needs a covering test for every item{% if not run.all_linked %}, and an approved criterion behind every test, which this run doesn't have{% endif %}. Unchecked items keep the AI's match.</p>
+{{ page_head(scenario.request, scenario.expected_analysis, [("Golden matches", "/review/golden")], run.golden) }}
 
-<details class="panel"{% if run.checked < total %} open{% endif %}>
-  <summary>Ask for each item</summary>
-  <ol>
-    <li>Does the test create the situation, and not just mention it?</li>
-    <li>Could it pass for another reason?</li>
-    <li>Does it cover the whole item? "Expired/revoked" is two cases.</li>
-    <li>Is it clear what is checked? A placeholder is allowed here, but say so in your reason.</li>
-    <li>If you don't accept the match, does another test cover the item?</li>
-    <li>If the AI found no test, is it really missing? Look through <ds-link href="#tests">all {{ tests | length }} tests</ds-link>.</li>
-  </ol>
-</details>
+<dl class="card stats">
+  <div><dt class="sm mut">From AI matches</dt><dd>{{ status(was) }}</dd></div>
+  <div><dt class="sm mut">After checking {{ run.checked }} of {{ total }}</dt><dd>{% if run.checked %}{{ status(now) }}{% else %}not checked yet{% endif %}</dd></div>
+  <div><dt class="sm mut">Scored</dt><dd>{{ run.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC</dd></div>
+</dl>
+<p class="mut sm">Pass needs a covering test for every item{% if not run.all_linked %}, and an approved criterion behind every test, which this run doesn't have{% endif %}. Unchecked items keep the AI's match.</p>
 
-<h2>What the tests should cover <span class="muted small">({{ total }})</span></h2>
-<ul class="rows folded">
+<div class="two">
+<div class="col g24">
+<section class="card">
+<div class="chead"><h2>What the tests should cover <span class="mut reg">({{ total }})</span></h2></div>
+<ul class="list">
 {% for i in run.items %}
 {% set n = i.match.item_no %}{% set matched = i.match.test_candidate_id %}{% set mine = refused_item == n %}
-<li id="item-{{ n }}"><details{% if mine or not i.verdicts %} open{% endif %}>
-  <summary class="split"><span>{{ n }}. {{ i.match.item }}
-    <span class="small muted">{% if matched %}AI matched <span class="id">T{{ matched }}</span>{% else %}AI found no test{% endif %}</span></span>
-    {% if i.verdicts %}<ds-badge variant="{{ badge(i.verdicts[0].verdict) }}">{{ label(i.verdicts[0].verdict) }}</ds-badge>{% else %}<ds-badge variant="info">Not checked yet</ds-badge>{% endif %}</summary>
-  <div class="fold-body">
+<li id="item-{{ n }}"><details class="fold"{% if mine or not i.verdicts %} open{% endif %}>
+  <summary class="pick"><div class="col g4"><span class="b">{{ n }}. {{ i.match.item }}</span>
+    <span class="sm mut">{% if matched %}AI matched <span class="id">T{{ matched }}</span>{% else %}AI found no test{% endif %}</span></div>
+    <span class="row nw">{% if i.verdicts %}{{ status(i.verdicts[0].verdict) }}{% else %}<ds-badge>Not checked yet</ds-badge>{% endif %}{{ icon("down", class="turn") }}</span></summary>
+  <div class="fold-body col g12">
     <p>{% if matched %}AI matched {{ test_link(matched) }}.{% else %}AI found no test for this.{% endif %}
-      {% if i.match.reason %}"{{ i.match.reason }}"{% else %}<span class="muted small">Its reason wasn't kept.</span>{% endif %}</p>
+      {% if i.match.reason %}"{{ i.match.reason }}"{% else %}<span class="mut sm">Its reason wasn't kept.</span>{% endif %}</p>
     {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
     {% for v in i.verdicts %}
     {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
     <p><strong>{{ label(v.verdict) }}</strong>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}: {{ v.reason }}
-      <br><span class="muted small">{{ v.reviewer }}, {{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
+      <br><span class="mut sm">{{ v.reviewer }}, {{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
     {% endfor %}
     {% if mine %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
-    <details class="verdict-form"{% if mine or not i.verdicts %} open{% endif %}>
-      <summary>{{ "Change the verdict" if i.verdicts else "Your verdict" }}</summary>
-      <form method="post" action="/review/golden/{{ run.call_id }}/{{ n }}#item-{{ n }}" class="stack">
+    <details class="plain"{% if mine or not i.verdicts %} open{% endif %}>
+      <summary class="b">{{ "Change the verdict" if i.verdicts else "Your verdict" }}</summary>
+      <form method="post" action="/review/golden/{{ run.call_id }}/{{ n }}#item-{{ n }}" class="col g16" style="padding-top: 12px">
         <input type="hidden" name="seen" value="{{ seen(i) }}">
         <ds-radio-group label="Verdict" name="verdict" required value="{{ form.get("verdict", "") if mine else "" }}">
           <option value="AGREE">{{ "Agree: the test covers it" if matched else "Agree: it's missing" }}</option>
@@ -75,13 +67,30 @@
 </details></li>
 {% endfor %}
 </ul>
+</section>
 
-<h2 id="tests">All tests in this run <span class="muted small">({{ tests | length }})</span></h2>
-<p class="muted small">The AI chose from these. Blocked tests were never offered to it.</p>
-<ul class="rows folded">
+<section class="card" id="tests">
+<div class="chead col g4"><div class="row sp"><h2>All tests in this run <span class="mut reg">({{ tests | length }})</span></h2>{{ ai() }}</div>
+  <p class="mut sm">The AI chose from these. Blocked tests were never offered to it.</p></div>
+<ul class="list">
 {% for t in tests.values() %}
-  <li><details><summary>{{ t.title | gaps }} <span class="small muted"><span class="id">T{{ t.id }}</span> · {{ label(t.test_type) }}</span></summary>
-    <div class="fold-body" id="T{{ t.id }}">{{ test_text(t) }}</div></details></li>
+  {% set title %}<span class="id">T{{ t.id }}</span> {{ t.title | gaps }}{% endset %}
+  <li>{% call fold(title, about=label(t.test_type)) %}<div id="T{{ t.id }}">{{ test_text(t) }}</div>{% endcall %}</li>
 {% endfor %}
 </ul>
+</section>
+</div>
+
+<section class="card pad col g12">
+  <h2>Ask for each item</h2>
+  <ol class="numbers">
+    <li>Does the test create the situation, and not just mention it?</li>
+    <li>Could it pass for another reason?</li>
+    <li>Does it cover the whole item? "Expired/revoked" is two cases.</li>
+    <li>Is it clear what is checked? A placeholder is allowed here, but say so in your reason.</li>
+    <li>If you don't accept the match, does another test cover the item?</li>
+    <li>If the AI found no test, is it really missing? Look through <ds-link href="#tests">all {{ tests | length }} tests</ds-link>.</li>
+  </ol>
+</section>
+</div>
 {% endblock %}

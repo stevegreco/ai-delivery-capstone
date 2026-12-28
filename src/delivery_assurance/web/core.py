@@ -19,6 +19,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
+from delivery_assurance.web.nav import NAV, current
 
 PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
 HERE = Path(__file__).parent
@@ -85,10 +86,10 @@ def chosen_release(request: Request) -> str:
 
 def page(request: Request, name: str, conn: Connection, *, release: str | None = None,
          **context) -> HTMLResponse:
-    """Render a page. The connection is for the sidebar: the releases and the drafts waiting.
+    """Render a page. The connection is for the shell: the releases and the drafts waiting.
 
-    A page about one release (or, with "", about all of them) says so with `release`, and the
-    sidebar keeps that choice on the pages that aren't about a release.
+    A page about one release (or, with "", about all of them) says so with `release`, and that
+    choice is kept for the pages that aren't about a release.
     """
     ensure_review_tables(conn)
     releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
@@ -105,22 +106,23 @@ def page(request: Request, name: str, conn: Connection, *, release: str | None =
 # --- Template helpers: how IDs and impacts look. Display only, no decisions. ---
 
 # Impact or decision -> ds-badge variant. The badge text always names the state,
-# so meaning never rests on color alone (component.badge#not-color-alone).
-BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info",
-         "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "info",
+# so meaning never rests on color alone (component.badge#not-color-alone). "info" is violet, which
+# this app keeps for text an AI wrote (macros.ai), so no status uses it.
+BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "default",
+         "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "default",
          # grounded-answer status (W5-01) and the judge's per-claim verdict
          "OK": "success", "FLAGGED": "warning", "ERROR": "danger",
          "SUPPORTED": "success", "PARTIAL": "warning", "UNSUPPORTED": "danger",
          # review decisions (W8-05)
          "APPROVE": "success", "APPROVED": "success", "REJECT": "danger", "REJECTED": "danger",
-         "EDIT": "info", "EDITED": "info",
+         "EDIT": "default", "EDITED": "default",
          # golden results and verdicts
-         "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "info",
+         "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "default",
          "DISPUTE": "warning",
          # item and execution statuses
          "ACTIVE": "success", "DRAFT": "warning", "NEEDS_REVIEW": "warning",
          "OPEN": "danger", "IN_PROGRESS": "warning", "FIXED": "success", "RESOLVED": "success",
-         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "info", "P3": "default"}
+         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "default", "P3": "default"}
 
 # Stored database codes -> plain-English labels shown in badges, headings and tables.
 LABEL = {
@@ -157,6 +159,8 @@ LABEL = {
     "DEPRECATED": "Deprecated",
     "OPEN": "Open",
     "IN_PROGRESS": "In progress",
+    "IN_TEST": "In test",
+    "DONE": "Done",
     "FIXED": "Fixed",
     "RESOLVED": "Resolved",
     "CLOSED": "Closed",
@@ -244,16 +248,7 @@ def taproot_url(package: str) -> str:
     return f"/static/{package}/{version}"
 
 
-@cache
-def taproot_palettes() -> list[str]:
-    """Optional Taproot palette names installed in @taproot-ds/tokens/dist/css/palettes/."""
-    folder = (TAPROOT / "tokens").resolve() / "dist" / "css" / "palettes"
-    if not folder.is_dir():
-        return []
-    return sorted(p.stem for p in folder.glob("*.css"))
-
-
 templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
                              href_for=href_for, app_file=app_file, taproot_url=taproot_url,
-                             taproot_palettes=taproot_palettes)
+                             nav=NAV, nav_current=current)
