@@ -17,6 +17,8 @@ It shows the project just after the change was approved. `CR-901` and the new cr
 
 Run `uv run rebuild-db` first if the project isn't loaded.
 
+**In the app:** start `uv run serve` and open `/p/DEMO/changes` for steps 1 to 5 and 7, then `/p/DEMO/releases/D27.01` for steps 8 to 10. Step 6 still runs from the command line, because drafting in the app works on the reference project only.
+
 **Limits**
 - The boundary drafts came out right on the one run made so far (5 tests, $0.05). It is a model, so another run may word or split them differently.
 - Tests are found by their links to the requirement. Nothing reads "day 20" in `TC-901` and works out that it contradicts the new rule.

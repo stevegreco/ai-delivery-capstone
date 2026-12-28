@@ -2,6 +2,7 @@
 
 Runs all 30 golden scenarios, scores each one and writes
   eval/results/golden-scorecard.md          (read this)
+  eval/results/golden-runs/<time>.json      (the same run as data, for the app; see golden_runs.py)
   eval/baselines/golden-<label>.json        (with --baseline <label>: a saved point to compare against)
 
 Scoring (ADR 0006):
@@ -21,20 +22,21 @@ SKIPPED and makes the run free (D6). Options: --model, --effort, --baseline LABE
 
 import argparse
 import json
-import subprocess
 from collections import Counter
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import Connection
 
+from delivery_assurance import golden_runs
 from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
 from delivery_assurance.golden import ROOT, Answer, Scenario, load_scenarios
 from delivery_assurance.golden_scorers import KEY_FACTS, Options, scorer_for
-from delivery_assurance.llm import default_model, model_for
+from delivery_assurance.llm import default_model, eval_run, model_for
 
 OUT_MD = ROOT / "eval" / "results" / "golden-scorecard.md"
 BASELINES = ROOT / "eval" / "baselines"
@@ -58,7 +60,8 @@ def precision_recall(got: frozenset[str], expected: frozenset[str]) -> tuple[flo
 def score(s: Scenario, a: Answer | None, error: str = "") -> dict:
     row = {"scenario": s.id, "category": s.category, "expected": s.expected_state,
            "got": None, "status": "NOT_IMPLEMENTED", "req_precision": None, "req_recall": None,
-           "doc_recall": None, "detail": error, "reference": "", "cost_usd": 0.0}
+           "doc_recall": None, "detail": error, "reference": "", "cost_usd": 0.0,
+           "requirements": None, "documents": None}   # what the system named; None: not reported
     if error:
         return {**row, "status": "ERROR"}
     if a is None:
@@ -66,6 +69,8 @@ def score(s: Scenario, a: Answer | None, error: str = "") -> dict:
     row.update(got=a.state, detail=a.detail, reference=a.reference, cost_usd=float(a.cost_usd))
     if a.state == "SKIPPED":
         return {**row, "status": "SKIPPED"}
+    row.update({k: None if ids is None else sorted(ids)
+                for k, ids in (("requirements", a.requirements), ("documents", a.documents))})
     ids_ok = True
     if s.expected_requirements and a.requirements is not None:
         p, r = precision_recall(a.requirements, s.expected_requirements)
@@ -160,14 +165,21 @@ def main() -> None:
               f"{f' (drafted by {drafting})' if drafting else ''}, "
               f"{len(GOLDEN_ACS)} test matches, one readiness summary, one agent run, {len(KEY_FACTS)} grounded questions. Estimated at most ${cost:.2f} (Opus prices). "
               "Use --skip-llm for a free run.")
-    rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
-                       judge_model=args.judge_model))
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                            text=True, cwd=ROOT).stdout.strip()
-    meta = {"commit": commit, "prompt_version": PROMPT_VERSION, "model": model,
+    started = datetime.now(timezone.utc)
+    tag = f"golden-eval@{started:%Y-%m-%dT%H:%M:%SZ}"
+    with eval_run(tag):
+        rows = run(Options(skip_llm=args.skip_llm, reuse_tests=args.reuse_tests, llm_options=llm_options,
+                           judge_model=args.judge_model))
+    meta = {"commit": golden_runs.git_commit(), "prompt_version": PROMPT_VERSION, "model": model,
             "drafting_model": drafting, "skip_llm": args.skip_llm}
     OUT_MD.write_text(render(rows, meta))
     print(f"Wrote {OUT_MD.relative_to(ROOT)}")
+    with get_engine().connect() as conn:
+        calls = golden_runs.calls_of(conn, tag)
+    saved = golden_runs.save(golden_runs.build(
+        rows, {**meta, "judge_model": args.judge_model or model, "reuse_tests": args.reuse_tests},
+        started_at=started, finished_at=datetime.now(timezone.utc), calls=calls, label=args.baseline))
+    print(f"Wrote {saved.relative_to(ROOT)}")
     if args.baseline:
         BASELINES.mkdir(exist_ok=True)
         path = BASELINES / f"golden-{args.baseline}.json"

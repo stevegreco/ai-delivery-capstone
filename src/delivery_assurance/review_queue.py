@@ -93,20 +93,24 @@ def requirement_standing(conn: Connection, project: str) -> dict[str, dict]:
     return standing
 
 
-def decisions(conn: Connection, item: tuple[str, int] | None = None) -> Sequence[RowMapping]:
-    """Every decision, newest first; or only those on one item."""
+def decisions(conn: Connection, item: tuple[str, int] | None = None,
+              project: str | None = None) -> Sequence[RowMapping]:
+    """Every decision, newest first; or only those on one item, or in one project."""
     kind, id_ = item or (None, None)
     return conn.execute(text("""
-        SELECT id, decided_at, action, reviewer, check_status, note, diff, external_id,
-               requirement, requirement_version, candidate_id, test_candidate_id,
-               coalesce(before->>'title', before->>'then') AS headline
-        FROM review_decision
-        WHERE CAST(:id AS integer) IS NULL
-           OR (:kind = 'ac' AND candidate_id = :id) OR (:kind = 'test' AND test_candidate_id = :id)
-        ORDER BY id DESC"""), {"id": id_, "kind": kind}).mappings().all()
+        SELECT d.id, d.decided_at, d.action, d.reviewer, d.check_status, d.note, d.diff, d.external_id,
+               d.requirement, d.requirement_version, d.candidate_id, d.test_candidate_id,
+               coalesce(d.before->>'title', d.before->>'then') AS headline
+        FROM review_decision d
+        LEFT JOIN ac_candidate c ON c.id = d.candidate_id
+        LEFT JOIN test_candidate t ON t.id = d.test_candidate_id
+        WHERE (CAST(:id AS integer) IS NULL
+               OR (:kind = 'ac' AND d.candidate_id = :id) OR (:kind = 'test' AND d.test_candidate_id = :id))
+          AND (CAST(:project AS text) IS NULL OR coalesce(c.project, t.project) = :project)
+        ORDER BY d.id DESC"""), {"id": id_, "kind": kind, "project": project}).mappings().all()
 
 
-def stale_approvals(conn: Connection) -> Sequence[RowMapping]:
+def stale_approvals(conn: Connection, project: str | None = None) -> Sequence[RowMapping]:
     """Approvals that may no longer match their requirement, for one of two reasons:
 
     - version_changed: the requirement has a different version now (W5-04, D8).
@@ -138,4 +142,5 @@ def stale_approvals(conn: Connection) -> Sequence[RowMapping]:
         ) ch ON true
         WHERE d.action = 'APPROVE'
           AND (r.version IS DISTINCT FROM d.requirement_version OR ch.external_id IS NOT NULL)
-        ORDER BY d.id""")).mappings().all()
+          AND (CAST(:project AS text) IS NULL OR p.key = :project)
+        ORDER BY d.id"""), {"project": project}).mappings().all()

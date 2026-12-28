@@ -125,7 +125,10 @@ class Draft:
 def load_draft(conn: Connection, ref: str) -> Draft:
     try:
         kind, id_ = parse_item(ref)
-        return Draft(kind, load_test(conn, id_) if kind == "test" else load_state(conn, id_))
+        state = load_test(conn, id_) if kind == "test" else load_state(conn, id_)
+        if state.project != PROJECT:      # its IDs would be read as the reference project's
+            raise ReviewError(f"draft {ref} belongs to {state.project}. Review it with `uv run review`")
+        return Draft(kind, state)
     except (ValueError, ReviewError) as e:
         raise HTTPException(404, str(e)) from e
 
@@ -161,6 +164,11 @@ def waiting(conn: Connection) -> list[Draft]:
                                          d.state.requirement, d.state.source_ac))
 
 
+def by_requirement(drafts: list[Draft]) -> list[tuple[str, list[Draft]]]:
+    """Drafts in queue order, grouped: a requirement's drafts are already together."""
+    return [(req, list(g)) for req, g in groupby(drafts, key=lambda d: d.state.requirement)]
+
+
 @dataclass
 class Job:
     """One of the two kinds of decision, and the drafts waiting for it."""
@@ -169,7 +177,7 @@ class Job:
 
     @property
     def groups(self) -> list[tuple[str, list[Draft]]]:
-        return [(req, list(g)) for req, g in groupby(self.drafts, key=lambda d: d.state.requirement)]
+        return by_requirement(self.drafts)
 
     @property
     def counts(self) -> Counter:
@@ -189,16 +197,22 @@ class Place:
     total: int
     previous: str | None      # both wrap around, so a skipped draft comes up again
     next: str | None
+    drafts: list[Draft]       # the ones it stands among, for the list beside it
+
+    @property
+    def groups(self) -> list[tuple[str, list[Draft]]]:
+        return by_requirement(self.drafts)
 
 
 def place(conn: Connection, d: Draft, filters: Filters) -> Place:
     drafts = [x for x in waiting(conn) if x.kind == d.kind]
-    shown = [x.ref for x in drafts if filters.keep(x)]
+    near = [x for x in drafts if filters.keep(x)]
+    shown = [x.ref for x in near]
     # Start from every draft of its kind: it may be outside the filters it was opened with.
     at = next((i for i, x in enumerate(drafts) if x.ref == d.ref), len(drafts))
     others = [x.ref for x in drafts[at + 1:] + drafts[:at] if filters.keep(x)]
     return Place(shown.index(d.ref) + 1 if d.ref in shown else None, len(shown),
-                 others[-1] if others else None, others[0] if others else None)
+                 others[-1] if others else None, others[0] if others else None, near)
 
 
 def just_recorded(conn: Connection, id_: int | None) -> dict | None:
@@ -229,7 +243,7 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
 def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
-    rows = decisions(conn)
+    rows = decisions(conn, project=PROJECT)
     days = [(day, list(group)) for day, group in groupby(rows, key=lambda r: r["decided_at"].date())]
     return page(request, "review_history.html", conn, days=days, total=len(rows),
                 counts=Counter(r["action"] for r in rows))
@@ -239,7 +253,7 @@ def history(request: Request, conn: Connection = Depends(db)):
 def stale(request: Request, conn: Connection = Depends(db)):
     """Approvals made on another version of their requirement: the list `review stale` prints."""
     ensure_review_tables(conn)
-    rows = stale_approvals(conn)
+    rows = stale_approvals(conn, PROJECT)
     title_ids = [r["external_id"] for r in rows] + [r["requirement"] for r in rows]
     return page(request, "review_stale.html", conn, rows=rows,
                 item_titles=items.titles(conn, title_ids, PROJECT))

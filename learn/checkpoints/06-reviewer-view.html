@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08 and the redesign · updated Dec 28</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08, the redesigns, and W8-09 and W8-13 to W8-16 · updated Dec 28</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
   <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The redesign (#47, #51) then rebuilt the pages for people who don't know the data model. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -141,6 +141,19 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>CI (continuous integration) runs the test suite on GitHub's machines for every PR and every push to <code>main</code>. Before this, a PR could merge with failing tests. Each run starts from nothing: a temporary Postgres, <code>rebuild-db</code>, <code>index-docs</code>, then <code>pytest</code>. So it also proves that the two setup commands work on a machine that has never seen the project.</p>
   <h3>A guard on the dataset (W8-08)</h3>
   <p>The dataset is the evidence every answer rests on, so agents may read it but never change it. Until now that was a sentence in <code>AGENTS.md</code>. Now the harness, the program that runs the agent's tools, refuses. Deny rules stop the file-editing tools, and a hook (a script that runs before each shell command) refuses commands that would change the dataset or <code>.env</code>.</p>
+  <h3>The second redesign and four new areas (W8-13, W8-09, W8-14 to W8-16)</h3>
+  <p>The app has a sidebar, a light default and one palette. It also shows four things that only the command line had. Older addresses in the tables above still work: they redirect to the reference project.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>What a reviewer sees</th><th>Where the content comes from</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">/p/DEMO/changes</td><td>Each change, what it affects, what to do about it, and the tests that are now out of date</td><td class="mono">change_impact.impact()</td></tr>
+      <tr><td class="mono">/projects</td><td>All five projects, how each one's files map to the common model, and what its source can't tell you</td><td>The adapter config files</td></tr>
+      <tr><td class="mono">/quality</td><td>The golden score, why scenarios failed, the model for each job, and cost</td><td class="mono">eval/results/golden-runs/, llm_call, ADR 0007</td></tr>
+      <tr><td class="mono">/summary/R26.11</td><td>The price of a new release summary, then a button that pays for it</td><td class="mono">readiness_summary.update_summary()</td></tr>
+      <tr><td class="mono">/agent</td><td>The test agent's steps, and the one run it asks a person to approve</td><td class="mono">agent_runs.py</td></tr>
+      <tr><td class="mono">/draft/runs/10</td><td>Each drafting step as it happens. You can leave and come back</td><td class="mono">drafting_runs.py</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="decisions">
@@ -174,6 +187,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>When CI runs (D4)</td><td>Every PR and every push to <code>main</code></td><td>Skip docs-only changes</td><td>A required check that never starts leaves the PR waiting</td></tr>
       <tr><td>Blocking a merge (D5)</td><td>Make the check required on <code>main</code></td><td>Leave a failure as a warning</td><td>A red check on an unprotected branch doesn't stop anyone. This is a GitHub setting, not code</td></tr>
       <tr><td>Guarding the dataset (W8-08)</td><td>Deny rules plus a shell hook</td><td>Deny rules only, as the issue first said</td><td>The rules cover only the editing tools; <code>sed -i</code> or <code>rm</code> would go around them</td></tr>
+      <tr><td>Navigation (W8-13)</td><td>A sidebar with every destination</td><td>A slim top bar with four items</td><td>Every area can be pointed at in a demo. It takes width from tables</td></tr>
+      <tr><td>Which project a page shows (W8-09)</td><td>The project is in the address</td><td>A cookie, or one global setting</td><td>A link always opens the same rows, and two tabs can show two projects</td></tr>
+      <tr><td>Which pages know other projects (W8-09)</td><td>Releases, items, changes and traceability. Drafting, review, Ask and the agent stay on the reference project</td><td>Everything for every project</td><td>The documents and the review rules belong to the reference project</td></tr>
+      <tr><td>Where agent approval happens (W8-15, amends ADR 0013)</td><td>In the app too. The waiting run is saved and expires after 24 hours</td><td>The command line only</td><td>A person can decide later. The checks run again at approval, because the data may have changed</td></tr>
+      <tr><td>While drafting runs (W8-16, replaces D3 above)</td><td>A thread in the app, with every step saved</td><td>A job queue service</td><td>One user, one machine and runs under a minute. A queue's automatic retry could also pay twice</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -235,6 +253,17 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>A guard on the dataset (W8-08)</h3>
   <p>Checked on Dec 28. Fresh Claude sessions tried an edit to a dataset file, an edit to <code>.env</code> and a <code>chmod</code> on a dataset file; the harness refused all three. 90 tests cover the hook.</p>
   <div class="limit"><b>What it doesn't show:</b> that the files can't be changed. The hook reads a command's text, so a script file that writes to the dataset gets past it. It guards against mistakes, not a determined attacker. Git still shows any change to the dataset; <code>.env</code> isn't in Git, so nothing would show there.</div>
+  <h3>The second redesign and four new areas</h3>
+  <p>Checked on Dec 28 against copies of the database. A script followed 865 links across the five projects and found no error page. Each paid feature ran for real:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Feature</th><th class="num">Cost</th><th>What happened</th></tr></thead>
+    <tbody>
+      <tr><td>Test agent, two runs</td><td class="num">$0.0013</td><td>Paused, approved, resumed, and reported a mock failure</td></tr>
+      <tr><td>Update summary</td><td class="num">$0.0047</td><td>Matched its estimate. The judge flagged 2 claims. A second click was refused</td></tr>
+      <tr><td>Drafting from <code>AC-0278</code></td><td class="num">$0.0188</td><td>3 drafts, all flagged for a close look. The estimate was $0.03</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit"><b>What it doesn't show:</b> that people find the new pages easier. Nobody outside the project has tried them, and no screen reader was used. The approvals were Claude's, on a copy.</div>
 </section>
 
 <section id="code">
@@ -369,6 +398,24 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: in PR #62 a different model (Gemini) tried 26 edge cases. <code>git restore .</code>, <code>curl --output=.env</code> and <code>rsync</code> with a trailing flag all got through.</p>
     <p class="now"><b>Now:</b> those are blocked and each one is a test. Measure both kinds of mistake, and have someone other than the author look for the misses.</p>
   </div>
+  <div class="gotcha">
+    <h3>A page could make a background run wait forever</h3>
+    <p>Pages created missing tables inside their own open transaction. A drafting run uses a second connection, so it waited for the page, and the page waited for the run. Each piece passed its tests alone; the hang appeared when they were merged.</p>
+    <p class="ev">Evidence: the merged suite stopped for 10 minutes. Postgres showed <code>CREATE TABLE drafting_run</code> blocked by a connection that was idle in a transaction.</p>
+    <p class="now"><b>Now:</b> the app creates missing tables once, commits, and only then opens a page.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Tests with a fake model made 19 real calls</h3>
+    <p>A test ended while its background run was still going. The fake was removed, and the run's next call went to the real provider.</p>
+    <p class="ev">Evidence: 19 rows in <code>llm_call</code>, $0.0104 in total.</p>
+    <p class="now"><b>Now:</b> tests wait for their runs, and <code>tests/conftest.py</code> gives the whole suite unusable API keys.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A clean merge isn't a correct one</h3>
+    <p>While the quality page was being built, the classifier moved to Sonnet on <code>main</code>. The merge had no conflict there, and the page would have gone on naming Haiku.</p>
+    <p class="ev">Evidence: the page's job list read <code>LLM_MODEL</code>; the classifier now reads <code>LLM_MODEL_AC_CLASSIFIER</code>.</p>
+    <p class="now"><b>Now:</b> the page reads the classifier's own setting and ADR 0007's amendment.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -388,6 +435,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>CI is green on a PR that rewrites a prompt. What has been proven, what hasn't, and what would you run before merging?</li>
     <li>Why run a real Postgres in CI when skipping those tests would be faster and simpler?</li>
     <li>The embedding model's host is down and CI fails on a correct PR. Is that acceptable, and what would you change?</li>
+    <li>Two projects both have a <code>CR-901</code>. What stops one project's row from appearing as evidence in the other?</li>
+    <li>An agent run waits overnight for approval. What could change in that time, and what does the app check before it runs anything?</li>
+    <li>The server restarts halfway through a drafting run. What is lost, what is kept, and why doesn't the run start again by itself?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>

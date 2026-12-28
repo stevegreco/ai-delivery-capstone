@@ -1,45 +1,95 @@
 {% extends "base.html" %}
+{% from "macros.html" import page_head, count, id_link, go %}
+{% from "icons.html" import icon %}
 {% block title %}Releases{% endblock %}
 
-{% macro need(n, what, action, href) %}
-{% if n %}<li><a href="{{ href }}"><strong class="number">{{ n }}</strong><span>{{ what }}</span>
-  <span class="row-action">{{ action }} <span aria-hidden="true">→</span></span></a></li>{% endif %}
+{% macro need(n, one, many, about, action, href) %}
+{% if n %}<li class="li row sp"><div class="col g4"><h3><span class="num">{{ n }}</span> {{ one if n == 1 else many }}</h3><p class="sm mut">{{ about }}</p></div>
+  {{ go(action, href) }}</li>{% endif %}
 {% endmacro %}
 
 {% block content %}
-<h1>Releases</h1>
-<p class="muted">Fixed rules decide whether each release is ready, never an AI model. Open a release to see every reason and the evidence behind it.</p>
+{% set ready = releases | selectattr("decision", "in", ("READY", "READY_WITH_RISK")) | map(attribute="release") | list %}
+{# The fewest blocking reasons, then the fewest to review. A count, not a decision. #}
+{% set near = namespace(r=none, key=none) %}
+{% for r in releases %}
+  {% set key = (r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0)) %}
+  {% if near.r is none or key < near.key %}{% set near.r, near.key = r, key %}{% endif %}
+{% endfor %}
+{% if ready %}{% set sub = "The rules call " ~ ready | join(" and ") ~ " ready." %}
+{% elif near.r and near.key[0] %}{% set sub = near.r.release ~ " is closest, with " ~ count(near.key[0], "thing") ~ " blocking it." %}
+{% elif near.r %}{% set sub = "Nothing blocks " ~ near.r.release ~ ", but " ~ count(near.key[1], "thing") ~ " need" ~ ("s" if near.key[1] == 1 else "") ~ " a person to look first." %}{% endif %}
+{{ page_head((ready | length ~ " of " ~ releases | length ~ " releases ready") if ready else "No release is ready yet", sub) }}
 
-<ul class="cards" id="releases">
-  {% for r in releases %}
-  {% set blocking, review, accepted = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0), r.counts.get("ACCEPTED_RISK", 0) %}
-  <li>
-    <ds-card label="{{ r.release }}" href="/releases/{{ r.release }}" heading-level="2">
-      <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge>
-      <p>{% if blocking %}<strong>{{ blocking }} blocking</strong>{% else %}Nothing blocking{% endif %}, {{ review or "nothing" }} to review{% if accepted %}, {{ accepted }} accepted risk{{ "s" if accepted != 1 }}{% endif %}</p>
-      <p class="small">{{ r.in_scope }} requirements in scope</p>
-    </ds-card>
-  </li>
-  {% endfor %}
-</ul>
+{% if is_reference() %}
+<form class="ask" method="get" action="/ask" role="search">
+  <label for="q" class="sr">Ask a question</label>{{ icon("ask", 18, "mut") }}
+  <input id="q" name="q" type="text" required placeholder="Ask about a requirement, a test or a policy">
+  <ds-button type="submit" variant="primary">Ask</ds-button>
+</form>
+{% endif %}
 
-<h2>What needs you</h2>
-{% set needs %}
-{{ need(site.waiting, "draft waiting for your review" if site.waiting == 1 else "drafts waiting for your review", "Review drafts", "/review") }}
-{{ need(site.stale, "approval to check again, because its requirement changed" if site.stale == 1 else "approvals to check again, because their requirements changed", "Check approvals", "/review/stale") }}
-{{ need(todo.uncovered_acs, "approved criterion with no active test" if todo.uncovered_acs == 1 else "approved criteria with no active test", "Draft tests", "/draft?release=all#tests") }}
-{{ need(todo.draft_acs, "criterion still in draft" if todo.draft_acs == 1 else "criteria still in draft", "Clarify criteria", "/draft?release=all#criteria") }}
-{% endset %}
-{% if needs.strip() %}<ul class="rows needs">{{ needs }}</ul>{% else %}<p>Nothing is waiting for you.</p>{% endif %}
+<section class="card" aria-labelledby="releases">
+  <div class="chead row sp"><h2 id="releases">Releases</h2><p class="sm mut">Fixed rules decide the status, never AI</p></div>
+  <ul class="list">
+    {% for r in releases %}
+    {% set blocking, review, accepted = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0), r.counts.get("ACCEPTED_RISK", 0) %}
+    <li class="li release">
+      <div class="row sp g16">
+        <div class="col g4" style="flex: 1 1 250px">
+          <div class="row"><h3><a href="{{ href_for(r.release) }}" style="font-size: 1.125rem">{{ r.release }}</a></h3>
+            <ds-badge variant="{{ badge(r.decision) }}">{{ label(r.decision) }}</ds-badge></div>
+          <p class="sm mut">
+            {%- if r.defects %}{{ count(r.defects, "serious defect") }}{% endif %}{{ ", " if r.defects and r.gaps }}{% if r.gaps %}{{ count(r.gaps, "requirement") }} with no active test{% endif %}
+            {%- if not blocking %}Nothing blocks it{% endif %}{% if accepted %}, {{ count(accepted, "accepted risk") }}{% endif -%}
+          </p>
+        </div>
+        <dl class="row g24 top nw numbers-row">
+          <div><dt class="sm mut">Blocking</dt><dd class="num{{ " bad" if blocking }}">{{ blocking }}</dd></div>
+          <div><dt class="sm mut">To review</dt><dd class="num">{{ review }}</dd></div>
+          <div><dt class="sm mut">With a test</dt><dd class="col g6"><span class="sm num reg">{{ r.covered }} of {{ r.in_scope }}</span>
+            <span class="meter" aria-hidden="true"><i style="width: {{ (100 * r.covered / r.in_scope) | round(1) if r.in_scope else 0 }}%"></i></span></dd></div>
+        </dl>
+      </div>
+      {% if r.blockers %}
+      <details class="blocks sm"{% if loop.first %} open{% endif %}><summary>What blocks it<span class="sr"> ({{ r.release }})</span> {{ icon("down", 14, "turn") }}</summary>
+        <ul class="col g6">
+          {% for b in r.blockers %}<li>{{ id_link(b.item) }} {{ b.title }} · <span class="mut">{{ b.owner ~ ", " if b.owner }}{{ b.what[:1] | lower }}{{ b.what[1:] }}</span></li>
+          {% endfor %}
+        </ul></details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 
-<details class="how">
-  <summary>How this app works</summary>
-  <ol>
-    <li><strong>Check release readiness.</strong> Fixed rules decide whether each release is Ready, Ready with accepted risk, Needs review, or Blocked. A risk counts as accepted only when a named person records it with a reason.</li>
-    <li><strong>Explore how data connects.</strong> Browse every requirement, acceptance criterion, test, run, and defect in one connected tree.</li>
-    <li><strong>Draft missing criteria and tests.</strong> Preview matching documents and cost for free, then let AI draft tests or clearer criteria.</li>
-    <li><strong>Review and approve drafts.</strong> Nothing AI writes counts until a person checks its sources and approves it.</li>
+<div class="two">
+<section class="card">
+  <div class="chead"><h2>Needs a person</h2></div>
+  {% set needs %}
+  {{ need(site.waiting, "AI draft to check", "AI drafts to check", "Nothing AI writes counts until a person approves it.", "Check drafts", "/review") }}
+  {{ need(site.stale, "approval to check again", "approvals to check again", "The requirement changed after the approval.", "Check approvals", "/review/stale") }}
+  {% set drafting = is_reference() %}
+  {% set all_acs = in_project("/traceability?release=all&view=acs") %}
+  {{ need(todo.uncovered_acs, "approved criterion has no active test", "approved criteria have no active test", "In any release." ~ (" AI can draft the tests." if drafting), *(("Draft tests", "/draft?release=all#tests") if drafting else ("See criteria", all_acs))) }}
+  {{ need(todo.draft_acs, "criterion is still a draft", "criteria are still drafts", "They have to be clear before anyone writes tests.", *(("Clarify criteria", "/draft?release=all#criteria") if drafting else ("See criteria", all_acs))) }}
+  {% endset %}
+  {% if needs.strip() %}<ul class="list">{{ needs }}</ul>{% else %}<p class="pad">{{ "Nothing is waiting for you." if is_reference() else "No criteria are waiting for work. What keeps a release back is listed above." }}</p>{% endif %}
+</section>
+
+<section class="card">
+  <div class="chead"><h2>How this app works</h2></div>
+  <ol class="list">
+    <li class="li col g4"><h3>Check a release</h3><p class="sm mut">Fixed rules decide: Ready, Ready with accepted risk, Needs review, or Blocked. A risk counts as accepted only when a named person records it with a reason.</p></li>
+    <li class="li col g4"><h3>See the trail</h3><p class="sm mut">Every requirement links to its criteria, tests, runs and defects, from the team's own records.</p></li>
+    {% if is_reference() %}
+    <li class="li col g4"><h3>Fill the gaps</h3><p class="sm mut">AI drafts tests or clearer criteria. You see its sources and the price first.</p></li>
+    <li class="li col g4"><h3>Decide</h3><p class="sm mut">A person checks each draft and approves it, or it doesn't count.</p></li>
+    {% else %}
+    <li class="li col g4"><h3>See what a change does</h3><p class="sm mut">Fixed rules find the criteria and tests a change affects, and the passes that are out of date.</p></li>
+    <li class="li col g4"><h3>Use AI on the Reference project</h3><p class="sm mut">Ask, AI drafts and review work on that project only. They cite its policy documents.</p></li>
+    {% endif %}
   </ol>
-  <p class="small muted">Requirements, defects, and test runs come from the team's project records.</p>
-</details>
+</section>
+</div>
 {% endblock %}

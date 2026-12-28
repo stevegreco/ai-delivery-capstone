@@ -25,13 +25,19 @@ The flow (decisions D5-D7, 2026-12-17):
             the judge's own reliability is unproven.
 5. Record   table readiness_summary: the pack, the reasons' fingerprint (so the app can tell a
             summary is out of date), both llm_call ids and what the checks found.
+6. Update   what the command and the app both call (W8-14): a free preview with the cost, then
+            one paid run that is refused if another is going or if anything changed since.
 
 The model only writes pack numbers. Code maps them to row and chunk IDs.
 """
 
 import hashlib
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -40,8 +46,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.llm import (LLMRefusal, LLMResult, MalformedOutput, complete,
-                                    judge_options, trace)
+from delivery_assurance.llm import (PRICES_PER_MTOK, LLMRefusal, LLMResult, MalformedOutput, complete,
+                                    default_model, judge_options, trace)
 from delivery_assurance.llm.usage import UsageBase
 from delivery_assurance.prompt_rules import SOURCE_IS_DATA
 from delivery_assurance.readiness import Readiness, assess
@@ -426,6 +432,14 @@ def latest(conn: Connection, release: str, project: str = "REFERENCE") -> dict |
     return dict(found) if found else None
 
 
+def cost_of(conn: Connection, stored: dict) -> Decimal | None:
+    """What a stored summary's calls cost, in US dollars. None: a call has no known price."""
+    calls = [i for i in (stored["answer_call_id"], stored["judge_call_id"]) if i]
+    total, priced = conn.execute(text("SELECT sum(cost_usd), count(cost_usd) FROM llm_call WHERE id = ANY(:ids)"),
+                                 {"ids": calls}).one()
+    return total if priced == len(calls) else None
+
+
 # --- Rendering -------------------------------------------------------------------
 
 def resolve(cites: list[int], pack_items: list[dict]) -> list[str]:
@@ -468,16 +482,163 @@ def render(stored: dict, ambiguity: str = "") -> str:
     return "\n".join(out) + "\n"
 
 
+# --- 6. Update: one paid run, shared by the command and the app (W8-14) ------------
+
+# Measured on the readiness calls in llm_call: 1,300 to 3,900 output tokens each (thinking
+# included), about 3,000 on Haiku. The pack is mostly IDs and codes, so it takes a token per 2 characters.
+EST_OUTPUT_TOKENS = 3000
+CHARS_PER_TOKEN = 2
+
+
+def estimated_cost(pack: SummaryPack, model: str | None = None,
+                   judge_model: str | None = None) -> Decimal | None:
+    """What an update should cost, in US dollars. Free to ask. None: a model has no known price.
+    The judge reads about as much as the answer call, so both are counted the same."""
+    model = model or default_model()
+    tokens_in = len(ANSWER_INSTRUCTIONS + answer_input(pack)) // CHARS_PER_TOKEN
+    total = Decimal(0)
+    for m in (model, judge_model or model):
+        if m not in PRICES_PER_MTOK:
+            return None
+        price_in, price_out, *_ = PRICES_PER_MTOK[m]
+        total += (tokens_in * price_in + EST_OUTPUT_TOKENS * price_out) / 1_000_000
+    return total
+
+
+def estimate(pack: SummaryPack, model: str | None = None, judge_model: str | None = None) -> str:
+    """The cost line printed before any paid call (AGENTS.md)."""
+    cost = estimated_cost(pack, model, judge_model)
+    model = model or default_model()
+    return (f"Two calls: {model} writes the summary, {judge_model or model} checks it. "
+            + (f"About ${cost:.4f}." if cost is not None else "The price isn't known."))
+
+
+class UpdateRefused(Exception):
+    """Nothing was run and nothing was paid. The message is for the page."""
+
+
+class UpdateFailed(Exception):
+    """The run stopped and no summary was saved. The message is for the page.
+    cost_usd: what the calls that finished cost. None: not known."""
+
+    def __init__(self, message: str, cost_usd: Decimal | None):
+        super().__init__(message)
+        self.cost_usd = cost_usd
+
+
+@dataclass(frozen=True)
+class UpdatePreview:
+    release: str
+    project: str
+    decision: str                # the rules' decision now
+    seen: str                    # send it back with the update; see seen_token
+    model: str
+    cost_usd: Decimal | None     # estimated; None: the model has no known price
+    stored: dict | None          # the newest stored summary, as latest() returns it
+    out_of_date: bool | None     # the reasons changed since it was written; None: none stored
+
+
+@dataclass(frozen=True)
+class Updated:
+    """A finished run. Its summary is stored, and it is now what latest() returns.
+    BLOCKED and ERROR mean the text is withheld: `message` says why."""
+    summary_id: int
+    status: str                  # OK, FLAGGED, BLOCKED or ERROR
+    message: str
+    cost_usd: Decimal
+
+
+def seen_token(stored: dict | None, fp: str) -> str:
+    """What a person was looking at: the newest summary and the reasons behind the decision."""
+    return f"{stored['id'] if stored else 0}-{fp}"
+
+
+def preview_update(conn: Connection, release: str, project: str = "REFERENCE",
+                   judge_model: str | None = None) -> UpdatePreview:
+    """Free: what an update would explain and cost. ValueError: no such release."""
+    return _preview(conn, build_pack(conn, release, project), project, judge_model)
+
+
+def _preview(conn: Connection, pack: SummaryPack, project: str, judge_model: str | None) -> UpdatePreview:
+    stored = latest(conn, pack.release, project)
+    return UpdatePreview(pack.release, project, pack.decision, seen_token(stored, pack.fingerprint),
+                         default_model(), estimated_cost(pack, judge_model=judge_model), stored,
+                         stored["fingerprint"] != pack.fingerprint if stored else None)
+
+
+@contextmanager
+def _only_update(engine: Engine, release: str, project: str) -> Iterator[None]:
+    """One run at a time per release. The lock is in Postgres, so it also holds between the app and
+    the command, and it goes away with its connection if the process dies."""
+    key = {"key": f"readiness-summary:{project}:{release}"}
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        if not conn.execute(text("SELECT pg_try_advisory_lock(hashtextextended(:key, 0))"), key).scalar():
+            raise UpdateRefused(f"An update for {release} is already running. Its summary will appear on "
+                                "the release page.")
+        try:
+            yield
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), key)
+
+
+def _spent(engine: Engine, trace_id: str) -> Decimal | None:
+    try:
+        with engine.connect() as conn:
+            if not inspect(conn).has_table("llm_call"):
+                return Decimal(0)
+            total, unpriced = conn.execute(text(
+                "SELECT coalesce(sum(cost_usd), 0), count(*) FILTER (WHERE cost_usd IS NULL) "
+                "FROM llm_call WHERE trace_id = :t"), {"t": trace_id}).one()
+            return None if unpriced else total
+    except Exception:        # the database may be what failed; the first error is the one to report
+        return None
+
+
+def _failure(e: Exception, cost: Decimal | None) -> str:
+    paid = ("What it cost isn't known." if cost is None else
+            f"${cost:.4f} was spent before it stopped." if cost else "Nothing was spent.")
+    return f"The update failed and no summary was saved. {paid} {type(e).__name__}: {e}"
+
+
+def _outcome(done: Explained) -> str:
+    if done.status == "ERROR":
+        return f"The AI's reply couldn't be used, so the summary is withheld. {done.error}"
+    if done.status == "BLOCKED":
+        why = "; ".join(p.detail for p in done.problems)
+        return f"The new summary failed its checks, so it is withheld: {why}."
+    if done.status == "FLAGGED":
+        n = sum(v.verdict != "SUPPORTED" or v.softens for v in done.verdicts)
+        return f"Summary updated. The check flagged {n} claim{'' if n == 1 else 's'}: read them with care."
+    return "Summary updated."
+
+
+def update_summary(release: str, seen: str, *, project: str = "REFERENCE", engine: Engine | None = None,
+                   **llm_options) -> Updated:
+    """Paid: write a new summary, once. `seen` is the token from preview_update.
+
+    UpdateRefused: a run is already going, or there is a newer summary or other reasons than the
+    person saw. Checked under the lock, so a second click finds either the lock or the new summary.
+    UpdateFailed: a call failed (no key, no network); nothing was saved. ValueError: no such release."""
+    engine = engine or get_engine()
+    with _only_update(engine, release, project):
+        with engine.connect() as conn:          # closed before the slow part
+            pack = build_pack(conn, release, project)
+            now = seen_token(latest(conn, release, project), pack.fingerprint)
+        if seen != now:
+            what = "summary" if seen.partition("-")[0] != now.partition("-")[0] else "readiness"
+            raise UpdateRefused(f"The {what} of {release} has changed since you opened this page, so nothing "
+                                "was run. Check the latest state, then update again if you still need to.")
+        with trace("readiness-summary") as trace_id:
+            try:
+                done = explain(pack, project=project, engine=engine, **llm_options)
+            except Exception as e:      # only the adapter knows the provider's error types
+                cost = _spent(engine, trace_id)
+                raise UpdateFailed(_failure(e, cost), cost) from e
+    cost = sum((c.cost_usd or 0 for c in (done.answer_call, done.judge_call) if c), Decimal(0))
+    return Updated(done.summary_id, done.status, _outcome(done), cost)
+
+
 # --- CLI ---------------------------------------------------------------------------
-
-def estimate(pack: SummaryPack) -> str:
-    """A rough cost line, printed before any paid call (AGENTS.md)."""
-    words = len((ANSWER_INSTRUCTIONS + answer_input(pack)).split())
-    tokens_in = round(words * 1.4)
-    return (f"Two calls on the default model: answer ~{tokens_in:,} input + ~2,000 output tokens, "
-            f"judge about the same. On Opus 5.5 that is roughly "
-            f"${(tokens_in * 4 + 2500 * 20) * 2 / 1e6:.2f}.")
-
 
 def main() -> None:
     import argparse
@@ -498,15 +659,18 @@ def main() -> None:
         return
     with engine.connect() as conn:
         pack = build_pack(conn, args.release)
+        before = _preview(conn, pack, "REFERENCE", args.judge_model)
     if args.pack:
         print(f"Decision: {pack.decision}\n\n{pack.render()}")
         return
-    print(estimate(pack))
-    done = explain(pack, engine=engine, judge_model=args.judge_model)
+    print(estimate(pack, judge_model=args.judge_model))
+    try:
+        done = update_summary(args.release, before.seen, engine=engine, judge_model=args.judge_model)
+    except (UpdateRefused, UpdateFailed) as e:
+        sys.exit(str(e))
     with engine.connect() as conn:
         print(render(latest(conn, args.release), assess(conn, args.release).ambiguity), end="")
-    cost = sum(c.cost_usd or 0 for c in (done.answer_call, done.judge_call) if c)
-    print(f"\nStatus {done.status}; readiness_summary {done.summary_id}; cost ${cost:.4f}.")
+    print(f"\nStatus {done.status}; readiness_summary {done.summary_id}; cost ${done.cost_usd:.4f}.")
 
 
 if __name__ == "__main__":

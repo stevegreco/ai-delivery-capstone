@@ -1,6 +1,6 @@
 # ADR 0013: Agentic test execution on the mock runner
 
-- **Status:** Accepted, 2026-12-28 (Steve approved D1–D6 and the build choices below; drafted by Claude)
+- **Status:** Accepted, 2026-12-28 (Steve approved D1–D6 and the build choices below; drafted by Claude). D6 amended 2026-12-28, see the end
 - **Date:** 2026-12-28
 - **Decider:** Steve Greco
 - **Issue:** W8-04 (agentic test execution with approval gates)
@@ -47,3 +47,33 @@ Choices made while building, within these decisions (confirmed by Steve, 2026-12
 - W6-02's risk acceptance needed no change.
 - The approver's name is a claim (`git config user.name` or `--by`), as in the review gate.
 - An approval can only come from the terminal that is waiting. Approving later, or by someone else, needs the app version of D6.
+
+## Amendment, 2026-12-28: a run can also be approved in the app (W8-15)
+
+*Approved by Steve, 2026-12-28. Amends D6 and records the W8-15 decisions.*
+
+D6 kept approval on the command line because a page needs a run that can be saved and resumed. The app now has that, in `agent_runs.py`. `uv run agent-run` works as before, through the same loop, checks and gate.
+
+**What changed**
+
+- **A run can wait in the database.** Started from the app, it stops at the proposal and saves the conversation, the steps, the turns used, the cost so far and the proposed run. It survives a restart. It expires after 24 hours, and an expired run can't be approved.
+- **Approving checks again.** Up to a day can pass, so the test's eligibility and its recorded runs are read again:
+  - If the test may no longer run, the run ends as `NO_LONGER_ELIGIBLE`.
+  - If the test has a newer run, or a warning the proposal didn't show, nothing runs and the person is asked again with the new warning. An approval names the version of the proposal it was given for, so an old tab can't approve what it didn't show.
+- **Approving and running are one step.** The checks, the approval and the mock run are one database transaction on a locked row, with no model call in it. So two clicks can't both count, and an approval is never left unused. Only then does the agent continue, to read the result and explain it.
+- **A run is paid for once.** The app won't start a run while one for the same requirement and environment is waiting, approved or working. The command line isn't held back by this.
+- **New states:** `WAITING_FOR_APPROVAL`, `APPROVED`, `RUNNING`, `EXPIRED`, `NO_LONGER_ELIGIBLE`, `FAILED` (a model call raised an error) and `INTERRUPTED` (the program stopped). A working run holds a database lock that disappears with its process. That is how an interrupted run is told from a slow one.
+
+**What stays the same**
+
+- An approval covers one exact run and is used once, by the same database rule. A rejection ends the run.
+- The turn limit covers the whole run: turns used before the pause count. Every other stop and the summary checks still apply.
+- Mock results never count toward readiness.
+- The approver's name is still a claim. The app has no sign-in ([ADR 0008](0008-ui-stack.md)).
+
+**Consequences**
+
+- If the model fails after an approval, the run ends as `FAILED` and keeps its mock result, without an explanation. It can't be continued. A new run needs a new approval.
+- If the agent's prompt version changes while a run waits, the run can't be approved and ends as `EXPIRED`. The old conversation would no longer match the new instructions.
+- The saved conversation includes the model's own turns, which the provider needs back unchanged. The adapter now hands them over as plain data, so nothing outside it depends on the provider's types.
+- This replaces the last consequence above: an approval no longer has to come from the terminal that is waiting.

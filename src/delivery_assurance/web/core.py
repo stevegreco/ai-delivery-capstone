@@ -1,26 +1,31 @@
 """What every page module shares: the database, the templates and their display helpers."""
 
 import json
-import re
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote
 
-from fastapi import Request, Response
+from fastapi import Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, text
 
 from delivery_assurance.ac_generation import PLACEHOLDER
+from delivery_assurance.agent_runs import count_waiting
 from delivery_assurance.db import get_engine
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
+from delivery_assurance.web.nav import NAV, current
 
-PROJECT = "REFERENCE"  # the reviewer view shows the reference dataset (ADR 0002)
+# Drafting, review, Ask and the test agent work on this project only (W8-09). The project's own
+# pages live under /p/{project}/ and take theirs from the address.
+PROJECT = "REFERENCE"
 HERE = Path(__file__).parent
 TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -28,8 +33,15 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 @cache
 def engine() -> Engine:
-    """One engine (and its connection pool) for the whole app."""
-    return get_engine()
+    """One engine (and its connection pool) for the whole app.
+
+    Missing tables are created here, once, and committed. A page that created them in its own open
+    transaction would make a background run, which has its own connection, wait for the page forever.
+    """
+    found = get_engine()
+    with found.begin() as conn:
+        ensure_review_tables(conn)
+    return found
 
 
 def db() -> Iterator[Connection]:
@@ -75,52 +87,107 @@ def from_this_app(request: Request) -> bool:
     return request.headers.get("origin") == f"{request.url.scheme}://{request.headers.get('host')}"
 
 
-RELEASE_COOKIE = "release"
+@dataclass(frozen=True)
+class Project:
+    key: str     # in addresses and queries, e.g. SET_A
+    name: str    # e.g. "Set A: Jira product delivery"
+
+    @property
+    def short(self) -> str:
+        return self.name.partition(":")[0].removesuffix(" CSVs")
 
 
-def chosen_release(request: Request) -> str:
-    """The release opened last, or "" for all of them. Only for navigation: never trust it as an ID."""
-    return request.cookies.get(RELEASE_COOKIE, "")
+REFERENCE = Project(PROJECT, "Reference")   # for an error page, which may have no database
 
 
-def page(request: Request, name: str, conn: Connection, *, release: str | None = None,
-         **context) -> HTMLResponse:
-    """Render a page. The connection is for the sidebar: the releases and the drafts waiting.
+def projects(conn: Connection) -> dict[str, Project]:
+    """Every loaded project by key, in the order they were loaded."""
+    return {r.key: Project(r.key, r.name)
+            for r in conn.execute(text("SELECT key, name FROM project ORDER BY id"))}
 
-    A page about one release (or, with "", about all of them) says so with `release`, and the
-    sidebar keeps that choice on the pages that aren't about a release.
+
+def known_project(request: Request, project: str, conn: Connection = Depends(db)) -> str:
+    """The project in the address, checked. Every /p/{project}/ route depends on this, and
+    `page` reads it back, so a page's links stay in its project."""
+    found = projects(conn).get(project)
+    if found is None:
+        raise HTTPException(404, f"unknown project {project}")
+    request.state.project = found
+    return project
+
+
+PROJECT_COOKIE = "project"
+
+
+def last_project(request: Request, conn: Connection) -> str:
+    """The project whose pages were opened last, for pages that aren't about one project."""
+    key = request.cookies.get(PROJECT_COOKIE, "")
+    return key if key in projects(conn) else PROJECT
+
+
+def chosen_release(request: Request, project: str = PROJECT) -> str:
+    """The release opened last in this project, or "" for all of them. Only for navigation:
+    never trust it as an ID."""
+    return request.cookies.get(f"release-{project}", "")
+
+
+def page(request: Request, name: str, conn: Connection, *, project: str | None = None,
+         release: str | None = None, **context) -> HTMLResponse:
+    """Render a page. The connection is for the shell: the releases and the drafts waiting.
+
+    The project comes from the address. Without one, the page is about the reference project
+    unless it names another with `project`.
+
+    A page about one release (or, with "", about all of them) says so with `release`, and that
+    choice is kept for the pages that aren't about a release.
     """
     ensure_review_tables(conn)
-    releases = [r["release"] for r in run_sql(conn, "releases", project=PROJECT)]
-    chosen = chosen_release(request) if release is None else release
-    site = {"releases": releases, "release": chosen if chosen in releases else "",
-            "waiting": len(ac_rows(conn, project=PROJECT)) + len(test_rows(conn, project=PROJECT)),
-            "stale": len(stale_approvals(conn))}
+    loaded = projects(conn)
+    addressed = getattr(request.state, "project", None)
+    about = addressed or loaded.get(project or PROJECT, REFERENCE)
+    before = loaded.get(last_project(request, conn), REFERENCE)
+    releases = [r["release"] for r in run_sql(conn, "releases", project=about.key)]
+    chosen = chosen_release(request, about.key) if release is None else release
+    reference = about.key == PROJECT
+    site = {"project": about, "releases": releases, "release": chosen if chosen in releases else "",
+            # Set on a reference-only page opened from another project, so the page can say so.
+            "came_from": before if not addressed and before != about else None,
+            "changes": conn.execute(text(
+                "SELECT count(*) FROM requirement_change c JOIN project p ON p.id = c.project_id "
+                "WHERE p.key = :project"), {"project": about.key}).scalar_one(),
+            "waiting": len(ac_rows(conn, project=PROJECT)) + len(test_rows(conn, project=PROJECT)) if reference else 0,
+            "agent_waiting": count_waiting(conn) if reference else 0,
+            "stale": len(stale_approvals(conn, PROJECT)) if reference else 0}
+    SHOWN.set((about.key, frozenset(releases)))
     response = templates.TemplateResponse(request, name, {"site": site, **context})
+    if addressed:
+        response.set_cookie(PROJECT_COOKIE, about.key, httponly=True, samesite="lax")
     if release is not None:
-        response.set_cookie(RELEASE_COOKIE, release, httponly=True, samesite="lax")
+        response.set_cookie(f"release-{about.key}", release, httponly=True, samesite="lax")
     return response
 
 
 # --- Template helpers: how IDs and impacts look. Display only, no decisions. ---
 
 # Impact or decision -> ds-badge variant. The badge text always names the state,
-# so meaning never rests on color alone (component.badge#not-color-alone).
-BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "info",
-         "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "info",
+# so meaning never rests on color alone (component.badge#not-color-alone). "info" is violet, which
+# this app keeps for text an AI wrote (macros.ai), so no status uses it.
+BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "default",
+         "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "default",
          # grounded-answer status (W5-01) and the judge's per-claim verdict
          "OK": "success", "FLAGGED": "warning", "ERROR": "danger",
          "SUPPORTED": "success", "PARTIAL": "warning", "UNSUPPORTED": "danger",
          # review decisions (W8-05)
          "APPROVE": "success", "APPROVED": "success", "REJECT": "danger", "REJECTED": "danger",
-         "EDIT": "info", "EDITED": "info",
+         "EDIT": "default", "EDITED": "default",
          # golden results and verdicts
-         "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "info",
+         "PASS": "success", "FAIL": "danger", "AGREE": "success", "REASSIGN": "default",
          "DISPUTE": "warning",
          # item and execution statuses
          "ACTIVE": "success", "DRAFT": "warning", "NEEDS_REVIEW": "warning",
+         "IMPLEMENTING": "warning", "PROPOSED": "default",
          "OPEN": "danger", "IN_PROGRESS": "warning", "FIXED": "success", "RESOLVED": "success",
-         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "info", "P3": "default"}
+         "CLOSED": "default", "P0": "danger", "P1": "warning", "P2": "default", "P3": "default"}
 
 # Stored database codes -> plain-English labels shown in badges, headings and tables.
 LABEL = {
@@ -140,6 +207,9 @@ LABEL = {
     "ERROR": "Error",
     "SUPPORTED": "Supported",
     "PARTIAL": "Partially supported",
+    "PROPOSED": "Proposed",
+    "IMPLEMENTING": "In progress",
+    "REQUESTED": "Requested",
     "UNSUPPORTED": "Not supported",
     "APPROVE": "Approved",
     "APPROVED": "Approved",
@@ -157,6 +227,8 @@ LABEL = {
     "DEPRECATED": "Deprecated",
     "OPEN": "Open",
     "IN_PROGRESS": "In progress",
+    "IN_TEST": "In test",
+    "DONE": "Done",
     "FIXED": "Fixed",
     "RESOLVED": "Resolved",
     "CLOSED": "Closed",
@@ -218,14 +290,27 @@ def shorten(value: str | None, limit: int = 110) -> str:
     return flat if len(flat) <= limit else flat[:limit - 1].rstrip() + "…"
 
 
-RELEASE_ID = re.compile(r"R\d+\.\d+")
+# The project being drawn and its releases, for the links in templates: a macro has no access to
+# the page's own variables. `page` sets it for one request; Python code names the project instead.
+SHOWN: ContextVar[tuple[str, frozenset[str]]] = ContextVar("shown", default=(PROJECT, frozenset()))
 
 
-def href_for(item: str) -> str:
-    """Where an evidence ID leads: a release page, or the item page for REQ/TC/DEF/EX/AC."""
-    if RELEASE_ID.fullmatch(item):
-        return f"/releases/{item}"
-    return f"/items/{item}"
+def in_project(path: str, project: str | None = None) -> str:
+    """The address of one of a project's own pages: /releases, /items, /changes, /traceability."""
+    return f"/p/{project or SHOWN.get()[0]}{path}"
+
+
+def href_for(item: str, project: str | None = None) -> str:
+    """Where an ID leads: a release page, or the item page. The item page passes a release or
+    change it is given on to its own page."""
+    shown, releases = SHOWN.get()
+    kind = "releases" if project in (None, shown) and item in releases else "items"
+    return in_project(f"/{kind}/{quote(item)}", project)
+
+
+def is_reference() -> bool:
+    """Whether the page may offer drafting and review, which read the reference project only."""
+    return SHOWN.get()[0] == PROJECT
 
 
 def app_file(name: str) -> str:
@@ -244,16 +329,8 @@ def taproot_url(package: str) -> str:
     return f"/static/{package}/{version}"
 
 
-@cache
-def taproot_palettes() -> list[str]:
-    """Optional Taproot palette names installed in @taproot-ds/tokens/dist/css/palettes/."""
-    folder = (TAPROOT / "tokens").resolve() / "dist" / "css" / "palettes"
-    if not folder.is_dir():
-        return []
-    return sorted(p.stem for p in folder.glob("*.css"))
-
-
 templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
-                             href_for=href_for, app_file=app_file, taproot_url=taproot_url,
-                             taproot_palettes=taproot_palettes)
+                             href_for=href_for, in_project=in_project, is_reference=is_reference,
+                             app_file=app_file, taproot_url=taproot_url,
+                             nav=NAV, nav_current=current)

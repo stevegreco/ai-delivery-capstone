@@ -1,114 +1,183 @@
-"""W8-06: drafting from the app. The paid run is replaced by a fake that saves drafts in the
-test's own transaction, which is rolled back. No LLM calls."""
+"""The drafting pages: the free preview (W8-06) and the run's own page (W8-16). The model is a fake, so
+no LLM calls. Tests that start a run use `live`, the app on its real connections, because the run's
+thread has its own; what they write is deleted. The others roll back."""
 
 import re
-from types import SimpleNamespace
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import insert, select
 
-from delivery_assurance.web import drafting
+from delivery_assurance import drafting_runs as runs
+from delivery_assurance.drafting_runs import DraftingRun
+from delivery_assurance.grounded_output import GroundedOutput
+from delivery_assurance.test_candidate import TestCandidate
+from delivery_assurance.web.app import app
+from test_drafting_runs import GOOD, SUPPORTED, engine, model  # noqa: F401  (fixtures)
+from test_ac_generation import TESTABLE
 from test_review import candidate
 from test_review_tests import generated
+from test_test_generation import make
 from test_web_reviews import client, conn  # noqa: F401  (fixtures)
+
+AC = "/draft/ac/AC-0044"
+TESTS = "/draft/test/AC-0092"
 
 
 @pytest.fixture
-def paid(monkeypatch, conn):  # noqa: F811
-    """Stands in for the paid run. Returns the list of runs that happened."""
-    runs = []
-
-    def fake(target, pack, **options):
-        runs.append(target.ac)
-        row = candidate(conn)
-        return SimpleNamespace(draft="drafts", output_id=output_of(conn, "ac_candidate", row))
-    def fake_tests(target, pack, *, focus, **options):
-        runs.append((target.ac, focus))
-        return SimpleNamespace(draft="tests", output_id=output_of(conn, "test_candidate", generated(conn)))
-    monkeypatch.setattr(drafting, "run_one", fake)
-    monkeypatch.setattr(drafting, "run_tests", fake_tests)
-    return runs
-
-
-def output_of(conn, table, row):  # noqa: F811
-    return conn.exec_driver_sql(f"SELECT grounded_output_id FROM {table} WHERE id = {row}").scalar_one()
+def live(engine, model):  # noqa: F811
+    model.queue = [GOOD, SUPPORTED, TESTABLE]
+    return TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"},
+                      follow_redirects=False)
 
 
 def seen(page: str) -> str:
     return re.search(r'name="seen" value="(\d+)"', page)[1]
 
 
-def test_the_preview_shows_evidence_and_cost_and_pays_nothing(client, paid):  # noqa: F811
-    assert 'href="/draft/ac/AC-0044"' in client.get("/items/AC-0044").text
-    page = client.get("/draft/ac/AC-0044").text
-    assert "DOC-06-T1" in page and "about $0.03" in page
-    assert paid == []
+def begin(live, address=AC, **fields) -> str:
+    """Press the paid button on a fresh preview. Returns the address of the run's page."""
+    started = live.post(address, data={"seen": seen(live.get(address, params=fields).text), **fields})
+    assert started.status_code == 303 and re.fullmatch(r"/draft/runs/\d+", started.headers["location"])
+    return started.headers["location"]
+
+
+def step(html: str, key: str) -> str:
+    return re.search(rf'<li class="step" id="step-{key}".*?</li>', html, re.S)[0]
+
+
+def test_the_preview_shows_evidence_and_cost_and_pays_nothing(client, model):  # noqa: F811
+    assert f'href="{AC}"' in client.get("/p/REFERENCE/items/AC-0044").text
+    page = client.get(AC).text
+    assert "about $0.03" in page and "Rate how testable they are" in page
+    assert "DOC-02§2" in client.get(TESTS).text
+    assert model.sent == 0
 
 
 def test_the_preview_warns_about_the_drafts_a_run_would_replace(client, conn):  # noqa: F811
     candidate(conn)
-    page = client.get("/draft/ac/AC-0044").text
+    page = client.get(AC).text
     assert "Replaces 1 undecided draft." in page
     assert 'href="/review?type=ac&ac=AC-0044"' in page
 
 
-def test_a_run_opens_its_drafts_and_the_same_page_cannot_pay_twice(client, paid):  # noqa: F811
-    opened = seen(client.get("/draft/ac/AC-0044").text)
-    done = client.post("/draft/ac/AC-0044", data={"seen": opened})
-    assert done.status_code == 303
-    assert "1 draft written from AC-0044" in client.get(done.headers["location"]).text
-    again = client.post("/draft/ac/AC-0044", data={"seen": opened})
-    assert again.status_code == 409 and "Nothing was run" in again.text
-    assert paid == ["AC-0044"]
+def test_a_run_has_its_own_page_that_leads_to_its_drafts(live, model):  # noqa: F811
+    live.cookies.set("reviewer", "Dana%20Lee")
+    address = begin(live)
+    runs.wait_for_runs()
+    page = live.get(address)                       # opened later: the run, not a redirect
+    assert page.status_code == 200 and "draft_run.js" not in page.text
+    assert 'data-state="DONE"' in page.text and "by Dana Lee" in page.text
+    assert "Wrote 2 drafts and 1 open question" in step(page.text, "write")
+    drafts = re.search(r'data-next="([^"]+)"', page.text)[1].replace("&amp;", "&")
+    assert "2 drafts written from AC-0044" in live.get(drafts).text
 
 
-def test_a_second_run_is_refused_while_the_first_is_going(client, paid):  # noqa: F811
-    opened = seen(client.get("/draft/ac/AC-0044").text)
-    with drafting.only_run(drafting.KINDS["ac"], "AC-0044"):
-        refused = client.post("/draft/ac/AC-0044", data={"seen": opened})
-    assert refused.status_code == 409 and "already going" in refused.text
-    assert paid == []
-    assert client.post("/draft/ac/AC-0044", data={"seen": opened}).status_code == 303
+def test_a_run_shows_its_step_while_it_goes_and_no_second_button_is_offered(live, model):  # noqa: F811
+    model.gate.clear()
+    address = begin(live)
+    assert model.asked.wait(10)
+    page = live.get(address).text
+    assert "draft_run.js" in page and 'aria-live="polite"' in page and "You can leave this page" in page
+    now = live.get(f"{address}/live")
+    assert now.status_code == 200 and now.headers["cache-control"] == "no-store"
+    assert "<html" not in now.text and now.text.count('<li class="step"') == 6
+    assert 'data-state="RUNNING" data-next="" data-said="Step 2 of 6: Write the criteria."' in now.text
+    assert "Found 2 sources" in step(now.text, "evidence") and "Happening now" in step(now.text, "write")
+    assert "Waiting" in step(now.text, "judge") and "Spent so far $0.0000" in now.text
+
+    preview, hub = live.get(AC).text, live.get("/draft").text
+    assert f'href="{address}"' in preview and 'id="draft"' not in preview
+    assert f'href="{address}"' in hub and "Being drafted now" in hub
+    assert 'id="draft"' in live.get("/draft/ac/AC-0066").text       # another criterion can still start
+    model.gate.set()
+    runs.wait_for_runs()
+    assert 'data-said="The drafts are ready."' in live.get(f"{address}/live").text
+    assert "Being drafted now" not in live.get("/draft").text and 'id="draft"' in live.get(AC).text
 
 
-def test_a_failed_call_is_a_page_and_can_be_tried_again(client, monkeypatch):  # noqa: F811
-    def broken(*args, **options):
-        raise ConnectionError("no network")
-    monkeypatch.setattr(drafting, "run_one", broken)
-    opened = seen(client.get("/draft/ac/AC-0044").text)
-    for _ in range(2):
-        failed = client.post("/draft/ac/AC-0044", data={"seen": opened})
-        assert failed.status_code == 502 and "no network" in failed.text
+def test_a_double_click_opens_one_run_and_the_old_page_cannot_pay_again(live, model):  # noqa: F811
+    opened = seen(live.get(AC).text)
+    model.gate.clear()
+    with ThreadPoolExecutor(2) as pool:
+        both = list(pool.map(lambda _: live.post(AC, data={"seen": opened}), range(2)))
+    assert {r.status_code for r in both} == {303} and len({r.headers["location"] for r in both}) == 1
+    model.gate.set()
+    runs.wait_for_runs()
+    again = live.post(AC, data={"seen": opened})
+    assert again.status_code == 409 and "Nothing was run" in again.text and "has had a new run" in again.text
+    assert model.sent == 3
 
 
-def test_unknown_items_are_404_and_another_site_cannot_spend(client, paid):  # noqa: F811
-    assert client.get("/draft/ac/AC-9999").status_code == 404
-    assert client.get("/draft/poem/AC-0044").status_code == 404
-    assert client.post("/draft/ac/AC-9999", data={"seen": 0}).status_code == 404
-    elsewhere = client.post("/draft/ac/AC-0044", data={"seen": 0}, headers={"origin": "http://evil.test"})
-    assert elsewhere.status_code == 403 and paid == []
+def test_a_failed_run_says_where_and_what_was_spent_and_can_be_tried_again(live, model):  # noqa: F811
+    model.queue = [GOOD, ConnectionError("no network")]
+    address = begin(live)
+    runs.wait_for_runs()
+    for page in (live.get(address).text, live.get(f"{address}/live").text):
+        assert 'data-state="FAILED"' in page and "No drafts were saved" in page
+        assert "The run failed at step “Check the facts”. ConnectionError" in page
+        assert "no network" in step(page, "judge") and "Not run" in step(page, "save")
+        assert re.search(r"Spent \$0\.\d{4}", page) and f'href="{AC}"' in page
+    model.queue = [GOOD, SUPPORTED, TESTABLE]
+    assert begin(live) != address
+    runs.wait_for_runs()
+    assert model.sent == 5
 
 
-def test_tests_are_drafted_with_the_focus_that_was_previewed(client, paid):  # noqa: F811
-    assert 'href="/draft/test/AC-0092"' in client.get("/items/AC-0092").text
-    page = client.get("/draft/test/AC-0092", params={"focus": "duplicate payment"}).text
+def test_a_run_that_died_stays_and_says_so(live, engine):  # noqa: F811
+    with engine.begin() as conn:                   # going, but no process holds its lock  # noqa: F811
+        run_id = conn.execute(insert(DraftingRun).values(
+            project="REFERENCE", kind="test", source_ac="AC-0092", focus="duplicate payment", started_by="app",
+            current_step="evidence", steps=[{"step": "evidence", "state": "RUNNING", "outcome": None,
+                                             "started_at": runs.now(), "finished_at": None}])
+            .returning(DraftingRun.id)).scalar_one()
+    page = live.get(f"/draft/runs/{run_id}").text
+    assert 'data-state="INTERRUPTED"' in page and "The app stopped before this run ended" in page
+    assert "at step “Read the sources”" in page and "Took" not in page
+    assert "Interrupted" in step(page, "evidence") and "draft_run.js" not in page
+    assert 'href="/draft/test/AC-0092?focus=duplicate+payment"' in page
+
+
+def test_unknown_items_are_404_and_another_site_cannot_spend(live, model):  # noqa: F811
+    for address in ("/draft/ac/AC-9999", "/draft/poem/AC-0044", "/draft/runs/0", "/draft/runs/0/live"):
+        assert live.get(address).status_code == 404, address
+    assert live.post("/draft/ac/AC-9999", data={"seen": 0}).status_code == 404
+    opened = seen(live.get(AC).text)
+    elsewhere = live.post(AC, data={"seen": opened}, headers={"origin": "http://evil.test"})
+    runs.wait_for_runs()
+    assert elsewhere.status_code == 403 and model.sent == 0
+
+
+def test_tests_are_drafted_with_the_focus_that_was_previewed(live, engine, model):  # noqa: F811
+    assert f'href="{TESTS}"' in live.get("/p/REFERENCE/items/AC-0092").text
+    page = live.get(TESTS, params={"focus": "duplicate payment"}).text
     assert 'name="focus" value="duplicate payment"' in page and "API-003" in page
-    done = client.post("/draft/test/AC-0092", data={"seen": seen(page), "focus": "duplicate payment"})
-    assert "1 draft written from AC-0092" in client.get(done.headers["location"]).text
-    assert paid == [("AC-0092", "duplicate payment")]
+    model.queue = [{"tests": [make()], "open_questions": []}, SUPPORTED]
+    address = begin(live, TESTS, focus="duplicate payment")
+    runs.wait_for_runs()
+    page = live.get(address).text
+    assert "duplicate payment" in page and 'data-state="DONE"' in page
+    with engine.connect() as conn:  # noqa: F811
+        assert conn.execute(select(GroundedOutput.question).join(
+            TestCandidate, TestCandidate.grounded_output_id == GroundedOutput.id)
+            .order_by(TestCandidate.id.desc()).limit(1)).scalar_one().startswith("duplicate payment")
 
 
-def test_tests_need_an_approved_ac(client, paid):  # noqa: F811
-    assert 'href="/draft/test/AC-0066"' not in client.get("/items/AC-0066").text
-    page = client.get("/draft/test/AC-0066").text
+def test_tests_need_an_approved_ac(live, model):  # noqa: F811
+    assert 'href="/draft/test/AC-0066"' not in live.get("/p/REFERENCE/items/AC-0066").text
+    page = live.get("/draft/test/AC-0066").text
     assert "only from an approved criterion" in page and 'id="draft"' not in page
-    assert client.post("/draft/test/AC-0066", data={"seen": 0}).status_code == 409
-    assert paid == []
+    assert live.post("/draft/test/AC-0066", data={"seen": 0}).status_code == 409
+    assert model.sent == 0
 
 
-def test_scoring_runs_do_not_count_as_a_newer_run(client, conn, paid):  # noqa: F811
-    opened = seen(client.get("/draft/test/AC-0092").text)
+def test_scoring_runs_do_not_count_as_a_newer_run(client, conn):  # noqa: F811
+    opened = seen(client.get(TESTS).text)
     generated(conn, status="EVAL")
-    assert client.post("/draft/test/AC-0092", data={"seen": opened}).status_code == 303
+    assert seen(client.get(TESTS).text) == opened
+    generated(conn)
+    assert seen(client.get(TESTS).text) != opened
 
 
 def test_draft_hub_lists_uncovered_approved_acs_and_draft_acs(client):  # noqa: F811

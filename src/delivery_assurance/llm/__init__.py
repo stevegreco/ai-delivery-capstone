@@ -119,8 +119,9 @@ class ToolTurn:
     """One model reply in a tool-calling conversation.
 
     calls is empty unless the model stopped to use a tool, so a reply that was cut off never
-    leaves half a call to run. provider_content is the adapter's own copy of the reply; it must
-    go back unchanged on the next turn, and nothing outside the adapter reads it.
+    leaves half a call to run. provider_content is the adapter's own copy of the reply, as plain
+    JSON data so it can be saved; it must go back unchanged on the next turn, and nothing outside
+    the adapter reads it.
     """
     result: LLMResult
     calls: tuple[ToolCall, ...]

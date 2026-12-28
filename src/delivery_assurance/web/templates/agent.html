@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, id_link, count %}
+{% from "agent_macros.html" import limits, state, usd, about %}
+{% block title %}Test agent{% endblock %}
+{% block content %}
+{{ page_head("Test agent", "It picks one test for a requirement and asks a person before it runs anything. Then it explains the result.") }}
+
+{% if refused %}<ds-alert variant="warning" label="Nothing was started" announce="urgent">{{ refused.check.reason[0] | upper }}{{ refused.check.reason[1:] }}. You paid nothing.{% if refused.check.active_run_id %} <ds-link href="/agent/{{ refused.check.active_run_id }}">Open run {{ refused.check.active_run_id }}</ds-link>{% endif %}</ds-alert>{% endif %}
+
+<div class="two">
+<div class="col g24">
+
+{% if waiting %}
+<section class="card" id="waiting">
+  <div class="chead"><h2>{{ count(waiting | length, "run") }} waiting for a person</h2></div>
+  <ul class="list">
+    {% for r in waiting %}
+    <li class="li row sp top g16"><div class="col g4">
+      <span class="b">{{ id_link(r.requirement) }} {{ r.title or "" }}</span>
+      <span class="sm mut">The agent wants to run {{ r.proposal.arguments.test_case_id }} on {{ r.proposal.arguments.build_id }} in {{ r.environment }}. Decide by {{ when(r.expires_at) }}.</span></div>
+      <ds-link variant="standalone" href="/agent/{{ r.id }}">Check run {{ r.id }} <span aria-hidden="true">→</span></ds-link></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card" id="start">
+  <div class="chead col g4"><h2>Start a run</h2><p class="sm mut">Checking whether a run can start is free.</p></div>
+  <form method="get" action="/agent" class="filters pad">
+    <ds-text-field label="Requirement" name="requirement" required value="{{ requirement }}" hint="Its ID, for example REQ-015"></ds-text-field>
+    <ds-select label="Environment" name="environment" value="{{ environment }}">
+      {% for e in environments %}<option value="{{ e }}">{{ e }}</option>{% endfor %}
+    </ds-select>
+    <ds-button type="submit" variant="secondary">Check</ds-button>
+  </form>
+  {% if check %}
+  <div class="bar col g12">
+    <h3>{% if title %}{{ id_link(requirement) }} {{ title }}, in {{ environment }}{% else %}{{ requirement }}, in {{ environment }}{% endif %}</h3>
+    {% if check.ok %}
+    <p>The agent may choose from {{ count(check.eligible_tests, "test") }}. It proposes one, then waits up to 24 hours for a person.</p>
+    <form method="post" action="/agent" class="paid col g12" data-message="The agent is reading the tests. This takes about 10 seconds.">
+      <input type="hidden" name="requirement" value="{{ requirement }}">
+      <input type="hidden" name="environment" value="{{ environment }}">
+      <input type="hidden" name="seen" value="{{ check.latest_run_id }}">
+      <div class="row"><button class="btn pri" type="submit">Start the agent{% if price %}, {{ about(price) }}{% endif %}</button></div>
+      <p class="progress sm" role="status"></p>
+    </form>
+    <p class="sm mut">{% if price %}The price is for the whole run, from {{ count(price.runs, "finished run") }}. The most one cost was {{ usd(price.highest_usd) }}.{% else %}This is a paid AI call. No finished run shows what it costs yet.{% endif %} If you reject the test, you don't pay for the explanation.</p>
+    {% else %}
+    <p><strong>It can't start.</strong> {{ check.reason[0] | upper }}{{ check.reason[1:] }}.{% if check.active_run_id %} <ds-link href="/agent/{{ check.active_run_id }}">Open run {{ check.active_run_id }}</ds-link>{% endif %}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="card" id="past">
+  <div class="chead col g4"><h2>Other runs</h2><p class="sm mut">The newest ones, from the app and the command line.</p></div>
+  <div class="tw"><table class="t stack" aria-label="Agent runs">
+    <thead><tr><th scope="col">Run</th><th scope="col">Requirement</th><th scope="col">Test and build</th><th scope="col">Mock result</th><th scope="col">State</th><th scope="col" class="r">Cost</th></tr></thead>
+    <tbody>
+    {% for r in others %}
+    <tr>
+      <th scope="row"><ds-link href="/agent/{{ r.id }}">Run {{ r.id }}</ds-link><br><span class="sm mut reg">{{ when(r.started_at) }}</span></th>
+      <td data-l="Requirement">{{ id_link(r.requirement) }}</td>
+      <td data-l="Test">{% if r.proposal %}{{ id_link(r.proposal.arguments.test_case_id) }}<br><span class="id mut">{{ r.proposal.arguments.build_id }}</span>{% else %}-{% endif %}</td>
+      <td data-l="Mock result">{{ label(r.result.outcome) if r.result else "-" }}</td>
+      <td data-l="State">{{ state(states[r.state]) }}</td>
+      <td class="r" data-l="Cost">{{ usd(r.cost_usd) }}</td>
+    </tr>
+    {% else %}<tr><td colspan="6">No other runs.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+</div>
+
+<aside class="col g24">{{ limits() }}</aside>
+</div>
+<script defer src="{{ app_file("agent.js") }}"></script>
+{% endblock %}

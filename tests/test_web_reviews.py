@@ -108,7 +108,7 @@ def test_golden_scoring_drafts_stay_out_of_the_queue(client, conn):
 def test_draft_page_shows_the_ac_the_cited_text_and_the_questions(client, conn):
     test = generated(conn, questions=["Which status code?"])
     page = client.get(f"/review/T{test}").text
-    assert 'href="/items/AC-0092"' in page
+    assert 'href="/p/REFERENCE/items/AC-0092"' in page
     assert "Replay creates no second charge" in page
     assert "Which status code?" in page
     assert "This source no longer exists" not in page
@@ -130,7 +130,7 @@ def test_approving_records_the_reviewer_and_creates_the_test(client, conn):
     [made] = decisions(conn, ("test", test))
     assert (made["action"], made["reviewer"]) == ("APPROVE", "Ana Ruiz")
     assert made["external_id"] in client.get(response.headers["location"]).text
-    assert client.get(f"/items/{made['external_id']}").status_code == 200
+    assert client.get(f"/p/REFERENCE/items/{made['external_id']}").status_code == 200
     assert 'value="Ana Ruiz"' in client.get(f"/review/{candidate(conn)}").text   # remembered
 
 
@@ -142,7 +142,7 @@ def test_a_decision_opens_the_next_draft_of_its_kind_and_the_queue_after_the_las
     ac = candidate(conn)
     queue = client.get("/review").text
     for ref, kind in ((f"T{test}", r"T\d+"), (str(ac), r"\d+")):
-        order = re.findall(rf'<li><a href="/review/({kind})">', queue)
+        order = re.findall(rf'<li><a href="/review/({kind})"', queue)
         here = order.index(ref)
         following = (order[here + 1:] + order[:here] + [None])[0]
         page = client.get(f"/review/{ref}").text
@@ -278,7 +278,7 @@ def test_an_approval_turns_stale_when_its_requirement_changes(client, conn):
                  {"r": list(made.values())})
     page = client.get("/review/stale").text
     for item, requirement in made.items():
-        assert f'href="/items/{item}"' in page and f'href="/items/{requirement}"' in page
+        assert f'href="/p/REFERENCE/items/{item}"' in page and f'href="/p/REFERENCE/items/{requirement}"' in page
     assert "v9.9" in page and f'href="/review/{ac}"' in page and f'href="/review/T{test}"' in page
 
 
@@ -294,7 +294,7 @@ def test_an_approval_turns_stale_when_a_change_comes_after_it(client, conn):
     assert item not in client.get("/review/stale").text     # PROPOSED changes don't count (D3)
     conn.execute(text("UPDATE requirement_change SET status = 'APPROVED' WHERE external_id = 'CR-001'"))
     page = client.get("/review/stale").text
-    assert f'href="/items/{item}"' in page and "CR-001 requested" in page
+    assert f'href="/p/REFERENCE/items/{item}"' in page and "CR-001 requested" in page
     stale = [r for r in stale_approvals(conn) if r["external_id"] == item]
     assert [(r["version_changed"], r["change_id"]) for r in stale] == [(False, "CR-001")]
 

@@ -15,9 +15,9 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection, text
 
 from delivery_assurance.readiness import IMPACT_ORDER, assess
-from delivery_assurance.web.core import PROJECT, chosen_release, db, page
+from delivery_assurance.web.core import chosen_release, db, in_project, known_project, page
 
-router = APIRouter(prefix="/explore")
+router = APIRouter(prefix="/p/{project}/traceability")
 
 VIEWS = ("tree", "requirements", "acs", "tests", "defects")
 PRIORITIES = ("P0", "P1", "P2", "P3")
@@ -38,16 +38,16 @@ LABEL_FILTERS = ("issues", "accepted", "healthy")
 LABELS = {
     "BLOCKED": ("blocked", "Blocked", "danger"),
     "REVIEW_REQUIRED": ("attention", "Needs attention", "warning"),
-    "ACCEPTED_RISK": ("accepted", "Risk accepted", "info"),
+    "ACCEPTED_RISK": ("accepted", "Risk accepted", "default"),
     None: ("healthy", "No issues found by the rules", "success"),
 }
 
 
-def readiness_labels(conn: Connection, release: str) -> dict[str, str | None]:
+def readiness_labels(conn: Connection, release: str, project: str) -> dict[str, str | None]:
     """Each requirement with a non-INFO reason in the release -> its worst impact, straight from
     the readiness rules. Requirements not listed have none."""
     worst: dict[str, str] = {}
-    for r in assess(conn, release, PROJECT).reasons:
+    for r in assess(conn, release, project).reasons:
         if r["impact"] == "INFO":
             continue
         current = worst.get(r["requirement"])
@@ -65,7 +65,7 @@ def _norm_release(release: str | None, valid: list[str], fallback: str) -> str:
     return fallback if (release is None and fallback in valid) else ""
 
 
-def load_explorer(conn: Connection, release: str = "") -> dict:
+def load_explorer(conn: Connection, release: str, project: str) -> dict:
     """Load requirements, ACs, tests (with latest runs) and defects for one release or all releases."""
     rel = release or None
 
@@ -86,7 +86,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
            )
         GROUP BY r.id
         ORDER BY r.priority, r.external_id
-    """), {"project": PROJECT, "release": rel}).mappings().all()
+    """), {"project": project, "release": rel}).mappings().all()
 
     req_ids = [r["id"] for r in req_rows]
     reqs_by_id: dict[int, dict] = {}
@@ -141,7 +141,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
         WHERE (CAST(:release AS text) IS NULL)
            OR l.requirement_id = ANY(:req_ids)
         ORDER BY t.external_id, l.external_id NULLS LAST
-    """), {"project": PROJECT, "release": rel, "req_ids": req_ids}).mappings().all()
+    """), {"project": project, "release": rel, "req_ids": req_ids}).mappings().all()
 
     defect_rows = conn.execute(text("""
         SELECT d.id, d.external_id, d.severity, d.status, d.summary,
@@ -156,7 +156,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
         WHERE CAST(:release AS text) IS NULL
            OR d.requirement_id = ANY(:req_ids)
         ORDER BY d.severity, d.status, d.external_id
-    """), {"project": PROJECT, "release": rel, "req_ids": req_ids}).mappings().all()
+    """), {"project": project, "release": rel, "req_ids": req_ids}).mappings().all()
 
     defects_by_test: dict[int, list[dict]] = defaultdict(list)
     defects_by_req: dict[int, list[dict]] = defaultdict(list)
@@ -193,7 +193,7 @@ def load_explorer(conn: Connection, release: str = "") -> dict:
     # Summarize coverage, execution and defect health per AC and per requirement.
     all_reqs: list[dict] = []
     all_acs: list[dict] = []
-    labels = readiness_labels(conn, release) if release else {}
+    labels = readiness_labels(conn, release, project) if release else {}
     for req in reqs_by_id.values():
         req["defects"] = defects_by_req.get(req["id"], [])
         open_defects = [d for d in req["defects"] if d["is_open"]]
@@ -279,7 +279,7 @@ def _req_matches_health(req: dict, health: str) -> bool:
     return True
 
 
-def criteria_to_work_on(conn: Connection) -> dict:
+def criteria_to_work_on(conn: Connection, project: str) -> dict:
     """For Home: criteria still in draft, and approved ones with no active test, in any release."""
     row = conn.execute(text("""
         SELECT
@@ -291,19 +291,19 @@ def criteria_to_work_on(conn: Connection) -> dict:
                    SELECT 1 FROM trace_link l JOIN test_case t ON t.id = l.test_case_id
                    WHERE l.acceptance_criterion_id = a.id AND l.status = 'ACTIVE' AND t.status = 'ACTIVE'
                )) AS uncovered_acs
-    """), {"p": PROJECT}).mappings().one()
+    """), {"p": project}).mappings().one()
     return dict(row)
 
 
 @router.get("", response_class=HTMLResponse)
 def explore_page(request: Request, view: str = "tree", release: str | None = None,
                  priority: str = "all", health: str = "all", q: str = "",
-                 conn: Connection = Depends(db)):
+                 project: str = Depends(known_project), conn: Connection = Depends(db)):
     """Browse every requirement, AC, test and defect, connected in a tree or as flat tables."""
     valid_releases = [r[0] for r in conn.execute(text(
         "SELECT rel.external_id FROM release rel JOIN project p ON p.id = rel.project_id "
-        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": PROJECT})]
-    active_release = _norm_release(release, valid_releases, chosen_release(request))
+        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": project})]
+    active_release = _norm_release(release, valid_releases, chosen_release(request, project))
     view = view if view in VIEWS else "tree"
     priority = priority if priority in PRIORITIES else "all"
     health = health if health in dict(HEALTH_OPTIONS) else "all"
@@ -312,7 +312,7 @@ def explore_page(request: Request, view: str = "tree", release: str | None = Non
     health_options = [o for o in HEALTH_OPTIONS if active_release or o[0] not in LABEL_FILTERS]
     needle = q.strip().lower()
 
-    graph = load_explorer(conn, active_release)
+    graph = load_explorer(conn, active_release, project)
 
     reqs = [r for r in graph["requirements"]
             if (priority == "all" or r["priority"] == priority)
@@ -340,7 +340,7 @@ def explore_page(request: Request, view: str = "tree", release: str | None = Non
             params["health"] = health
         if q.strip():
             params["q"] = q.strip()
-        return "/explore?" + urlencode(params)
+        return in_project("/traceability?", project) + urlencode(params)
 
     counts = {
         "requirements": len(reqs),

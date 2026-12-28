@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection, text
 
 from delivery_assurance.llm.usage import ensure_table
-from delivery_assurance.web.core import db, page
+from delivery_assurance.web.core import db, last_project, page
 
 router = APIRouter()
 
@@ -76,5 +76,5 @@ def runs(request: Request, conn: Connection = Depends(db)):
                latency_ms, cost_usd, stop_reason
         FROM llm_call ORDER BY id DESC LIMIT :n
     """), {"n": RECENT}).mappings().all()
-    return page(request, "runs.html", conn, total=total, by_prompt=by_prompt, calls=calls,
+    return page(request, "runs.html", conn, project=last_project(request, conn), total=total, by_prompt=by_prompt, calls=calls,
                 task_name=task_name, stop_label=stop_label)

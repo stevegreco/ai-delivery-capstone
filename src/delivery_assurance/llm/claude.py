@@ -159,7 +159,8 @@ def converse(prompt_version: str, instructions: str, history: History, tools: Se
                             max_tokens=max_tokens, client=client, engine=engine)
     calls = tuple(ToolCall(b.id, b.name, dict(b.input)) for b in response.content
                   if b.type == "tool_use") if response.stop_reason == "tool_use" else ()
-    return ToolTurn(result, calls, response.content)
+    # Plain data, as the SDK would send it back, so a waiting run can be saved and resumed (W8-15).
+    return ToolTurn(result, calls, [b.to_dict(mode="json") for b in response.content])
 
 
 def send(prompt_version: str, instructions: str, request: dict, *, model: str | None,

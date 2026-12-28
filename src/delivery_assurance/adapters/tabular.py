@@ -133,6 +133,7 @@ class TabularAdapter:
     kind = "tabular"
 
     def __init__(self, config_path: Path):
+        self.config_path = config_path
         self.config = tomllib.loads(config_path.read_text(encoding="utf-8"))
         project = self.config["project"]
         self.key, self.name = project["key"], project["name"]
@@ -203,10 +204,14 @@ class TabularAdapter:
                           columns=CANONICAL[table] + extra)
             staged.supplied.append(table)
 
-        used = {path.name for path in files.values()}
-        staged.unmapped_files = sorted(p.name for p in self.dir.iterdir()
-                                       if p.is_file() and p.name not in used | IGNORED_FILES)
+        staged.unmapped_files = self.unmapped_files()
         return staged
+
+    def unmapped_files(self) -> list[str]:
+        """Files in the source folder that the config reads nothing from."""
+        used = set(self.config["files"].values())
+        return sorted(p.name for p in self.dir.iterdir()
+                      if p.is_file() and p.name not in used | IGNORED_FILES)
 
     def map_rows(self, spec: dict, rows: dict[str, list[dict]], file_id: int) -> list[dict]:
         out = []

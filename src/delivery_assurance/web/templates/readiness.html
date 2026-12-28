@@ -1,5 +1,6 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import reason_list, fold_title, count %}
+{% from "macros.html" import reason_table, fold, count, status, ai, go, meters %}
+{% from "icons.html" import icon %}
 
 {% set serious = (rows.get("OPEN_S1_DEFECT", []) + rows.get("OPEN_S2_DEFECT", [])) | rejectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
 {% set gaps = (rows.get("UNCOVERED_P0", []) + rows.get("UNCOVERED_RELEASE_BLOCKING", [])) | rejectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
@@ -13,120 +14,132 @@
 {% set minor = rows.get("OPEN_MINOR_DEFECT", []) %}
 {% set unclear = rows.get("UNCLEAR_CRITERIA", []) %}
 
+{% block heading %}{{ result.release }} {{ {"BLOCKED": "can't ship yet", "REVIEW_REQUIRED": "needs a person to look",
+  "READY": "is ready", "READY_WITH_RISK": "is ready, with accepted risk"}.get(result.decision, "") }}{% endblock %}
+
 {% block summary %}
-{% if blocking %}
-<p>{{ blocking }} thing{{ " blocks" if blocking == 1 else "s block" }} this release:
-  {% if serious %}{{ count(serious | length, "serious defect") }}{% endif %}{{ " and " if serious and gaps }}{% if gaps %}{{ count(gaps | length, "requirement") }} with no active test{% endif %}.</p>
-{% elif review %}<p>Nothing blocks this release, but {{ count(review, "thing") }} need{{ "s" if review == 1 }} a person to look first.</p>
-{% elif accepted %}<p>Nothing blocks this release or needs review. It is ready with {{ count(accepted | length, "accepted risk") }}.</p>
-{% else %}<p>Nothing blocks this release or needs review.</p>{% endif %}
-<p class="small muted by-rule">Decided by fixed rules, with no AI involved. <ds-link href="/explore?release={{ result.release }}">{{ scope.in_scope }} requirements in scope</ds-link>, {{ scope.release_blocking }} of them release-blocking.</p>
+{%- if blocking %}{{ count(blocking, "thing") }} block{{ "s" if blocking == 1 }} it{% if review %}, and {{ count(review, "thing") }} need{{ "s" if review == 1 }} a look{% endif %}.
+{%- elif review %}Nothing blocks this release, but {{ count(review, "thing") }} need{{ "s" if review == 1 }} a person to look first.
+{%- elif accepted %}Nothing blocks this release or needs review. It is ready with {{ count(accepted | length, "accepted risk") }}.
+{%- else %}Nothing blocks this release or needs review.{% endif -%}
 {% endblock %}
 
 {% block release_content %}
+<div class="two">
+<div class="col g24">
 {% if blocking %}
-<section>
-  <h2>What's blocking it <span class="muted small">({{ blocking }})</span></h2>
-  {% if serious %}
-  <h3>Close {{ count(serious | length, "serious defect") }}</h3>
-  <p class="muted">The team that owns each defect has to fix and close it.</p>
-  {{ reason_list(serious) }}
-  {% endif %}
-  {% if gaps %}
-  <h3>Get {{ count(gaps | length, "requirement") }} an active test</h3>
-  <p class="muted">Release-blocking or P0, so each one needs at least one.</p>
-  {{ reason_list(gaps) }}
-  {% endif %}
+<section class="card">
+  <div class="chead row sp"><h2>What blocks it</h2><p class="sm mut">Decided by fixed rules, never AI</p></div>
+  {{ reason_table(gaps + serious, "What blocks " ~ result.release) }}
 </section>
 {% endif %}
 
-<div class="folds">
-<details class="ai-summary">
-  {% if summary %}
-  {{ fold_title("AI summary", summary.sections | map(attribute="claims") | map("length") | sum,
-                "written " ~ summary.created_at.strftime("%Y-%m-%d %H:%M") ~ (", out of date" if summary.out_of_date else "") ~ (", " ~ summary.flags ~ " flagged by the judge" if summary.flags else "")) }}
-  <p class="muted">An AI model explains the rules' decision; it cannot change it. Every sentence cites the evidence it rests on, and code checks that nothing blocking is left out or filed under the wrong heading.</p>
-  {% if summary.out_of_date %}<ds-alert variant="warning" label="Out of date">The reasons have changed since this summary was written (it explained a {{ label(summary.decision) | lower }} decision). Run <code>uv run readiness-summary {{ result.release }}</code> for a new one.</ds-alert>{% endif %}
-  {% if summary.status in ("BLOCKED", "ERROR") %}
-  <ds-alert variant="danger" label="Summary withheld">The latest summary was withheld ({{ label(summary.status) | lower }}): {% for p in summary.problems %}{{ p.detail }}{{ "; " if not loop.last }}{% else %}{{ summary.error }}{% endfor %}. The decision and reasons above stand on their own.</ds-alert>
-  {% else %}
-  {% for s in summary.sections %}
-  <h3>{{ s.heading }}</h3>
-  {% if s.claims %}<ul class="claims">
-    {% for c in s.claims %}<li>{{ c.text }}
-      <span class="small muted">{% for i, href in c.ids %}{% if href %}<a class="id" href="{{ href }}">{{ i }}</a>{% else %}<span class="id">{{ i }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</span>
-      {% if c.flag %}<ds-badge variant="warning">Judge: {{ label(c.flag.verdict) }}{{ ", softens" if c.flag.softens }}</ds-badge> <span class="small muted">{{ c.flag.reason }}</span>{% endif %}
-    </li>{% endfor %}
-  </ul>{% else %}<p class="muted">None.</p>{% endif %}
-  {% endfor %}
-  <h3>Not in this summary</h3>
-  <ul class="claims"><li>{{ ambiguity }}</li><li>{{ summary.info_count }} minor defect reasons, for information only.</li>
-  {% for line in summary.not_covered %}<li>{{ line }}</li>{% endfor %}</ul>
-  {% endif %}
-  {% else %}
-  {{ fold_title("AI summary", 0, "none yet") }}
-  <p class="muted">No AI summary has been written for this release. Run <code>uv run readiness-summary {{ result.release }}</code> (about $0.13) to write one; it will show here.</p>
-  {% endif %}
-</details>
-{% if accepted %}
-<details{% if not blocking and not review %} open{% endif %}>
-  {{ fold_title("Accepted risks", accepted | length, "documented risk acceptances; they no longer block") }}
-  <p class="muted">A person accepted each of these with a reason (Doc 05 §4). Revoke one with <code>uv run accept-risk --revoke</code>.</p>
-  {{ reason_list(accepted) }}
-</details>
-{% endif %}
 {% if review %}
-{% set parts = [] %}
-{% for list, name in [(unscoped, "with no scope"), (unreviewed, "with no active test"), (failed, "failed"), (stuck, "blocked"), (not_run, "not run"), (stale, "stale")] if list %}{% set _ = parts.append(list | length ~ " " ~ name) %}{% endfor %}
-<details{% if not blocking %} open{% endif %}>
-  {{ fold_title("To review", review, parts | join(", ")) }}
-  {% for list, title, about in [
-      (unscoped, "Nothing is in scope", "No requirement is in this release's scope, so no other rule had anything to check."),
-      (unreviewed, count(unreviewed | length, "P1 requirement has", "P1 requirements have") ~ " no active test", "Not release-blocking, but a person has to accept the gap."),
-      (failed, count(failed | length, "test") ~ " failed", "A P0 or P1 test failed its latest run in this release."),
-      (stuck, count(stuck | length, "test was", "tests were") ~ " blocked", "The latest run could not finish."),
-      (not_run, count(not_run | length, "test has", "tests have") ~ " not been run", "Every P0 and P1 test should run in this release."),
-      (stale, count(stale | length, "passing test") ~ " may be out of date", "Its last pass is older than its requirement's current version or an agreed change, or can't be dated against one, so a person must decide whether it still holds.")] if list %}
-  <h3>{{ title }}</h3>
-  <p class="muted">{{ about }}</p>
-  {{ reason_list(list) }}
+<section class="card">
+  <div class="chead"><h2>{{ count(review, "thing") }} need{{ "s" if review == 1 }} a look</h2></div>
+  <div class="list">
+  {% for list, title, about, where in [
+      (unscoped, "Nothing is in scope", "No requirement is in this release's scope, so no other rule had anything to check.", "Details"),
+      (unreviewed, "P1 requirement has no active test" if unreviewed | length == 1 else "P1 requirements have no active test", "Not release-blocking, but a person has to accept the gap.", "Owner"),
+      (failed, "The last run failed", "A P0 or P1 test failed its latest run in this release.", "Details"),
+      (stuck, "The last run was blocked", "The latest run could not finish.", "Details"),
+      (not_run, "Not run in this release", "Every P0 and P1 test should run in this release.", "Details"),
+      (stale, "The last pass may be out of date", "It is older than its requirement's current version or an agreed change, or can't be dated against one, so a person must decide whether it still holds.", "Details")] if list %}
+  {% call fold(title, list | length, open=not blocking) %}
+    <p class="sm mut">{{ about }}</p>
+    {{ reason_table(list, title, where) }}
+  {% endcall %}
   {% endfor %}
-</details>
+  </div>
+</section>
 {% endif %}
-{% if minor %}
-<details>
-  {{ fold_title("Minor defects", minor | length, "for information, they don't affect the decision") }}
-  {{ reason_list(minor) }}
-</details>
-{% endif %}
-<details>
-  {{ fold_title("Unclear requirements", unclear | length, "for information, they don't affect the decision") }}
-  <p class="muted">{{ ambiguity }} A test written from an unclear criterion would have to guess the rule, so clarify it first (Doc 05, Table 1).</p>
-  {% if unclear %}{{ reason_list(unclear) }}{% endif %}
-</details>
-<details>
-  {% set outcomes = [] %}
-  {% for r in rules %}{% set _ = outcomes.append(r.outcome) %}{% endfor %}
+
+<section class="card">
+  <div class="chead"><h2>Also on record</h2></div>
+  <div class="list">
+  {% if accepted %}
+  {% call fold("Accepted risks", accepted | length, "they no longer block", open=not blocking and not review) %}
+    <p class="sm mut">A person accepted each of these with a reason (Doc 05 §4). Revoke one with <code>uv run accept-risk --revoke</code>.</p>
+    {{ reason_table(accepted, "Accepted risks") }}
+  {% endcall %}
+  {% endif %}
+  {% if minor %}
+  {% call fold("Minor defects", minor | length, "they don't affect the decision") %}{{ reason_table(minor, "Minor defects") }}{% endcall %}
+  {% endif %}
+  {% call fold("Unclear requirements", unclear | length, "they don't affect the decision") %}
+    <p class="sm mut">{{ ambiguity }} A test written from an unclear criterion would have to guess the rule, so clarify it first (Doc 05, Table 1).</p>
+    {% if unclear %}{{ reason_table(unclear, "Unclear requirements") }}{% endif %}
+  {% endcall %}
+  {% set outcomes = rules | map(attribute="outcome") | list %}
   {% set tally = [] %}
   {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("NOT_RATED", "not fully rated"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
-  {{ fold_title("All rules", rules | length, tally | join(", ")) }}
-  <div class="table-wrap">
-    <table class="reasons">
-      <thead><tr><th scope="col">Rule</th><th scope="col">Result</th><th scope="col">Affected items</th><th scope="col">Details</th></tr></thead>
+  {% call fold("All rules", rules | length, tally | join(", ")) %}
+    <div class="tw"><table class="t stack" aria-label="All rules">
+      <thead><tr><th scope="col">Rule</th><th scope="col">Result</th><th scope="col">Affected items</th></tr></thead>
       <tbody>
       {% for r in rules %}
         <tr>
-          <td><strong>{{ r.rule.title }}</strong><br><span class="small muted">{{ r.rule.check }}</span></td>
-          {% set outcome = r.outcome %}
-          <td data-label="Result"><ds-badge variant="{{ badge(outcome) }}">{{ label(outcome) }}</ds-badge></td>
-          <td data-label="Affected items"><span class="id">{{ r.rows[:2] | join(", ") or "None" }}{% if r.rows | length > 2 %} +{{ r.rows | length - 2 }}{% endif %}</span></td>
-          <td data-label="Details">{% if r.rows %}<ds-link href="#{{ r.outcome }}-{{ r.name }}">See reasons</ds-link>{% else %}-{% endif %}</td>
+          <th scope="row"><div class="col g4">{{ r.rule.title }}<span class="sm mut reg">{{ r.rule.check }}</span></div></th>
+          <td data-l="Result">{{ status(r.outcome) }}</td>
+          <td data-l="Affected items">{% if r.rows %}<a href="#{{ r.outcome }}-{{ r.name }}"><span class="id">{{ r.rows[:2] | join(", ") }}</span>{% if r.rows | length > 2 %} and {{ r.rows | length - 2 }} more{% endif %}</a>{% else %}None{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
+  {% endcall %}
   </div>
-</details>
+</section>
+{% for n in result.notes %}<p class="sm mut">{{ n.replace(" (v0)", "") }}</p>{% endfor %}
 </div>
-{% for n in result.notes %}<p class="small muted">{{ n.replace(" (v0)", "") }}</p>{% endfor %}
+
+<div class="col g24">
+{% if summary or is_reference() %}
+<section class="card pad col g16" aria-labelledby="why">
+  <div class="row sp"><h2 id="why">Why, in plain words</h2>{% if summary and summary.sections %}{{ ai() }}{% endif %}</div>
+  {% if summary and request.query_params.get("updated") == summary.id | string %}
+  <ds-alert variant="{{ "danger" if summary.status in ("BLOCKED", "ERROR") else "warning" if summary.flags else "success" }}" label="{{ "The new summary was withheld" if summary.status in ("BLOCKED", "ERROR") else "Summary updated" }}" announce="polite">{% if summary.flags %}The check flagged {{ count(summary.flags, "claim") }}, marked below. {% endif %}{% if summary.cost_usd is not none %}It cost ${{ "%.4f" | format(summary.cost_usd) }}.{% else %}What it cost isn't known.{% endif %}</ds-alert>
+  {% endif %}
+  {% if summary %}
+  {% if summary.out_of_date %}
+  <div class="quote row top nw"><span class="warn">{{ icon("warn") }}</span><p class="sm"><strong>Out of date.</strong> The records changed after this was written (it explained a {{ label(summary.decision) | lower }} decision). What the rules say on this page is current.</p></div>
+  {% endif %}
+  {% if summary.status in ("BLOCKED", "ERROR") %}
+  <ds-alert variant="danger" label="Summary withheld">The latest summary was withheld ({{ label(summary.status) | lower }}): {% for p in summary.problems %}{{ p.detail }}{{ "; " if not loop.last }}{% else %}{{ summary.error }}{% endfor %}. The decision and reasons on this page stand on their own.</ds-alert>
+  {% else %}
+  {% macro claims(list) %}
+  <ol class="col g16">
+    {% for c in list %}
+    <li class="col g4"><p>{{ c.text }}</p>
+      <div>{% for i, href in c.ids %}{% if href %}<a class="cite" href="{{ href }}">{{ i }}</a>{% else %}<span class="cite">{{ i }}</span>{% endif %} {% endfor %}</div>
+      {% if c.flag %}<p class="sm"><ds-badge variant="warning">Judge: {{ label(c.flag.verdict) }}{{ ", softens" if c.flag.softens }}</ds-badge> <span class="mut">{{ c.flag.reason }}</span></p>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% endmacro %}
+  {# The first section with claims is open: what blocks it, or else what needs review. #}
+  {% for s in summary.sections if s.claims %}
+  {% if loop.first %}<div class="col g12"><h3>{{ s.heading }}</h3>{{ claims(s.claims) }}</div>
+  {% else %}<details class="plain"{% if s.claims | selectattr("flag") | list %} open{% endif %}><summary class="b">{{ s.heading }} <span class="mut reg">({{ s.claims | length }})</span></summary><div style="padding-top: 12px">{{ claims(s.claims) }}</div></details>{% endif %}
+  {% endfor %}
+  <details class="plain"><summary class="b">Not in this summary</summary>
+    <ul class="bullets sm" style="padding-top: 8px"><li>{{ ambiguity }}</li><li>{{ count(summary.info_count, "minor defect reason") }}, for information only.</li>
+    {% for line in summary.not_covered %}<li>{{ line }}</li>{% endfor %}</ul></details>
+  {% set total = summary.sections | map(attribute="claims") | map("length") | sum %}
+  <div class="prov"><span class="{{ "warn" if summary.flags else "ok" }}">{{ icon("warn" if summary.flags else "check", 14) }}</span>
+    <span>{{ total - summary.flags }} of {{ total }} claims passed the fact-check</span><span>{{ summary.created_at.strftime("%Y-%m-%d %H:%M") }}</span></div>
+  <p class="sm mut">AI explains the rules' decision and can't change it. Code checks that nothing blocking is left out.</p>
+  {% endif %}
+  {% else %}
+  <p class="mut">No AI summary has been written for this release yet.</p>
+  {% endif %}
+  {% if is_reference() %}<div class="row g16">{{ go("Update summary" if summary else "Write a summary", "/summary/" ~ result.release) }}{{ go("Ask a question", "/ask") }}</div>{% endif %}
+</section>
+{% endif %}
+
+<section class="card pad col g12">
+  <h2>Requirements with an active test</h2>
+  {{ meters(by_priority) }}
+  <p class="sm mut">{{ scope.in_scope }} requirements in scope, {{ scope.release_blocking }} of them release-blocking.</p>
+</section>
+</div>
+</div>
 {% endblock %}

@@ -1,28 +1,35 @@
 {% extends "base.html" %}
-{% from "macros.html" import id_link, decision_list, recorded, reviewer_field %}
+{% from "macros.html" import page_head, id_link, decision_list, recorded, reviewer_field, ai, go, status, fold %}
+{% from "icons.html" import icon %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
-{% set job = "Check the tests" if test else "Agree what it should do" %}
 {% set waiting = s.status == "DRAFT" %}
 {% set draft_url = "/review/" ~ d.ref %}
-{# While there is a choice to make, the questions sit beside the form. Otherwise they are evidence. #}
+{# While there is a choice to make, the questions are in plain view. Otherwise they are evidence. #}
 {% set ask = s.open_questions and waiting and d.verdict != "reject" %}
-{% block title %}Review {{ d.ref }}{% endblock %}
+{% block title %}Check {{ d.ref }}{% endblock %}
+
+{# One check: an icon, what it says, and more about it (the caller). #}
+{% macro check(good, title) %}
+<div class="row top nw"><span class="{{ "ok" if good else "warn" }}">{{ icon("check" if good else "warn") }}</span>
+  <div class="col g4"><h3>{{ title }}</h3>{{ caller() }}</div></div>
+{% endmacro %}
 
 {% block content %}
-<div class="place small">
-  <p><ds-link href="{{ filters.url("/review") }}">Review queue</ds-link> / {{ job }}</p>
-  <ul class="inline-list">
-    {% if place.position %}<li><strong>{{ noun | capitalize }} {{ place.position }} of {{ place.total }}</strong></li>{% endif %}
-    {% if place.previous and place.position %}<li><ds-link href="{{ filters.url("/review/" ~ place.previous) }}">Previous</ds-link></li>{% endif %}
-    {% if place.next %}<li><ds-link href="{{ filters.url("/review/" ~ place.next) }}">{{ "Next" if waiting else "Next waiting " ~ noun }}</ds-link></li>{% endif %}
-  </ul>
-</div>
-<ol class="steps small" aria-label="Where this draft is">
-  <li{% if not test %} aria-current="step"{% endif %}>1. Agree what it should do</li>
-  <li{% if test %} aria-current="step"{% endif %}>2. Check the tests</li>
-  <li>3. Run the tests</li>
-</ol>
+{% set sub %}
+{%- if place.position %}<strong>{{ noun | capitalize }} {{ place.position }} of {{ place.total }}</strong>. {% endif %}
+{%- if not waiting %}This draft is {{ label(s.status) | lower }}, and that is final.
+{%- elif d.verdict == "ready" and s.check_status == "OK" %}It passed every check, so the decision is yours.
+{%- elif d.verdict == "ready" %}{{ d.why }}. The decision is yours.
+{%- elif d.verdict == "fix" %}It needs a fix before anyone can approve it.
+{%- else %}It can only be rejected.{% endif -%}
+{% endset %}
+{% set right %}
+{% if place.previous and place.position %}<ds-link href="{{ filters.url("/review/" ~ place.previous) }}">Previous</ds-link>{% endif %}
+{% if place.next %}<ds-link href="{{ filters.url("/review/" ~ place.next) }}">{{ "Next" if waiting else "Next waiting " ~ noun }}</ds-link>{% endif %}
+{{ go("Draft more", "/draft/" ~ d.kind ~ "/" ~ s.source_ac) }}
+{% endset %}
+{{ page_head("Check " ~ noun ~ " draft " ~ d.ref, sub, [("AI drafts", filters.url("/review"))], ("2. Check the tests" if test else "1. Agree what it should do") ~ " / " ~ d.ref, right) }}
 
 {% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
 {% if done and done.ref != d.ref %}{{ recorded(done, "This is the next " ~ noun ~ ".") }}
@@ -34,25 +41,28 @@
 {% elif done %}{{ recorded(done) }}
 {% endif %}
 
-<div class="draft-top">
-  <div>
-    <h1>{{ noun | capitalize }} <span class="id">{{ d.ref }}</span>
-      {% if not waiting %}<ds-badge variant="{{ badge(s.status) }}">{{ label(s.status) }}</ds-badge>
-      {% else %}<ds-badge variant="{{ {"ready": "info", "fix": "warning", "reject": "danger"}[d.verdict] }}">{{ {"ready": "Ready for your decision", "fix": "Needs a fix", "reject": "Can only be rejected"}[d.verdict] }}</ds-badge>{% endif %}</h1>
-    <p class="muted">AI draft for {{ id_link(s.requirement) }}{% if req_title %} · {{ shorten(req_title, 90) }}{% endif %}{% if s.edited %}, edited by a reviewer{% endif %}</p>
-  </div>
-  {% if waiting %}<a class="action-btn secondary" href="#decide">Go to decision</a>{% endif %}
-</div>
+<div class="rev">
+<nav class="card queue" aria-label="Drafts waiting">
+  <div style="padding: 14px 16px 6px"><h2>{{ place.total }} {{ noun if place.total == 1 else "tests" if test else "criteria" }} waiting</h2></div>
+  {% for req, drafts in place.groups %}
+  <h3 class="sm mut" style="padding: 12px 16px 4px">{{ req }}{% if drafts[0].standing.title %}, {{ drafts[0].standing.title }}{% endif %}</h3>
+  {% for x in drafts %}
+  <a href="{{ filters.url("/review/" ~ x.ref) }}" class="pick"{% if x.ref == d.ref %} aria-current="page"{% endif %}><span class="col g4">
+    <span class="row sp nw"><span class="id">{{ x.ref }}</span><span class="sm {{ {"ready": "ok", "fix": "warn", "reject": "bad"}[x.verdict] }}">{{ {"ready": "Ready", "fix": "Needs a fix", "reject": "Reject only"}[x.verdict] }}</span></span>
+    <span class="sm">{{ shorten(x.headline, 90) }}</span></span></a>
+  {% endfor %}
+  {% endfor %}
+</nav>
 
-<div class="draft-split">
-<section class="panel" id="draft">
-  <h2>The draft</h2>
-  <p class="small">{{ "Verifies" if test else "Rewrites" }} {{ id_link(s.source_ac) }}{% if source %} <ds-badge variant="{{ badge(source.status) }}">{{ label(source.status) }}</ds-badge></p>
-  <blockquote class="small">{{ source.criterion }}</blockquote>
-  {% else %}. It is no longer in the project.</p>{% endif %}
+<div class="col g16">
+<article class="card">
+<div class="pad col g16" id="draft">
+  <div class="row g6">{% if s.edited %}{{ ai("Written by AI, edited by a person") }}{% else %}{{ ai() }}{% endif %}
+    {% if test %}<ds-badge>{{ label(s.current.test_type) }} test</ds-badge>{% endif %}
+    {% if not waiting %}{{ status(s.status) }}{% endif %}</div>
 
   {% if editing %}
-  <form method="post" action="{{ filters.url(draft_url ~ "/edit") }}" class="stack">
+  <form method="post" action="{{ filters.url(draft_url ~ "/edit") }}" class="col g16">
     <input type="hidden" name="seen" value="{{ seen }}">
     {% if test %}
     <ds-text-field label="Title" name="title" required value="{{ form.get("title", s.current.title) }}"></ds-text-field>
@@ -66,71 +76,51 @@
     {% endif %}
     <ds-text-area label="Why you changed it" hint="Optional." name="note" rows="2" value="{{ form.get("note", "") }}"></ds-text-area>
     {{ reviewer_field(reviewer) }}
-    <div class="buttons">
+    <div class="row g16">
       <ds-button type="submit" variant="primary">Save and check again</ds-button>
       <ds-link href="{{ filters.url(draft_url) }}">Cancel</ds-link>
     </div>
-    <p class="muted small">Saving runs the code checks again. It doesn't approve the draft.</p>
+    <p class="mut sm">Saving runs the code checks again. It doesn't approve the draft.</p>
   </form>
-  {% else %}
+  {% elif test %}
+  <h2 style="font-size: 1.25rem">{{ s.current.title | gaps }}</h2>
+  {% endif %}
+
+  <div class="quote col g4"><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
+    <p>{% if source %}{{ source.criterion }}{% else %}It is no longer in the project.{% endif %}</p></div>
+
+  {% if not editing %}
   {% if test %}
-  <p><strong>{{ s.current.title | gaps }}</strong> <span class="muted small">{{ label(s.current.test_type) }}</span></p>
-  <h3>Setup</h3>
-  <p>{{ s.current.preconditions | gaps }}</p>
-  <h3>Steps</h3>
-  <ol>{% for step in s.current.steps %}<li>{{ step | gaps }}</li>{% endfor %}</ol>
-  <h3>Expected result</h3>
-  <p>{{ s.current.expected_result | gaps }}{% if s.current.expected_status %} <span class="muted small">HTTP {{ s.current.expected_status }} from {{ s.current.endpoint }}</span>{% endif %}</p>
+  <div class="col g4"><h3>Before you start</h3><p>{{ s.current.preconditions | gaps }}</p></div>
+  <div class="col g6"><h3>Steps</h3><ol class="numbers">{% for step in s.current.steps %}<li>{{ step | gaps }}</li>{% endfor %}</ol></div>
+  <div class="col g4"><h3>Expected result</h3>
+    <p>{{ s.current.expected_result | gaps }}{% if s.current.expected_status %} <span class="mut sm">HTTP {{ s.current.expected_status }} from {{ s.current.endpoint }}</span>{% endif %}
+      {% for c in cited %}<a class="cite" href="#source-{{ loop.index }}">{{ c }}</a> {% endfor %}</p></div>
   {% if s.test_values %}
-  <details>
-    <summary>Where its values come from</summary>
-    <div class="table-wrap"><table>
+  <details class="plain">
+    <summary class="b">Where its values come from</summary>
+    <div class="tw" style="padding-top: 8px"><table class="t stack" aria-label="Test values">
       <thead><tr><th scope="col">Value</th><th scope="col">Origin</th><th scope="col">Source</th></tr></thead>
       <tbody>{% for v in s.test_values %}
-        <tr><td>{{ v.name }} = {{ v.value | gaps }}</td><td>{{ {"PLACEHOLDER": "Placeholder"}.get(v.source, v.source | capitalize) }}</td>
-          <td>{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "None" }}{% endif %}</td></tr>
+        <tr><th scope="row">{{ v.name }} = {{ v.value | gaps }}</th><td data-l="Origin">{{ {"PLACEHOLDER": "Placeholder"}.get(v.source, v.source | capitalize) }}</td>
+          <td data-l="Source">{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "None" }}{% endif %}</td></tr>
       {% endfor %}</tbody>
     </table></div>
   </details>
   {% endif %}
   {% else %}
-  <dl class="gwt">
+  <dl class="kv big">
     <dt>Given</dt><dd>{{ s.current.given | gaps }}</dd>
     <dt>When</dt><dd>{{ s.current.when | gaps }}</dd>
-    <dt>Then</dt><dd>{{ s.current.then | gaps }}</dd>
+    <dt>Then</dt><dd>{{ s.current.then | gaps }}
+      {% for c in cited %}<a class="cite" href="#source-{{ loop.index }}">{{ c }}</a> {% endfor %}</dd>
   </dl>
   {% endif %}
-  {% if waiting and d.verdict != "reject" %}<p class="edit-link"><a class="action-btn secondary" href="{{ filters.url(draft_url, editing=1) }}#draft">Edit the text</a></p>{% endif %}
+  {% if waiting and d.verdict == "ready" %}{{ go("Edit the text", filters.url(draft_url, editing=1) ~ "#draft") }}{% endif %}
   {% endif %}
-</section>
-
-<section class="panel">
-  <h2>The evidence</h2>
-  <h3>What the checks said</h3>
-  <ul>
-    {% for p in s.problems %}<li>Rule checks: <ds-badge variant="danger">{{ label(p.problem) }}</ds-badge> {{ p.detail }}</li>
-    {% else %}<li>Rule checks: <ds-badge variant="success">Passed</ds-badge></li>{% endfor %}
-    <li>AI fact-check (advisory): {% if made.verdict %}<ds-badge variant="{{ badge(made.verdict.verdict) }}">{{ label(made.verdict.verdict) }}</ds-badge> {{ made.verdict.reason }}{% else %}no answer.{% endif %}</li>
-    {% if not test %}<li>AI clarity rating (advisory): {% if s.classifier_label %}<ds-badge variant="{{ "success" if s.classifier_label == "TESTABLE" else "warning" }}">{{ label(s.classifier_label) }}</ds-badge>{% if s.classifier_label != "TESTABLE" %} {{ (made.reasons or []) | join(" ") }}{% endif %}{% else %}not rated.{% endif %}</li>{% endif %}
-    {% if s.edited %}<li>The AI read the draft before it was edited.</li>{% endif %}
-  </ul>
-
-  <h3>Cited sources{% if cited %} <span class="muted small">({{ cited | length }})</span>{% endif %}</h3>
-  {% for c in cited %}
-  {% set passage = passages.get(c, "This source no longer exists.") %}
-  <details class="source"><summary><code>{{ c }}</code> <span class="muted small peek">{{ shorten(passage, 90) }}</span></summary>
-    <blockquote class="small">{{ passage }}</blockquote></details>
-  {% else %}<p>This draft cites no source.</p>{% endfor %}
-
-  {% if s.open_questions and not ask %}
-  <details class="source"><summary><strong>Open questions</strong> <span class="muted small">({{ s.open_questions | length }})</span></summary>
-    <p class="muted small">The AI asked these for the whole run, so some may not be about this {{ noun }}.</p>
-    <ul>{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ul></details>
-  {% endif %}
-</section>
 </div>
 
-<section class="panel" id="decide" aria-labelledby="decide-title">
+<section class="bar col g12{{ " stick" if waiting and d.verdict == "ready" and not editing }}" id="decide" aria-labelledby="decide-title">
 {% if not waiting %}
   <h2 id="decide-title">Decided</h2>
   <p>This draft is {{ label(s.status) | lower }}, and that is final. <ds-link href="{{ filters.url("/review") }}">Back to the queue</ds-link></p>
@@ -141,68 +131,107 @@
     {%- elif test %}Would passing this test prove the criterion?
     {%- else %}Is this what the system should do?{% endif -%}
   </h2>
-  <div class="decide-split">
-  {% if d.verdict == "ready" or ask %}
-  <div class="checklist">
-    {% if d.verdict == "ready" %}
-    <h3>Before you decide</h3>
-    <ol>
-      <li>{% if test %}Does it test what the criterion says, and not a neighboring topic?{% else %}Does it keep what the original means, and not a neighboring topic?{% endif %}</li>
-      <li>Could two testers disagree on pass or fail?</li>
-      <li>Do the cited sources say what the {{ "expected result" if test else "draft" }} claims?</li>
-      <li>Could it pass for the wrong reason?</li>
-      {% if ask %}<li>Does an <ds-link href="#questions">open question</ds-link> change the answer?</li>{% endif %}
-    </ol>
-    {% endif %}
-    {% if ask %}
-    <h3 id="questions">Open questions <span class="muted small">({{ s.open_questions | length }})</span></h3>
-    <p class="small">For the requirement owner, not you. The AI asked them for every {{ noun }} in the same run, so some may not be about this one. If one would change your answer, ask the owner before you approve. If none would, say so in your note.</p>
-    <ol>{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ol>
-    {% endif %}
-  </div>
+  {% if d.in_the_way %}
+  <ds-alert variant="{{ "danger" if d.verdict == "reject" else "warning" }}" label="{{ "Can't be approved" if d.verdict == "reject" else "Can't be approved yet" }}">{{ d.in_the_way | join(". ") }}{{ ", and editing can't change that" if d.verdict == "reject" }}.</ds-alert>
+  {% elif look_at %}
+  <p class="sm"><strong>Look at these first:</strong>
+    {% for why in look_at %}{% if ask and loop.last %}<ds-link href="#questions">{{ why }}</ds-link>{% else %}{{ why }}{% endif %}{{ "; " if not loop.last else "." }}{% endfor %}</p>
   {% endif %}
-  <div>
-    {% if d.in_the_way %}
-    <ds-alert variant="{{ "danger" if d.verdict == "reject" else "warning" }}" label="{{ "Can't be approved" if d.verdict == "reject" else "Can't be approved yet" }}">{{ d.in_the_way | join(". ") }}{{ ", and editing can't change that" if d.verdict == "reject" }}.</ds-alert>
-    {% elif look_at %}
-    <p><strong>Look at these first</strong></p>
-    <ul>{% for why in look_at %}<li>{% if ask and loop.last %}<ds-link href="#questions">{{ why }}</ds-link>{% else %}{{ why }}{% endif %}</li>{% endfor %}</ul>
-    {% endif %}
 
-    {% if d.verdict == "fix" %}
-    {% if editing %}<p class="muted">You're editing the draft. Save it to run the checks again, then decide.</p>
-    {% else %}<p><a class="action-btn solid" href="{{ filters.url(draft_url, editing=1) }}#draft">Edit to fix</a></p>{% endif %}
-    <p class="muted small">If nobody knows the right text yet, ask the requirement owner.</p>
-    <details{% if refused and not editing %} open{% endif %}><summary>Reject it instead</summary>
-    {% endif %}
+  {% if d.verdict == "fix" %}
+  {% if editing %}<p class="mut">You're editing the draft. Save it to run the checks again, then decide.</p>
+  {% else %}{{ go("Edit to fix", filters.url(draft_url, editing=1) ~ "#draft") }}{% endif %}
+  <p class="mut sm">If nobody knows the right text yet, ask the requirement owner.</p>
+  <details class="plain"{% if refused and not editing %} open{% endif %}><summary class="b">Reject it instead</summary>
+  {% endif %}
 
-    {# Native buttons: ds-button has no name or value, and the server needs to know which one was chosen. #}
-    <form method="post" action="{{ filters.url(draft_url ~ "/decide") }}" class="stack">
-      <input type="hidden" name="seen" value="{{ seen }}">
-      <ds-text-area label="Note" name="note" rows="6"{% if look_at or d.in_the_way %} required{% endif %}
-        hint="{% if d.in_the_way %}Why it should be closed for good.{% else %}What you checked, and what would make you look again.{% if not look_at %} Needed only to reject.{% endif %}{% endif %}"
-        value="{{ form.get("note", "") if not editing else "" }}"></ds-text-area>
-      {{ reviewer_field(reviewer) }}
-      <div class="buttons">
-        {% if not d.in_the_way %}<button class="action-btn solid" type="submit" name="action" value="approve">Approve {{ d.ref }}</button>{% endif %}
-        <button class="action-btn {{ "secondary" if d.verdict != "reject" else "solid" }}" type="submit" name="action" value="reject">Reject{{ " " ~ d.ref if d.in_the_way }}</button>
-      </div>
-      <dl class="gwt small">
-        {% if not d.in_the_way %}<dt>Approve</dt><dd>{% if test %}The test becomes active. Someone still has to run it.{% else %}It becomes an approved criterion. You can then have the AI draft tests from it.{% endif %}</dd>{% endif %}
-        <dt>Reject</dt><dd>The draft is closed for good.</dd>
-      </dl>
-    </form>
-    {% if d.verdict == "fix" %}</details>{% endif %}
-    {% if d.verdict == "reject" %}<p class="small"><ds-link href="/draft/{{ d.kind }}/{{ s.source_ac }}">Write new drafts from {{ s.source_ac }}</ds-link><br><span class="muted">You see the cost before anything runs. New drafts replace the undecided ones for this criterion.</span></p>{% endif %}
-  </div>
-  </div>
+  {# Native buttons: ds-button has no name or value, and the server needs to know which one was chosen. #}
+  <form method="post" action="{{ filters.url(draft_url ~ "/decide") }}" class="col g12"{% if d.verdict == "fix" %} style="padding-top: 12px"{% endif %}>
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <ds-text-area label="{{ "Why close it?" if d.in_the_way else "What did you check?" }}" name="note" rows="2"{% if look_at or d.in_the_way %} required{% endif %}
+      hint="{% if d.in_the_way %}Why it should be closed for good.{% else %}What you checked, and what would make you look again.{% if not look_at %} Needed only to reject.{% endif %}{% endif %}"
+      value="{{ form.get("note", "") if not editing else "" }}"></ds-text-area>
+    {{ reviewer_field(reviewer) }}
+    <div class="row">
+      {% if not d.in_the_way %}<button class="btn pri" type="submit" name="action" value="approve">Approve {{ d.ref }}</button>{% endif %}
+      <button class="btn" type="submit" name="action" value="reject">Reject{{ " " ~ d.ref if d.in_the_way }}</button>
+      <p class="sm mut" style="flex: 1 1 220px">{% if not d.in_the_way %}{% if test %}An approved test becomes active, and someone still has to run it.{% else %}An approved criterion joins the project. AI can then draft tests from it.{% endif %} {% endif %}A rejected draft is closed for good.</p>
+    </div>
+  </form>
+  {% if d.verdict == "fix" %}</details>{% endif %}
+  {% if d.verdict == "reject" %}<p class="sm"><ds-link href="/draft/{{ d.kind }}/{{ s.source_ac }}">Write new drafts from {{ s.source_ac }}</ds-link><br><span class="mut">You see the cost before anything runs. New drafts replace the undecided ones for this criterion.</span></p>{% endif %}
 {% endif %}
 </section>
+</article>
 
 {% if history %}
-<section class="panel">
-  <h2>Decisions so far</h2>
+<section class="card">
+  <div class="chead"><h2>Decisions so far</h2></div>
   {{ decision_list(history) }}
 </section>
-{% else %}<p class="muted small">No earlier decisions on this draft.</p>{% endif %}
+{% else %}<p class="mut sm">No earlier decisions on this draft.</p>{% endif %}
+</div>
+
+<div class="col g16">
+<section class="card pad col g12">
+  <h2>What was checked</h2>
+  {% call check(not s.problems, "Rules failed" if s.problems else "Rules passed") %}
+    {% for p in s.problems %}<p class="sm"><strong>{{ label(p.problem) }}.</strong> {{ p.detail }}</p>
+    {% else %}<p class="sm mut">Fixed rules checked its sources and values. No AI used.</p>{% endfor %}
+  {% endcall %}
+  {% set verdict = made.verdict.verdict if made.verdict else none %}
+  {% call check(verdict == "SUPPORTED", {"SUPPORTED": "Facts supported", "PARTIAL": "Facts partly supported", "UNSUPPORTED": "Facts not supported"}.get(verdict, "No fact-check")) %}
+    {% if made.verdict %}<p class="sm">{{ made.verdict.reason }}</p>{% endif %}
+    <p class="sm mut">{% if verdict %}A second AI call compared it with its sources. This is advice, not proof.{% else %}The AI fact-check gave no answer.{% endif %}</p>
+  {% endcall %}
+  {% if not test %}
+  {% call check(s.classifier_label == "TESTABLE", label(s.classifier_label) if s.classifier_label else "Clarity not rated") %}
+    {% if s.classifier_label != "TESTABLE" and made.reasons %}<p class="sm">{{ made.reasons | join(" ") }}</p>{% endif %}
+    <p class="sm mut">AI rated how clear it is. This is advice too.</p>
+  {% endcall %}
+  {% endif %}
+  {% if s.edited %}<p class="sm mut">The AI read the draft before it was edited.</p>{% endif %}
+  {% if s.open_questions %}
+  {% set n = s.open_questions | length %}
+  {% if ask %}
+  <div id="questions">
+  {% call check(false, n ~ (" questions are open" if n > 1 else " question is open")) %}
+    <ol class="numbers sm">{% for q in s.open_questions[:3] %}<li>{{ q }}</li>{% endfor %}</ol>
+    {% if n > 3 %}<details class="plain sm"><summary class="b">{{ n - 3 }} more</summary><ol class="numbers" start="4" style="padding-top: 8px">{% for q in s.open_questions[3:] %}<li>{{ q }}</li>{% endfor %}</ol></details>{% endif %}
+    <p class="sm mut">For the requirement owner, not you. The AI asked them for every {{ noun }} in the same run. If one would change your answer, ask the owner before you approve. If none would, say so in your note.</p>
+  {% endcall %}
+  </div>
+  {% else %}
+  <details class="plain sm"><summary class="b">Open questions ({{ n }})</summary>
+    <p class="mut" style="padding: 8px 0">The AI asked these for the whole run, so some may not be about this {{ noun }}.</p>
+    <ul class="bullets">{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ul></details>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if waiting and d.verdict == "ready" %}
+<section class="card pad col g12">
+  <h2>Before you decide</h2>
+  <ol class="numbers sm">
+    <li>{% if test %}Does it test what the criterion says, and not a neighboring topic?{% else %}Does it keep what the original means, and not a neighboring topic?{% endif %}</li>
+    <li>Could two testers disagree on pass or fail?</li>
+    <li>Do the cited sources say what the {{ "expected result" if test else "draft" }} claims?</li>
+    <li>Could it pass for the wrong reason?</li>
+    {% if ask %}<li>Does an open question change the answer?</li>{% endif %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="chead"><h2>Sources</h2></div>
+  <div class="list">
+  {% for c in cited %}
+  {% set passage = passages.get(c, "This source no longer exists.") %}
+  <details class="source"{% if loop.first %} open{% endif %}><summary class="pick"><span class="id">{{ c }}</span> <span class="mut sm peek">{{ shorten(passage, 90) }}</span>{{ icon("down", 14, "turn") }}</summary>
+    <blockquote class="quote" id="source-{{ loop.index }}">{{ passage }}</blockquote></details>
+  {% else %}<p class="li">This draft cites no source.</p>{% endfor %}
+  </div>
+</section>
+</div>
+</div>
 {% endblock %}
