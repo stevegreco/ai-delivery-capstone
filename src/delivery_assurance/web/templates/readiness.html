@@ -95,9 +95,12 @@
 <div class="col g24">
 <section class="card pad col g16" aria-labelledby="why">
   <div class="row sp"><h2 id="why">Why, in plain words</h2>{% if summary and summary.sections %}{{ ai() }}{% endif %}</div>
+  {% if summary and request.query_params.get("updated") == summary.id | string %}
+  <ds-alert variant="{{ "danger" if summary.status in ("BLOCKED", "ERROR") else "warning" if summary.flags else "success" }}" label="{{ "The new summary was withheld" if summary.status in ("BLOCKED", "ERROR") else "Summary updated" }}" announce="polite">{% if summary.flags %}The check flagged {{ count(summary.flags, "claim") }}, marked below. {% endif %}{% if summary.cost_usd is not none %}It cost ${{ "%.4f" | format(summary.cost_usd) }}.{% else %}What it cost isn't known.{% endif %}</ds-alert>
+  {% endif %}
   {% if summary %}
   {% if summary.out_of_date %}
-  <div class="quote row top nw"><span class="warn">{{ icon("warn") }}</span><p class="sm"><strong>Out of date.</strong> The records changed after this was written (it explained a {{ label(summary.decision) | lower }} decision). What the rules say on this page is current. For a new one, run <code>uv run readiness-summary {{ result.release }}</code>.</p></div>
+  <div class="quote row top nw"><span class="warn">{{ icon("warn") }}</span><p class="sm"><strong>Out of date.</strong> The records changed after this was written (it explained a {{ label(summary.decision) | lower }} decision). What the rules say on this page is current.</p></div>
   {% endif %}
   {% if summary.status in ("BLOCKED", "ERROR") %}
   <ds-alert variant="danger" label="Summary withheld">The latest summary was withheld ({{ label(summary.status) | lower }}): {% for p in summary.problems %}{{ p.detail }}{{ "; " if not loop.last }}{% else %}{{ summary.error }}{% endfor %}. The decision and reasons on this page stand on their own.</ds-alert>
@@ -125,9 +128,9 @@
   <p class="sm mut">AI explains the rules' decision and can't change it. Code checks that nothing blocking is left out.</p>
   {% endif %}
   {% else %}
-  <p class="mut">No AI summary has been written for this release yet. Run <code>uv run readiness-summary {{ result.release }}</code> (about $0.13) and it will show here.</p>
+  <p class="mut">No AI summary has been written for this release yet.</p>
   {% endif %}
-  {{ go("Ask a question", "/ask") }}
+  <div class="row g16">{{ go("Update summary" if summary else "Write a summary", "/summary/" ~ result.release) }}{{ go("Ask a question", "/ask") }}</div>
 </section>
 
 <section class="card pad col g12">

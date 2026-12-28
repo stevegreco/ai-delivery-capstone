@@ -432,6 +432,14 @@ def latest(conn: Connection, release: str, project: str = "REFERENCE") -> dict |
     return dict(found) if found else None
 
 
+def cost_of(conn: Connection, stored: dict) -> Decimal | None:
+    """What a stored summary's calls cost, in US dollars. None: a call has no known price."""
+    calls = [i for i in (stored["answer_call_id"], stored["judge_call_id"]) if i]
+    total, priced = conn.execute(text("SELECT sum(cost_usd), count(cost_usd) FROM llm_call WHERE id = ANY(:ids)"),
+                                 {"ids": calls}).one()
+    return total if priced == len(calls) else None
+
+
 # --- Rendering -------------------------------------------------------------------
 
 def resolve(cites: list[int], pack_items: list[dict]) -> list[str]:
