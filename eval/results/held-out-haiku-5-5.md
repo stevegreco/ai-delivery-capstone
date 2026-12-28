@@ -64,5 +64,5 @@
 - 7 of 15 come from one requirement: Apply promotion eligibility - scenario 14.
 - They come from runs 90 to 98. [ac-generation.md](ac-generation.md) shows a later run, 112 to 120.
 - Opus 5.5 with the v6 prompt had already rated 12 of the 15 sampled criteria. Those ratings were in the database when the labels were made. The other 3 were blocked drafts, never rated.
-- Every rating, with its llm_call id: [held-out-outputs.csv](held-out-outputs.csv).
+- Every rating, with its llm_call id: [held-out-haiku-5-5-outputs.csv](held-out-haiku-5-5-outputs.csv).
 - Cost: $0.0190.

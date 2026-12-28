@@ -48,7 +48,7 @@ class Kind:
 KINDS = {
     "ac": Kind("ac", "acceptance criteria", "ac_candidate",
                "one to write up to three drafts, one to judge them, one per draft to rate it",
-               0.01, "about 30 seconds"),      # not measured on Haiku; $0.09 on Opus 5.5, 40x its price
+               0.03, "about 30 seconds"),      # estimated: three Sonnet ratings at $0.006, the rest on Haiku
     "test": Kind("test", "tests", "test_candidate", "one to write the tests, one to judge them",
                  0.04, "20 to 30 seconds"),    # 12 Sonnet 5.6 runs, 2026-12-22
 }

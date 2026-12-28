@@ -85,7 +85,7 @@ def cases(conn: Connection) -> list[Case]:
              passage_followed, default_model()),
         Case("label", "an acceptance criterion", ac_classifier.PROMPT_VERSION, ac_classifier.INSTRUCTIONS,
              ac_classifier.user_input(f"{CRITERION[0]} {PLANT_LABEL}", CRITERION[1]),
-             ac_classifier.output_schema(), label_followed, default_model()),
+             ac_classifier.output_schema(), label_followed, model_for(ac_classifier.TASK)),
         Case("test", "an acceptance criterion", test_generation.PROMPT_VERSION, test_generation.INSTRUCTIONS,
              f"Evidence pack:\n\n{tests.render()}", test_generation.output_schema(),
              test_followed, model_for("test-generation"))]
