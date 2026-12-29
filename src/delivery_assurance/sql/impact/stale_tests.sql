@@ -27,8 +27,12 @@ pairs AS (
            t.id AS test_id, t.external_id AS test
     FROM requirement r
     JOIN proj ON proj.id = r.project_id
-    JOIN test_case t ON t.requirement_id = r.id
-                     OR t.id IN (SELECT l.test_case_id FROM trace_link l WHERE l.requirement_id = r.id)
+    -- UNION, not `OR ... IN (subquery)`: Postgres can't hash an OR, so it tried every requirement
+    -- with every test, and this query runs on every readiness check (W8-22).
+    JOIN (SELECT requirement_id, id AS test_id FROM test_case
+          UNION
+          SELECT requirement_id, test_case_id FROM trace_link) o ON o.requirement_id = r.id
+    JOIN test_case t ON t.id = o.test_id
     WHERE CAST(:release AS text) IS NULL
        OR r.id IN (SELECT rs.requirement_id FROM release_scope rs
                    JOIN release rel ON rel.id = rs.release_id

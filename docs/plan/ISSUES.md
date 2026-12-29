@@ -490,16 +490,17 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** a person can go from the changed rule to an approved boundary test in the app, and a demo draft can't be opened or decided as the reference project's.
 - **Check yourself:** Why is a draft's ID not enough to know which project it belongs to?
 
-### W8-24 · Extract requirements from the documents
+### W8-22 · A faster test suite
 `week-8` `build`
-**Status:** Built, in review · not scored yet · supporting tier · brings back part of W4-05
-> **Added Dec 29.** The brief asks for requirement and entity extraction, which W4-05 had dropped ([ADR 0005](../adr/0005-no-requirement-extraction.md)).
-- **Learn:** Turning prose into structured records, and what a code check on a quote can and can't prove.
-- **Do:** Read the seven current documents and return each requirement with its actor, condition, dependencies, passage and a quote. Check quotes and numbers in code.
-- **Decided (Dec 29, by Steve):** no comparison with `requirements.csv`; Haiku 5.5; Steve writes the expected answers.
-- **Done when:** every item cites a passage, an item that fails a check is kept and marked, and the result is scored against the expected answers.
-- **Result:** 104 items for $0.01, and all of them passed the checks ([requirement-extraction.md](../../eval/results/requirement-extraction.md)). About 15 say "must" where the passage doesn't, which no check catches. Not scored yet: `eval/labels/extraction_expected.csv` is empty.
-- **Check yourself:** All 104 items are "supported". Why isn't that an accuracy figure?
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** The tests took 6 to 10 minutes in CI, and sessions had begun writing their own scripts to split them.
+- **Learn:** Finding where time goes before cutting anything, and what tests must stop sharing before they can run side by side.
+- **Do:** Rewrite the two slow change-impact queries with the same rows. Run the tests on four workers, each with a database of its own.
+- **Decided (Dec 29, by Steve):** fix the query first, then add `pytest-xdist`, a development dependency; no test is cut.
+- **Done when:** the whole suite passes with and without workers, and both queries return the rows they did before.
+- **Result:** 957 tests pass both ways. On the laptop with four workers, the query fix took the suite from 138 to 55 seconds. The stale-tests query went from 2.69 to 0.06 seconds over every project and release. The time in CI isn't measured yet.
+- **How to run it:** `uv run pytest -n 4` for everything, in databases it makes and drops. `uv run pytest tests/test_x.py` for one file, in your own database.
+- **Check yourself:** Why does each worker need its own database, when most tests roll back what they write?
 
 ### W8-23 · Find conflicts between current documents
 `week-8` `build`
@@ -512,3 +513,14 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Result:** 397 pairs compared for $0.06 and no conflict flagged. All 3 planted conflicts were caught, with no false alarm on 3 lookalikes ([doc-conflicts.md](../../eval/results/doc-conflicts.md)). Six cases are too few for a rate, and they test the comparison, not the pairing.
 - **Open question:** DOC-05 §4 says open S1 defects block a release, and the risk table (DOC-02-T1, DOC-05-T1) says "normally". The model called that a different scope. Steve decides whether it is a missed conflict.
 - **Check yourself:** The detector found nothing. What makes that a result and not a failure?
+
+### W8-24 · Extract requirements from the documents
+`week-8` `build`
+**Status:** Built, in review · not scored yet · supporting tier · brings back part of W4-05
+> **Added Dec 29.** The brief asks for requirement and entity extraction, which W4-05 had dropped ([ADR 0005](../adr/0005-no-requirement-extraction.md)).
+- **Learn:** Turning prose into structured records, and what a code check on a quote can and can't prove.
+- **Do:** Read the seven current documents and return each requirement with its actor, condition, dependencies, passage and a quote. Check quotes and numbers in code.
+- **Decided (Dec 29, by Steve):** no comparison with `requirements.csv`; Haiku 5.5; Steve writes the expected answers.
+- **Done when:** every item cites a passage, an item that fails a check is kept and marked, and the result is scored against the expected answers.
+- **Result:** 104 items for $0.01, and all of them passed the checks ([requirement-extraction.md](../../eval/results/requirement-extraction.md)). About 15 say "must" where the passage doesn't, which no check catches. Not scored yet: `eval/labels/extraction_expected.csv` is empty.
+- **Check yourself:** All 104 items are "supported". Why isn't that an accuracy figure?

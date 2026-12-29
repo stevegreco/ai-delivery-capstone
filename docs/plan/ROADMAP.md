@@ -14,7 +14,7 @@ The order is deliberate:
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
-**In review:** W8-21 the refund scenario in the app, W8-24 requirement extraction, W8-23 conflicts between documents.
+**In review:** W8-20, a labelled set for the answer judge, W8-21, the refund scenario in the app, W8-22, a faster test suite, W8-23, conflicts between documents, and W8-24, requirement extraction.
 
 ### Remaining work, in order
 
@@ -51,7 +51,8 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · The app inside Claude.** W8-18 added, core tier: an MCP server with views in the chat, beside the web app.
 - **Dec 29 · Answers that read as answers.** W8-19 added, supporting tier, after a correct answer proved hard to read and its fact-check proved wrong.
 - **Dec 29 · Measuring the answer judge.** W8-20 added, supporting tier: W8-19 fixed the judge but left it without an answer key.
-- **Dec 29 · Scope brought back.** W8-21 to W8-23 added, supporting tier: the refund scenario runs in the app from start to finish, and two things the brief asks for, requirement extraction and conflict detection, are built in a small form.
+- **Dec 29 · Faster tests.** W8-22 added, supporting tier: the suite had grown to 6 to 10 minutes in CI, most of it one query.
+- **Dec 29 · Scope brought back.** W8-21, W8-23 and W8-24 added, supporting tier: the refund scenario runs in the app from start to finish, and two things the brief asks for, requirement extraction and conflict detection, are built in a small form.
 
 ## The original plan
 
