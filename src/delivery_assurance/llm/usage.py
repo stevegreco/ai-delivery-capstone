@@ -2,9 +2,7 @@
 
 This module is the project's own: it knows nothing about any provider.
 
-The table has its own MetaData, separate from models.Base, because
-`rebuild-db` drops and recreates every table in models.Base. Usage history
-must survive a data reload, so it lives outside that set.
+Nothing here ever drops the table: the history of what was spent has to last.
 """
 
 import hashlib
@@ -18,7 +16,9 @@ from decimal import Decimal
 from sqlalchemy import Connection, DateTime, MetaData, Numeric, String, Text, func, insert, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from delivery_assurance.models import NAMING
+NAMING = {"ck": "ck_%(table_name)s_%(constraint_name)s",
+          "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+          "fk": "fk_%(table_name)s_%(column_0_name)s"}
 
 
 class UsageBase(DeclarativeBase):

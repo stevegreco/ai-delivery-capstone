@@ -1,2 +1,0 @@
-change_id,requirement_id,change_type,change_description,requested_date,target_release,status,requestor
-CR-901,REQ-901,RULE_CHANGE,"Refund window changes from 30 days for every customer to 14 days for standard customers and 30 days for premium customers.",2026-12-08,D27.01,APPROVED,Product

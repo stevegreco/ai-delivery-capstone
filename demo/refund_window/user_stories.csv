@@ -1,3 +1,0 @@
-story_id,requirement_id,epic_id,story,sprint,story_points,status
-US-901,REQ-901,EPIC-90,"As a customer, I want to submit a refund within my refund window so that I can return an order.",S52,3,READY
-US-902,REQ-902,EPIC-90,"As a customer, I want a partial refund so that I can return part of an order.",S50,3,DONE

@@ -1,54 +1,15 @@
 [project]
 name = "delivery-assurance"
 version = "0.1.0"
-description = "AI delivery-assurance copilot (learning capstone)"
+description = "Is this change safe to ship, and what proves it? (learning project)"
 requires-python = ">=3.13"
 dependencies = [
     "sqlalchemy>=2.0,<2.1",
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.0",
     "anthropic>=2.16.0",
-    "pdfplumber>=0.11.11",
-    "fastembed>=0.9.1",
-    "pgvector>=0.5.1",
-    "pydantic>=2.14.4",
     "openai>=3.63.0",
-    "fastapi>=0.165.2",
-    "uvicorn>=0.56.0",
-    "jinja2>=3.1.6",
-    "openpyxl>=3.1.5",
-    "mcp>=2.4.1",
 ]
-
-[project.scripts]
-rebuild-db = "delivery_assurance.rebuild:main"
-coverage-report = "delivery_assurance.report:main"
-readiness = "delivery_assurance.readiness:main"
-accept-risk = "delivery_assurance.risk_acceptance:main"
-readiness-summary = "delivery_assurance.readiness_summary:main"
-extract-pdfs = "delivery_assurance.pdf_extract:main"
-read-diagram = "delivery_assurance.diagram:main"
-index-docs = "delivery_assurance.index_docs:main"
-eval-retrieval = "delivery_assurance.eval_retrieval:main"
-eval-ac-classifier = "delivery_assurance.eval_ac_classifier:main"
-golden-eval = "delivery_assurance.eval_golden:main"
-model-eval = "delivery_assurance.model_eval:main"
-injection-eval = "delivery_assurance.eval_injection:main"
-eval-held-out = "delivery_assurance.eval_held_out:main"
-eval-judge = "delivery_assurance.eval_judge:main"
-eval-answers = "delivery_assurance.eval_answers:main"
-eval-answer-judge = "delivery_assurance.eval_answer_judge:main"
-ground = "delivery_assurance.ground_cli:main"
-label-acs = "delivery_assurance.ac_labels:main"
-gen-ac = "delivery_assurance.gen_ac_cli:main"
-gen-tests = "delivery_assurance.gen_tests_cli:main"
-review = "delivery_assurance.review_cli:main"
-change-impact = "delivery_assurance.change_impact:main"
-agent-run = "delivery_assurance.agent:main"
-extract-requirements = "delivery_assurance.requirement_extraction:main"
-find-conflicts = "delivery_assurance.doc_conflicts:main"
-serve = "delivery_assurance.web.app:main"
-mcp-server = "delivery_assurance.mcp_server.server:main"
 
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
@@ -56,12 +17,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pytest>=9.2.0",
-    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--dist loadfile"   # with -n: a file stays on one worker, so its rebuild runs once
 markers = ["live: makes a real, paid LLM call (opt-in: RUN_LIVE_LLM=1)"]

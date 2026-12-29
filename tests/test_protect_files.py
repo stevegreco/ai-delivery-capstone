@@ -18,6 +18,13 @@ D = hook.DATASET
 CSV = f"{D}/data/requirements.csv"
 
 
+@pytest.fixture
+def project(tmp_path):
+    """A project folder holding a dataset, so these tests don't need the real one."""
+    (tmp_path / D / "data").mkdir(parents=True)
+    return tmp_path
+
+
 @pytest.mark.parametrize("command", [
     f"rm {CSV}",
     f"rm -rf {D}",
@@ -26,7 +33,7 @@ CSV = f"{D}/data/requirements.csv"
     f"sed -i '' 's/a/b/' {CSV}",
     f"perl -pi -e 's/a/b/' {CSV}",
     f"echo x >> {CSV}",
-    f'echo x > "{ROOT}/{CSV}"',
+    f'echo x > "$PWD/{CSV}"',
     f"cat a.csv | tee {CSV}",
     f"cp /tmp/a.csv {CSV}",
     f"mv {CSV} /tmp/",
@@ -73,8 +80,8 @@ CSV = f"{D}/data/requirements.csv"
     f"cd {D} && cd /tmp && cd - && rm README.md",
     f"find {D} -type f |\n  xargs rm",
 ])
-def test_a_command_that_changes_a_protected_file_is_refused(command):
-    assert hook.is_blocked(command, str(ROOT))
+def test_a_command_that_changes_a_protected_file_is_refused(command, project):
+    assert hook.is_blocked(command.replace("$PWD", str(project)), str(project))
 
 
 @pytest.mark.parametrize("command", [
@@ -116,8 +123,8 @@ def test_a_command_that_changes_a_protected_file_is_refused(command):
     "uv run rebuild-db",
     "uv run pytest",
 ])
-def test_reading_and_unrelated_work_is_allowed(command):
-    assert not hook.is_blocked(command, str(ROOT))
+def test_reading_and_unrelated_work_is_allowed(command, project):
+    assert not hook.is_blocked(command, str(project))
 
 
 def run(command):

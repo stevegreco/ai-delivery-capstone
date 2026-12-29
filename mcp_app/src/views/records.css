@@ -1,4 +1,0 @@
-.records-meters { display: grid; gap: var(--ds-primitives-space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-.records-under { padding-inline-start: var(--ds-primitives-space-3);
-  border-inline-start: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-strong); }
