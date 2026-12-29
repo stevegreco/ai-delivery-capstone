@@ -40,7 +40,7 @@ The skills W4-05 would have practised are covered elsewhere: structured, validat
 - **`source_section` stays loaded** as data, and the requirement → document link is still shown in traceability, but nothing treats it as evidence.
 - **Revisit in W7** if the Set A–C documents contain requirement statements of their own; the cited-section check can be run on them first, for free, before deciding.
 
-## Amendment, 2026-12-29: a small extraction, without reconciliation (W8-22)
+## Amendment, 2026-12-29: a small extraction, without reconciliation (W8-24)
 
 - **Status:** Draft, waiting for Steve's approval
 

@@ -1,4 +1,4 @@
-# Requirement extraction (W8-22)
+# Requirement extraction (W8-24)
 
 An AI model read the current documents and listed the requirements it found. This is AI output. Nobody approved it, it is not part of the project's requirements, and it was not compared with `requirements.csv`.
 

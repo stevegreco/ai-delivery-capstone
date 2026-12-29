@@ -1,4 +1,4 @@
-"""Extract requirements from the current documents (W8-22): `uv run extract-requirements`.
+"""Extract requirements from the current documents (W8-24): `uv run extract-requirements`.
 
 One model call per document. The model sees the document's indexed passages, numbered from 1,
 and returns requirements with actor, condition, dependencies, passage number and a short quote.
@@ -322,7 +322,7 @@ def report(documents: list[dict], scored: dict | None) -> str:
     t = totals(documents)
     cost = "not known" if t["cost_usd"] is None else f"${t['cost_usd']:.4f}"
     lines = [
-        "# Requirement extraction (W8-22)", "",
+        "# Requirement extraction (W8-24)", "",
         "An AI model read the current documents and listed the requirements it found. This is AI output. "
         "Nobody approved it, it is not part of the project's requirements, and it was not compared with "
         "`requirements.csv`.", "",

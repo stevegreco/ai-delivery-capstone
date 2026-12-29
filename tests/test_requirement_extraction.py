@@ -1,4 +1,4 @@
-"""W8-22: requirement extraction and its page. A fake model answers, so nothing is paid for."""
+"""W8-24: requirement extraction and its page. A fake model answers, so nothing is paid for."""
 
 import json
 import sys

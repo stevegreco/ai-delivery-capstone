@@ -1,4 +1,4 @@
-"""Extracted requirements (W8-22): what an AI model found in the current documents.
+"""Extracted requirements (W8-24): what an AI model found in the current documents.
 
 Free and read-only: it shows the saved results file. Nothing here is approved or enters the project.
 """

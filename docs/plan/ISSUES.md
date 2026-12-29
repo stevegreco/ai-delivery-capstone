@@ -490,7 +490,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** a person can go from the changed rule to an approved boundary test in the app, and a demo draft can't be opened or decided as the reference project's.
 - **Check yourself:** Why is a draft's ID not enough to know which project it belongs to?
 
-### W8-22 · Extract requirements from the documents
+### W8-24 · Extract requirements from the documents
 `week-8` `build`
 **Status:** Built, in review · not scored yet · supporting tier · brings back part of W4-05
 > **Added Dec 29.** The brief asks for requirement and entity extraction, which W4-05 had dropped ([ADR 0005](../adr/0005-no-requirement-extraction.md)).

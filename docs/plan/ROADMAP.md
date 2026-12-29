@@ -14,7 +14,7 @@ The order is deliberate:
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
-**In review:** W8-21 the refund scenario in the app, W8-22 requirement extraction, W8-23 conflicts between documents.
+**In review:** W8-21 the refund scenario in the app, W8-24 requirement extraction, W8-23 conflicts between documents.
 
 ### Remaining work, in order
 
@@ -24,7 +24,7 @@ The order is deliberate:
 
 **Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
-**Dropped, then brought back in part (Dec 29):** W4-05 requirement extraction, as W8-22 without the comparison with the CSV ([ADR 0005](../adr/0005-no-requirement-extraction.md)), and W5-05 conflicts between current documents, as W8-23.
+**Dropped, then brought back in part (Dec 29):** W4-05 requirement extraction, as W8-24 without the comparison with the CSV ([ADR 0005](../adr/0005-no-requirement-extraction.md)), and W5-05 conflicts between current documents, as W8-23.
 
 ### Depth tiers
 

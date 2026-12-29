@@ -58,7 +58,7 @@ The project succeeds when the copilot answers the golden scenarios with cited ev
 - Onboarding Sets A (Jira), B (Kanban) and C (Mobile Banking) through adapters
 - A minimal coverage and readiness view with drill-down to evidence
 - Agentic test execution with approval gates, through the mock test runner contract
-- Requirement extraction from the current documents (W8-22) and conflict detection between them (W8-23), both added on Dec 29
+- Requirement extraction from the current documents (W8-24) and conflict detection between them (W8-23), both added on Dec 29
 
 **Stretch**
 
@@ -72,7 +72,7 @@ Onboarding Sets A, B and C is not stretch.
 
 **Dropped from scope**
 
-- Reconciling requirements extracted from the PDFs with the CSV (W4-05). A smaller extraction, with no comparison, was added on Dec 29 (W8-22). The project's requirements still come from the supplied `requirements.csv` ([ADR 0005](adr/0005-no-requirement-extraction.md)), and the schema-validated AC quality classifier (W3-03) covers the brief's structured-output requirement.
+- Reconciling requirements extracted from the PDFs with the CSV (W4-05). A smaller extraction, with no comparison, was added on Dec 29 (W8-24). The project's requirements still come from the supplied `requirements.csv` ([ADR 0005](adr/0005-no-requirement-extraction.md)), and the schema-validated AC quality classifier (W3-03) covers the brief's structured-output requirement.
 
 **Out of scope**
 
