@@ -107,6 +107,9 @@ class Refused(Exception):
     """Nothing was run and nothing was paid. The message is for the page."""
 
 
+STOPPED = "It ended before the next paid step, so no drafts were saved. Any call it had already made is paid for."
+
+
 class Stopped(Exception):
     """A person asked the run to stop, and its next step would have been paid."""
 
@@ -258,7 +261,7 @@ def work(engine: Engine, lock: Connection, run_id: int, kind: str, target: Targe
             output_id = result.output_id
         except Stopped:
             state, output_id = "FAILED", None
-            error = "It ended before the next paid step, so no drafts were saved. Any call it had already made is paid for."
+            error = STOPPED
         except Exception as e:       # no key, no network, rate limit: only the adapter knows the types
             log.exception("drafting run %s failed", run_id)
             if steps.current:
@@ -377,8 +380,9 @@ def view(conn: Connection, row) -> dict:
     started, finished = row["started_at"].isoformat(), row["finished_at"] and row["finished_at"].isoformat()
     return {"id": row["id"], "kind": kind, "ac": row["source_ac"], "project": row["project"],
             "focus": row["focus"], "started_by": row["started_by"], "state": row["state"], "going": going,
-            "can_stop": going and ahead and stop is None, "stopping": going and stop is not None,
-            "stopped_by": stop if row["state"] == "FAILED" and output_id is None else None,
+            "can_stop": going and ahead and stop is None, "stopping": going and ahead and stop is not None,
+            "stop_too_late": going and not ahead and stop is not None,
+            "stopped_by": stop if row["error"] == STOPPED else None,
             "current_step": row["current_step"], "steps": steps, "error": row["error"],
             "output_id": output_id, "drafts": drafts, "cost_usd": None if cost is None else float(cost),
             "started_at": started, "finished_at": finished, "seconds": seconds(started, finished, going),

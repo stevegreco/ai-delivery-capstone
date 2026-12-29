@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection
 
 from delivery_assurance.readiness import Readiness
-from delivery_assurance.web.core import PROJECT, known_project, page, release_or_404, templates
+from delivery_assurance.web.core import PROJECT, engine, known_project, page, release_or_404, templates
 
 PREFIX = "/guided/p/{project}/{release}"
 DECISION = {"BLOCKED": ("Blocked", "no"), "REVIEW_REQUIRED": ("Needs review", "wait"),
@@ -25,6 +25,12 @@ def reference_only(project: str = Depends(known_project)) -> str:
     if project != PROJECT:
         raise HTTPException(404, "Drafting, review and the test agent work on the Reference project only.")
     return project
+
+
+def known_release(release: str, project: str = Depends(reference_only)) -> None:
+    """For a click that can pay for a model call: an unknown release is a 404 before anything is spent."""
+    with engine().connect() as conn:
+        release_or_404(conn, release, project)
 
 
 def show(request: Request, name: str, conn: Connection, release: str, *, records: str,

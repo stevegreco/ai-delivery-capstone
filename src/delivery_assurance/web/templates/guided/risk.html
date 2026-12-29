@@ -4,12 +4,12 @@
 {% block title %}{{ "An accepted risk" if withdraw else "Accept a risk" }}{% endblock %}
 {% block content %}
 {% if refused %}{% call alert("Not recorded", "danger", true) %}{{ refused[0] | upper }}{{ refused[1:] }}.{% endcall %}{% endif %}
-<div class="col"><p class="mut">{{ reason.requirement }}, {{ title.get(reason.requirement, "") | plain }}</p>
+<div class="col"><p class="mut">{% if reason.requirement %}{{ reason.requirement }}, {{ title.get(reason.requirement, "") | plain }}{% else %}{{ site.release }}{% endif %}</p>
   <h1>{% if withdraw %}This risk is accepted. Is that still right?{% elif allowed %}Ship {{ site.release }} with this problem in it?{% else %}Nobody can accept this one{% endif %}</h1></div>
 <section class="focus">
-  <div class="row sp"><h2>{{ row.what if row else reason.detail }}</h2><a class="id" href="{{ records }}">{{ reason["item"] }}</a></div>
+  <div class="row sp"><h2>{{ "It has no active test" if reason.rule.startswith("UNCOVERED") else row.what }}</h2><a class="id" href="{{ records }}">{{ reason["item"] }}</a></div>
   {% if title.get(reason["item"]) and reason["item"] != reason.requirement %}<p>{{ title[reason["item"]] }}</p>{% endif %}
-  {% if row and row.owner %}<p class="mut">{{ row.owner }} has it.</p>{% endif %}
+  {% if row.owner %}<p class="mut">{{ row.owner }} has it.</p>{% endif %}
   {% if withdraw %}
   <blockquote class="plainbox col g4"><p>{{ acceptance.reason }}</p><p class="sm mut">Accepted by {{ acceptance.accepted_by }}, {{ acceptance.recorded_at | human_day }} ({{ acceptance.id }})</p></blockquote>
   {% endif %}

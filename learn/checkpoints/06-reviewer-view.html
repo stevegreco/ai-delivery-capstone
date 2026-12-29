@@ -453,6 +453,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: <code>test_a_missed_progress_update_does_not_end_a_paid_run</code> failed as soon as Stop was added.</p>
     <p class="now"><b>Now:</b> a look-up that fails is logged and counts as "no request".</p>
   </div>
+  <div class="gotcha">
+    <h3>The rules were shared, but the sentences weren't</h3>
+    <p>Guided used the same rules as Records, and its tests passed. An independent review agent still found pages that said more than the records support.</p>
+    <p class="ev">Evidence: <code>AC-0008</code>'s trail said "Someone has to run the test" although <code>TC-0006</code> had run and failed. The same wording was wrong for 26 criteria. The review had 14 findings in all.</p>
+    <p class="now"><b>Now:</b> all 14 are fixed, with tests for failed, blocked, undated and unchecked cases. Sharing a rule doesn't check the words written around it.</p>
+  </div>
 </section>
 
 <section id="questions">

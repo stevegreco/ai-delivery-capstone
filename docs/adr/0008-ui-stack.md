@@ -101,7 +101,7 @@ This replaces "The page waits" and "That last check lives in the app's memory" i
 
 ## Amendment, 2026-12-28: Taproot's own parts, and a palette switcher
 
-*Requested by Steve, 2026-12-28. He hasn't reviewed this wording yet.* It replaces "Tidal is the only palette" and "Changes to Taproot are in one file" in the W8-13 amendment above.
+*Requested by Steve, 2026-12-28. Wording approved by Steve, 2026-12-29.* It replaces "Tidal is the only palette" and "Changes to Taproot are in one file" in the W8-13 amendment above.
 
 - **Taproot moved to web components 0.5 and tokens 0.6.** They answer most of the gaps the redesign found: sans headings, a selected color, neutral palettes, a table, a meter, a row of fields, and a button that can send a value. The app uses these and no longer has its own.
 - **Seven palettes to choose from.** Colors, at the foot of the sidebar, lists Taproot's six palettes and its default colors. Tidal and light stay the defaults, and the browser remembers each choice. The list is `web/palettes.py`, because Taproot exports none; a test checks it against the package.
@@ -109,7 +109,7 @@ This replaces "The page waits" and "That last check lives in the app's memory" i
 
 ## Amendment, 2026-12-29: a guided view beside the records (W8-17)
 
-*Decided by Steve, 2026-12-29: the points marked "Decided". The rest are build choices by Claude. Steve hasn't reviewed this wording yet.*
+*Decided by Steve, 2026-12-29: the points marked "Decided". The rest are build choices by Claude. Wording approved by Steve, 2026-12-29.*
 
 The app has a second view under `/guided`. It shows one decision at a time. The existing pages, now called Records, stay the front door, and a switch leads from either view to the same thing in the other.
 
