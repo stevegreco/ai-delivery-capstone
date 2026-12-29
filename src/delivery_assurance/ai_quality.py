@@ -42,6 +42,7 @@ TASKS = {   # workflow, or the prompt's name for calls logged outside one -> pla
     "test-generation": "Draft tests", "test-oracle-judge": "Check drafted tests",
     "grounded-answer": "Answer document questions", "grounding-judge": "Check answers and drafts",
     "readiness-summary": "Explain a release", "readiness-judge": "Check release summaries",
+    "requirement-extraction": "Extract requirements from documents",
     "test-execution-agent": "Run a test with the agent", "workflow-diagram": "Read the workflow diagram",
     "golden-test-match": "Match tests to test questions", "injection-eval": "Prompt-injection check",
     "ac-label-decisions": "Check clarity (OpenAI comparison)", "ungrounded-test": "Tests without sources (comparison)",

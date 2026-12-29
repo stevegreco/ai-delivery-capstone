@@ -21,7 +21,7 @@ from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readi
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import (agent_pages, ask, changes, drafting, explore, golden_pages, items, projects, quality,
+from delivery_assurance.web import (agent_pages, ask, changes, drafting, explore, extraction, golden_pages, items, projects, quality,
                                     reasons, reviews, runs, summary_update)
 from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, work as guided_work
 from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
@@ -37,6 +37,7 @@ app.include_router(agent_pages.router)
 app.include_router(explore.router)
 app.include_router(changes.router)
 app.include_router(projects.router)
+app.include_router(extraction.router)
 app.include_router(drafting.router)
 app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} would catch it
 app.include_router(reviews.router)

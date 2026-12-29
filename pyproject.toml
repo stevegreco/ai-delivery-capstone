@@ -43,6 +43,7 @@ gen-tests = "delivery_assurance.gen_tests_cli:main"
 review = "delivery_assurance.review_cli:main"
 change-impact = "delivery_assurance.change_impact:main"
 agent-run = "delivery_assurance.agent:main"
+extract-requirements = "delivery_assurance.requirement_extraction:main"
 serve = "delivery_assurance.web.app:main"
 mcp-server = "delivery_assurance.mcp_server.server:main"
 

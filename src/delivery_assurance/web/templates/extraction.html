@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, fold, count, status, ai %}
+{% block title %}Extracted requirements{% endblock %}
+
+{% block content %}
+{% if documents %}
+{% set sub %}{{ ai("AI-extracted") }} Not approved, and not part of the project's requirements.{% endset %}
+{{ page_head(count(totals["items"], "requirement") ~ " found in " ~ count(documents | length, "document"), sub) }}
+
+<section class="card">
+  <div class="chead col g4"><h2>How to read this</h2>
+    <p class="mut">An AI model read each current document and listed the requirements it found, with a quote for each.</p></div>
+  <dl class="stats" style="border-top: 1px solid var(--line)">
+    <div><dt class="sm mut">Supported</dt><dd><b>{{ totals.supported }}</b><span class="sm mut">the quote and numbers are in the source</span></dd></div>
+    <div><dt class="sm mut">Not supported</dt><dd><b>{{ totals.unsupported }}</b><span class="sm mut">a check failed; the item says why</span></dd></div>
+    <div><dt class="sm mut">Compared with expected answers</dt><dd><b>{{ score }}</b></dd></div>
+  </dl>
+  <div class="pad col g6 sm mut">
+    <p>“Supported” does not mean correct. Code checked the quote and the numbers. It did not check the wording, the actor or what an item depends on.</p>
+    <p>{{ models | join(", ") }}, instructions <span class="id">{{ prompts | join(", ") }}</span>, {{ days | join(" and ") }}. Cost: {{ "not known" if totals.cost_usd is none else "$%.4f" | format(totals.cost_usd) }}.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="chead"><h2>By document</h2></div>
+  <div class="list">
+  {% for d in documents %}
+    {% set bad = d["items"] | selectattr("support", "equalto", "UNSUPPORTED") | list | length %}
+    {% set title %}<span class="id">{{ d.doc_id }}</span> {{ d.title }}{% endset %}
+    {% call fold(title, d["items"] | length, about=(bad ~ " not supported") if bad else "", id=d.doc_id, open=loop.first) %}
+    <ul class="list">
+    {% for i in d["items"] %}
+      <li class="li col">
+        <div class="row g6">{{ status(i.support) }}<span class="sm mut">{{ kinds.get(i.kind, i.kind) }}</span></div>
+        <h3>{{ i.statement }}</h3>
+        {% for reason in i.reasons %}<p class="sm warn">{{ reason }}</p>{% endfor %}
+        <dl class="kv">
+          <dt>Actor</dt><dd>{{ i.actor or "None named" }}</dd>
+          {% if i.condition %}<dt>Condition or detail</dt><dd>{{ i.condition }}</dd>{% endif %}
+          <dt>Depends on</dt><dd>{{ i.dependencies | join("; ") or "Nothing stated" }}</dd>
+          <dt>Source</dt><dd>{% if i.citation %}<span class="id">{{ i.citation }}</span>{% else %}No valid source{% endif %}</dd>
+        </dl>
+        <blockquote class="quote">{{ i.quote or "No quote given" }}</blockquote>
+      </li>
+    {% else %}<li class="li">The AI found no requirements in this document.</li>
+    {% endfor %}
+    </ul>
+    {% endcall %}
+  {% endfor %}
+  </div>
+</section>
+{% else %}
+{{ page_head("No requirements extracted yet", "Run uv run extract-requirements and the results appear here. That run is paid. Add --dry-run to see the cost first.") }}
+{% endif %}
+{% endblock %}

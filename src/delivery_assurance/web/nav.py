@@ -29,6 +29,7 @@ NAV = [
     ("Find out", [
         Link("Ask", "/ask", "ask"),
         Link("Traceability", "/p/{project}/traceability", "trace"),
+        Link("Extracted requirements", "/extraction", "ai"),
     ]),
     ("System", [
         Link("AI quality", "/quality", "quality", covers=("/review/golden", "/runs")),
