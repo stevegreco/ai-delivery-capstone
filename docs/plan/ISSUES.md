@@ -445,3 +445,13 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 29, by Steve):** fixed rules pick the next step and write the plan; Ask keeps its fixed rule; a person may accept a risk in the app under the command's rules; a requirement whose old tests were never made active gets newly drafted tests, and there is no button to activate the old ones.
 - **Done when:** a person can take a release from blocked through each decision that is theirs to its end state, switch to the records at any point and see the same facts, and nothing else on the existing screens has changed.
 - **Check yourself:** Who picked the step you are looking at, and how would you prove that both views agree?
+
+### W8-18 · Answers that lead with the answer
+`week-8` `build`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** A correct answer read like an audit log: a warning first, then caveats, with the checker's reasons between the sentences. The checker was also wrong, because it lost track of a passage's second paragraph.
+- **Learn:** Showing doubt without burying the answer, and why a checker needs its own check.
+- **Do:** Fix how passages reach the judges. Make the first claim the direct answer, and rebuild the answer on the Ask page and in the guided view around it.
+- **Decided (Dec 29, by Steve):** the lead is a claim like any other, cited and checked, not a separate summary or a rewrite; a flagged lead gets the warning above it and no headline style; other flagged claims move to their own group with their passage; both screens change; old and new prompts are compared on 10 questions.
+- **Done when:** a supported answer opens with a direct answer, a flagged claim shows the passage it was checked against, and the comparison shows no loss in supported claims.
+- **Check yourself:** Why is the first sentence checked like the rest, and what does the reader see when that check fails?
