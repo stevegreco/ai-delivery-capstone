@@ -149,7 +149,8 @@ async def test_an_empty_database_is_named(monkeypatch):
 
 
 LOOKUPS = (("list_projects", {}), ("get_readiness", {"release": "R26.10"}), ("get_coverage", {"release": "R26.10"}),
-           ("trace_item", {"item": "REQ-059"}), ("get_change_impact", {}), ("search_evidence", {"question": "p95 latency"}))
+           ("trace_item", {"item": "REQ-059"}), ("get_change_impact", {}), ("search_evidence", {"question": "p95 latency"}),
+           ("get_ai_quality", {}))
 
 
 @pytest.mark.anyio
@@ -183,6 +184,15 @@ async def test_a_defect_logged_in_another_release_says_that_it_counts_here():
         lines = words(await client.call_tool("get_readiness", {"release": "R26.10"})).splitlines()
     [line] = [x for x in lines if x.startswith("- DEF-0040")]
     assert "Logged in R26.11, and counts here too." in line and line.endswith("[DEF-0040, TC-0056]")
+
+
+@pytest.mark.anyio
+async def test_a_reason_about_a_requirement_names_it_once():
+    async with Client(server.build()) as client:
+        lines = words(await client.call_tool("get_readiness", {"release": "R26.10"})).splitlines()
+    [gap] = [x for x in lines if x.startswith("- REQ-021 ") and "no active test" in x]
+    assert gap.startswith("- REQ-021 P1 ")
+    assert any(x.startswith("- DEF-0010 · REQ-009 P0 ") for x in lines)
 
 
 @pytest.mark.anyio

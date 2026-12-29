@@ -97,7 +97,8 @@ def full(r: dict) -> str:
     accept = " A person may accept this risk." if r["can_accept"] else ""
     logged = f" Logged in {there}, and counts here too." if (there := elsewhere(r["more"])) else ""
     owner = f" Owner: {r['owner']}." if r["owner"] else ""
-    return (f"- {r['item']} · {r['requirement']} {r['priority']} {r['title']}: {r['detail'].rstrip('.')}.{logged}{accept}{owner}"
+    about = r["item"] if r["item"] == r["requirement"] else f"{r['item']} · {r['requirement']}"
+    return (f"- {about} {r['priority']} {r['title']}: {r['detail'].rstrip('.')}.{logged}{accept}{owner}"
             + (f" [{', '.join(r['evidence'])}]" if r["evidence"] else ""))
 
 

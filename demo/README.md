@@ -31,3 +31,5 @@ An approved draft stays approved, even after `uv run rebuild-db`, so rehearse on
 - The boundary drafts came out right on the one run made so far (5 tests, $0.05). It is a model, so another run may word or split them differently.
 - Tests are found by their links to the requirement. Nothing reads "day 20" in `TC-901` and works out that it contradicts the new rule.
 - The report marks the new criteria for regeneration as well as the old one. Criteria carry no date, so the rules can't tell which came after the change.
+
+**For a talk:** [presentation.md](presentation.md) has a ten-minute demo script, with the questions to ask Claude in order.
