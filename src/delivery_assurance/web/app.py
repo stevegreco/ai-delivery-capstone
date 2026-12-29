@@ -211,7 +211,10 @@ def accept_risk(request: Request, release: str, rule: str, item: str, form: dict
                        {"key": f"risk {project} {release} {rule} {item}"})
             new = risk_acceptance.record(tx, release, rule, item, accepted_by=reviewer_in(form),
                                          reason=form.get("note", ""), action=action, project=project)
-        response = RedirectResponse(in_project(f"/releases/{quote(release)}?risk={new}", project), status_code=303)
+        # Back to the page it was accepted on: the defect's own, or the release.
+        back = (f"{href_for(item, project)}?release={quote(release)}&risk={new}" if form.get("from") == "item"
+                else in_project(f"/releases/{quote(release)}?risk={new}", project))
+        response = RedirectResponse(back, status_code=303)
     except risk_acceptance.AcceptanceError as e:
         response = release_page(request, conn, release, risk=(rule, item), refused=str(e), form=form)
     remember_reviewer(response, reviewer_in(form))
@@ -279,6 +282,16 @@ def item_page(request: Request, item: str, project: str = Depends(known_project)
                                  if d["external_id"] == item and d["action"] == "APPROVE"), None)
     if kind in ("TC", "DEF"):
         context["upstream"] = trace_upstream(conn, item, project)
+    if kind == "DEF":
+        about = request.query_params.get("release", "")
+        history = risk_acceptance.history(conn, about, project)
+        latest = history[-1] if history else None
+        context |= {"reviewer": remembered_reviewer(request),
+                    "risky": [r["release"] for r in context["reasons"] if risk_acceptance.can_accept(r)],
+                    "accepted": [r["release"] for r in context["reasons"] if r["impact"] == "ACCEPTED_RISK"],
+                    "critical": any(r["rule"] == "OPEN_S1_DEFECT" for r in context["reasons"]),
+                    "done": latest and latest["item"] == item and str(latest["id"]) == request.query_params.get("risk")
+                    and {**latest, "release": about}}
     if kind == "TC":
         context |= {"runs": items.test_runs(conn, item, project),
                     "defects": items.test_defects(conn, item, project)}

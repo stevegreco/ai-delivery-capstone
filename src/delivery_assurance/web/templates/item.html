@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, table, id_link, go, fold %}
+{% from "macros.html" import page_head, table, id_link, go, fold, reviewer_field %}
 {% from "labels.html" import ai, rules, by %}
 {% set kinds = {"AC": "Acceptance criterion", "TC": "Test case",
                 "DEF": "Defect", "EX": "Test run", "TR": "Trace link"} %}
@@ -16,6 +16,7 @@
 {% set title, sub = kinds[rec.kind] ~ " " ~ item, "" %}
 {% endif %}
 {{ page_head(title, sub, crumbs, item, right) }}
+{% if done %}<ds-alert variant="success" label="{{ "Risk accepted" if done.action == "ACCEPT" else "Acceptance withdrawn" }}" announce="polite">{{ item }} {{ "no longer blocks" if done.action == "ACCEPT" else "counts against" }} {{ done.release }}. Recorded under {{ done.accepted_by }}’s name.</ds-alert>{% endif %}
 
 <div class="two">
 <div class="col g24">
@@ -54,6 +55,24 @@
     {% endfor %}
     </tbody>
   </table></ds-table>
+</section>
+{% endif %}
+
+{% if rec.kind == "DEF" and (risky or accepted or critical) %}
+<section class="card pad col g12" id="act">
+  <h2>What you can do</h2>
+  {% for release in risky %}
+  <details class="plain"><summary>Accept the risk for {{ release }}</summary>
+    <form method="post" action="{{ href_for(release) }}/risk/OPEN_S2_DEFECT/{{ item | urlencode }}" class="col g16 once">
+      <input type="hidden" name="action" value="accept"><input type="hidden" name="from" value="item">
+      <p class="mut">It stops blocking {{ release }}, but the problem stays, and the release can only be “Ready with accepted risk”.</p>
+      <ds-text-area label="Why is it acceptable?" name="note" rows="3" required hint="What protects users until it’s fixed? Goes on record."></ds-text-area>
+      {{ reviewer_field(reviewer) }}
+      <div><ds-button type="submit" variant="primary">Accept this risk</ds-button></div>
+    </form></details>
+  {% endfor %}
+  {% for release in accepted %}<div>{{ go("Withdraw the accepted risk for " ~ release, href_for(release) ~ "/risk/OPEN_S2_DEFECT/" ~ (item | urlencode)) }}</div>{% endfor %}
+  {% if critical %}<p>Nobody can accept a critical defect as a risk. It has to be fixed.</p>{% endif %}
 </section>
 {% endif %}
 
