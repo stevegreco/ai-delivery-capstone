@@ -8,5 +8,5 @@
     <span class="sm mut">{% if blocked %}{{ blocked }} thing{{ "s block" if blocked != 1 else " blocks" }} it{% else %}Nothing blocks it{% endif %}</span></li>
 {% else %}<li>This project has no releases yet.</li>{% endfor %}</ul>
 {% if others %}<section class="col"><h2>Other projects</h2><ul class="lst">{% for p in others %}<li><a class="lk" href="/guided/p/{{ p.key }}">{{ p.name }}</a></li>{% endfor %}</ul>
-<p class="sm mut">AI drafting, asking and the test agent work on the Reference project only.</p></section>{% endif %}
+<p class="sm mut">AI drafting works on the Reference and Demo projects only. Asking and the test agent work on Reference only.</p></section>{% endif %}
 {% endblock %}

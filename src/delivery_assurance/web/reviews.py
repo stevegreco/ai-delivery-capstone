@@ -122,11 +122,11 @@ class Draft:
         return found
 
 
-def load_draft(conn: Connection, ref: str) -> Draft:
+def load_draft(conn: Connection, ref: str, project: str = PROJECT) -> Draft:
     try:
         kind, id_ = parse_item(ref)
         state = load_test(conn, id_) if kind == "test" else load_state(conn, id_)
-        if state.project != PROJECT:      # its IDs would be read as the reference project's
+        if state.project != project:      # its IDs would be read as the other project's
             raise ReviewError(f"draft {ref} belongs to {state.project}. Review it with `uv run review`")
         return Draft(kind, state)
     except (ValueError, ReviewError) as e:
@@ -149,17 +149,17 @@ class Filters:
         return f"{path}?{query}" if query else path
 
 
-def waiting(conn: Connection) -> list[Draft]:
+def waiting(conn: Connection, project: str = PROJECT) -> list[Draft]:
     """Every draft waiting for a decision. A requirement that blocks a release comes first,
     then by priority; a requirement's drafts stay together."""
     ensure_review_tables(conn)
-    standing = requirement_standing(conn, PROJECT)
+    standing = requirement_standing(conn, project)
 
     def draft(kind: str, state: State | TestState) -> Draft:
         return Draft(kind, state, standing.get(state.requirement, {}))
 
-    drafts = [draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn, project=PROJECT)]
-    drafts += [draft("test", load_test(conn, r["id"])) for r in test_rows(conn, project=PROJECT)]
+    drafts = [draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn, project=project)]
+    drafts += [draft("test", load_test(conn, r["id"])) for r in test_rows(conn, project=project)]
     return sorted(drafts, key=lambda d: (not d.standing.get("blocks"), d.standing.get("priority", "P9"),
                                          d.state.requirement, d.state.source_ac))
 
@@ -297,7 +297,7 @@ def change(tx: Connection, d: Draft, reviewer: str, form: dict) -> int:
     return (edit_test if d.kind == "test" else edit)(tx, d.state.id, reviewer, note(form), **changes)[0]
 
 
-def save_decision(ref: str, form: dict, begin, act) -> int:
+def save_decision(ref: str, form: dict, begin, act, project: str = PROJECT) -> int:
     """Both views record a decision here: `act` is choose or change. One transaction on a locked
     draft. ReviewError: refused, and nothing was written."""
     reviewer = reviewer_in(form)
@@ -308,7 +308,7 @@ def save_decision(ref: str, form: dict, begin, act) -> int:
         if form.get("seen") != last_decision(tx, ref):
             raise ReviewError("someone recorded a decision on this draft after you opened it. "
                               "Read it again before deciding")
-        return act(tx, load_draft(tx, ref), reviewer, form)
+        return act(tx, load_draft(tx, ref, project), reviewer, form)
 
 
 def why_refused(e: ReviewError) -> str:

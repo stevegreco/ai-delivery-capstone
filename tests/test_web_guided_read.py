@@ -53,7 +53,7 @@ def test_a_change_shows_what_old_tests_check_next_to_the_rule_now(client):
     assert page.index("within 30 days of delivery is accepted") < page.index("within 14 days of delivery for standard")
     assert "Last passed on 2026-12-01, 7 days before CR-901 was requested." in page
     assert "Two approved criteria have no test yet" in page and "AC-902" in page and "AC-903" in page
-    assert "/draft/" not in client.get(f"{DEMO}/changes/CR-901").text       # not the project AI drafts for
+    assert f"{DEMO}/draft/test/AC-902" in client.get(f"{DEMO}/changes/CR-901").text       # W8-21
     assert f'href="{DEMO}/changes"' in client.get(DEMO).text
     assert client.get(f"{AT}/changes/CR-9999").status_code == 404
 

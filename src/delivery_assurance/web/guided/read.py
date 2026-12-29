@@ -15,9 +15,9 @@ from delivery_assurance.grounding import build_pack
 from delivery_assurance.review_queue import decisions, item_ref
 from delivery_assurance.test_evidence import resolve
 from delivery_assurance.traceability import requirement_evidence
-from delivery_assurance.web import ask, drafting, items
+from delivery_assurance.web import ask, drafting, items, reviews
 from delivery_assurance.web.changes import stale_rows, steps
-from delivery_assurance.web.core import PROJECT, db, engine, in_project, known_project, read_form
+from delivery_assurance.web.core import DRAFTING, PROJECT, db, engine, in_project, known_project, read_form
 from delivery_assurance.web.guided.shell import PREFIX, address, known_release, reference_only, show
 from delivery_assurance.web.quality import by_who
 
@@ -138,10 +138,15 @@ def change(request: Request, release: str, change: str, project: str = Depends(k
         JOIN project p ON p.id = a.project_id AND p.key = :project WHERE a.external_id = ANY(:acs) ORDER BY 1, 2"""),
             {"project": project, "acs": list(tests)}):
         tests[ac].append(test)
+    drafts: dict[str, list] = {}
+    for d in reviews.waiting(conn, project) if project in DRAFTING else ():
+        if d.kind == "test":
+            drafts.setdefault(d.state.source_ac, []).append(d)
     status = {i["item_id"]: i["item_status"] for i in c.items if i["item_type"] == "AC"}
     return show(request, "change", conn, release, records=in_project(f"/changes/{change}", project), change=c,
                 requirements=requirements, stale=list(stale.values()), todo=steps(c),
                 words=items.titles(conn, [*tests, *stale], project),
+                drafts=drafts,
                 proves=[ac for ac, of in tests.items() if set(of) & set(stale)],
                 untested=[ac for ac, of in tests.items() if not of and status[ac] == "APPROVED"],
                 cites=doc07_citations(conn, c.type, c.description), cost=drafting.KINDS["test"].cost)
