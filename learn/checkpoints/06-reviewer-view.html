@@ -197,6 +197,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>Only AI text has a badge now. One line says where fixed rules decided. Anything unmarked is a record.</p>
+  <h3>Marking a defect as fixed (W8-30)</h3>
+  <p>A defect's page now has the actions for it. A person can accept the risk of an S2, or mark any open defect as fixed with a name, the build and how they checked. "Open it again" undoes that. Each entry goes into <code>defect_log</code>, which survives <code>rebuild-db</code>. The source file never changes. It works in the Reference project too, so golden scenarios read every defect as its source file has it.</p>
 </section>
 
 <section id="decisions">
@@ -377,6 +379,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
       <tr><td>A requirement and what to do about its tests</td><td class="mono">web/requirement.py, templates/requirement.html</td></tr>
       <tr><td>The next step for each gap, by fixed rules</td><td class="mono">web/next_steps.py, tests/test_next_steps.py</td></tr>
+      <tr><td>Defects marked as fixed</td><td class="mono">src/delivery_assurance/defect_log.py, tests/test_web_defect.py</td></tr>
       <tr><td>Where Guided and story links lead now</td><td class="mono">web/old_addresses.py</td></tr>
       <tr><td>The source labels (W8-28)</td><td class="mono">templates/labels.html, static/labels.css, web/core.py ai_items(), tests/test_web_labels.py</td></tr>
       <tr><td>Which drafts were asked for</td><td class="mono">review_queue.requested()</td></tr>
@@ -560,6 +563,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>Each fix for a hard page was one more page (W8-29)</h3>
     <p class="ev">Guided, the release story and the labels each passed their tests and made their own pages clearer. The app as a whole got harder to use, and Steve called it "so off base".</p>
     <p class="now"><b>Now:</b> one app. No test could have found this. A person using the whole thing did, so show it early and ask what to take out, not only what to add.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A cached query read the wrong table (W8-30)</h3>
+    <p class="ev">To hide manual fixes from the evaluation, a temporary view first stood in front of the defect table. <code>test_the_evaluation_never_sees_a_fix</code> failed: scenario G-007 found the open S1, but the readiness rules in the same run didn't. The database driver had prepared their query earlier, and it went on reading the real table.</p>
+    <p class="now"><b>Now:</b> the run puts the source statuses back inside its own transaction, which it never commits. Without that test, the score would have been wrong with no error.</p>
   </div>
   <div class="gotcha">
     <h3>The code that looked like Guided wasn't only Guided's (W8-29)</h3>

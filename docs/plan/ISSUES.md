@@ -574,3 +574,14 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Not in this issue:** new features, changes to the readiness rules, and the views inside Claude.
 - **Done when:** there is one view and no switch, everything a person could do before still works, `D27.01` can still go from "not ready" to `READY` in the app, and tests check each moved action.
 - **Check yourself:** Which rules would have broken if the logic had lived in the templates we deleted?
+
+### W8-30 · Mark a defect as fixed
+`week-8` `build`
+**Status:** Built, not merged · supporting tier · [ADR 0017](../adr/0017-defects-fixed-in-the-app.md), its text waits for Steve
+> **Added Dec 29.** The release page said "Fix and close the defect", and nothing in the app could do it.
+- **Learn:** Letting people change data that an evaluation also depends on.
+- **Do:** On a defect's page, mark it as fixed (name, build, how it was checked) or open it again. Keep the entries in their own history. Keep the golden scenarios on the source files.
+- **Decided (Dec 29, by Steve):** it works in the Reference project too, not only in the demo.
+- **Not in this issue:** other statuses, creating defects, and doing this from Claude.
+- **Done when:** a fix clears the defect from its releases, survives `rebuild-db`, can be undone, and changes no golden score.
+- **Check yourself:** Why did the evaluation need its own reading of the defects, when accepted risks never got one?

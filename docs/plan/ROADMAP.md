@@ -16,9 +16,7 @@ The order is deliberate:
 
 **In review:** W8-21, the refund scenario in the app, W8-23, conflicts between documents, and W8-24, requirement extraction.
 
-**Built, not merged:** W8-27, one page per release story, W8-28, the source labels, and W8-29, one simple app. They merge in that order. W8-29 replaces the story page and most of the labels.
-
-**Next:** W8-29, one simple app in place of three views. Its design choices are made, and it is being built.
+**Built, not merged:** W8-27, one page per release story, W8-28, the source labels, W8-29, one simple app, and W8-30, marking a defect as fixed. They merge in that order. W8-29 replaces the story page and most of the labels.
 
 ### Remaining work, in order
 
@@ -61,6 +59,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · One page per release story.** W8-27 added, core tier: one page becomes the front door, every statement on it says where it comes from, and a person can record a test result or retire a test.
 - **Dec 29 · Source labels everywhere.** W8-28 added, supporting tier: the three labels from W8-27 go on the remaining pages.
 - **Dec 29 · One simple app.** W8-29 added, supporting tier: Records, Guided and the release story become one app with five menu items.
+- **Dec 29 · Marking a defect as fixed.** W8-30 added, supporting tier, after Steve found no way to accept or close a defect on its own page.
 
 ## The original plan
 
