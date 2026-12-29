@@ -21,8 +21,8 @@
 <ul class="lst">{% for s in stale %}<li class="col g4"><p>{{ words.get(s.test, s.test) }} <a class="id" href="{{ in_project("/items/" ~ s.test) }}">{{ s.test }}</a></p><p class="sm mut">{{ s.why }}</p></li>{% endfor %}</ul></section>{% endif %}
 
 {% if untested %}<section class="col"><h2>{{ untested | length | words(true) }} approved criteri{{ "on has" if untested | length == 1 else "a have" }} no test yet</h2>
-<ul class="lst">{% for ac in untested %}<li class="col g4"><p>{{ words[ac] }}</p><div class="row sp"><span class="id mut">{{ ac }}</span>{% if is_reference() %}{{ go("Have AI draft a test, " ~ price(cost), at ~ "/draft/test/" ~ ac) }}{% endif %}</div></li>{% endfor %}</ul>
-{% if not is_reference() %}<p class="sm mut">AI drafting works on the Reference project only, so the team writes these.</p>{% endif %}</section>{% endif %}
+<ul class="lst">{% for ac in untested %}<li class="col g4"><p>{{ words[ac] }}</p><div class="row sp"><span class="id mut">{{ ac }}</span>{% if drafts[ac] %}{{ go("Check " ~ (drafts[ac] | length | words) ~ " draft" ~ ("s" if drafts[ac] | length > 1), at ~ "/decide/" ~ drafts[ac][0].ref) }}{% elif can_draft() %}{{ go("Have AI draft a test, " ~ price(cost), at ~ "/draft/test/" ~ ac) }}{% endif %}</div></li>{% endfor %}</ul>
+{% if not can_draft() %}<p class="sm mut">AI drafting works on the Reference and Demo projects only, so the team writes these.</p>{% endif %}</section>{% endif %}
 
 <details class="more"{% if not stale %} open{% endif %}><summary>Everything it reaches</summary><ul class="lst">{% for s in todo %}<li class="col g4"><h3>{{ s.name }}: {{ s.count }}</h3><p class="sm mut">{{ s.why }}</p></li>{% else %}<li>Nothing is linked to it.</li>{% endfor %}</ul></details>
 {% if cites %}<details class="more"><summary>The policy behind this</summary><div class="col">{% for c in cites %}<blockquote class="plainbox col g4"><p class="pre sm">{{ c.body }}</p><p class="id mut">{{ c.citation }}</p></blockquote>{% endfor %}</div></details>{% endif %}

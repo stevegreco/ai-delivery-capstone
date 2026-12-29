@@ -17,7 +17,15 @@ It shows the project just after the change was approved. `CR-901` and the new cr
 
 Run `uv run rebuild-db` first if the project isn't loaded.
 
-**In the app:** start `uv run serve` and open `/p/DEMO/changes` for steps 1 to 5 and 7, then `/p/DEMO/releases/D27.01` for steps 8 to 10. Step 6 still runs from the command line, because drafting in the app works on the reference project only.
+**In the app:** start `uv run serve`, then follow the guided view:
+1. `/guided/p/DEMO/D27.01`: nothing blocks the release, but two passing tests need a look (steps 8 and 9).
+2. **Changed rules**, then `CR-901`: the old rule next to the new one, the stale tests, and the two criteria with no test (steps 1 to 5 and 7).
+3. **Have AI draft a test** on `AC-902`, then one paid click, about $0.04 and 20 to 30 seconds (step 6).
+4. Check the first draft and approve or reject it. The rest wait on the release page.
+
+The records view has the same facts at `/p/DEMO/changes` and `/p/DEMO/releases/D27.01` (step 10). Its own drafting and review pages work on the reference project only.
+
+An approved draft stays approved, even after `uv run rebuild-db`, so rehearse on `AC-903` and keep `AC-902` for the demo.
 
 **Limits**
 - The boundary drafts came out right on the one run made so far (5 tests, $0.05). It is a model, so another run may word or split them differently.

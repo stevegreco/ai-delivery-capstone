@@ -76,14 +76,14 @@ class Job:
     undecided: int            # drafts of that run still waiting, which a new run replaces
 
 
-def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "") -> Job:
+def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "", project: str = PROJECT) -> Job:
     ensure_review_tables(conn)
     focus = " ".join(focus.split()) or None
     pack = blocked = None
     try:
-        target = load_target(conn, ac, PROJECT)
+        target = load_target(conn, ac, project)
         if kind.key == "test":
-            target, domain = load_test_target(conn, ac, PROJECT)
+            target, domain = load_test_target(conn, ac, project)
             pack = build_test_pack(conn, target, domain, focus=focus)
         else:
             pack = build_target_pack(conn, target)
@@ -92,8 +92,8 @@ def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "") -> Job:
     except ValueError as e:              # the rule lives in load_test_target: APPROVED ACs only
         blocked = str(e)
     rows = test_rows if kind.key == "test" else ac_rows
-    return Job(kind, target, pack, focus, blocked, latest_run(conn, kind.key, ac, PROJECT),
-               len(rows(conn, ac=ac, project=PROJECT)))
+    return Job(kind, target, pack, focus, blocked, latest_run(conn, kind.key, ac, project),
+               len(rows(conn, ac=ac, project=project)))
 
 
 @router.get("", response_class=HTMLResponse)

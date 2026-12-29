@@ -18,9 +18,10 @@ from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REW
 from delivery_assurance.web.guided.shell import in_words
 from delivery_assurance.web.guided.work import questions
 from delivery_assurance.web.nav import guided_href
-from test_drafting_runs import engine, model  # noqa: F401  (fixtures)
+from test_drafting_runs import SUPPORTED, engine, model  # noqa: F401  (fixtures)
 from test_review import candidate
 from test_review_tests import generated
+from test_test_generation import make
 from test_web_drafting import live, seen  # noqa: F401  (fixture)
 from test_web_reviews import client  # noqa: F401  (fixture)
 from test_web_reviews import conn as database  # noqa: F401  (fixture)
@@ -116,7 +117,7 @@ def test_a_paid_step_names_its_price_and_a_visit_pays_nothing(client, conn, mode
 
 def test_a_project_without_drafting_says_so_and_offers_no_paid_step(client):
     page = client.get("/guided/p/SET_A/R24.11").text
-    assert "/draft/" not in page and "AI drafting works on the Reference project only" in page
+    assert "/draft/" not in page and "AI drafting works on the Reference and Demo projects only" in page
     assert client.get("/guided/p/SET_A/R24.11/decide/T1").status_code == 404
     assert client.get("/guided/p/SET_A/R24.11/draft/test/AC-0185").status_code == 404
 
@@ -221,6 +222,49 @@ def test_a_failed_run_says_so_and_offers_a_new_price(live, model):
     runs.wait_for_runs()
     page = live.get(address).text
     assert 'data-state="FAILED"' in page and f'href="{url}"' in page and "draft_run.js" not in page
+
+
+# --- The demo project: the §26 scenario, in the app (W8-21) ----------------------------------
+
+DEMO = "/guided/p/DEMO/D27.01"
+
+
+def demo_draft(conn, **changes) -> str:
+    made = generated(conn, requirement="REQ-901", source_ac="AC-902", title="Day 15 is refused", **changes)
+    conn.execute(text("UPDATE test_candidate SET project = 'DEMO' WHERE id = :id"), {"id": made})
+    return f"T{made}"
+
+
+def test_the_changed_rule_leads_to_drafting_on_the_demo_project(live, model):
+    url = f"{DEMO}/draft/test/AC-902"
+    assert f'href="{url}"' in live.get(f"{DEMO}/changes/CR-901").text
+    page = live.get(url)
+    assert page.status_code == 200 and 'href="/p/DEMO/items/AC-902">Records</a>' in page.text and model.sent == 0
+    model.queue = [{"tests": [make(title="A blank <value>")], "open_questions": []}, SUPPORTED]
+    started = live.post(url, data={"seen": seen(page.text)})
+    assert started.status_code == 303 and started.headers["location"].startswith(f"{DEMO}/runs/")
+    runs.wait_for_runs()
+    done = live.get(started.headers["location"] + "/live").text
+    ref = re.search(rf'data-next="{DEMO}/decide/(T\d+)"', done)[1]
+    assert f"{DEMO}/decide/{ref}" in live.get(f"{DEMO}/changes/CR-901").text
+    run = started.headers["location"].rpartition("/")[2]
+    assert live.get(f"{AT}/runs/{run}").status_code == 404          # not the reference project's run
+
+
+def test_a_demo_draft_is_decided_in_the_app_and_never_in_the_reference_project(client, conn):
+    ref, other = demo_draft(conn), demo_draft(conn)
+    conn.execute(text("""UPDATE test_candidate SET position = 2, grounded_output_id =
+        (SELECT grounded_output_id FROM test_candidate WHERE id = :first) WHERE id = :id"""),
+        {"first": int(ref[1:]), "id": int(other[1:])})      # two drafts of one run
+    assert "wait for you" in client.get(DEMO).text
+    assert client.get(f"{AT}/decide/{ref}").status_code == client.get(f"/review/{ref}").status_code == 404
+    done = decide(client, ref, at=DEMO)
+    assert done.status_code == 303 and done.headers["location"].startswith(f"{DEMO}?recorded=")
+    after = client.get(done.headers["location"]).text
+    assert "Approved, under Dana Lee’s name." in after and f"{DEMO}/decide/{other}" in after
+    assert conn.execute(text("""
+        SELECT p.key FROM test_case t JOIN project p ON p.id = t.project_id
+        WHERE t.title = 'Day 15 is refused'""")).scalars().all() == ["DEMO"]
 
 
 # --- Accepted risk, and the end states -------------------------------------------------------

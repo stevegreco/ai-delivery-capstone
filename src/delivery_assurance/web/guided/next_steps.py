@@ -15,7 +15,7 @@ from delivery_assurance.readiness import Readiness
 from delivery_assurance.review_queue import ac_rows, test_rows
 from delivery_assurance.risk_acceptance import ACCEPTABLE_RULES
 from delivery_assurance.web import items, reasons
-from delivery_assurance.web.core import PROJECT
+from delivery_assurance.web.core import DRAFTING
 from delivery_assurance.web.drafting import KINDS
 from delivery_assurance.web.reviews import Draft, load_draft
 
@@ -100,7 +100,7 @@ def find_work(conn: Connection, result: Readiness, project: str) -> Work:
 def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) -> list[Step]:
     """One step for each gap that can be worked on here. A gap with no criteria has none: its
     owner has to say what the requirement means first."""
-    if project != PROJECT:                    # drafting and review read the reference project only
+    if project not in DRAFTING:
         return []
     reqs = [g["requirement"] for g in gaps]
     work, titles = reasons.gap_work(conn, reqs, project), items.titles(conn, reqs, project)
@@ -125,7 +125,7 @@ def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) ->
                 "unclear": label["reasons"] if label and label["label"] != "TESTABLE" else []}
 
     def to_check(refs: list[str]) -> list[Draft]:
-        return sorted((load_draft(conn, r) for r in refs), key=lambda d: READY_FIRST.index(d.verdict))
+        return sorted((load_draft(conn, r, project) for r in refs), key=lambda d: READY_FIRST.index(d.verdict))
 
     found = []
     for gap in gaps:

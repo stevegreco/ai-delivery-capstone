@@ -29,6 +29,9 @@ from delivery_assurance.web.palettes import PALETTES
 # Drafting, review, Ask and the test agent work on this project only (W8-09). The project's own
 # pages live under /p/{project}/ and take theirs from the address.
 PROJECT = "REFERENCE"
+# Projects AI may draft for in the Guided view (W8-21). Drafts cite the reference documents, so only a
+# project written for those documents belongs here. Sets A to C have documents of their own.
+DRAFTING = (PROJECT, "DEMO")
 HERE = Path(__file__).parent
 TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -331,6 +334,11 @@ def is_reference() -> bool:
     return SHOWN.get()[0] == PROJECT
 
 
+def can_draft() -> bool:
+    """Whether a Guided page may offer drafting and review."""
+    return SHOWN.get()[0] in DRAFTING
+
+
 def app_file(name: str) -> str:
     """A file in static/, with a version that changes when it does, so a browser never shows
     new pages with an old stylesheet or script."""
@@ -349,6 +357,6 @@ def taproot_url(package: str) -> str:
 
 templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
-                             href_for=href_for, in_project=in_project, is_reference=is_reference,
+                             href_for=href_for, in_project=in_project, is_reference=is_reference, can_draft=can_draft,
                              app_file=app_file, taproot_url=taproot_url,
                              nav=NAV, nav_current=current, guided_href=guided_href, palettes=PALETTES)

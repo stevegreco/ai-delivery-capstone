@@ -75,10 +75,11 @@
 <section class="focus">
   <h2>{{ "One team has" if teams == 1 else "The rest is with the teams" }}{{ " the last step" if teams == 1 }}</h2>
   <p>{% if can %}{{ can | words(true) }} of these could be accepted as a risk instead, with your name and a reason. {% endif %}{% if can < teams %}{{ "The others have" if can else "They have" }} to be fixed, because nobody may accept {{ "those" if can else "them" }}.{% endif %}</p>
-  {% if not drafting %}<p class="mut">AI drafting works on the Reference project only, so missing tests are listed here too.</p>{% endif %}
+  {% if not drafting %}<p class="mut">AI drafting works on the Reference and Demo projects only, so missing tests are listed here too.</p>{% endif %}
 </section>
 {% endif %}
 
+{% if loose %}<p class="plainbox row sp"><span>{{ loose | length | words(true) }} test{{ "s" if loose | length > 1 }} that AI drafted wait{{ "s" if loose | length == 1 }} for you.</span>{{ go("Check the first one" if loose | length > 1 else "Check it", at ~ "/decide/" ~ loose[0].ref, true) }}</p>{% endif %}
 {% if site.agent_waiting %}<p class="plainbox row sp"><span>The test agent wants to run a test and waits for your answer.</span>{{ go("Look at it", at ~ "/agent") }}</p>{% endif %}
 
 <div class="col g4">
@@ -117,5 +118,5 @@
 </div>
 
 <div class="row sp foot"><p class="sm mut">Fixed rules decide whether a release can ship. AI has no say in it.</p>
-  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a>{% if drafting %}<a class="lk" href="{{ at }}/agent">Test agent</a>{% endif %}<a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
+  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a>{% if is_reference() %}<a class="lk" href="{{ at }}/agent">Test agent</a>{% endif %}<a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
 {% endblock %}

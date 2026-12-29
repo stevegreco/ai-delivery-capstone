@@ -43,6 +43,7 @@ TASKS = {   # workflow, or the prompt's name for calls logged outside one -> pla
     "grounded-answer": "Answer document questions", "answer-judge": "Check answers",
     "grounding-judge": "Check drafted criteria (and answers, until Dec 29)",
     "readiness-summary": "Explain a release", "readiness-judge": "Check release summaries",
+    "requirement-extraction": "Extract requirements from documents", "doc-conflicts": "Compare documents for conflicts",
     "test-execution-agent": "Run a test with the agent", "workflow-diagram": "Read the workflow diagram",
     "golden-test-match": "Match tests to test questions", "injection-eval": "Prompt-injection check",
     "ac-label-decisions": "Check clarity (OpenAI comparison)", "ungrounded-test": "Tests without sources (comparison)",

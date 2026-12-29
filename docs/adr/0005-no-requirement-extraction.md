@@ -39,3 +39,16 @@ The skills W4-05 would have practised are covered elsewhere: structured, validat
 - **Policy text is found by searching on the question, not by following a requirement's citation.** `source_section` can't be used to fetch the text behind a requirement, because it points at missing or boilerplate sections. Week 5's grounded answers will use hybrid search (ADR 0004) to find policy text, and cite the chunks they used.
 - **`source_section` stays loaded** as data, and the requirement → document link is still shown in traceability, but nothing treats it as evidence.
 - **Revisit in W7** if the Set A–C documents contain requirement statements of their own; the cited-section check can be run on them first, for free, before deciding.
+
+## Amendment, 2026-12-29: a small extraction, without reconciliation (W8-24)
+
+- **Status:** Draft, waiting for Steve's approval
+
+**Context.** The brief lists requirement and entity extraction as required. The reason above still holds for the comparison: 131 of 135 requirements cite a section that is missing or holds only boilerplate.
+
+**Decision (Steve, 2026-12-29).** Extract requirements, actors, rules and dependencies from the seven current documents, with a citation and a quote for each. Don't compare them with `requirements.csv`.
+
+**Consequences.**
+- The items are AI output in a file. They don't enter the delivery model, and coverage and readiness never read them.
+- `requirements.csv` stays the only source of the project's requirements.
+- The checks show that quotes and numbers come from the cited passage. Whether the items are right needs expected answers written by a person.

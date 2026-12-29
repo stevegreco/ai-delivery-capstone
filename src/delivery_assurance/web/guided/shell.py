@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection
 
 from delivery_assurance.readiness import Readiness
-from delivery_assurance.web.core import PROJECT, engine, known_project, page, release_or_404, templates
+from delivery_assurance.web.core import DRAFTING, PROJECT, engine, known_project, page, release_or_404, templates
 
 PREFIX = "/guided/p/{project}/{release}"
 DECISION = {"BLOCKED": ("Blocked", "no"), "REVIEW_REQUIRED": ("Needs review", "wait"),
@@ -21,9 +21,16 @@ def address(project: str, release: str, path: str = "") -> str:
 
 
 def reference_only(project: str = Depends(known_project)) -> str:
-    """For pages that draft, review or run the agent, which read the reference project only."""
+    """For Ask and the test agent, which read the reference project only."""
     if project != PROJECT:
-        raise HTTPException(404, "Drafting, review and the test agent work on the Reference project only.")
+        raise HTTPException(404, "Asking and the test agent work on the Reference project only.")
+    return project
+
+
+def drafting_project(project: str = Depends(known_project)) -> str:
+    """For pages that draft or review (W8-21)."""
+    if project not in DRAFTING:
+        raise HTTPException(404, "AI drafting and review work on the Reference and Demo projects only.")
     return project
 
 

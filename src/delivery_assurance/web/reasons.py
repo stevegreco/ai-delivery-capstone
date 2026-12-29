@@ -13,7 +13,7 @@ from sqlalchemy import Connection, text
 
 from delivery_assurance.review_queue import ac_rows, item_ref, test_rows
 from delivery_assurance.web import items
-from delivery_assurance.web.core import PROJECT, href_for, in_project, label
+from delivery_assurance.web.core import DRAFTING, PROJECT, href_for, in_project, label
 
 SEVERITY = {"S1": "Critical", "S2": "High-severity", "S3": "Medium-severity", "S4": "Low-severity"}
 # What a person does about a defect. A documented risk acceptance can clear an S2, never an S1.
@@ -138,7 +138,7 @@ class GapWork:
 
 
 def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWork]:
-    """Both views read a gap from here. Drafting and review work on the reference project only."""
+    """Both views read a gap from here. Only a project in DRAFTING has drafts."""
     found = {r: GapWork([], [], [], []) for r in reqs}
     for r in conn.execute(text("""
             SELECT DISTINCT r.external_id AS requirement, t.external_id AS id, t.status
@@ -155,7 +155,7 @@ def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWo
             JOIN acceptance_criterion a ON a.requirement_id = r.id
             WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
         found[r["requirement"]].criteria.append(r)
-    if project == PROJECT:
+    if project in DRAFTING:
         drafts = {kind: defaultdict(list) for kind in ("test", "ac")}
         for kind, rows in (("test", test_rows(conn, project=project)), ("ac", ac_rows(conn, project=project))):
             for r in rows:
