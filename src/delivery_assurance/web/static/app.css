@@ -356,6 +356,8 @@ blockquote.quote { white-space: pre-wrap; }
 /* The project's name takes the room of the theme button's words, which a screen reader still reads. */
 @media (max-width: 480px) {
   .theme { justify-content: center; min-width: 44px; }
+  .views { grid-template-columns: 1fr; }          /* room for one: the way to the other view */
+  .views > span { display: none; }
   .theme > span, .brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
