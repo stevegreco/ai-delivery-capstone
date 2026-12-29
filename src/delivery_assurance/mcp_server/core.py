@@ -1,6 +1,5 @@
 """What every slice shares: how a tool replies, the ticket behind a decision, and where data comes from."""
 
-import json
 import os
 import secrets
 from collections.abc import Callable, Iterator
@@ -10,7 +9,6 @@ from datetime import date, datetime
 from decimal import Decimal
 from functools import wraps
 from inspect import signature
-from threading import Lock
 from typing import Any
 from urllib.parse import quote
 
@@ -21,6 +19,7 @@ from psycopg.errors import InvalidSchemaName, UndefinedTable
 from sqlalchemy import Connection
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from delivery_assurance.mcp_server import tickets
 from delivery_assurance.traceability import run_sql
 from delivery_assurance.web import core as web
 
@@ -177,10 +176,7 @@ answers: dict[str, Callable[..., CallToolResult]] = {}      # every text tool by
 # The host keeps decision tools from the model. That is the host's promise, so the server adds its
 # own check: a decision needs the ticket sent with the view the person is looking at. It travels in
 # the result's _meta, which hosts pass to the view and not to the model. It names one item and what
-# was on screen, and works once. Kept in memory: after a restart, the person opens the item again.
-_tickets: dict[str, tuple[str, str]] = {}
-_lock = Lock()
-MOST = 500
+# was on screen, works once and lasts a day. Every copy of the server accepts it (tickets.py).
 
 
 def issue(ctx: Context, action: str, subject: dict) -> str | None:
@@ -189,33 +185,30 @@ def issue(ctx: Context, action: str, subject: dict) -> str | None:
     if not client_supports_apps(ctx):
         return None
     ticket = secrets.token_urlsafe(24)
-    with _lock:
-        while len(_tickets) >= MOST:
-            _tickets.pop(next(iter(_tickets)))
-        _tickets[ticket] = (action, json.dumps(plain(subject)))
+    with writing() as conn:
+        tickets.save(conn, ticket, action, plain(subject))
     return ticket
 
 
 @contextmanager
 def redeem(ctx: Context, action: str, ticket: str) -> Iterator[dict]:
     """with redeem(...) as subject: what the ticket was issued for. It comes from here, never from
-    the call. Refuses a client without views, an unknown or used ticket, and one for another kind of
-    decision. If the block refuses, nothing was written and the ticket still works, so the person can
-    add the missing note and click again."""
+    the call. Refuses a client without views, an unknown, used or expired ticket, and one for another
+    kind of decision. If the block refuses, nothing was written and the ticket still works, so the
+    person can add the missing note and click again."""
     if not client_supports_apps(ctx):
         raise Refused("Only a person can decide this, in the view. This client can't show one. "
                       "Use the web app instead.")
-    with _lock:
-        kind, subject = _tickets.get(ticket, (None, ""))
-        if kind == action:
-            del _tickets[ticket]        # a second click finds nothing
-    if kind != action:
+    with writing() as conn:         # committed before the decision, so a second click finds nothing
+        found = tickets.take(conn, ticket, action)
+    if found is None:
         raise Refused("This view is out of date, so nothing was recorded. Open the item again.")
+    subject, expires_at = found
     try:
-        yield json.loads(subject)
+        yield subject
     except Refused:
-        with _lock:
-            _tickets[ticket] = (kind, subject)
+        with writing() as conn:
+            tickets.save(conn, ticket, action, subject, expires_at)
         raise
 
 
