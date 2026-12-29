@@ -1,6 +1,6 @@
 # ADR 0014: Using the app from an AI assistant
 
-- **Status:** Accepted, 2026-12-29. D1–D6 are Steve's decisions, D6 after his first try. B1–B8 are choices Claude made while building, and Steve approved them. Drafted by Claude
+- **Status:** Accepted, 2026-12-29. D1–D6 are Steve's decisions, D6 after his first try. B1–B8 are choices Claude made while building, and Steve approved them. B9 was added the same day, and Steve chose it. Drafted by Claude
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-18 (use the app from Claude)
@@ -35,6 +35,7 @@ Choices made while building:
 | B6 | Readiness, coverage, tracing, changes and risks work for every project. Drafts, reviews, test runs and document search work for REFERENCE only | The same limits as the web app |
 | B7 | What a view draws travels in the hidden part of the result (`_meta`), beside the ticket. Lookup tools have no view, and one `show` tool draws any of them on request. If an app drops the hidden part, the view asks for it again, for `show` tools only | See "What the first try showed" |
 | B8 | The server also offers a skill, `release-readiness`, which explains the decisions and rules. Anything the rules can state goes in a tool's reply first, and a skill never holds a protection | Not every app loads skills. In [our test](../../eval/readiness_skill/RESULTS.md) one added line in the tool did as much for correctness as the whole skill |
+| B9 | Tickets are kept in Postgres, in `decision_ticket`, as hashes. Each works once and expires after 24 hours | See "Two copies of the server". Not chosen: signed tickets, which need a shared secret and still a shared record of the used ones; and reopening the item just before deciding, which drops the check that a person decides on what was on screen |
 
 ## What the first try showed
 
@@ -44,11 +45,17 @@ It also showed a bug. The view's data went in the result's `structuredContent`, 
 
 We saw the app keep the hidden part with the result and not show it to the model. That it passes the hidden part to the view is what the MCP Apps rules say, and we have only seen it on our own test page.
 
+## Two copies of the server
+
+In Claude Desktop, clicks on Approve or Reject kept answering "This view is out of date". The app was running two copies of our server, started three seconds apart, and tickets were kept in each copy's memory. A click that reached the copy that hadn't opened the draft was refused, and asking Claude to open it again repeated the problem. We reproduced this with two processes. The app's log doesn't show which copy got each real click.
+
+B9 is the answer: the copies already share the database. Tickets now also survive a restart of the server. A test starts two real processes, opens a risk in one and clicks in the other.
+
 ## What stops a model from approving
 
 1. **The four decision tools are marked for the view only.** The assistant's app must not offer them to the model.
 2. **The server refuses a client that doesn't declare support for views.**
-3. **The ticket.** It is unguessable, works once, fits one kind of decision on one item, and never appears in what the model reads.
+3. **The ticket.** It is unguessable, works once within a day, fits one kind of decision on one item, and never appears in what the model reads.
 
 If the app wrongly offered the tools to the model, 1 fails and 3 still holds. If it also showed the model the hidden part of a result, nothing here would hold.
 

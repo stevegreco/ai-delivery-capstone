@@ -133,6 +133,7 @@ The source data is in the repository. AI drafts, a person's decisions and the AI
 | Claude Desktop doesn't list the server | The file isn't valid JSON, a path isn't a full one, or the app wasn't quit completely. On a Mac the log is `~/Library/Logs/Claude/mcp-server-delivery-assurance.log` |
 | A change in the code doesn't show | The server reads its code and views once, at the start. Restart Claude |
 | "Open in the web app" goes nowhere | Install the web app's packages once with `pnpm --dir ui install`, then run `uv run serve`. If it isn't at `http://localhost:8000`, set `ASSURANCE_APP_URL` |
+| A click answers "This view is out of date" | The decision was already sent, or the item was opened more than a day ago. Ask Claude to show it again. If it happens on every click, Claude is still running the server from before Dec 29: quit it completely (Cmd+Q) and open it again |
 | A view says it can't record a decision | It is an old view shown again. Ask Claude to show the item again |
 
 ## Remove it

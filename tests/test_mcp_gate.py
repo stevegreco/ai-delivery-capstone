@@ -1,13 +1,16 @@
 """W8-18: attempts to get past the approval gate with the whole server, as a model or a dishonest
 caller would make them. Everything runs in one transaction that is rolled back. No LLM calls."""
 
+import os
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from mcp.client import Client
+from mcp.client.stdio import StdioServerParameters, stdio_client
 from sqlalchemy import text
 
-from delivery_assurance.mcp_server import core, server
+from delivery_assurance.mcp_server import core, server, tickets
 from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.anyio
@@ -110,3 +113,33 @@ def test_two_clicks_at_once_use_a_ticket_once(monkeypatch):
                 return 0
         with ThreadPoolExecutor(8) as pool:
             assert sum(pool.map(click, range(8))) == 1
+
+
+async def test_a_click_that_reaches_another_copy_of_the_server_counts():
+    """Claude Desktop runs two copies: the model's call reaches one, and the click the other. These are two
+    real processes. The click has no name, so it is refused after the ticket and records nothing."""
+    copy = StdioServerParameters(command=sys.executable, args=["-m", "delivery_assurance.mcp_server.server"],
+                                 env=dict(os.environ))
+    asked = {**RISK, "rule": "OPEN_S2_DEFECT", "item": "DEF-0040"}
+    async with Client(stdio_client(copy), extensions=APPS) as a, Client(stdio_client(copy), extensions=APPS) as b:
+        ticket = (await a.call_tool("show_risk", asked)).meta[core.TICKET]
+        click = {"ticket": ticket, "reviewer": "", "reason": "", "action": "accept"}
+        for client in (b, a, b):        # given back each time, to either copy
+            got = await client.call_tool("decide_risk", click)
+            assert got.is_error and "Enter your name" in words(got), words(got)
+    with core.writing() as conn:
+        assert tickets.take(conn, ticket, "decide_risk")        # still there, and not left behind
+
+
+def test_the_table_holds_no_usable_ticket_and_an_expired_one_is_refused(rolled_back, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(core, "client_supports_apps", lambda ctx: True)
+    ticket = core.issue(None, "a", {"item": "T1"})
+    [row] = rolled_back.execute(text("SELECT t::text FROM decision_ticket t WHERE hash = :h"),
+                                {"h": tickets.hashed(ticket)}).scalars()
+    assert ticket not in row
+    with pytest.raises(core.Refused, match="out of date"), core.redeem(None, "a", tickets.hashed(ticket)):
+        pass
+    rolled_back.execute(text("UPDATE decision_ticket SET expires_at = now() WHERE hash = :h"),
+                        {"h": tickets.hashed(ticket)})
+    with pytest.raises(core.Refused, match="out of date"), core.redeem(None, "a", ticket):
+        pass
