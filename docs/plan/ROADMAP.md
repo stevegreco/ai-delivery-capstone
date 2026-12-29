@@ -20,7 +20,7 @@ The order is deliberate:
 
 **Built, not merged:** W8-28, the source labels on every page.
 
-**Next:** W8-29, one simple app in place of three views. Its design choices wait for approval.
+**Next:** W8-29, one simple app in place of three views. Its design choices are made, and it is being built.
 
 ### Remaining work, in order
 

@@ -62,6 +62,11 @@ def evidence_id(acceptance_id: int) -> str:
     return f"RA-{acceptance_id}"
 
 
+def can_accept(reason: dict) -> bool:
+    """Whether a person may accept this readiness reason. `record` checks it again."""
+    return reason["rule"] in ACCEPTABLE_RULES and reason["impact"] == "BLOCKED"
+
+
 def current(conn: Connection, release: str, project: str = "REFERENCE") -> dict[tuple[str, str], dict]:
     """(rule, item) -> the acceptance in force for this release. Read-only: no table yet
     means no acceptances, so reading readiness never creates anything."""

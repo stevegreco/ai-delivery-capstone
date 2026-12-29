@@ -14,7 +14,7 @@ from delivery_assurance.llm import model_for
 from delivery_assurance.llm.usage import UsageBase
 from delivery_assurance.llm.usage import record as record_call
 from delivery_assurance.readiness import assess
-from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work, path_of
+from delivery_assurance.web.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work, path_of
 from delivery_assurance.web.guided.shell import in_words
 from delivery_assurance.web.guided.work import questions
 from delivery_assurance.web.nav import guided_href

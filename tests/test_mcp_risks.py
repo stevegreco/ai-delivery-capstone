@@ -7,7 +7,7 @@ from mcp.client import Client
 from delivery_assurance import risk_acceptance
 from delivery_assurance.mcp_server import core, server, tickets
 from delivery_assurance.readiness import assess
-from delivery_assurance.web.guided.next_steps import can_accept
+from delivery_assurance.web.next_steps import can_accept
 from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401 (a fixture)
 
 WHO, WHY = "Test Fixture", "test fixture"

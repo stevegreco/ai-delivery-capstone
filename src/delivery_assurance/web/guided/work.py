@@ -18,13 +18,13 @@ from delivery_assurance.readiness import assess
 from delivery_assurance.review import ReviewError
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import decisions
-from delivery_assurance.risk_acceptance import AcceptanceError
+from delivery_assurance.risk_acceptance import AcceptanceError, can_accept
 from delivery_assurance.traceability import run_sql
 from delivery_assurance.web import drafting, items, reasons, reviews
 from delivery_assurance.web.core import (DRAFTING, PROJECT, chosen_release, db, engine, in_project, known_project, last_project,
                                          page, read_form, release_or_404, remember_reviewer, remembered_reviewer,
                                          reviewer_in, templates, writer)
-from delivery_assurance.web.guided.next_steps import YOU, can_accept, find_work, path_of
+from delivery_assurance.web.next_steps import YOU, find_work, path_of
 from delivery_assurance.web.guided.shell import DECISION, PREFIX, address, drafting_project, show, story_address
 
 router = APIRouter()

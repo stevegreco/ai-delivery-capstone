@@ -13,7 +13,7 @@ from sqlalchemy import Connection
 from delivery_assurance import ac_labels
 from delivery_assurance.readiness import Readiness
 from delivery_assurance.review_queue import ac_rows, test_rows
-from delivery_assurance.risk_acceptance import ACCEPTABLE_RULES
+from delivery_assurance.risk_acceptance import can_accept
 from delivery_assurance.web import items, reasons
 from delivery_assurance.web.core import DRAFTING
 from delivery_assurance.web.drafting import KINDS
@@ -144,11 +144,6 @@ def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) ->
         found.append(Step(requirement=req, title=titles.get(req, req), priority=gap["priority"],
                           impact=gap["impact"], risk=gap["rule"] if can_accept(gap) else "", tests=[t["id"] for t in w.tests], **step))
     return found
-
-
-def can_accept(reason: dict) -> bool:
-    """Whether a person may accept this risk. The rule itself is risk_acceptance.record's."""
-    return reason["rule"] in ACCEPTABLE_RULES and reason["impact"] == "BLOCKED"
 
 
 AI, YOU = "AI", "You"

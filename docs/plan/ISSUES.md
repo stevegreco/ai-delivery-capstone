@@ -559,11 +559,18 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-29 · One simple app
 `week-8` `build`
-**Status:** Not started, choices wait for approval · supporting tier
+**Status:** In progress · supporting tier
 > **Added Dec 29.** The web app has three front ends for the same data: Records, Guided and the release story. Steve wants one basic, standard app that mixes the best of them ([mockup](https://claude.ai/artifact/7zcTL2MsYppd1RN2tPKt1A)).
 - **Learn:** Taking things out of a product without losing what they did.
 - **Do:** Keep the Records layout. Five menu items (Releases, Requirements, Changes, Review, Ask) and the other pages under "More". Move what only Guided and the story can do (accept a risk, record a result, retire a test, review in the demo project, stop a drafting run) into those pages, then delete Guided and the story.
-- **To decide:** which labels stay, what opens first, what old addresses do, whether Review follows the chosen project, where the actions go, and how W8-27 and W8-28 land.
+- **Decided (Dec 29, by Steve):**
+  1. Only AI text gets a badge, plus one line where fixed rules decided. Anything unmarked is a record.
+  2. The app opens on the list of releases.
+  3. Five menu items: Releases, Requirements, Changes, Review, Ask. Test agent, AI quality, Extracted requirements, Document conflicts and Projects are under "More".
+  4. Review follows the chosen project, Reference or Demo.
+  5. An action sits on the page of the thing it changes: a risk on the release, a test's result or retirement on the requirement.
+  6. Old Guided and story addresses redirect to the matching page.
+  7. One PR per issue. W8-27, W8-28 and W8-29 merge one after another, once this one is ready.
 - **Not in this issue:** new features, changes to the readiness rules, and the views inside Claude.
 - **Done when:** there is one view and no switch, everything a person could do before still works, `D27.01` can still go from "not ready" to `READY` in the app, and tests check each moved action.
 - **Check yourself:** Which rules would have broken if the logic had lived in the templates we deleted?

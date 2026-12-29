@@ -8,7 +8,8 @@ from collections import Counter
 from delivery_assurance.mcp_server import core
 from delivery_assurance.mcp_server.core import Refused, app_url, project_of, release_of, reply, text_tool
 from delivery_assurance.readiness import IMPACT_ORDER, assess, decide
-from delivery_assurance.web.guided.next_steps import can_accept, find_work
+from delivery_assurance.risk_acceptance import can_accept
+from delivery_assurance.web.next_steps import find_work
 from delivery_assurance.web.reasons import count, reason_rows
 
 LISTED = 25     # rows in the text; the web app has them all

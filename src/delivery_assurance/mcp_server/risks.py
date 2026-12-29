@@ -16,9 +16,8 @@ from delivery_assurance.mcp_server import core
 from delivery_assurance.mcp_server.core import (Refused, app_url, decision_tool, project_of, release_of, reply,
                                                 view_tool)
 from delivery_assurance.readiness import Readiness, assess
-from delivery_assurance.risk_acceptance import AcceptanceError, evidence_id
+from delivery_assurance.risk_acceptance import AcceptanceError, can_accept, evidence_id
 from delivery_assurance.web import items
-from delivery_assurance.web.guided.next_steps import can_accept
 from delivery_assurance.web.guided.shell import address
 from delivery_assurance.web.reasons import Row, reason_rows
 
