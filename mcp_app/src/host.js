@@ -53,10 +53,10 @@ function show(result, message = "") {
   if (result.isError || !views[view]) return say(words(result) || "There is nothing to show.");
   shown = { view, link, data, result, ticket: result._meta?.[TICKET] };
   document.querySelector("#view").innerHTML = html`
-    ${before.length ? raw(html`<ds-button size="sm" variant="tertiary" data-do="back">Back</ds-button>`) : ""}
+    ${before.length ? raw(html`<ds-button size="small" variant="tertiary" data-do="back">Back</ds-button>`) : ""}
     <div id="said" role="status">${message ? raw(html`<ds-alert variant="success">${message}</ds-alert>`) : ""}</div>
     ${raw(views[view].render(data, context()))}
-    ${link ? raw(html`<p class="foot"><ds-button size="sm" variant="tertiary" data-do="web">Open in the web app</ds-button></p>`) : ""}`;
+    ${link ? raw(html`<p class="foot"><ds-button size="small" variant="tertiary" data-do="web">Open in the web app</ds-button></p>`) : ""}`;
 }
 
 const words = (result) => (result.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
