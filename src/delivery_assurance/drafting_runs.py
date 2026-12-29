@@ -258,7 +258,7 @@ def work(engine: Engine, lock: Connection, run_id: int, kind: str, target: Targe
             output_id = result.output_id
         except Stopped:
             state, output_id = "FAILED", None
-            error = "It ended before the next paid step, so no drafts were saved. The calls it had made are paid."
+            error = "It ended before the next paid step, so no drafts were saved. Any call it had already made is paid for."
         except Exception as e:       # no key, no network, rate limit: only the adapter knows the types
             log.exception("drafting run %s failed", run_id)
             if steps.current:
