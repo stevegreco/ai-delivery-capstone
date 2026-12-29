@@ -18,6 +18,8 @@ The order is deliberate:
 
 **Being built:** W8-27, one page per release story.
 
+**Next:** W8-28, the source labels on every page. Its design choices wait for approval.
+
 ### Remaining work, in order
 
 | # | Issue | Tier | Why it's here |
@@ -57,6 +59,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · Scope brought back.** W8-21, W8-23 and W8-24 added, supporting tier: the refund scenario runs in the app from start to finish, and two things the brief asks for, requirement extraction and conflict detection, are built in a small form.
 - **Dec 29 · AI quality from Claude.** W8-26 added, supporting tier: the models, token use, cost and scores of the AI features can be asked for in the chat.
 - **Dec 29 · One page per release story.** W8-27 added, core tier: one page becomes the front door, every statement on it says where it comes from, and a person can record a test result or retire a test.
+- **Dec 29 · Source labels everywhere.** W8-28 added, supporting tier: the three labels from W8-27 go on the remaining pages.
 
 ## The original plan
 
