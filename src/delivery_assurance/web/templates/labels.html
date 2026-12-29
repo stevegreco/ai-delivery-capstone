@@ -1,0 +1,15 @@
+{# Where a statement comes from (W8-27, W8-28). Both views use these, and nothing else says it.
+   One of three, always with an icon and words. Violet is only for text that an AI wrote. #}
+{% from "icons.html" import icon %}
+
+{% macro ai(text="Written by AI") %}<span class="who ai">{{ icon("ai", 14) }}{{ text }}</span>{% endmacro %}
+{% macro rules(text="Worked out by fixed rules") %}<span class="who rule">{{ icon("scale", 14) }}{{ text }}</span>{% endmacro %}
+{% macro record(text="From your records") %}<span class="who">{{ icon("record", 14) }}{{ text }}</span>{% endmacro %}
+{# A passage from a policy or another document. The same kind of source as a record. #}
+{% macro document() %}{{ record("From your documents") }}{% endmacro %}
+
+{# For a criterion or test beside others: says so if AI wrote it, and nothing if a person did.
+   Approval says who accepted it, not who wrote it, so the label stays. #}
+{% macro by(id) %}{% set person = ai_approver(id) %}{% if person %} {{ ai("Written by AI, approved by " ~ person) }}{% endif %}{% endmacro %}
+{# The same for a block that shows one criterion or test: it always says which. #}
+{% macro source(id) %}{% if ai_approver(id) %}{{ by(id) }}{% else %}{{ record() }}{% endif %}{% endmacro %}

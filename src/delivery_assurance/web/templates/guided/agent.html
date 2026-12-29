@@ -1,4 +1,5 @@
 {% extends "guided/base.html" %}
+{% from "labels.html" import ai, record %}
 {% from "guided/bits.html" import go, alert %}
 {% from "agent_macros.html" import about %}
 {% block title %}The test agent{% endblock %}
@@ -8,7 +9,7 @@
   <p class="lead mut">It picks one test for a requirement and has to ask before it runs. The run replays a recorded result, so it never changes where a release stands.</p></div>
 {% for r in waiting %}
 <section class="focus"><div class="row sp"><h2>{{ (r.title or r.requirement) | plain }}</h2><span class="id mut">{{ r.requirement }}</span></div>
-  <p>It wants to run {{ r.proposal.arguments.test_case_id }} on {{ r.proposal.arguments.build_id }} in {{ r.environment }}.</p>
+  <div>{{ ai() }}</div><p>It wants to run {{ r.proposal.arguments.test_case_id }} on {{ r.proposal.arguments.build_id }} in {{ r.environment }}.</p>
   <div class="row sp">{{ go("Check what it wants to do", at ~ "/agent/" ~ r.id, true) }}<span class="sm mut">Decide by {{ when(r.expires_at) }}</span></div></section>
 {% endfor %}
 <section class="{{ "col g16" if waiting else "focus" }}"><h2>{{ "Start another" if waiting else "Which requirement?" }}</h2>
@@ -24,6 +25,6 @@
   <div class="plainbox col g4"><p><span class="b">It can’t start.</span> {{ check.reason[0] | upper }}{{ check.reason[1:] }}.</p>{% if check.active_run_id %}<div>{{ go("See that run", at ~ "/agent/" ~ check.active_run_id) }}</div>{% endif %}</div>
   {% endif %}
 </section>
-{% if others %}<details class="more"><summary>What it did before</summary><ul class="lst">{% for r in others[:8] %}<li class="row sp"><span>{{ (r.title or "") | plain }} <span class="id mut">{{ r.requirement }}</span></span><span class="row sm"><span class="mut">{{ states[r.state].name }}</span><a class="lk" href="{{ at }}/agent/{{ r.id }}">See run {{ r.id }}</a></span></li>{% endfor %}</ul></details>{% endif %}
+{% if others %}<details class="more"><summary>What it did before</summary><div>{{ record() }}</div><ul class="lst">{% for r in others[:8] %}<li class="row sp"><span>{{ (r.title or "") | plain }} <span class="id mut">{{ r.requirement }}</span></span><span class="row sm"><span class="mut">{{ states[r.state].name }}</span><a class="lk" href="{{ at }}/agent/{{ r.id }}">See run {{ r.id }}</a></span></li>{% endfor %}</ul></details>{% endif %}
 <div class="foot"><a class="lk" href="{{ at }}">Back to {{ site.release }}</a></div>
 {% endblock %}

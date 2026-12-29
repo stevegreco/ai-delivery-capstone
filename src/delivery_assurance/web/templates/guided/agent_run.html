@@ -1,5 +1,6 @@
 {% extends "guided/base.html" %}
-{% from "guided/bits.html" import ai, go, your_name, alert, spent %}
+{% from "guided/bits.html" import go, your_name, alert, spent %}
+{% from "labels.html" import ai, rules, record, source %}
 {% from "agent_macros.html" import about %}
 {% set p, d, result, waiting, look = run.proposal, run.decision, run.result, run.state == WAITING, states[run.state] %}
 {% block title %}Agent run {{ run.id }}{% endblock %}
@@ -14,10 +15,11 @@
 
 {% if p %}
 <section class="focus">
+  <div>{{ source(p.arguments.test_case_id) }}</div>
   <h2>{{ p.test_title or p.arguments.test_case_id }}</h2>
   <p><a class="id" href="{{ in_project("/items/" ~ p.arguments.test_case_id) }}">{{ p.arguments.test_case_id }}</a> on <span class="id">{{ p.arguments.build_id }}</span> in {{ p.arguments.environment }}{% if last_run %}, last run {{ last_run }}{% endif %}</p>
-  <div class="said col g6"><div>{{ ai("The agent’s reason") }}</div><p>{{ p.reason or "It gave none." }}</p></div>
-  {% if p.warnings %}{% call alert("Check before you decide" if waiting else "What the approver was warned about") %}<ul class="col g4">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+  <div class="said col g6"><div>{{ ai() }}</div><p class="b">The agent’s reason</p><p>{{ p.reason or "It gave none." }}</p></div>
+  {% if p.warnings %}{% call alert("Check before you decide" if waiting else "What the approver was warned about") %}<div>{{ rules() }}</div><ul class="col g4">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
   {% if waiting %}
   <p><span class="b">If you approve:</span> it replays one recorded run, once. Then a paid AI call explains the result{% if price %}. A whole run costs {{ about(price) }}{% endif %}. Rejecting costs nothing.</p>
   <form method="post" action="{{ at }}/agent/{{ run.id }}/decide" class="col g16 once" data-working="Checking the test again, then the agent explains the result. This takes about 10 seconds.">
@@ -39,7 +41,7 @@
 {% elif run.state == COMPLETE and run.summary %}<section class="said col g6"><div>{{ ai() }}</div><p>{{ run.summary }}</p></section><p class="sm mut">Code reported the result. Fixed rules checked that AI names the right test, result and run.</p>
 {% elif run.state == COMPLETE %}{% call alert("AI’s explanation is held back") %}It broke a fixed rule, so it isn’t shown. The result still stands.{% endcall %}{% endif %}
 
-{% if steps %}<details class="more"><summary>What the agent did</summary><ol class="lst">{% for s in steps if not s.gate %}<li class="col g4"><p class="b">{{ s.title }}</p><p class="sm mut">{{ s.about }}</p></li>{% endfor %}
+{% if steps %}<details class="more"><summary>What the agent did</summary><div>{{ record() }}</div><ol class="lst">{% for s in steps if not s.gate %}<li class="col g4"><p class="b">{{ s.title }}</p><p class="sm mut">{{ s.about }}</p></li>{% endfor %}
   {% if run.detail and not (d and not d.approved) and run.state != COMPLETE and not waiting %}<li class="sm mut">{{ run.detail[0] | upper }}{{ run.detail[1:] }}.</li>{% endif %}</ol></details>{% endif %}
 <div class="row sp foot"><a class="lk" href="{{ at }}/agent">The test agent</a><span class="sm mut">Spent{{ " so far" if not run.finished_at }}: {{ spent(run.cost_usd) }}</span></div>
 {% endblock %}

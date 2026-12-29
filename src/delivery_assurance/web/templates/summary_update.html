@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, ai %}
+{% from "macros.html" import page_head %}
+{% from "labels.html" import rules %}
 {% set release = p.release %}
 {% set withheld = p.stored and p.stored.status in ("BLOCKED", "ERROR") %}
 {% block title %}Update the summary of {{ release }}{% endblock %}
@@ -11,7 +12,7 @@
 
 <div class="two">
 <section class="card">
-  <div class="chead"><h2>What it would explain</h2></div>
+  <div class="chead row sp"><h2>What it would explain</h2>{{ rules() }}</div>
   <dl class="kv pad">
     <dt>Decision now</dt><dd><ds-badge variant="{{ badge(p.decision) }}">{{ label(p.decision) }}</ds-badge></dd>
     <dt>Stored summary</dt><dd>
@@ -23,7 +24,7 @@
 </section>
 
 <section class="card pad col g16">
-  <div class="row sp"><h2>Run it</h2>{{ ai("AI") }}</div>
+  <h2>Run it</h2>
   <dl class="kv">
     <dt>Price</dt><dd>{% if p.cost_usd is not none %}about ${{ "%.4f" | format(p.cost_usd) }} (estimate){% else %}not known for this model{% endif %}</dd>
     <dt>Model</dt><dd><span class="id">{{ p.model }}</span></dd>

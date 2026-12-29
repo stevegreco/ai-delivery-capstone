@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import rules, by %}
 {% from "macros.html" import page_head, id_link, review_tabs, count, go %}
 {% block title %}Stale approvals{% endblock %}
 {% block content %}
@@ -6,13 +7,14 @@
              else "Nothing to check again. Every approved item still matches its requirement's current version.", [("AI drafts", "/review")], "Stale approvals") }}
 {{ review_tabs("/review/stale", site.stale) }}
 {% if rows %}
+<div>{{ rules() }}</div>
 <section class="card"><ds-table narrow-layout="stack"><table>
   <caption data-visually-hidden>Stale approvals</caption>
   <thead><tr><th scope="col" style="width: 44%">Approved item</th><th scope="col">What changed</th><th scope="col">Next step</th></tr></thead>
   <tbody>
   {% for r in rows %}
   {% set ref = "T%d" | format(r.test_candidate_id) if r.test_candidate_id else r.candidate_id %}
-  <tr><th scope="row"><div class="col g4"><span>{{ id_link(r.external_id) }} <span class="reg">{{ shorten(item_titles.get(r.external_id, "No longer in the project"), 160) }}</span></span>
+  <tr><th scope="row"><div class="col g4"><span>{{ id_link(r.external_id) }} <span class="reg">{{ shorten(item_titles.get(r.external_id, "No longer in the project"), 160) }}</span>{{ by(r.external_id) }}</span>
       <span class="sm mut reg">approved by {{ r.reviewer }} on {{ r.decided_at.strftime("%Y-%m-%d") }}</span></div></th>
     <td><div class="col g4"><span>{% if not r.current_version %}Its requirement is gone{% elif r.version_changed %}Approved on v{{ r.requirement_version }}, now v{{ r.current_version }}{% endif %}{% if r.change_id %}{% if r.version_changed or not r.current_version %} · {% endif %}{{ r.change_id }} requested {{ r.change_requested }}, after the approval{% endif %}</span>
       <span class="sm mut">{{ id_link(r.requirement) }}{% if item_titles.get(r.requirement) %} · {{ shorten(item_titles[r.requirement], 75) }}{% endif %}</span></div></td>

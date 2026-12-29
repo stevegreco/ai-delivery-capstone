@@ -166,7 +166,7 @@ def test_a_failed_call_and_a_withheld_summary_say_so(client, model):
     model("RESULT", turn(text="All good, ready to release."))
     decide(client, run_id)
     page = client.get(f"/agent/{run_id}").text
-    assert "explanation was withheld" in page and "ready to release" not in page and "Written by AI" not in page
+    assert "explanation was withheld" in page and "ready to release" not in page and "The agent explained it" not in page
 
 
 def test_a_test_that_became_ineligible_says_why(client, model):

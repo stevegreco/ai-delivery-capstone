@@ -1,11 +1,13 @@
 {% extends "guided/base.html" %}
+{% from "labels.html" import rules, record %}
 {% from "guided/bits.html" import go %}
 {% block title %}Changed rules{% endblock %}
 {% block content %}
 <div class="col"><h1>Which rules changed?</h1><p class="lead mut">When a rule changes, a test that passed may prove the old one.</p></div>
+<div>{{ record() }}</div>
 <ul class="lst">{% for c in changes[:12] %}<li class="col g4">
   <p>{{ c.change.description }}</p>
-  <div class="row sp"><span class="sm mut"><span class="id">{{ c.change.id }}</span> · {{ label(c.change.status) }}{% if c.change.requested %}, {{ c.change.requested | human_day }}{% endif %}{% if c.stale %} · {{ c.stale }} test{{ "s" if c.stale != 1 }} out of date{% endif %}</span>{{ go("What it reaches", at ~ "/changes/" ~ c.change.id) }}</div></li>
+  <div class="row sp"><span class="sm mut"><span class="id">{{ c.change.id }}</span> · {{ label(c.change.status) }}{% if c.change.requested %}, {{ c.change.requested | human_day }}{% endif %}</span>{% if c.stale %}{{ rules(c.stale ~ " test" ~ ("s" if c.stale != 1 else "") ~ " out of date, by fixed rules") }}{% endif %}{{ go("What it reaches", at ~ "/changes/" ~ c.change.id) }}</div></li>
 {% else %}<li>No change is on record for this project.</li>{% endfor %}</ul>
 {% if changes | length > 12 %}<p class="sm"><a href="{{ records }}">See all {{ changes | length }} in Records</a></p>{% endif %}
 <div class="foot"><a class="lk" href="{{ at }}">Back to {{ site.release }}</a></div>

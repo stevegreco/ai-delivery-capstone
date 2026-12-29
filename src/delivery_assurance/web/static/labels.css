@@ -1,0 +1,10 @@
+/* Labels for both views: where a statement comes from, and where it stands (W8-28).
+   Always words, never color alone. Taproot tokens only, so every palette works. */
+.who { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 24px; padding: 0 9px; border-radius: 6px; font: 600 13px/1.4 var(--ds-primitives-font-sans); vertical-align: middle; background: var(--ds-semantic-color-background-sunken); color: var(--ds-semantic-color-foreground-default); }
+.who.ai { background: var(--ds-semantic-color-background-status-info-default); color: var(--ds-semantic-color-foreground-status-info-default); }
+.who.rule { background: var(--ds-semantic-color-background-surface); box-shadow: inset 0 0 0 1px var(--ds-semantic-color-border-default); }
+.who.you { background: var(--ds-semantic-color-background-selected); color: var(--ds-semantic-color-foreground-selected); }
+.who.no { background: var(--ds-semantic-color-background-status-danger-default); color: var(--ds-semantic-color-foreground-status-danger-default); }
+.who.yes { background: var(--ds-semantic-color-background-status-success-default); color: var(--ds-semantic-color-foreground-status-success-default); }
+.who.wait { background: var(--ds-semantic-color-background-status-warning-default); color: var(--ds-semantic-color-foreground-status-warning-default); }
+.col > .who { align-self: flex-start; }

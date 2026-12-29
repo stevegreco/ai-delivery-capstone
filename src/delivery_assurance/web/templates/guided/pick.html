@@ -1,8 +1,9 @@
 {% extends "guided/base.html" %}
+{% from "labels.html" import rules %}
 {% from "guided/bits.html" import go %}
 {% block title %}Pick a release{% endblock %}
 {% block content %}
-<div class="col"><h1>Which release?</h1><p class="lead mut">{{ site.project.name }}. Fixed rules worked out where each one stands.</p></div>
+<div class="col"><div>{{ rules() }}</div><h1>Which release?</h1><p class="lead mut">{{ site.project.name }}. This is where each one stands.</p></div>
 <ul class="lst">{% for name, chip, blocked in releases %}
   <li class="row sp"><span class="row">{{ go(name, start ~ "/" ~ site.project.key ~ "/" ~ (name | urlencode), true) }}<span class="who {{ chip[1] }}">{{ chip[0] }}</span></span>
     <span class="sm mut">{% if blocked %}{{ blocked }} thing{{ "s block" if blocked != 1 else " blocks" }} it{% else %}Nothing blocks it{% endif %}</span></li>

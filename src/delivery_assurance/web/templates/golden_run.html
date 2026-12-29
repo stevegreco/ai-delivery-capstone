@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, reviewer_field, fold, status, ai %}
+{% from "macros.html" import page_head, reviewer_field, fold, status %}
+{% from "labels.html" import ai, record %}
 {% from "icons.html" import icon %}
 {% macro test_text(t) %}
 <div class="quote col g6">
@@ -27,7 +28,7 @@
 <div class="two">
 <div class="col g24">
 <section class="card">
-<div class="chead"><h2>What the tests should cover <span class="mut reg">({{ total }})</span></h2></div>
+<div class="chead row sp"><h2>What the tests should cover <span class="mut reg">({{ total }})</span></h2>{{ record() }}</div>
 <ul class="list">
 {% for i in run.items %}
 {% set n = i.match.item_no %}{% set matched = i.match.test_candidate_id %}{% set mine = refused_item == n %}
@@ -36,11 +37,12 @@
     <span class="sm mut">{% if matched %}AI matched <span class="id">T{{ matched }}</span>{% else %}AI found no test{% endif %}</span></div>
     <span class="row nw">{% if i.verdicts %}{{ status(i.verdicts[0].verdict) }}{% else %}<ds-badge>Not checked yet</ds-badge>{% endif %}{{ icon("down", class="turn") }}</span></summary>
   <div class="fold-body col g12">
+    <div>{{ ai() }}</div>
     <p>{% if matched %}AI matched {{ test_link(matched) }}.{% else %}AI found no test for this.{% endif %}
       {% if i.match.reason %}"{{ i.match.reason }}"{% else %}<span class="mut sm">Its reason wasn't kept.</span>{% endif %}</p>
     {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
     {% for v in i.verdicts %}
-    {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
+    {% if loop.first %}<div>{{ record() }}</div><h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
     <p><strong>{{ label(v.verdict) }}</strong>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}: {{ v.reason }}
       <br><span class="mut sm">{{ v.reviewer }}, {{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
     {% endfor %}

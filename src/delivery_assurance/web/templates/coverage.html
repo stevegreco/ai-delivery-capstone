@@ -1,4 +1,5 @@
 {% extends "release_base.html" %}
+{% from "labels.html" import rules, record, by %}
 {% from "macros.html" import reason_table, criteria, fold, count, status, id_link, meter %}
 
 {% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
@@ -14,7 +15,7 @@
   <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr><th scope="col">Test</th><th scope="col">Status</th><th scope="col">Requirement</th></tr></thead>
   <tbody>{% for t in rows %}
-    <tr><th scope="row">{{ id_link(t.test) }} <span class="reg">{{ t.title | replace("_", " ") }}</span></th>
+    <tr><th scope="row">{{ id_link(t.test) }} <span class="reg">{{ t.title | replace("_", " ") }}</span>{{ by(t.test) }}</th>
       <td>{{ status(t.test_status) }}</td>
       <td><span class="id">{{ t.requirements or "None" }}</span></td></tr>
   {% endfor %}</tbody>
@@ -25,7 +26,7 @@
 <div class="two">
 <div class="col g24">
 <section class="card">
-  <div class="chead"><h2>Requirements with no active test <span class="mut reg">({{ missing }})</span></h2></div>
+  <div class="chead row sp"><h2>Requirements with no active test <span class="mut reg">({{ missing }})</span></h2>{{ rules() }}</div>
   {% if blocking %}
   <div class="pad col g4"><h3>{{ blocking | length }} block{{ "s" if blocking | length == 1 }} this release</h3>
     <p class="sm mut">Release-blocking or P0, so each one needs an active test.</p></div>
@@ -41,7 +42,7 @@
 
 {% if approved or drafts or inactive or orphans %}
 <section class="card">
-  <div class="chead"><h2>Behind the numbers</h2></div>
+  <div class="chead row sp"><h2>Behind the numbers</h2>{{ record() }}</div>
   <div class="list">
   {% if approved %}
   {% call fold("Approved criteria with no active test", approved | sum(attribute="criteria", start=[]) | length, "across " ~ count(approved | length, "requirement"), id="criteria") %}
@@ -66,7 +67,7 @@
 </div>
 
 <section class="card pad col g16">
-  <h2>Coverage by priority</h2>
+  <div class="row sp"><h2>Coverage by priority</h2>{{ rules() }}</div>
   {% for p in by_priority %}
   <div class="col g4">
     {{ meter(p.priority, p.covered, p.in_scope) }}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import rules %}
 {% from "macros.html" import page_head, count, id_link, go, meter %}
 {% from "icons.html" import icon %}
 {% block title %}Releases{% endblock %}
@@ -30,7 +31,7 @@
 {% endif %}
 
 <section class="card" aria-labelledby="releases">
-  <div class="chead row sp"><h2 id="releases">Releases</h2><p class="sm mut">Fixed rules decide the status, never AI</p></div>
+  <div class="chead row sp"><h2 id="releases">Releases</h2>{{ rules() }}</div>
   <ul class="list">
     {% for r in releases %}
     {% set blocking, review, accepted = r.counts.get("BLOCKED", 0), r.counts.get("REVIEW_REQUIRED", 0), r.counts.get("ACCEPTED_RISK", 0) %}
@@ -64,7 +65,7 @@
 
 <div class="two">
 <section class="card">
-  <div class="chead"><h2>Needs a person</h2></div>
+  <div class="chead row sp"><h2>Needs a person</h2>{{ rules() }}</div>
   {% set needs %}
   {{ need(site.waiting, "AI draft to check", "AI drafts to check", "Nothing AI writes counts until a person approves it.", "Check drafts", "/review") }}
   {{ need(site.stale, "approval to check again", "approvals to check again", "The requirement changed after the approval.", "Check approvals", "/review/stale") }}

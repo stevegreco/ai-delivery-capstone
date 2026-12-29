@@ -1,12 +1,14 @@
 {% extends "guided/base.html" %}
+{% from "labels.html" import ai, record %}
 {% from "guided/bits.html" import go %}
 {% block title %}What was decided{% endblock %}
 {% block content %}
 <div class="col"><h1>What people decided for {{ site.release }}</h1><p class="lead mut">Every decision keeps its name and its reason. Nothing is ever changed or removed.</p></div>
+<div>{{ record() }}</div>
 <ol class="lst">{% for m in made %}
 {% if m.decision %}{% set d = m.decision %}
 <li class="col g4"><div class="row sp"><h3>{{ label(d.action) }} {{ "a test" if d.test_candidate_id else "a criterion" }}</h3><span class="sm mut">{{ m.at | human_day }}</span></div>
-  <p>{{ d.headline | gaps }}</p>{% if d.note %}<p class="sm">“{{ d.note }}”</p>{% endif %}
+  {% if d.headline %}<div class="said col g6"><div>{{ ai("Written by AI, approved by " ~ d.reviewer if d.action == "APPROVE" else "Written by AI") }}</div><p>{{ d.headline | gaps }}</p></div>{% endif %}{% if d.note %}<p class="sm">“{{ d.note }}”</p>{% endif %}
   <p class="sm mut">{{ d.reviewer }} · {{ d.requirement }}{% if d.external_id %} · now <a class="id" href="{% if d.test_candidate_id %}{{ in_project("/items/" ~ d.external_id) }}{% else %}{{ at }}/trail/{{ d.external_id }}{% endif %}">{{ d.external_id }}</a>{% endif %}</p></li>
 {% else %}{% set a = m.risk %}
 <li class="col g4"><div class="row sp"><h3>{{ "Accepted a risk" if a.action == "ACCEPT" else "Withdrew an accepted risk" }}</h3><span class="sm mut">{{ m.at | human_day }}</span></div>

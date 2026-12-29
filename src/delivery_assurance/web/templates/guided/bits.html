@@ -1,11 +1,7 @@
 {# Shared pieces of the Guided pages. #}
 {% from "icons.html" import icon %}
+{% from "labels.html" import record %}
 
-{# Where a statement comes from (W8-27): one of three, always with an icon and words.
-   Violet is only for text that an AI wrote. #}
-{% macro ai(text="Written by AI") %}<span class="who ai">{{ icon("ai", 14) }}{{ text }}</span>{% endmacro %}
-{% macro rules(text="Worked out by fixed rules") %}<span class="who rule">{{ icon("scale", 14) }}{{ text }}</span>{% endmacro %}
-{% macro record(text="From your records") %}<span class="who">{{ icon("record", 14) }}{{ text }}</span>{% endmacro %}
 {% macro go(text, href, large=false) %}<a class="go{{ " l" if large }}" href="{{ href }}">{{ text }}{{ icon("right", 18) }}</a>{% endmacro %}
 {% macro price(n) %}about ${{ "%.2f" | format(n) }}{% endmacro %}
 {% macro spent(n) %}{{ "cost not known" if n is none else "$%.4f" | format(n) }}{% endmacro %}
@@ -36,6 +32,6 @@
 
 {% macro sources(cited, passages) %}
 <details class="more"><summary>{{ cited | length }} source{{ "s" if cited | length != 1 }} it cites</summary>
-  <div class="col">{% for c in cited %}<blockquote class="plainbox col g4"><p class="pre">{{ passages.get(c, "This source no longer exists.") }}</p><p class="id mut">{{ c }}</p></blockquote>{% endfor %}</div>
+  <div class="col"><div>{{ record() }}</div>{% for c in cited %}<blockquote class="plainbox col g4"><p class="pre">{{ passages.get(c, "This source no longer exists.") }}</p><p class="id mut">{{ c }}</p></blockquote>{% endfor %}</div>
 </details>
 {% endmacro %}

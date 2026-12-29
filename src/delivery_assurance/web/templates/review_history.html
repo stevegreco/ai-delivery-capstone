@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import ai, record %}
 {% from "macros.html" import page_head, id_link, review_tabs, count, status %}
 {% from "icons.html" import icon %}
 {% block title %}Decision history{% endblock %}
@@ -10,13 +11,14 @@
 
 {% for day, rows in days %}
 <section class="card">
-<div class="chead"><h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="mut reg">({{ rows | length }})</span></h2></div>
+<div class="chead row sp"><h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="mut reg">({{ rows | length }})</span></h2>{{ record() }}</div>
 <div class="list">
   {% for d in rows %}
   {% set test = d.test_candidate_id is not none %}
   {% set ref = "T%d" | format(d.test_candidate_id) if test else d.candidate_id %}
   <details class="fold">
     <summary class="pick"><span class="col g4"><span>{{ (d.headline[:1] | upper ~ d.headline[1:] if d.headline else "No text kept") | gaps }}</span>
+      <span>{{ ai("Written by AI, approved by " ~ d.reviewer if d.action == "APPROVE" else "Written by AI") }}</span>
       <span class="sm mut">{{ "Test" if test else "Criterion" }} <span class="id">{{ ref }}</span> · {{ d.reviewer }} · {{ d.decided_at.strftime("%H:%M") }} UTC</span></span>
       <span class="row nw">{{ status(d.action) }}{{ icon("down", class="turn") }}</span></summary>
     <div class="fold-body col g12">

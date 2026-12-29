@@ -1,5 +1,6 @@
 {% extends "guided/base.html" %}
-{% from "guided/bits.html" import ai, rules as by_rules, record, go, price, your_name, recorded, alert %}
+{% from "guided/bits.html" import go, price, your_name, recorded, alert %}
+{% from "labels.html" import ai, rules as by_rules, record %}
 {% from "icons.html" import icon %}
 {% block title %}Is {{ site.release }} safe to ship?{% endblock %}
 {% set can_ship = result.decision in ("READY", "READY_WITH_RISK") %}

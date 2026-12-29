@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import rules, record, document %}
 {% from "macros.html" import page_head, count, id_link, go, fold, status %}
 {% from "icons.html" import icon %}
 {% block title %}{{ change.id if change else "Changes" }}{% endblock %}
@@ -27,6 +28,7 @@
 {% endif %}
 
 {% if change %}
+<div>{{ rules() }}</div>
 {% set words = {"NEW_TEST_REQUIRED": "new tests needed", "REGENERATE": "criteria, stories and tests to rewrite", "REVALIDATE": "items to check again", "NO_ACTION": "items that need nothing"} %}
 <section class="card stats" aria-label="What all the changes add up to">
   {% for action, n in totals %}<div><b>{{ n }}</b><span class="sm mut">{{ words[action] }}</span></div>{% endfor %}
@@ -34,7 +36,7 @@
 
 <div class="chg">
 <nav class="card queue" aria-label="Changes">
-  <div class="chead col g4"><h2>Changes</h2><p class="sm mut">{{ found.changes | length }} on record</p></div>
+  <div class="chead col g4"><h2>Changes</h2><div>{{ record() }}</div><p class="sm mut">{{ found.changes | length }} on record</p></div>
   {% for code, group in groups %}
   <section class="list" aria-labelledby="status-{{ loop.index }}"><h3 class="li sm mut" id="status-{{ loop.index }}">{{ label(code) }} ({{ group | length }})</h3>
     {% for c in group %}
@@ -49,7 +51,7 @@
 
 <article class="col g16">
 <section class="card pad col g12">
-  <div class="row sp"><h2>{{ change.id }}: {{ types.get(change.type, label(change.type)) }}</h2>{{ status(change.status) }}</div>
+  <div class="row sp"><h2>{{ change.id }}: {{ types.get(change.type, label(change.type)) }}</h2><span class="row g6">{{ record() }}{{ status(change.status) }}</span></div>
   {% if change.description %}<p>{{ change.description }}</p>{% endif %}
   <dl class="kv">
     <dt>Requirement</dt><dd>{% for r in change.requirements %}{{ id_link(r) }} {{ titles.get(r, "") }}{{ ", " if not loop.last }}{% else %}None in the records{% endfor %}</dd>
@@ -60,7 +62,7 @@
 </section>
 
 <section class="card">
-  <div class="chead row sp"><h2>What to do</h2><p class="sm mut">Fixed rules choose the action, not AI</p></div>
+  <div class="chead row sp"><h2>What to do</h2>{{ rules() }}</div>
   <div class="list">
   {% for s in steps %}
   <div class="li row top g16">
@@ -78,13 +80,13 @@
 </section>
 
 <section class="card">
-  <div class="chead"><h2>Tests that are out of date</h2></div>
+  <div class="chead row sp"><h2>Tests that are out of date</h2>{{ rules() }}</div>
   {% if stale %}{{ stale_table(stale, "Tests that are out of date") }}
   {% else %}<p class="pad">{% if change.forecast %}None. A proposed change makes nothing out of date.{% else %}None of this requirement's tests passed before the change.{% endif %}</p>{% endif %}
 </section>
 
 <section class="card pad col g12">
-  <h2>What the change policy says</h2>
+  <div class="row sp"><h2>What the change policy says</h2>{{ document() }}</div>
   {% for c in cites %}<blockquote class="quote">{{ c.body }} <span class="cite">{{ c.chunk_id }}</span></blockquote>{% endfor %}
   <p class="sm mut">{% if not cites %}No passage was found.{% elif not cites[0].type_specific %}General guidance: DOC-07 has no section for this type of change.{% endif %}{% if not is_reference() %} DOC-07 comes from the Reference project's documents.{% endif %}</p>
 </section>
@@ -95,6 +97,7 @@
 {% if all_stale %}
 <section class="card list">
   {% call fold("Every test that is out of date", found.stale_count, "for any change or new version") %}
+    <div>{{ rules() }}</div>
     <p class="sm mut">A test appears twice if there are two reasons. A pass from any release counts.</p>
     {{ stale_table(all_stale, "Every test that is out of date") }}
   {% endcall %}
@@ -105,7 +108,7 @@
 {% if wrong %}
 <section class="card pad row top nw">
   <span class="warn" style="padding-top: 2px">{{ icon("warn", 18) }}</span>
-  <div class="col g12" style="min-width: 0; flex: 1"><div class="col g4"><h3>The policy document disagrees with the change list</h3>
+  <div class="col g12" style="min-width: 0; flex: 1"><div class="col g4"><div>{{ rules() }}</div><h3>The policy document disagrees with the change list</h3>
     <p class="sm">DOC-07 describes {% for c in wrong %}{{ id_link(c.change_id) }}{{ " and " if loop.revindex == 2 else ", " if not loop.last }}{% endfor %} differently from the change list. The change list wins here. Someone should correct the document.</p></div>
     <details class="plain"><summary class="b">Compare them</summary>
     <ds-table narrow-layout="stack"><table>

@@ -180,6 +180,7 @@ def page(request: Request, name: str, conn: Connection, *, project: str | None =
             "agent_waiting": count_waiting(conn) if reference else 0,
             "stale": len(stale_approvals(conn, PROJECT)) if reference else 0}
     SHOWN.set((about.key, frozenset(releases)))
+    AI_ITEMS.set(ai_items(conn, about.key))
     response = templates.TemplateResponse(request, name, {"site": site, **context})
     if addressed:
         response.set_cookie(PROJECT_COOKIE, about.key, httponly=True, samesite="lax")
@@ -192,7 +193,7 @@ def page(request: Request, name: str, conn: Connection, *, project: str | None =
 
 # Impact or decision -> ds-badge variant. The badge text always names the state,
 # so meaning never rests on color alone (component.badge#not-color-alone). "info" is violet, which
-# this app keeps for text an AI wrote (macros.ai), so no status uses it.
+# this app keeps for text an AI wrote (labels.html), so no status uses it.
 BADGE = {"BLOCKED": "danger", "REVIEW_REQUIRED": "warning", "READY": "success", "INFO": "default",
          "READY_WITH_RISK": "warning", "ACCEPTED_RISK": "default",
          # grounded-answer status (W5-01) and the judge's per-claim verdict
@@ -318,6 +319,24 @@ def shorten(value: str | None, limit: int = 110) -> str:
 SHOWN: ContextVar[tuple[str, frozenset[str]]] = ContextVar("shown", default=(PROJECT, frozenset()))
 
 
+# Criteria and tests that AI wrote in that project, with who approved each (W8-28). They sit in the same
+# lists as loaded ones, so every template can ask. `page` sets it for one request.
+AI_ITEMS: ContextVar[dict[str, str]] = ContextVar("ai_items", default={})
+
+
+def ai_items(conn: Connection, project: str) -> dict[str, str]:
+    """External ID -> who approved it, for each core criterion and test with an AI origin."""
+    return {r.id: r.person for r in conn.execute(text(" UNION ALL ".join(
+        f"SELECT x.external_id AS id, coalesce(x.approved_by, 'nobody yet') AS person FROM {table} x "
+        "JOIN project p ON p.id = x.project_id AND p.key = :project WHERE x.origin <> 'HUMAN'"
+        for table in ("acceptance_criterion", "test_case"))), {"project": project})}
+
+
+def ai_approver(item: str | None) -> str:
+    """Who approved this item, if AI wrote it. "" for a loaded one."""
+    return AI_ITEMS.get().get(item or "", "")
+
+
 def in_project(path: str, project: str | None = None) -> str:
     """The address of one of a project's own pages: /releases, /items, /changes, /traceability."""
     return f"/p/{project or SHOWN.get()[0]}{path}"
@@ -359,6 +378,6 @@ def taproot_url(package: str) -> str:
 
 templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
-                             href_for=href_for, in_project=in_project, is_reference=is_reference, can_draft=can_draft,
+                             href_for=href_for, in_project=in_project, is_reference=is_reference, can_draft=can_draft, ai_approver=ai_approver,
                              app_file=app_file, taproot_url=taproot_url,
                              nav=NAV, nav_current=current, guided_href=guided_href, palettes=PALETTES)

@@ -384,7 +384,7 @@ def test_the_plan_lists_every_step_its_owner_and_its_price(client, conn, model):
     page = client.get(f"{AT}/plan").text
     work = find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE")
     steps = {"CHECK_TEST": 1, "DRAFT_TEST": 2, "CHECK_AC": 3, "REWRITE": 4}
-    assert page.count('<span class="who') - page.count('<span class="who">Teams') - 1 == sum(   # 1: the release's chip
+    assert page.count('<span class="who') - page.count('<span class="who">Teams') - 2 == sum(   # 2: the release's chip and the page's label
         steps[s.kind] for s in work.blocking)
     assert all(f'id="plan-{s.requirement}"' in page for s in work.blocking)
     assert page.count('variant="primary"') == 1 and "Five things that no draft can clear" in page

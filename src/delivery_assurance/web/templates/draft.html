@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, id_link, sources, status, ai, go %}
+{% from "macros.html" import page_head, id_link, sources, status, go %}
+{% from "labels.html" import record, document, by %}
 {% from "icons.html" import icon %}
 {% set kind, target = job.kind, job.target %}
 {% set test = kind.key == "test" %}
@@ -13,16 +14,16 @@
 <div class="two">
 <div class="col g24">
   <section class="card">
-    <div class="chead"><h2>1. What AI starts from</h2></div>
+    <div class="chead row sp"><h2>1. What AI starts from</h2>{{ record() }}</div>
     <ul class="list">
-      <li class="li col g6"><div class="row g6">{{ id_link(target.ac) }} {{ status(target.ac_status) }}</div><p>{{ target.ac_text }}</p></li>
+      <li class="li col g6"><div class="row g6">{{ id_link(target.ac) }} {{ status(target.ac_status) }}{{ by(target.ac) }}</div><p>{{ target.ac_text }}</p></li>
       <li class="li col g6"><div class="row g6">{{ id_link(target.requirement) }}<span class="sm mut">the requirement behind it</span></div><p>{{ target.requirement_text }}</p></li>
     </ul>
   </section>
 
   {% if job.pack %}
   <section class="card">
-    <div class="chead col g4"><h2>2. What AI may read <span class="mut reg">({{ job.pack.hits | length }} passages)</span></h2>
+    <div class="chead col g4"><div class="row sp"><h2>2. What AI may read <span class="mut reg">({{ job.pack.hits | length }} passages)</span></h2>{{ document() }}</div>
       <p class="sm mut">Only these passages and the text above, and it must cite them. If a value it needs isn't here, it leaves a placeholder and asks a question.</p></div>
     {% if test %}
     <form method="get" action="/draft/test/{{ target.ac }}" class="pad">
@@ -38,7 +39,7 @@
 </div>
 
 <section class="card pad col g16">
-  <div class="row sp"><h2>{{ "Not available" if job.blocked else "3. Run it" }}</h2>{% if not job.blocked %}{{ ai("AI") }}{% endif %}</div>
+  <div class="row sp"><h2>{{ "Not available" if job.blocked else "3. Run it" }}</h2></div>
   {% if job.blocked %}
   {% if test and target.ac_status != "APPROVED" %}
   <p>Tests can be drafted only from an approved criterion, and this one is {{ label(target.ac_status) | lower }}.</p>

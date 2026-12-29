@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, sources, ai, fold, table, go %}
+{% from "macros.html" import page_head, sources, fold, table, go %}
+{% from "labels.html" import ai, record, document %}
 {% from "icons.html" import icon %}
 {% block title %}Ask{% endblock %}
 {% macro cites(c) %}{% for n in c.cites %}<a class="cite" href="#pack-{{ n }}" aria-label="Source {{ n }}">{{ n }}</a> {% else %}<em>(no citation)</em>{% endfor %}{% endmacro %}
 {# A claim the checker doubted, with what it was checked against, so a person can judge the checker too. #}
 {% macro doubt(c) %}
-{% for n in c.cites %}<blockquote class="quote">{{ pack.hit(n).body }}</blockquote><p class="id mut">{{ n }}. {{ pack.hit(n).citation }}</p>{% endfor %}
-<details class="plain sm"><summary>Why the checker doubted it</summary><p><ds-badge variant="{{ badge(c.verdict.verdict) }}">{{ label(c.verdict.verdict) }}</ds-badge> {{ c.verdict.reason }}</p></details>
+{% if c.cites %}<div>{{ document() }}</div>{% endif %}{% for n in c.cites %}<blockquote class="quote">{{ pack.hit(n).body }}</blockquote><p class="id mut">{{ n }}. {{ pack.hit(n).citation }}</p>{% endfor %}
+<details class="plain sm"><summary>Why the checker doubted it</summary><div>{{ ai() }}</div><p><ds-badge variant="{{ badge(c.verdict.verdict) }}">{{ label(c.verdict.verdict) }}</ds-badge> {{ c.verdict.reason }}</p></details>
 {% endmacro %}
 {% block content %}
 {{ page_head("Ask", "AI answers from the policy documents only, and names a source for every sentence. If they don't say, the answer says so.") }}
@@ -30,7 +31,7 @@
 <div class="col g24">
 {% if named %}
 <section class="card" aria-labelledby="records">
-  <div class="chead col g4"><h2 id="records">Your project's records may answer this</h2>
+  <div class="chead col g4"><div class="row sp"><h2 id="records">Your project's records may answer this</h2>{{ record() }}</div>
     <p class="sm mut">Free. AI doesn't read these records when it answers here.</p></div>
   <div class="list">
   {% for r in named %}
@@ -118,7 +119,7 @@
 </div>
 
 <section class="card">
-  <div class="chead col g4"><h2>Sources</h2><p class="sm mut">{{ pack.hits | length }} passages{% if pack.include_archived %}, including archived{% endif %}. AI may use only these. Code checks every citation against this list.</p></div>
+  <div class="chead col g4"><div class="row sp"><h2>Sources</h2>{{ document() }}</div><p class="sm mut">{{ pack.hits | length }} passages{% if pack.include_archived %}, including archived{% endif %}. AI may use only these. Code checks every citation against this list.</p></div>
   {{ sources(pack.hits) }}
 </section>
 </div>

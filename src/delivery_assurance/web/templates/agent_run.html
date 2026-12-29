@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, id_link, ai, reviewer_field, status %}
+{% from "macros.html" import page_head, id_link, reviewer_field, status %}
+{% from "labels.html" import ai, rules, record, source %}
 {% from "agent_macros.html" import limits, state, usd, about %}
 {% from "icons.html" import icon %}
 {% set p, d, result = run.proposal, run.decision, run.result %}
@@ -18,6 +19,7 @@
 
 {% macro proposal() %}
 <div class="card pad col g12{{ " approval" if waiting }}">
+  <div>{{ source(p.arguments.test_case_id) }}</div>
   <dl class="kv">
     <dt>Test</dt><dd>{{ id_link(p.arguments.test_case_id) }}{% if p.test_title %} {{ p.test_title }}{% endif %}</dd>
     <dt>Build</dt><dd><span class="id">{{ p.arguments.build_id }}</span>{% if last_run %}, last run {{ last_run }}{% endif %}</dd>
@@ -26,9 +28,9 @@
     {% if waiting %}<dt>Decide by</dt><dd>{{ when(run.expires_at) }}</dd>{% endif %}
   </dl>
   {% if p.warnings %}
-  <ds-alert variant="warning" label="{{ "Check before you decide" if waiting else "What the approver was warned about" if d else "Warnings" }}"><ul class="bullets">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul></ds-alert>
+  <ds-alert variant="warning" label="{{ "Check before you decide" if waiting else "What the approver was warned about" if d else "Warnings" }}"><div>{{ rules() }}</div><ul class="bullets">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul></ds-alert>
   {% endif %}
-  <div class="quote col g4"><span class="row g6">{{ ai("The agent's reason") }}</span><p>{{ p.reason or "It gave none." }}</p></div>
+  <div class="quote col g4"><span class="row g6">{{ ai() }}<span class="b">The agent's reason</span></span><p>{{ p.reason or "It gave none." }}</p></div>
   {% if waiting %}
   <form method="post" action="/agent/{{ run.id }}/decide" class="paid col g12" id="decide" data-message="Checking the test again and running it. Then the agent explains the result, in about 10 seconds.">
     <input type="hidden" name="version" value="{{ run.version }}">
@@ -67,6 +69,7 @@
   {% endcall %}
   {% if result %}
   {% call step("The mock run returned " ~ (label(result.outcome) | lower if result.outcome else "nothing"), {"PASS": "ok", "FAIL": "bad", "BLOCKED": "bad"}.get(result.outcome, "warn")) %}
+    <div>{{ record() }}</div>
     <dl class="kv">
       <dt>Result</dt><dd>{{ status(result.outcome) if result.outcome else "No run of this test on this build is recorded" }}</dd>
       {% if result.replay_of %}<dt>Replays</dt><dd>{{ id_link(result.replay_of) }}{% if result.recorded_at %}, recorded {{ result.recorded_at[:10] }}{% endif %}</dd>{% endif %}

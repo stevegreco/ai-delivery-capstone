@@ -1,5 +1,6 @@
 {% extends "guided/base.html" %}
-{% from "guided/bits.html" import ai, go, price, pay, recorded, alert %}
+{% from "guided/bits.html" import go, price, pay, recorded, alert %}
+{% from "labels.html" import ai, rules, record, source %}
 {% block title %}{{ site.release }}, the next decision{% endblock %}
 {% set mine, teams = work.blocking | length, work.teams | length %}
 {% set can = work.acceptable %}
@@ -10,6 +11,7 @@
 {% if newly_accepted %}<div class="done" role="status"><p><span class="b">Risk accepted, under {{ newly_accepted.accepted_by }}’s name.</span> {{ newly_accepted.item }} no longer blocks {{ site.release }}. The defect or gap is still there.</p></div>{% endif %}
 
 <div class="col">
+<div>{{ rules() }}</div>
 {% if work.blocked %}
   <h1>{{ site.release }} can’t ship yet</h1>
   <p class="lead mut">{{ (work.blocked | words(true)) }} thing{{ "s block" if work.blocked != 1 else " blocks" }} it.
@@ -47,14 +49,14 @@
   <div class="row sp">{{ go(("Check the first " if n > 1 else "Check the ") ~ ("test" if step.kind == "CHECK_TEST" else "criterion"), at ~ "/decide/" ~ d.ref, true) }}
   {% elif step.kind == "DRAFT_TEST" %}
   <p>This criterion is approved, so AI can draft a test from it. You check the draft before it counts.</p>
-  <blockquote class="plainbox col g4"><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
+  <blockquote class="plainbox col g4"><div>{{ source(step.ac) }}</div><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
   {% if step.rejected %}<p class="sm">You turned down the last drafts from it, so new ones may not be better.</p>{% endif %}
-  {% if step.unclear %}<details class="more sm"><summary>AI finds this wording unclear</summary><div class="said col g6">{% for why in step.unclear %}<p>{{ why }}</p>{% endfor %}</div></details>{% endif %}
+  {% if step.unclear %}<details class="more sm"><summary>AI finds this wording unclear</summary><div class="said col g6"><div>{{ ai() }}</div>{% for why in step.unclear %}<p>{{ why }}</p>{% endfor %}</div></details>{% endif %}
   {% if step.tests %}<p class="sm mut">People wrote {{ step.tests | join(" and ") }} for it, but nobody made {{ "it" if step.tests | length == 1 else "them" }} active. {% if step.tests | length == 1 %}It doesn’t{% else %}They don’t{% endif %} count.</p>{% endif %}
   {% else %}
   <p>{% if step.others %}None of its {{ (step.others + 1) | words }} criteria is approved. One clear criterion is enough to go on, so start with {{ "the clearest" if step.clearest else "this one" }}:{% else %}Its only criterion isn’t approved yet, so start there:{% endif %}</p>
-  <blockquote class="plainbox col g4"><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
-  {% if step.unclear %}<div class="said col g6"><div>{{ ai("Found by AI") }}</div><p>{{ step.unclear[0] }}</p></div>{% endif %}
+  <blockquote class="plainbox col g4"><div>{{ source(step.ac) }}</div><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
+  {% if step.unclear %}<div class="said col g6"><div>{{ ai() }}</div><p>{{ step.unclear[0] }}</p></div>{% endif %}
   {% endif %}
 
   {% if step.writes %}
@@ -95,6 +97,7 @@
 
 {% if work.accepted %}
 <details class="more"{% if not work.blocked %} open{% endif %}><summary>{{ "One accepted risk" if work.accepted | length == 1 else work.accepted | length | words(true) ~ " accepted risks" }}</summary>
+<div>{{ record() }}</div>
 <ul class="lst">{% for reason, row in work.accepted %}
   <li class="row sp"><div class="col g4"><span>{{ row.title | plain }} <a class="id" href="{{ in_project("/items/" ~ (row.item | urlencode)) }}">{{ row.item }}</a></span>
     <span class="sm mut">{{ "No active test" if reason.rule.startswith("UNCOVERED") else row.what }}: {{ row.more }}</span></div>

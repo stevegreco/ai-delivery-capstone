@@ -1,5 +1,6 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import reason_table, fold, count, status, ai, go, meters %}
+{% from "macros.html" import reason_table, fold, count, status, go, meters %}
+{% from "labels.html" import ai, rules as by_rules, record %}
 {% from "icons.html" import icon %}
 
 {% set serious = (rows.get("OPEN_S1_DEFECT", []) + rows.get("OPEN_S2_DEFECT", [])) | rejectattr("impact", "equalto", "ACCEPTED_RISK") | list %}
@@ -30,14 +31,14 @@
 <div class="col g24">
 {% if blocking %}
 <section class="card">
-  <div class="chead row sp"><h2>What blocks it</h2><p class="sm mut">Decided by fixed rules, never AI</p></div>
+  <div class="chead row sp"><h2>What blocks it</h2>{{ by_rules() }}</div>
   {{ reason_table(gaps + serious, "What blocks " ~ result.release) }}
 </section>
 {% endif %}
 
 {% if review %}
 <section class="card">
-  <div class="chead"><h2>{{ count(review, "thing") }} need{{ "s" if review == 1 }} a look</h2></div>
+  <div class="chead row sp"><h2>{{ count(review, "thing") }} need{{ "s" if review == 1 }} a look</h2>{{ by_rules() }}</div>
   <div class="list">
   {% for list, title, about, where in [
       (unscoped, "Nothing is in scope", "No requirement is in this release's scope, so no other rule had anything to check.", "Details"),
@@ -57,7 +58,7 @@
 {% endif %}
 
 <section class="card">
-  <div class="chead"><h2>Also on record</h2></div>
+  <div class="chead row sp"><h2>Also on record</h2>{{ record() }}</div>
   <div class="list">
   {% if accepted %}
   {% call fold("Accepted risks", accepted | length, "they no longer block", open=not blocking and not review) %}
@@ -69,6 +70,7 @@
   {% call fold("Minor defects", minor | length, "they don't affect the decision") %}{{ reason_table(minor, "Minor defects") }}{% endcall %}
   {% endif %}
   {% call fold("Unclear requirements", unclear | length, "they don't affect the decision") %}
+    <div>{{ ai("Rated by AI") }}</div>
     <p class="sm mut">{{ ambiguity }} A test written from an unclear criterion would have to guess the rule, so clarify it first (Doc 05, Table 1).</p>
     {% if unclear %}{{ reason_table(unclear, "Unclear requirements") }}{% endif %}
   {% endcall %}
@@ -76,6 +78,7 @@
   {% set tally = [] %}
   {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("NOT_RATED", "not fully rated"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
   {% call fold("All rules", rules | length, tally | join(", ")) %}
+    <div>{{ by_rules() }}</div>
     <ds-table narrow-layout="stack"><table>
   <caption data-visually-hidden>All rules</caption>
       <thead><tr><th scope="col">Rule</th><th scope="col">Result</th><th scope="col">Affected items</th></tr></thead>
@@ -139,7 +142,7 @@
 {% endif %}
 
 <section class="card pad col g12">
-  <h2>Requirements with an active test</h2>
+  <div class="row sp"><h2>Requirements with an active test</h2>{{ by_rules() }}</div>
   {{ meters(by_priority) }}
   <p class="sm mut">{{ scope.in_scope }} requirements in scope, {{ scope.release_blocking }} of them release-blocking.</p>
 </section>

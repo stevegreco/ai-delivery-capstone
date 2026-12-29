@@ -1,12 +1,14 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, fold, count, ai %}
+{% from "macros.html" import page_head, fold, count %}
+{% from "labels.html" import ai, document %}
 {% block title %}Document conflicts{% endblock %}
 
-{% macro sides(i) %}
+{% macro sides(i, planted=false) %}
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px">
   {% for name, s in (("First statement", i.a), ("Second statement", i.b)) %}
   <div class="col g6">
     <h4 class="sm mut">{{ name }}</h4>
+    <div>{{ ai() if planted else document() }}</div>
     <blockquote class="quote">{{ s.quote or s.statement }}</blockquote>
     <p class="sm mut">{{ s.citation }}{% if s.also_in %}<br>Also in {{ s.also_in | join(", ") }}{% endif %}</p>
   </div>
@@ -47,9 +49,10 @@
   <div class="list">
   {% for i in found %}
     <article class="li col g12" id="{{ i.pair }}">
-      <div class="row g6"><h3>Possible conflict {{ loop.index }}</h3>{{ ai() }}</div>
+      <div class="row g6"><h3>Possible conflict {{ loop.index }}</h3></div>
       {{ problems(i) }}
       {{ sides(i) }}
+      <div>{{ ai() }}</div>
       <dl class="kv"><dt>Why</dt><dd>{{ i.reason }}</dd><dt>Ask the owner</dt><dd class="b">{{ i.question or "No question was suggested." }}</dd></dl>
     </article>
   {% endfor %}
@@ -80,7 +83,8 @@
     {% set title %}{{ i.kind | capitalize }} <ds-badge variant="{{ variant }}">{{ words }}</ds-badge>{% endset %}
     {% call fold(title, about="a planted contradiction" if i.expected == "CONFLICT" else "looks like a conflict but isn't", id="planted-" ~ i.pair) %}
       {{ problems(i) }}
-      {{ sides(i) }}
+      {{ sides(i, planted=true) }}
+      <div>{{ ai() }}</div>
       <dl class="kv"><dt>Why</dt><dd>{{ i.reason or "No reason given." }}</dd>{% if i.question %}<dt>Ask the owner</dt><dd>{{ i.question }}</dd>{% endif %}</dl>
     {% endcall %}
   {% endfor %}

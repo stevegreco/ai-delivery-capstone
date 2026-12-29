@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import ai, record %}
 {% from "macros.html" import page_head, id_link, count %}
 {% from "agent_macros.html" import limits, state, usd, about %}
 {% block title %}Test agent{% endblock %}
@@ -17,6 +18,7 @@
     {% for r in waiting %}
     <li class="li row sp top g16"><div class="col g4">
       <span class="b">{{ id_link(r.requirement) }} {{ r.title or "" }}</span>
+      <span>{{ ai() }}</span>
       <span class="sm mut">The agent wants to run {{ r.proposal.arguments.test_case_id }} on {{ r.proposal.arguments.build_id }} in {{ r.environment }}. Decide by {{ when(r.expires_at) }}.</span></div>
       <ds-link variant="standalone" href="/agent/{{ r.id }}">Check run {{ r.id }} <span aria-hidden="true">→</span></ds-link></li>
     {% endfor %}
@@ -56,7 +58,7 @@
 </section>
 
 <section class="card" id="past">
-  <div class="chead col g4"><h2>Other runs</h2><p class="sm mut">The newest ones, from the app and the command line.</p></div>
+  <div class="chead col g4"><div class="row sp"><h2>Other runs</h2>{{ record() }}</div><p class="sm mut">The newest ones, from the app and the command line.</p></div>
   <ds-table narrow-layout="stack"><table>
   <caption data-visually-hidden>Agent runs</caption>
     <thead><tr><th scope="col">Run</th><th scope="col">Requirement</th><th scope="col">Test and build</th><th scope="col">Mock result</th><th scope="col">State</th><th scope="col" data-numeric>Cost</th></tr></thead>

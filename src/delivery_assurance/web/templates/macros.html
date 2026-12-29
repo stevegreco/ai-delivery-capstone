@@ -1,5 +1,6 @@
 {# Shared pieces. Class names match the design files, so their markup can be copied. #}
 {% from "icons.html" import icon %}
+{% from "labels.html" import by %}
 
 {# --- Page ------------------------------------------------------------------ #}
 
@@ -36,9 +37,6 @@
 {% endmacro %}
 
 {# --- Words ----------------------------------------------------------------- #}
-
-{# Marks text an AI wrote. Nothing else in the app is violet. #}
-{% macro ai(text="Written by AI") %}<ds-badge variant="info">{{ text }}</ds-badge>{% endmacro %}
 
 {% macro count(n, one, many="") %}{{ n }} {{ one if n == 1 else many or one ~ "s" }}{% endmacro %}
 
@@ -141,7 +139,7 @@
     <ul class="col g16">
       {% for c in g.criteria %}
       <li class="row sp top nw g16"><div class="col g4">
-        <span class="sm mut">{{ id_link(c.ac) }}{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}</span>
+        <span class="sm mut">{{ id_link(c.ac) }}{{ by(c.ac) }}{% if c.active_tests %} · already has an active test{% endif %}{% if c.waiting %} · {{ count(c.waiting, "AI draft") }} to review{% endif %}</span>
         <p>{{ c.text }}</p></div>
         {% if is_reference() %}<span class="fixed">{{ go(action, href ~ c.ac) }}</span>{% endif %}</li>
       {% endfor %}
@@ -155,7 +153,7 @@
 {% macro branch(ac, status, text) %}
 <section class="li col">
   <div class="row sp top nw g16">
-    <div class="col g4"><span class="sm mut">{{ id_link(ac) }} · {{ label(status) | lower }}</span><p>{{ text }}</p></div>
+    <div class="col g4"><span class="sm mut">{{ id_link(ac) }} · {{ label(status) | lower }}{{ by(ac) }}</span><p>{{ text }}</p></div>
     {% if is_reference() %}<span class="fixed">{% if status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac) }}{% endif %}</span>{% endif %}
   </div>
   {{ caller() }}

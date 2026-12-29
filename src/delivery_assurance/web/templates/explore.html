@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "labels.html" import rules, record, by %}
 {% from "macros.html" import page_head, release_tabs, id_link, branch, run_result, count, status, go %}
 {% from "icons.html" import icon %}
 {% block title %}Traceability{% endblock %}
@@ -43,6 +44,8 @@
 {% if active_view in ("tree", "requirements") and not active_release %}
 <p class="mut sm">Readiness is decided per release, so requirements show no status here. Pick a release to see which ones the rules mark Blocked or Needs attention.</p>
 {% endif %}
+<div class="row">{{ record() }}{% if active_release and active_view in ("tree", "requirements") %}{{ rules("Status worked out by fixed rules") }}{% endif %}</div>
+
 {% if active_view == "tree" %}
 {% if reqs %}
 <section class="card">
@@ -63,7 +66,7 @@
       {% if ac.tests %}
       <ul class="col g6">
         {% for t in ac.tests %}
-        <li class="quote col g4"><span>{{ t.title }}</span>
+        <li class="quote col g4"><span>{{ t.title }}{{ by(t.external_id) }}</span>
           <span class="sm mut">{{ id_link(t.external_id) }} · {{ label(t.status) | lower }} ·
             {% if t.latest_outcome %}{{ run_result(t.latest_outcome) }} in {{ id_link(t.latest_run) }}, {{ t.latest_release }}{% else %}never run{% endif %}
             {%- for d in t.open_defects %} · <span class="bad">{{ d.severity }} defect {{ label(d.status) | lower }}</span> {{ id_link(d.external_id) }}{% endfor %}</span></li>
@@ -76,7 +79,7 @@
 
     {% if req.direct_tests %}
     <h3>Tests linked to the requirement itself</h3>
-    <ul class="col g6">{% for t in req.direct_tests %}<li>{{ t.title }} <span class="sm mut">{{ id_link(t.external_id) }} · {{ label(t.status) | lower }}</span></li>{% endfor %}</ul>
+    <ul class="col g6">{% for t in req.direct_tests %}<li>{{ t.title }}{{ by(t.external_id) }} <span class="sm mut">{{ id_link(t.external_id) }} · {{ label(t.status) | lower }}</span></li>{% endfor %}</ul>
     {% endif %}
 
     {% set direct_defects = req.defects | rejectattr("test_case_id") | list %}
@@ -119,7 +122,7 @@
     <tbody>
     {% for ac in acs %}
       <tr>
-        <th scope="row">{{ id_link(ac.external_id) }}<br><span class="reg">{{ shorten(ac.criterion, 130) }}</span></th>
+        <th scope="row">{{ id_link(ac.external_id) }}<br><span class="reg">{{ shorten(ac.criterion, 130) }}</span>{{ by(ac.external_id) }}</th>
         <td>{{ status(ac.status) }}</td>
         <td>{{ id_link(ac.requirement) }} <span class="sm mut">{{ ac.priority }}</span><br><span class="sm mut">{{ shorten(ac.requirement_title, 70) }}</span></td>
         <td>{{ ac.active_tests }}</td>
@@ -138,7 +141,7 @@
     <tbody>
     {% for t in tests %}
       <tr>
-        <th scope="row">{{ id_link(t.external_id) }}<br><span class="reg">{{ t.title }}</span></th>
+        <th scope="row">{{ id_link(t.external_id) }}<br><span class="reg">{{ t.title }}</span>{{ by(t.external_id) }}</th>
         <td>{{ status(t.status) }}</td>
         <td>{% if t.requirement %}{{ id_link(t.requirement) }}{% else %}<span class="mut">Not linked</span>{% endif %}{% if t.acs %} · {% for a in t.acs %}{{ id_link(a) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
         <td>{% if t.latest_outcome %}{{ status(t.latest_outcome) }} <span class="sm mut">{{ id_link(t.latest_run) }} · {{ t.latest_release }}</span>{% else %}<span class="sm mut">Never run</span>{% endif %}</td>

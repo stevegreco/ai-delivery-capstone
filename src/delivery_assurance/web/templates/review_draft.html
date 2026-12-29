@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, id_link, decision_list, recorded, reviewer_field, ai, go, status, fold %}
+{% from "macros.html" import page_head, id_link, decision_list, recorded, reviewer_field, go, status, fold %}
+{% from "labels.html" import ai, rules, record, source as written_by %}
 {% from "icons.html" import icon %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
@@ -43,7 +44,7 @@
 
 <div class="rev">
 <nav class="card queue" aria-label="Drafts waiting">
-  <div style="padding: 14px 16px 6px"><h2>{{ place.total }} {{ noun if place.total == 1 else "tests" if test else "criteria" }} waiting</h2></div>
+  <div style="padding: 14px 16px 6px"><h2>{{ place.total }} {{ noun if place.total == 1 else "tests" if test else "criteria" }} waiting</h2><div style="padding-top: 6px">{{ ai() }}</div></div>
   {% for req, drafts in place.groups %}
   <h3 class="sm mut" style="padding: 12px 16px 4px">{{ req }}{% if drafts[0].standing.title %}, {{ drafts[0].standing.title }}{% endif %}</h3>
   {% for x in drafts %}
@@ -86,7 +87,7 @@
   <h2>{{ s.current.title | gaps }}</h2>
   {% endif %}
 
-  <div class="quote col g4"><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
+  <div class="quote col g4"><div>{{ written_by(s.source_ac) }}</div><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
     <p>{% if source %}{{ source.criterion }}{% else %}It is no longer in the project.{% endif %}</p></div>
 
   {% if not editing %}
@@ -166,7 +167,7 @@
 
 {% if history %}
 <section class="card">
-  <div class="chead"><h2>Decisions so far</h2></div>
+  <div class="chead row sp"><h2>Decisions so far</h2>{{ record() }}</div>
   {{ decision_list(history) }}
 </section>
 {% else %}<p class="mut sm">No earlier decisions on this draft.</p>{% endif %}
@@ -176,16 +177,19 @@
 <section class="card pad col g12">
   <h2>What was checked</h2>
   {% call check(not s.problems, "Rules failed" if s.problems else "Rules passed") %}
+    <div>{{ rules() }}</div>
     {% for p in s.problems %}<p class="sm"><strong>{{ label(p.problem) }}.</strong> {{ p.detail }}</p>
     {% else %}<p class="sm mut">Fixed rules checked its sources and values. No AI used.</p>{% endfor %}
   {% endcall %}
   {% set verdict = made.verdict.verdict if made.verdict else none %}
   {% call check(verdict == "SUPPORTED", {"SUPPORTED": "Facts supported", "PARTIAL": "Facts partly supported", "UNSUPPORTED": "Facts not supported"}.get(verdict, "No fact-check")) %}
+    {% if verdict %}<div>{{ ai() }}</div>{% endif %}
     {% if made.verdict %}<p class="sm">{{ made.verdict.reason }}</p>{% endif %}
     <p class="sm mut">{% if verdict %}A second AI call compared it with its sources. This is advice, not proof.{% else %}The AI fact-check gave no answer.{% endif %}</p>
   {% endcall %}
   {% if not test %}
   {% call check(s.classifier_label == "TESTABLE", label(s.classifier_label) if s.classifier_label else "Clarity not rated") %}
+    {% if s.classifier_label %}<div>{{ ai("Rated by AI") }}</div>{% endif %}
     {% if s.classifier_label != "TESTABLE" and made.reasons %}<p class="sm">{{ made.reasons | join(" ") }}</p>{% endif %}
     <p class="sm mut">AI rated how clear it is. This is advice too.</p>
   {% endcall %}
@@ -196,6 +200,7 @@
   {% if ask %}
   <div id="questions">
   {% call check(false, n ~ (" questions are open" if n > 1 else " question is open")) %}
+    <div>{{ ai() }}</div>
     <ol class="numbers sm">{% for q in s.open_questions[:3] %}<li>{{ q }}</li>{% endfor %}</ol>
     {% if n > 3 %}<details class="plain sm"><summary class="b">{{ n - 3 }} more</summary><ol class="numbers" start="4" style="padding-top: 8px">{% for q in s.open_questions[3:] %}<li>{{ q }}</li>{% endfor %}</ol></details>{% endif %}
     <p class="sm mut">For the requirement owner, not you. The AI asked them for every {{ noun }} in the same run. If one would change your answer, ask the owner before you approve. If none would, say so in your note.</p>
@@ -203,6 +208,7 @@
   </div>
   {% else %}
   <details class="plain sm"><summary class="b">Open questions ({{ n }})</summary>
+    <div style="padding-top: 8px">{{ ai() }}</div>
     <p class="mut" style="padding: 8px 0">The AI asked these for the whole run, so some may not be about this {{ noun }}.</p>
     <ul class="bullets">{% for q in s.open_questions %}<li>{{ q }}</li>{% endfor %}</ul></details>
   {% endif %}
@@ -223,7 +229,7 @@
 {% endif %}
 
 <section class="card">
-  <div class="chead"><h2>Sources</h2></div>
+  <div class="chead row sp"><h2>Sources</h2>{{ record() }}</div>
   <div class="list">
   {% for c in cited %}
   {% set passage = passages.get(c, "This source no longer exists.") %}

@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, fold, count, status, ai %}
+{% from "macros.html" import page_head, fold, count, status %}
+{% from "labels.html" import ai, rules, document %}
 {% block title %}Extracted requirements{% endblock %}
 
 {% block content %}
 {% if documents %}
-{% set sub %}{{ ai("AI-extracted") }} Not approved, and not part of the project's requirements.{% endset %}
+{% set sub %}{{ ai() }} Not approved, and not part of the project's requirements.{% endset %}
 {{ page_head(count(totals["items"], "requirement") ~ " found in " ~ count(documents | length, "document"), sub) }}
 
 <section class="card">
-  <div class="chead col g4"><h2>How to read this</h2>
+  <div class="chead col g4"><div class="row sp"><h2>How to read this</h2>{{ rules() }}</div>
     <p class="mut">An AI model read each current document and listed the requirements it found, with a quote for each.</p></div>
   <dl class="stats" style="border-top: 1px solid var(--line)">
     <div><dt class="sm mut">Supported</dt><dd><b>{{ totals.supported }}</b><span class="sm mut">the quote and numbers are in the source</span></dd></div>
@@ -22,7 +23,7 @@
 </section>
 
 <section class="card">
-  <div class="chead"><h2>By document</h2></div>
+  <div class="chead row sp"><h2>By document</h2>{{ ai() }}</div>
   <div class="list">
   {% for d in documents %}
     {% set bad = d["items"] | selectattr("support", "equalto", "UNSUPPORTED") | list | length %}
@@ -40,6 +41,7 @@
           <dt>Depends on</dt><dd>{{ i.dependencies | join("; ") or "Nothing stated" }}</dd>
           <dt>Source</dt><dd>{% if i.citation %}<span class="id">{{ i.citation }}</span>{% else %}No valid source{% endif %}</dd>
         </dl>
+        <div>{{ document() if i.support == "SUPPORTED" else ai("Quoted by AI, not found in the source") }}</div>
         <blockquote class="quote">{{ i.quote or "No quote given" }}</blockquote>
       </li>
     {% else %}<li class="li">The AI found no requirements in this document.</li>

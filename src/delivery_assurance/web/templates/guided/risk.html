@@ -1,4 +1,5 @@
 {% extends "guided/base.html" %}
+{% from "labels.html" import rules, record %}
 {% from "guided/bits.html" import go, your_name, alert %}
 {% set withdraw = acceptance %}
 {% block title %}{{ "An accepted risk" if withdraw else "Accept a risk" }}{% endblock %}
@@ -7,11 +8,12 @@
 <div class="col"><p class="mut">{% if reason.requirement %}{{ reason.requirement }}, {{ title.get(reason.requirement, "") | plain }}{% else %}{{ site.release }}{% endif %}</p>
   <h1>{% if withdraw %}This risk is accepted. Is that still right?{% elif allowed %}Ship {{ site.release }} with this problem in it?{% else %}Nobody can accept this one{% endif %}</h1></div>
 <section class="focus">
+  <div>{{ rules() }}</div>
   <div class="row sp"><h2>{{ "It has no active test" if reason.rule.startswith("UNCOVERED") else row.what }}</h2><a class="id" href="{{ records }}">{{ reason["item"] }}</a></div>
   {% if title.get(reason["item"]) and reason["item"] != reason.requirement %}<p>{{ title[reason["item"]] }}</p>{% endif %}
   {% if row.owner %}<p class="mut">{{ row.owner }} has it.</p>{% endif %}
   {% if withdraw %}
-  <blockquote class="plainbox col g4"><p>{{ acceptance.reason }}</p><p class="sm mut">Accepted by {{ acceptance.accepted_by }}, {{ acceptance.recorded_at | human_day }} ({{ acceptance.id }})</p></blockquote>
+  <blockquote class="plainbox col g4"><div>{{ record() }}</div><p>{{ acceptance.reason }}</p><p class="sm mut">Accepted by {{ acceptance.accepted_by }}, {{ acceptance.recorded_at | human_day }} ({{ acceptance.id }})</p></blockquote>
   {% endif %}
   {% if withdraw or allowed %}
   <p>{% if withdraw %}<span class="b">If you withdraw it:</span> it blocks {{ site.release }} again.{% else %}<span class="b">If you accept it:</span> it stops blocking {{ site.release }}. The problem stays, and the release can only ever be “ready with accepted risk”.{% if others > 0 %} {{ others | words(true) }} other thing{{ "s" if others > 1 }} still block{{ "s" if others == 1 }} it.{% endif %}{% endif %}</p>

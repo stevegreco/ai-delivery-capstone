@@ -189,7 +189,7 @@ def test_page_shows_each_item_with_its_source_and_mark(files, model):
     rx.run({"DOC-01": [passage()]}, say=lambda _: None, model="claude-haiku-5-5")
     html = TestClient(app, base_url="http://localhost").get("/extraction").text
     assert "2 requirements found in 1 document" in html
-    for shown in ("AI-extracted", "Not approved, and not part of the project&#39;s requirements",
+    for shown in ("Written by AI", "Not approved, and not part of the project&#39;s requirements",
                   "The &lt;platform&gt;", "Payment settled", "DOC-01 v1.0 §1 p.1 [DOC-01§1]", "None named",
                   "The quote is not in the cited passage.", "Not scored yet", "Haiku 5.5"):
         assert shown in html or shown.replace("&#39;", "'") in html, shown
