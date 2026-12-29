@@ -10,7 +10,7 @@
 
 Every AI feature used one model, set by `LLM_MODEL`. ADR 0003 left the model and effort per task to this comparison. Steve's direction for it: track tokens and cost closely, don't pay for an expensive model without a reason, and be able to defend the choice.
 
-Haiku 5.5, Sonnet 5.6 and Opus 5.6 each did the same three tasks 3 times at medium effort, with Haiku 5.5 as the judge for all of them. Haiku also ran at low effort. Full figures: [model-comparison.md](../../eval/results/model-comparison.md).
+Haiku 5.5, Sonnet 5.6 and Opus 5.6 each did the same three tasks 3 times at medium effort, with Haiku 5.5 as the judge for all of them. Haiku also ran at low effort. Full figures: [model-comparison.md](https://github.com/stevegreco/ai-delivery-capstone/blob/capstone-one-app/eval/results/model-comparison.md).
 
 | | Haiku 5.5, low | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ Haiku 5.5, Sonnet 5.6 and Opus 5.6 each did the same three tasks 3 times at medi
 
 The task is short, and its prompt spells out the rules, which helps a small model keep up. On drafting tests, the harder task, both larger models did better.
 
-The judge was tested first, on 36 drafted tests labeled by a Claude subagent that saw no verdicts. 12 of them carried a planted error ([judge-comparison.md](../../eval/results/judge-comparison.md)):
+The judge was tested first, on 36 drafted tests labeled by a Claude subagent that saw no verdicts. 12 of them carried a planted error ([judge-comparison.md](https://github.com/stevegreco/ai-delivery-capstone/blob/capstone-one-app/eval/results/judge-comparison.md)):
 
 | Judge | Planted errors missed | Good tests flagged | Cost per 100 tests |
 |---|---|---|---|
@@ -76,7 +76,7 @@ The first row of the decision table no longer holds. It rested on 15 ACs the pro
 | Opus for everything | Most labels right; no summary flagged | About 14 to 20 times Haiku's cost, and no better than Sonnet at drafting tests |
 | Choose by cost per useful result alone | One number | Favors low effort, which is wrong more often. Quality has to clear a bar first |
 
-Two cheaper classifiers were already ruled out in W3-03 ([ac-classifier.md](../../eval/results/ac-classifier.md)): the vague-word rule matched 27/45 labels and the OpenAI Decisions API 12/45. Both passed unclear ACs as testable.
+Two cheaper classifiers were already ruled out in W3-03 ([ac-classifier.md](https://github.com/stevegreco/ai-delivery-capstone/blob/capstone-one-app/eval/results/ac-classifier.md)): the vague-word rule matched 27/45 labels and the OpenAI Decisions API 12/45. Both passed unclear ACs as testable.
 
 ## Consequences
 

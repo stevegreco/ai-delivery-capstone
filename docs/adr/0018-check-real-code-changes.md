@@ -29,3 +29,7 @@ The supplied data describes software that doesn't exist. The app can check that 
 - The 20 changes can be used for a fair score only once. After that, tuning needs new ones.
 - The session that builds the assistant must not open the branch holding the 20 changes. Nothing technical prevents it, so this depends on following the rule.
 - `main` keeps the original capstone, also tagged `capstone-original`. The tag `capstone-one-app` marks the app before this work.
+
+## Amendment, 2026-12-29: the old app is removed first
+
+Steve decided to remove the old app from `revised` before R-01. The plan had left that until after R-05. The model adapter (`llm/`), its cost log and the decision records stay. The cost is that reusing any other part means copying it back from `capstone-one-app`.

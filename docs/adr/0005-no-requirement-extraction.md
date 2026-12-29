@@ -10,7 +10,7 @@
 
 W4-05 would use the LLM to extract requirements from the current PDFs, then reconcile them with `requirements.csv`: requirements in the documents but missing from the CSV, CSV rows with no document support, and disagreements between the two. In a real project this catches a backlog drifting away from its specifications.
 
-After W4-01 and W4-02, the data could be checked before deciding. Every requirement cites a document and section. A deterministic check (`delivery_assurance.cited_sections`, recorded in the [data profile](../notes/data-profile.md#requirement-citations-vs-the-pdfs)) found:
+After W4-01 and W4-02, the data could be checked before deciding. Every requirement cites a document and section. A deterministic check (`delivery_assurance.cited_sections`, recorded in the [data profile](https://github.com/stevegreco/ai-delivery-capstone/blob/capstone-one-app/docs/notes/data-profile.md#requirement-citations-vs-the-pdfs)) found:
 
 | Cited section | Requirements |
 |---|---:|
