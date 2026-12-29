@@ -227,6 +227,8 @@ ds-table + .pad { border-top: 1px solid var(--line); }
 span.cite { color: var(--mut); cursor: auto; }
 a.cite:hover, button.cite:hover { border-color: var(--act); }
 .cite[aria-pressed="true"] { background: var(--sel); border-color: var(--act); }
+.asked { color: var(--mut); font-size: 1rem; }
+.lead { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
 .quote { padding: 10px 14px; border-radius: 8px; background: var(--well); font-size: .875rem; overflow-wrap: anywhere; }
 blockquote.quote { white-space: pre-wrap; }
 /* How an AI text was made and checked. */
