@@ -6,6 +6,8 @@
   <div class="col" id="run-now">
     {% if run.going %}<h1>AI is {{ "drafting tests" if run.kind == "test" else "rewriting the criterion" }}</h1>
     <p class="lead mut">You can leave. It carries on, and nothing it writes counts until you approve it.</p><noscript><p>Reload the page to see how far it is.</p></noscript>
+    {% if run.stopping %}<p>It stops before the next paid step.</p>
+    {% elif run.can_stop %}<form method="post" action="{{ at }}/runs/{{ run.id }}/stop" class="row"><ds-button type="submit" variant="secondary">Stop</ds-button><span class="sm mut">What it has done so far is paid for, and no drafts are saved.</span></form>{% endif %}
     {% elif run.state == "DONE" %}<h1>{{ run.drafts }} draft{{ "s are" if run.drafts != 1 else " is" }} ready for you</h1><div>{{ go("Check the first one", on, true) }}</div>
     {% else %}<h1>{{ ended }}</h1><p class="lead">{{ run.error }}</p><div>{{ go("Check the drafts" if run.drafts else "See the price of a new try", on, true) }}</div>{% endif %}
   </div>

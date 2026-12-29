@@ -141,3 +141,27 @@ def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) ->
 def can_accept(reason: dict) -> bool:
     """Whether a person may accept this risk. The rule itself is risk_acceptance.record's."""
     return reason["rule"] in ACCEPTABLE_RULES and reason["impact"] == "BLOCKED"
+
+
+AI, YOU = "AI", "You"
+
+
+@dataclass(frozen=True)
+class PlanStep:
+    who: str               # AI (paid) or You
+    what: str
+    kind: str              # the Step.kind it is, when its turn comes
+    cost: float = 0
+
+
+def path_of(step: Step) -> list[PlanStep]:
+    """Every step from here until the requirement has an active test. The order never changes, so a
+    plan is only where in it a requirement stands (decided by Steve on 2026-12-29: fixed rules)."""
+    n = len(step.drafts)
+    whole = [PlanStep(AI, "Rewrites the clearest criterion so that it can be tested", REWRITE, KINDS["ac"].cost),
+             PlanStep(YOU, f"Check the {n} clearer criteria" if n > 1 else "Check the new wording and approve one",
+                      CHECK_AC),
+             PlanStep(AI, "Drafts tests from the approved criterion", DRAFT_TEST, KINDS["test"].cost),
+             PlanStep(YOU, f"Check the {n} tests and approve one" if n > 1 and step.kind == CHECK_TEST
+                      else "Check the tests and approve one", CHECK_TEST)]
+    return whole[[p.kind for p in whole].index(step.kind):]

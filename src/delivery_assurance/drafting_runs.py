@@ -15,6 +15,9 @@ can show it and closing the tab loses nothing.
   - Every model call of a run shares one trace_id, so what was paid is known even when the run
     didn't get to its end.
 
+  - A person can stop a run (W8-17). It ends before its next paid step, not in the middle of one:
+    a call that was sent is paid for either way.
+
 Only the app uses this. The command line calls run_one and run_tests directly.
 """
 
@@ -46,6 +49,7 @@ log = logging.getLogger(__name__)
 STATES = ("RUNNING", "DONE", "FAILED", "INTERRUPTED")
 LOCK = 816                      # first half of the advisory lock's key; the run's ID is the second
 THREAD = "drafting-run-"
+PAID = frozenset({"write", "judge", "rate"})     # the steps that call a model
 CANDIDATES = {"ac": AcCandidate, "test": TestCandidate}
 WORKFLOWS = {"ac": "ac-generation", "test": "test-generation"}   # as run_one and run_tests name theirs
 
@@ -85,13 +89,26 @@ class DraftingRun(UsageBase):
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))  # when it ended; NULL: no price known
 
 
+class DraftingStop(UsageBase):
+    """A person asked a run to stop. A table of its own, because drafting_run already exists in
+    databases that no migration reaches."""
+    __tablename__ = "drafting_stop"
+    run_id: Mapped[int] = mapped_column(ForeignKey("drafting_run.id", ondelete="CASCADE"), primary_key=True)
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    asked_by: Mapped[str] = mapped_column(Text)
+
+
 def ensure_table(conn: Connection) -> None:
-    if not inspect(conn).has_table(DraftingRun.__tablename__):
+    if not all(inspect(conn).has_table(t.__tablename__) for t in (DraftingRun, DraftingStop)):
         UsageBase.metadata.create_all(conn, checkfirst=True)
 
 
 class Refused(Exception):
     """Nothing was run and nothing was paid. The message is for the page."""
+
+
+class Stopped(Exception):
+    """A person asked the run to stop, and its next step would have been paid."""
 
 
 @dataclass(frozen=True)
@@ -161,6 +178,17 @@ def start(engine: Engine, kind: str, ac: str, *, seen: int | str | None, focus: 
             let_go(conn)
 
 
+def ask_to_stop(conn: Connection, run_id: int, asked_by: str = "") -> None:
+    """Ask a run that is going to stop before its next paid step. Asking twice, or asking a run that
+    has ended, changes nothing."""
+    ensure_table(conn)
+    going = conn.execute(select(DraftingRun.id).where(DraftingRun.id == run_id, DraftingRun.state == "RUNNING")
+                         .with_for_update()).scalar_one_or_none()
+    if going:
+        conn.execute(insert(DraftingStop).values(run_id=run_id, asked_by=" ".join(asked_by.split()) or "app")
+                     .on_conflict_do_nothing())
+
+
 def let_go(lock: Connection) -> None:
     """Really disconnect, whatever the engine's pool does: that is what releases the lock."""
     try:
@@ -188,6 +216,8 @@ class StepLog:
         self.steps: list[dict] = []
 
     def __call__(self, step: str, state: str, outcome: str | None = None) -> None:
+        if state == "STARTED" and step in PAID and self.asked_to_stop():
+            raise Stopped
         if state == "STARTED":
             self.steps.append({"step": step, "state": "RUNNING", "started_at": now(),
                                "finished_at": None, "outcome": None})
@@ -199,6 +229,15 @@ class StepLog:
                              .values(steps=self.steps, current_step=self.current))
         except Exception:      # a missed update must not end a run that is being paid for
             log.exception("drafting run %s: step %s not written", self.run_id, step)
+
+    def asked_to_stop(self) -> bool:
+        try:
+            with self.engine.connect() as conn:
+                return conn.execute(select(DraftingStop.run_id)
+                                    .where(DraftingStop.run_id == self.run_id)).first() is not None
+        except Exception:      # not knowing must not end a run that is being paid for
+            log.exception("drafting run %s: couldn't check for a stop", self.run_id)
+            return False
 
     @property
     def current(self) -> str | None:
@@ -217,6 +256,9 @@ def work(engine: Engine, lock: Connection, run_id: int, kind: str, target: Targe
                 result = draft(engine, kind, target, domain, focus, steps)
             state, error = ("DONE", None) if result.draft else ("FAILED", result.error)
             output_id = result.output_id
+        except Stopped:
+            state, output_id = "FAILED", None
+            error = "It ended before the next paid step, so no drafts were saved. The calls it had made are paid."
         except Exception as e:       # no key, no network, rate limit: only the adapter knows the types
             log.exception("drafting run %s failed", run_id)
             if steps.current:
@@ -323,6 +365,7 @@ def view(conn: Connection, row) -> dict:
     drafts = drafts_of(conn, kind, output_id)
     cost = cost_so_far(conn, row["trace_id"]) if going else row["cost_usd"]
     happened = {s["step"]: s for s in row["steps"]}
+    stop = conn.execute(select(DraftingStop.asked_by).where(DraftingStop.run_id == row["id"])).scalar_one_or_none()
     steps = []
     for key, title in STEPS[kind].items():
         s = happened.get(key) or {"state": "WAITING" if going else "NOT_RUN", "outcome": None,
@@ -330,9 +373,12 @@ def view(conn: Connection, row) -> dict:
         steps.append({"key": key, "title": title, "state": s["state"], "outcome": s["outcome"],
                       "started_at": s["started_at"], "finished_at": s["finished_at"],
                       "seconds": seconds(s["started_at"], s["finished_at"], going)})
+    ahead = any(s["state"] == "WAITING" and s["key"] in PAID for s in steps)
     started, finished = row["started_at"].isoformat(), row["finished_at"] and row["finished_at"].isoformat()
     return {"id": row["id"], "kind": kind, "ac": row["source_ac"], "project": row["project"],
             "focus": row["focus"], "started_by": row["started_by"], "state": row["state"], "going": going,
+            "can_stop": going and ahead and stop is None, "stopping": going and stop is not None,
+            "stopped_by": stop if row["state"] == "FAILED" and output_id is None else None,
             "current_step": row["current_step"], "steps": steps, "error": row["error"],
             "output_id": output_id, "drafts": drafts, "cost_usd": None if cost is None else float(cost),
             "started_at": started, "finished_at": finished, "seconds": seconds(started, finished, going),

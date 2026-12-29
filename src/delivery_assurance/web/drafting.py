@@ -197,6 +197,8 @@ def run_context(run: dict) -> dict:
 
 def ended(run: dict) -> str:
     """How a run without a good end stopped, and at which step."""
+    if run["stopped_by"]:
+        return "The run was stopped"
     step = next((s["title"] for s in run["steps"] if s["state"] == run["state"]), None)
     what = "The run failed" if run["state"] == "FAILED" else "The run was interrupted"
     return f"{what} at step “{step}”" if step else what
@@ -209,6 +211,8 @@ def said(run: dict) -> str:
     if not run["going"]:
         return f"{ended(run)}. {run['error']}"
     at = next((n for n, s in enumerate(run["steps"], start=1) if s["key"] == run["current_step"]), None)
+    if run["stopping"]:
+        return "Stopping before the next paid step."
     if at is None:                       # between two steps, or not at the first one yet
         return "Working."
     return f"Step {at} of {len(run['steps'])}: {run['steps'][at - 1]['title']}."

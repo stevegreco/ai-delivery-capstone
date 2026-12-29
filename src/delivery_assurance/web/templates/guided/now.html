@@ -69,6 +69,7 @@
   {% endif %}
   {% if skip_to %}<a class="lk" href="{{ at }}?skip={{ skip_to }}">Skip for now</a>{% endif %}</div>
 </section>
+{% if todo | length > 1 or step.writes %}<p class="row g6">Rather see it all at once? {{ go("The plan" ~ (" for all " ~ (todo | length | words) if todo | length > 1), at ~ "/plan") }}</p>{% endif %}
 {% elif work.blocked %}
 <section class="focus">
   <h2>{{ "One team has" if teams == 1 else "The rest is with the teams" }}{{ " the last step" if teams == 1 }}</h2>

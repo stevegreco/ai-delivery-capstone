@@ -1,0 +1,26 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import go, price, pay %}
+{% from "icons.html" import icon %}
+{% block title %}The plan for {{ site.release }}{% endblock %}
+{% block content %}
+{% set n = groups | length %}
+<div class="col"><h1>{% if n %}{{ n | words(true) }} missing test{{ "s" if n > 1 }}, step by step{% else %}There’s nothing to plan here{% endif %}</h1>
+  <p class="lead mut">{% if n %}{{ yours | words(true) }} decision{{ "s" if yours != 1 }} {{ "are" if yours != 1 else "is" }} yours{% if cost %}, and the AI steps cost {{ price(cost) }} in all{% endif %}. Nothing runs until you click it, and every draft stops at you.
+    {%- elif work.blocked %}What still blocks {{ site.release }} needs a team, not a draft.{% else %}Nothing blocks {{ site.release }} that a draft could clear.{% endif %}</p></div>
+
+{% set ns = namespace(primary=false) %}
+{% for g in groups %}{% set s = g.step %}
+<section class="focus" aria-labelledby="plan-{{ s.requirement }}"><div class="row sp"><h2 id="plan-{{ s.requirement }}">{{ s.title | plain }}</h2><span class="id mut">{{ s.requirement }}</span></div>
+  <ol class="path">{% for p in g.path %}<li{% if loop.first %} aria-current="step"{% endif %}><span class="who{{ " you" if p.who == "You" }}">{{ p.who }}</span>
+    <div class="col g6"><p{% if not loop.first %} class="mut"{% endif %}>{{ p.what }}</p>
+      {% if loop.first and p.who == "You" %}{% if s.drafts %}<div>{{ go("Check the first one" if s.drafts | length > 1 else "Check it", at ~ "/decide/" ~ s.drafts[0].ref) }}</div>{% endif %}
+      {% elif loop.first and g.run %}<p class="row g6" role="status">{{ icon("spin", 18, "rot") }} Working on it</p><div>{{ go("See how far it is, or stop it", at ~ "/runs/" ~ g.run.id) }}</div>
+      {% elif loop.first %}{{ pay(at, s.writes, s.ac, g.seen, ("Rewrite it" if s.writes == "ac" else "Draft the tests") ~ ", " ~ price(p.cost), "secondary" if ns.primary else "primary") }}{% set ns.primary = true %}{% endif %}</div>
+    <span class="p sm mut">{{ price(p.cost) if p.cost and not loop.first else "" }}</span></li>{% endfor %}</ol></section>
+{% endfor %}
+
+{% if work.teams %}<section class="col g6"><div class="row"><span class="who">Teams</span><h2>{{ work.teams | length | words(true) }} thing{{ "s" if work.teams | length > 1 }} that no draft can clear</h2></div><p>{% if work.acceptable %}You may accept {{ "all of them" if work.acceptable == work.teams | length and work.acceptable > 1 else "it" if work.teams | length == 1 else work.acceptable | words ~ " of them" }} as a risk instead. {% endif %}{% if work.acceptable < work.teams | length %}{{ "The rest has" if work.acceptable else "They have" }} to be fixed first.{% endif %}</p><div>{{ go("See them", at) }}</div></section>{% endif %}
+{% if cleared %}<details class="more"><summary>Already cleared: {{ cleared | length }}</summary><ul class="lst">{% for d in cleared %}<li class="col g4"><p>{{ d.headline | gaps }}</p><p class="sm mut">{{ d.reviewer }} approved it on {{ d.decided_at | human_day }} · {{ d.requirement }} · <a class="id" href="{{ in_project("/items/" ~ d.external_id) }}">{{ d.external_id }}</a></p></li>{% endfor %}</ul></details>{% endif %}
+{% if not drafting %}<p class="mut">AI drafting works on the Reference project only.</p>{% endif %}
+<div class="row sp foot"><p class="sm mut">Fixed rules wrote this plan from what blocks the release.</p><a class="lk" href="{{ at }}">One at a time</a></div>
+{% endblock %}

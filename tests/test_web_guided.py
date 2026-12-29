@@ -281,3 +281,55 @@ def test_errors_stay_in_the_guided_view(client):
                     f"{AT}/risk/OPEN_S2_DEFECT/DEF-9999"):
         page = client.get(address)
         assert page.status_code == 404 and 'href="/guided">Back to the start' in page.text, address
+
+
+# --- The plan, and stopping a run -----------------------------------------------------------------
+
+def test_the_plan_lists_every_step_its_owner_and_its_price(client, conn, model):
+    generated(conn, requirement="REQ-059", source_ac="AC-0185")
+    page = client.get(f"{AT}/plan").text
+    work = find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE")
+    steps = {"CHECK_TEST": 1, "DRAFT_TEST": 2, "CHECK_AC": 3, "REWRITE": 4}
+    assert page.count('<span class="who') - page.count('<span class="who">Teams') - 1 == sum(   # 1: the release's chip
+        steps[s.kind] for s in work.blocking)
+    assert all(f'id="plan-{s.requirement}"' in page for s in work.blocking)
+    assert page.count('variant="primary"') == 1 and "Five things that no draft can clear" in page
+    assert model.sent == 0
+    assert "There’s nothing to plan here" in client.get("/guided/p/DEMO/D27.01/plan").text
+
+
+def test_the_plan_moves_on_when_a_step_is_done(client, conn):
+    ref = f"T{generated(conn, requirement='REQ-059', source_ac='AC-0185', title='A wrong role is refused')}"
+    assert f'href="{AT}/decide/{ref}"' in client.get(f"{AT}/plan").text
+    decide(client, ref)
+    page = client.get(f"{AT}/plan").text
+    assert 'id="plan-REQ-059"' not in page and "A wrong role is refused" in page.split("Already cleared")[1]
+
+
+def test_stop_ends_a_run_before_its_next_paid_step(live, model):
+    model.gate.clear()
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    assert model.asked.wait(10)
+    assert f'action="{address}/stop"' in live.get(address).text
+    for _ in range(2):                                        # a second click changes nothing
+        assert live.post(f"{address}/stop").headers["location"] == address
+    page = live.get(f"{address}/live").text
+    assert "It stops before the next paid step." in page and "/stop" not in page
+    model.gate.set()
+    runs.wait_for_runs()
+    page = plain(live.get(address).text)
+    assert "The run was stopped" in page and "no drafts were saved" in page and model.sent == 1
+    records = live.get(address.replace(AT, "/draft"))
+    assert "The run was stopped" in records.text
+    model.queue = ["left over"]                               # stopping what has ended does nothing
+    assert live.post(f"{address}/stop").status_code == 303 and model.sent == 1
+    assert live.post(f"{address}/stop", headers={"origin": "http://evil.test"}).status_code == 403
+
+
+def test_stop_comes_too_late_for_the_last_paid_step(live, model):
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    runs.wait_for_runs()
+    live.post(f"{address}/stop")
+    assert 'data-state="DONE"' in live.get(address).text and model.sent == 3

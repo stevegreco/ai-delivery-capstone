@@ -3,10 +3,12 @@
 from types import SimpleNamespace as Made
 
 import pytest
+from fastapi.testclient import TestClient
 
 from delivery_assurance.ai_quality import quality
 from delivery_assurance.review import approve
 from delivery_assurance.web import ask
+from delivery_assurance.web.app import app
 from delivery_assurance.web.quality import by_who
 from test_review import candidate
 from test_review_tests import generated
@@ -69,7 +71,9 @@ def test_a_question_with_an_id_gets_records_and_any_question_costs_nothing_yet(c
     assert client.get(f"{DEMO}/ask", params={"q": "x"}).status_code == 404
 
 
-def test_an_answer_names_its_sources_its_doubts_and_its_cost(client, monkeypatch):
+def test_an_answer_names_its_sources_its_doubts_and_its_cost(monkeypatch):
+    # The app's real connections: the answer uses its own, which would wait for the fixture's.
+    client = TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"})
     call = Made(model="m", cost_usd=0.0125, call_id=1)
 
     def fake(pack, *args, **kwargs):

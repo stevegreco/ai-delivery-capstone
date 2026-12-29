@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, text
 
 from delivery_assurance import risk_acceptance
-from delivery_assurance.drafting_runs import STEPS, Refused, latest_run, runs_going, start
+from delivery_assurance.drafting_runs import STEPS, Refused, ask_to_stop, latest_run, runs_going, start
 from delivery_assurance.readiness import assess
 from delivery_assurance.review import ReviewError
 from delivery_assurance.review_decision import ensure_review_tables
@@ -24,7 +24,7 @@ from delivery_assurance.web import drafting, items, reviews
 from delivery_assurance.web.core import (PROJECT, chosen_release, db, engine, in_project, known_project, last_project,
                                          page, read_form, release_or_404, remember_reviewer, remembered_reviewer,
                                          reviewer_in, templates, writer)
-from delivery_assurance.web.guided.next_steps import can_accept, find_work
+from delivery_assurance.web.guided.next_steps import YOU, can_accept, find_work, path_of
 from delivery_assurance.web.guided.shell import DECISION, PREFIX, address, reference_only, show
 
 router = APIRouter()
@@ -219,6 +219,36 @@ def run_live(request: Request, release: str, run_id: int, project: str = Depends
     return templates.TemplateResponse(request, "guided/run_live.html", context, headers={"Cache-Control": "no-store"})
 
 
+@router.post(PREFIX + "/runs/{run_id}/stop")
+def stop_run(request: Request, release: str, run_id: int, project: str = Depends(reference_only),
+             begin=Depends(writer)):
+    """Free: the run ends before its next paid step. The run's page shows when it has."""
+    with begin() as conn:
+        drafting.run_or_404(conn, run_id)
+        ask_to_stop(conn, run_id, remembered_reviewer(request))
+    return RedirectResponse(address(project, release, f"/runs/{run_id}"), status_code=303)
+
+
+# --- The plan ------------------------------------------------------------------------
+
+@router.get(PREFIX + "/plan", response_class=HTMLResponse)
+def plan(request: Request, release: str, project: str = Depends(known_project), conn: Connection = Depends(db),
+         begin=Depends(writer)):
+    """Free: every step that is left, who takes it and its price. Fixed rules write it from the open
+    reasons, and each paid step has its own click."""
+    result = release_or_404(conn, release, project)
+    going = going_runs(begin) if project == PROJECT else {}
+    work = find_work(conn, result, project)
+    todo = work.blocking or work.mine
+    groups = [{"step": s, "path": path_of(s), "run": going.get((s.writes, s.ac)),
+               "seen": latest_run(conn, s.writes, s.ac, project) if s.writes else 0} for s in todo]
+    cleared = [d for d in decisions(conn, project=project) if d["action"] == "APPROVE" and d["test_candidate_id"]
+               and d["requirement"] in in_scope(conn, release, project)]
+    return show(request, "plan", conn, release, result=result, records=in_project(f"/releases/{release}", project),
+                work=work, groups=groups, cleared=cleared, cost=sum(p.cost for g in groups for p in g["path"]),
+                yours=sum(p.who == YOU for g in groups for p in g["path"]), drafting=project == PROJECT)
+
+
 # --- Accepting a risk --------------------------------------------------------------
 
 @router.get(PREFIX + "/risk/{rule}/{item:path}", response_class=HTMLResponse)
@@ -267,6 +297,14 @@ def accept_risk(request: Request, release: str, rule: str, item: str, form: dict
     return response
 
 
+def in_scope(conn: Connection, release: str, project: str) -> set[str]:
+    return set(conn.execute(text("""
+        SELECT r.external_id FROM release_scope rs JOIN requirement r ON r.id = rs.requirement_id
+        JOIN release rel ON rel.id = rs.release_id JOIN project p ON p.id = rel.project_id
+        WHERE p.key = :project AND rel.external_id = :release AND rs.in_scope"""),
+        {"project": project, "release": release}).scalars())
+
+
 # --- What was decided --------------------------------------------------------------
 
 @router.get(PREFIX + "/decisions", response_class=HTMLResponse)
@@ -274,11 +312,7 @@ def past(request: Request, release: str, project: str = Depends(known_project), 
     """Decisions about this release's requirements, and the risks accepted for it, newest first."""
     ensure_review_tables(conn)
     release_or_404(conn, release, project)
-    scope = set(conn.execute(text("""
-        SELECT r.external_id FROM release_scope rs JOIN requirement r ON r.id = rs.requirement_id
-        JOIN release rel ON rel.id = rs.release_id JOIN project p ON p.id = rel.project_id
-        WHERE p.key = :project AND rel.external_id = :release AND rs.in_scope"""),
-        {"project": project, "release": release}).scalars())
+    scope = in_scope(conn, release, project)
     made = [{"at": d["decided_at"], "decision": d, "risk": None} for d in decisions(conn, project=project)
             if d["requirement"] in scope]
     made += [{"at": a["recorded_at"], "decision": None, "risk": a}
