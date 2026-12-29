@@ -20,6 +20,8 @@ The order is deliberate:
 
 **Built, not merged:** W8-28, the source labels on every page.
 
+**Next:** W8-29, one simple app in place of three views. Its design choices wait for approval.
+
 ### Remaining work, in order
 
 | # | Issue | Tier | Why it's here |
@@ -60,6 +62,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · AI quality from Claude.** W8-26 added, supporting tier: the models, token use, cost and scores of the AI features can be asked for in the chat.
 - **Dec 29 · One page per release story.** W8-27 added, core tier: one page becomes the front door, every statement on it says where it comes from, and a person can record a test result or retire a test.
 - **Dec 29 · Source labels everywhere.** W8-28 added, supporting tier: the three labels from W8-27 go on the remaining pages.
+- **Dec 29 · One simple app.** W8-29 added, supporting tier: Records, Guided and the release story become one app with five menu items.
 
 ## The original plan
 

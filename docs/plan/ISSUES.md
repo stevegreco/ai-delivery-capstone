@@ -556,3 +556,14 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Not in this issue:** the views inside Claude, and any new page.
 - **Done when:** every page that mixes sources labels each block, AI text never sits beside records without its label, each label has words and an icon as well as its color, and tests check it.
 - **Check yourself:** A list mixes criteria that people wrote with criteria that AI wrote and a person approved. Why isn't one label at the top enough?
+
+### W8-29 · One simple app
+`week-8` `build`
+**Status:** Not started, choices wait for approval · supporting tier
+> **Added Dec 29.** The web app has three front ends for the same data: Records, Guided and the release story. Steve wants one basic, standard app that mixes the best of them ([mockup](https://claude.ai/artifact/7zcTL2MsYppd1RN2tPKt1A)).
+- **Learn:** Taking things out of a product without losing what they did.
+- **Do:** Keep the Records layout. Five menu items (Releases, Requirements, Changes, Review, Ask) and the other pages under "More". Move what only Guided and the story can do (accept a risk, record a result, retire a test, review in the demo project, stop a drafting run) into those pages, then delete Guided and the story.
+- **To decide:** which labels stay, what opens first, what old addresses do, whether Review follows the chosen project, where the actions go, and how W8-27 and W8-28 land.
+- **Not in this issue:** new features, changes to the readiness rules, and the views inside Claude.
+- **Done when:** there is one view and no switch, everything a person could do before still works, `D27.01` can still go from "not ready" to `READY` in the app, and tests check each moved action.
+- **Check yourself:** Which rules would have broken if the logic had lived in the templates we deleted?
