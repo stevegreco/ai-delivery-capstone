@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, text
 
 from delivery_assurance import drafting_runs as runs
 from delivery_assurance.drafting_runs import DraftingRun
@@ -137,6 +137,80 @@ def test_a_run_that_died_stays_and_says_so(live, engine):  # noqa: F811
     assert "at step “Read the sources”" in page and "Took" not in page
     assert "Interrupted" in step(page, "evidence") and "draft_run.js" not in page
     assert 'href="/draft/test/AC-0092?focus=duplicate+payment"' in page
+
+
+def test_stop_ends_a_run_before_its_next_paid_step(live, model):  # noqa: F811
+    model.gate.clear()
+    address = begin(live)
+    assert model.asked.wait(10)
+    assert f'action="{address}/stop"' in live.get(address).text
+    for _ in range(2):                                        # a second click changes nothing
+        assert live.post(f"{address}/stop").headers["location"] == address
+    page = live.get(f"{address}/live").text
+    assert "It stops before the next paid step." in page and "/stop" not in page
+    model.gate.set()
+    runs.wait_for_runs()
+    page = live.get(address).text
+    assert "The run was stopped" in page and "No drafts were saved" in page and model.sent == 1
+    model.queue = ["left over"]                               # stopping what has ended does nothing
+    assert live.post(f"{address}/stop").status_code == 303 and model.sent == 1
+    assert live.post(f"{address}/stop", headers={"origin": "http://evil.test"}).status_code == 403
+    assert live.post("/draft/runs/0/stop").status_code == 404
+
+
+def test_stop_during_or_after_the_last_paid_step_says_it_is_too_late(live, model, engine):  # noqa: F811
+    pages, answer = [], model.messages.create
+
+    def create(**request):
+        if model.sent == 2:                                   # the third call is the last one paid for
+            with engine.begin() as conn:  # noqa: F811
+                run = runs.runs_going(conn, "REFERENCE")[0]["id"]
+            live.post(f"/draft/runs/{run}/stop")
+            pages.append(live.get(f"/draft/runs/{run}/live").text)
+        return answer(**request)
+
+    model.messages.create = create
+    address = begin(live)
+    runs.wait_for_runs()
+    assert "already started its last paid step" in pages[0] and "It stops before" not in pages[0]
+    live.post(f"{address}/stop")
+    assert 'data-state="DONE"' in live.get(address).text and model.sent == 3
+
+
+def test_a_failure_after_a_stop_is_called_a_failure(live, model):  # noqa: F811
+    model.gate.clear()
+    model.queue = [ConnectionError("no network")]
+    address = begin(live)
+    assert model.asked.wait(10)
+    live.post(f"{address}/stop")
+    model.gate.set()
+    runs.wait_for_runs()
+    page = live.get(address).text
+    assert "The run failed at step" in page and "The run was stopped" not in page
+
+
+def test_a_finished_run_whose_drafts_are_decided_says_so(live, model, engine):  # noqa: F811
+    address = begin(live)
+    runs.wait_for_runs()
+    assert "The drafts are ready" in live.get(address).text
+    with engine.begin() as conn:  # noqa: F811
+        conn.execute(text("""UPDATE ac_candidate SET status = 'REJECTED' WHERE grounded_output_id =
+            (SELECT output_id FROM drafting_run WHERE id = :id)"""), {"id": int(address.rpartition("/")[2])})
+    page = live.get(address).text
+    assert "None of its drafts waits for you" in page and "Check the drafts" not in page
+
+
+def test_the_changed_rule_leads_to_drafting_on_the_demo_project(live, model):  # noqa: F811
+    assert "/draft?q=REQ-901" in live.get("/p/DEMO/changes/CR-901").text
+    live.cookies.clear()                                      # the criterion says which project it is
+    assert "AC-902" in live.get("/draft?q=REQ-901").text and 'href="/draft/test/AC-902"' in live.get("/p/DEMO/items/REQ-901").text
+    model.queue = [{"tests": [make(title="A blank <value>")], "open_questions": []}, SUPPORTED]
+    address = begin(live, "/draft/test/AC-902")
+    runs.wait_for_runs()
+    page = live.get(address).text
+    drafts = live.get(re.search(r'data-next="([^"]+)"', page)[1].replace("&amp;", "&")).text
+    ref = re.search(r'href="/review/(T\d+)', drafts)[1]
+    assert "<strong>Demo</strong></span>" in drafts and "AC-902" in live.get(f"/review/{ref}").text
 
 
 def test_unknown_items_are_404_and_another_site_cannot_spend(live, model):  # noqa: F811

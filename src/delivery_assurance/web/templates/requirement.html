@@ -63,7 +63,7 @@
     <tr><th scope="row"><div class="col g4"><span class="reg">{{ a.criterion }}</span><span class="sm mut reg">{{ id_link(a.id) }}{% if a.status != "APPROVED" %} · {{ label(a.status) | lower }}{% endif %}{{ by(a.id) }}</span></div></th>
       <td><div class="col g4">{% if a.tests %}<span>{% for t in a.tests %}<a class="id" href="#test-{{ t }}">{{ t }}</a>{{ ", " if not loop.last }}{% endfor %}</span>
         {% elif a.status == "APPROVED" %}<ds-badge variant="warning">No test</ds-badge>{% else %}<span class="mut">Needs an approved wording first</span>{% endif %}
-        {% if is_reference() %}{% if a.drafts %}{{ go("Review " ~ ("the AI draft" if a.drafts | length == 1 else a.drafts | length ~ " AI drafts"), "/review/" ~ a.drafts[0]) }}
+        {% if can_draft() %}{% if a.drafts %}{{ go("Review " ~ ("the AI draft" if a.drafts | length == 1 else a.drafts | length ~ " AI drafts"), "/review/" ~ a.drafts[0]) }}
         {% elif a.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ a.id) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ a.id) }}{% endif %}{% endif %}</div></td></tr>
     {% endfor %}
     </tbody>

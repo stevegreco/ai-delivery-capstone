@@ -71,7 +71,8 @@ def test_every_page_of_every_project_opens_and_stays_in_it(conn, project):
         assert set(re.findall(r'/p/([^/"]+)/', main)) <= {project}, path
         assert 'href="/items' not in main and 'href="/releases' not in main and 'href="/explore' not in main, path
         if project != "REFERENCE":
-            assert not re.search(r'(href|action)="/(draft|review|ask)', main), path
+            offered = "ask|summary" if project == "DEMO" else "draft|review|ask|summary"
+            assert not re.search(rf'(href|action)="/({offered})', main), path
 
 
 def test_an_unknown_project_is_a_404_page():
@@ -169,11 +170,11 @@ def test_the_same_change_id_in_two_projects_never_mixes():
     assert "step-up authentication" in set_c and "Refund window changes" not in set_c
 
 
-def test_another_projects_drafts_and_decisions_stay_out_of_review(conn):
+def test_a_draft_of_a_project_without_drafting_stays_out_of_review(conn):
     draft = generated(conn)
-    conn.execute(text("UPDATE test_candidate SET project = 'DEMO' WHERE id = :id"), {"id": draft})
+    conn.execute(text("UPDATE test_candidate SET project = 'SET_A' WHERE id = :id"), {"id": draft})
     page = browser().get(f"/review/T{draft}")
-    assert page.status_code == 404 and "belongs to DEMO" in page.text
+    assert page.status_code == 404 and "belongs to SET_A" in page.text
 
 
 # --- Pages about the reference project only -------------------------------------------
@@ -193,6 +194,11 @@ def test_a_reference_only_page_says_so_when_you_come_from_another_project():
         assert note not in words(page) and "<strong>Set A</strong></span>" in page, path
     web.get("/p/REFERENCE/releases")
     assert note not in words(web.get("/ask").text)
+    web.get("/p/DEMO/releases")                                         # the demo has drafts, but no Ask
+    assert note in words(web.get("/ask").text)
+    for path in ("/draft", "/review", "/review/history", "/review/stale"):
+        page = web.get(path).text
+        assert "This page shows" not in words(page) and "<strong>Demo</strong></span>" in page, path
 
 
 # --- The pages and the command line ---------------------------------------------------
@@ -261,8 +267,7 @@ def test_the_change_page_shows_the_scenario_of_section_26():
     page = words(web.get("/p/DEMO/changes").text)
     assert "2 tests are out of date" in page and "CR-901: Business rule change" in page
     assert "Last passed on 2026-12-01, 7 days before CR-901 was requested." in page
-    assert "DOC-07§3" in page and "Reference project only" in page
-    assert "Draft new tests with AI" not in page
+    assert "DOC-07§3" in page and "Draft new tests with AI" in page
     release = words(web.get("/p/DEMO/releases/D27.01").text)
     assert "Needs review" in release and "4 things to clear" in release and "TC-901" in release and "TC-902" in release
 

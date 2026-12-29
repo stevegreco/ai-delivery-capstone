@@ -9,6 +9,13 @@
     <h2>Drafting now</h2>
     <p>You can leave this page and come back. The run goes on, and its drafts wait in the review queue. It stops only if the app is stopped.</p>
     <noscript><p>Reload the page to see how far it is.</p></noscript>
+    {% if run.stopping %}<p>It stops before the next paid step.</p>
+    {% elif run.stop_too_late %}<p>It had already started its last paid step, so it finishes and saves its drafts.</p>
+    {% elif run.can_stop %}<form method="post" action="/draft/runs/{{ run.id }}/stop" class="row"><ds-button type="submit" variant="secondary">Stop</ds-button><span class="sm mut">If you stop, no drafts are saved. What ran so far is still paid for.</span></form>{% endif %}
+    {% elif run.state == "DONE" and not left %}
+    <h2>This run is finished</h2>
+    <p>None of its drafts waits for you. They were decided, or a newer run replaced them.</p>
+    {{ go("Back to review", "/review") }}
     {% elif run.state == "DONE" %}
     <h2>The drafts are ready</h2>
     <p>{{ run.drafts }} draft{{ "s" if run.drafts != 1 }} saved. Nothing counts until a person approves it.</p>

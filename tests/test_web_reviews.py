@@ -165,7 +165,7 @@ def test_a_decision_opens_the_next_draft_of_its_kind_and_the_queue_after_the_las
         page = client.get(f"/review/{ref}").text
         assert f"{here + 1} of {len(order)}</strong>" in page
         if following:
-            assert f'href="/review/{following}">Next<' in page
+            assert f'href="/review/{following}">Skip<' in page
         response = post(client, ref, action="reject", note="dup")
         assert response.headers["location"].startswith(
             f"/review/{following}?recorded=" if following else "/review?recorded=")
@@ -174,7 +174,7 @@ def test_a_decision_opens_the_next_draft_of_its_kind_and_the_queue_after_the_las
     # Working through one AC, only its drafts come next, and this is the only one.
     test = generated(conn)
     page = client.get(f"/review/T{test}?{only}").text
-    assert "1 of 1</strong>" in page and ">Next<" not in page
+    assert "1 of 1</strong>" in page and ">Skip<" not in page
     last = client.post(f"/review/T{test}/decide?{only}",
                        data={"seen": 0, "reviewer": "Ana Ruiz", "action": "reject", "note": "dup"})
     assert last.headers["location"].startswith(f"/review?{only}&recorded=")
@@ -340,9 +340,9 @@ def test_open_questions_are_in_plain_view_beside_the_decision(client, conn):
     asked = ["Which code is returned?", "What timeout applies?"]
     for ref in (f"T{generated(conn, questions=asked)}", str(candidate(conn, questions=asked))):
         page = client.get(f"/review/{ref}").text
-        decide = page[page.index('id="decide"'):]
-        assert page.count(asked[0]) == 1 and all(q in decide for q in asked)
-        assert 'id="questions"' in decide and '<ds-link href="#questions">2 questions are still open</ds-link>' in decide
+        beside, decide = page[page.index('id="questions"'):].split('id="decide"')
+        assert page.count(asked[0]) == 1 and all(q in beside for q in asked)
+        assert '<ds-link href="#questions">2 questions are still open</ds-link>' in decide
     none = client.get(f"/review/T{generated(conn)}").text
     assert "#questions" not in none and 'id="questions"' not in none
 
@@ -368,6 +368,32 @@ def test_drafts_nobody_asked_for_wait_behind_one_link(client, conn):
     assert f"/review/T{sample}?ac=AC-0185" in client.get("/review?ac=AC-0185").text
     # Nothing was deleted, and it can still be decided.
     assert post(client, f"T{sample}", action="reject", note="a sample").status_code == 303
+
+
+def test_an_older_draft_says_there_is_a_newer_one(client, conn):
+    old, new = generated(conn), generated(conn)
+    assert "There is a newer draft" in client.get(f"/review/T{old}").text
+    assert "There is a newer draft" not in client.get(f"/review/T{new}").text
+    post(client, f"T{new}", action="reject", note="dup")
+    assert "There is a newer draft" not in client.get(f"/review/T{new}").text        # decided, not replaced
+
+
+def test_a_demo_draft_is_reviewed_here_and_its_test_joins_the_demo(client, conn):
+    ref = f"T{generated(conn, requirement='REQ-901', source_ac='AC-902', title='Day 15 is refused')}"
+    conn.execute(text("UPDATE test_candidate SET project = 'DEMO' WHERE id = :id"), {"id": int(ref[1:])})
+    assert f"/review/{ref}" not in client.get("/review").text                          # the reference project's queue
+    page = client.get(f"/review/{ref}").text                                           # from a link: the project follows
+    assert "<strong>Demo</strong></span>" in page and 'href="/p/DEMO/items/AC-902"' in page and "This page shows" not in page
+    assert f'href="/review/{ref}"' in client.get("/review").text
+    assert f'href="/review/{ref}"' in client.get("/p/DEMO/items/REQ-901").text
+    assert f'href="/review/{ref}"' in client.get("/p/DEMO/releases/D27.01").text
+    done = post(client, ref, action="approve", note="Checked")
+    assert done.status_code == 303 and "It's now an active test" in client.get(done.headers["location"]).text
+    assert "Day 15 is refused" in client.get("/review/history").text
+    assert conn.execute(text("""SELECT p.key FROM test_case t JOIN project p ON p.id = t.project_id
+        WHERE t.title = 'Day 15 is refused'""")).scalars().all() == ["DEMO"]
+    client.get("/p/REFERENCE/releases")
+    assert "Day 15 is refused" not in client.get("/review/history").text
 
 
 def test_an_app_run_counts_as_asked_for(conn):

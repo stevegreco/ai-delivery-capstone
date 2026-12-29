@@ -256,7 +256,7 @@ def test_a_demo_draft_is_decided_in_the_app_and_never_in_the_reference_project(c
         (SELECT grounded_output_id FROM test_candidate WHERE id = :first) WHERE id = :id"""),
         {"first": int(ref[1:]), "id": int(other[1:])})      # two drafts of one run
     assert "wait for you" in client.get(DEMO).text
-    assert client.get(f"{AT}/decide/{ref}").status_code == client.get(f"/review/{ref}").status_code == 404
+    assert client.get(f"{AT}/decide/{ref}").status_code == 404
     done = decide(client, ref, at=DEMO)
     assert done.status_code == 303 and done.headers["location"].startswith("/story/p/DEMO/D27.01/REQ-901?recorded=")
     after = client.get(done.headers["location"]).text

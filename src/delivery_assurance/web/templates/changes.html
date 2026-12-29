@@ -74,8 +74,8 @@
   {% else %}<p class="li">Nothing in the records is linked to this change.</p>{% endfor %}
   </div>
   {% if work %}
-  <div class="pad">{% if is_reference() and change.requirements %}<div class="row">{{ go("Draft new tests with AI", "/draft?q=" ~ change.requirements[0] ~ "&release=all#tests") }}<span class="sm mut">You see the price before it runs</span></div>
-  {%- else %}<p class="sm mut">AI drafting in this app works on the Reference project only.</p>{% endif %}</div>
+  <div class="pad">{% if can_draft() and change.requirements %}<div class="row">{{ go("Draft new tests with AI", "/draft?q=" ~ change.requirements[0] ~ "&release=all#tests") }}<span class="sm mut">You see the price before it runs</span></div>
+  {%- else %}<p class="sm mut">AI drafting works on the Reference and Demo projects only.</p>{% endif %}</div>
   {% endif %}
 </section>
 
@@ -88,7 +88,7 @@
 <section class="card pad col g12">
   <h2>What the change policy says</h2>
   {% for c in cites %}<blockquote class="quote">{{ c.body }} <span class="cite">{{ c.chunk_id }}</span></blockquote>{% endfor %}
-  <p class="sm mut">{% if not cites %}No passage was found.{% elif not cites[0].type_specific %}General guidance: DOC-07 has no section for this type of change.{% endif %}{% if not is_reference() %} DOC-07 comes from the Reference project's documents.{% endif %}</p>
+  <p class="sm mut">{% if not cites %}No passage was found.{% elif not cites[0].type_specific %}General guidance: DOC-07 has no section for this type of change.{% endif %}{% if not can_draft() %} DOC-07 comes from the Reference project's documents.{% endif %}</p>
 </section>
 </article>
 </div>

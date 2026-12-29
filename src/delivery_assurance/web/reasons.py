@@ -80,10 +80,15 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
     gaps = {g.requirement: g for g in gap_rows(
         conn, [r for r in reasons if r["rule"].startswith("UNCOVERED")], project)}
 
+    drafted = {r["source_ac"]: item_ref("test", r["id"]) for r in reversed(test_rows(conn, project=project))
+               } if any(r["rule"] == "CRITERION_NOT_TESTED" for r in reasons) else {}
     last = {e["test"]: e["action"] for e in test_log.history(conn, project) if e["action"] != "RESULT"}
 
     def next_step(rule: str, req: str, about: str) -> dict:
         """Where people may record results, a reason about a test leads to it on the requirement's page."""
+        if rule == "CRITERION_NOT_TESTED" and project in DRAFTING:
+            return ({"action": "Review draft", "href": f"/review/{drafted[about]}"} if about in drafted
+                    else {"action": "Draft tests", "href": f"/draft/test/{about}"})
         if project not in test_log.PROJECTS or rule not in RUN_STEP:
             return {}
         verb = "Record a result" if rule != "STALE_TEST" or last.get(about) == "KEEP" else "Retire or keep it"
@@ -159,7 +164,7 @@ class GapWork:
 
 
 def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWork]:
-    """Both views read a gap from here. Only a project in DRAFTING has drafts."""
+    """Only a project in DRAFTING has drafts."""
     found = {r: GapWork([], [], [], []) for r in reqs}
     for r in conn.execute(text("""
             SELECT DISTINCT r.external_id AS requirement, t.external_id AS id, t.status
@@ -190,10 +195,10 @@ def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWo
 def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
     """Requirements with no active test, each with the nearest next step: review the AI drafts
     that already wait, look at the tests that aren't active, draft one, or clarify the criteria.
-    Drafting and review work on the reference project only, so elsewhere the step is the requirement."""
+    AI drafts for the projects in DRAFTING only, so elsewhere the step is the requirement."""
     reqs = [g["requirement"] for g in gaps]
     titles, owner = items.titles(conn, reqs, project), owners(conn, reqs, project)
-    work, drafting = gap_work(conn, reqs, project), project == PROJECT
+    work, drafting = gap_work(conn, reqs, project), project in DRAFTING
 
     def step(req: str) -> tuple[str, str, str, str]:
         """what, more, action, href"""
@@ -234,7 +239,7 @@ def criteria_by_requirement(conn: Connection, rows: list[dict], kind: str, proje
     AI drafts to count as already waiting for each: "test" or "ac"."""
     words = items.titles(conn, [r["ac"] for r in rows] + [r["requirement"] for r in rows], project)
     waiting = Counter(r["source_ac"] for r in (test_rows if kind == "test" else ac_rows)(conn, project=project)
-                      if project == PROJECT)    # only its drafts can be reviewed here
+                      if project in DRAFTING)    # the others have no drafts to review
     groups: dict[str, dict] = {}
     for r in sorted(rows, key=lambda r: (r["priority"], r["requirement"])):
         group = groups.setdefault(r["requirement"], {

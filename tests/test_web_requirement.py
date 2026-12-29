@@ -11,6 +11,7 @@ from delivery_assurance import test_log as log
 from delivery_assurance.readiness import assess
 from delivery_assurance.web.requirement import step_list
 from test_web_release import conn, plain  # noqa: F401  (fixture)
+from test_review_tests import generated
 from test_web_reviews import client  # noqa: F401  (fixture)
 from test_web_reviews import conn as database  # noqa: F401  (fixture)
 
@@ -60,6 +61,36 @@ def test_a_test_can_be_retired_kept_and_brought_back(client, conn):
     assert click(client, "TC-901", "RESULT", outcome="PASS", build="build-9002", ran_on=date.today().isoformat()).status_code == 303
     assert ("STALE_TEST", "TC-901") not in rules(conn)
     assert "Recorded by hand by Dana Lee: Because" in client.get(PAGE).text
+
+
+def approved_test(client, conn, ac, title) -> str:
+    """A draft for one criterion, approved with the app's own button. Returns the new test's ID."""
+    made = generated(conn, requirement="REQ-901", source_ac=ac, title=title)
+    conn.execute(text("UPDATE test_candidate SET project = 'DEMO' WHERE id = :id"), {"id": made})
+    seen = re.search(r'name="seen" value="(\d+)"', client.get(f"/review/T{made}").text)[1]
+    done = client.post(f"/review/T{made}/decide", data={"seen": seen, "action": "approve", "reviewer": ME, "note": "Checked"})
+    assert done.status_code == 303
+    return conn.execute(text("SELECT external_id FROM test_case WHERE title = :t"), {"t": title}).scalar_one()
+
+
+def test_the_demo_release_goes_from_not_ready_to_ready(client, conn):
+    """D27.01 with the app's own buttons, following each next step the release page gives."""
+    release = "/p/DEMO/releases/D27.01"
+    page = client.get(release).text
+    assert "4 things to clear" in page and page.count('href="/draft/test/AC-90') == 2
+    for test in ("TC-901", "TC-902"):
+        assert f'href="{PAGE}?release=D27.01#test-{test}"' in page
+        assert click(client, test, "RETIRE").status_code == 303
+    assert assess(conn, "D27.01", "DEMO").decision == "BLOCKED"        # no test at all is worse than an old one
+
+    made = [approved_test(client, conn, "AC-902", "Day 15 is refused"), approved_test(client, conn, "AC-903", "Day 31 is refused")]
+    assert rules(conn) == {("LATEST_RUN_NOT_RUN", t) for t in made}
+    page = client.get(release).text
+    for test in made:
+        assert f'href="{PAGE}?release=D27.01#test-{test}">Record a result' in page
+        assert click(client, test, "RESULT", outcome="PASS", build="build-9002", ran_on=date.today().isoformat()).status_code == 303
+    assert assess(conn, "D27.01", "DEMO").decision == "READY"
+    assert ">Ready</ds-badge>" in client.get(release).text and "Nothing to clear</h2>" in client.get(release).text
 
 
 def test_an_old_page_and_a_bad_form_record_nothing(client, conn):

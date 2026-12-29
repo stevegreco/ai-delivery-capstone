@@ -73,7 +73,7 @@ def view_tools(apps: Apps) -> None:
         with core.redeem(ctx, ACTION, ticket) as subject, plainly():
             ref, who = subject["ref"], core.person(reviewer)
             with core.reading() as conn:        # found first: once decided, it has no place in the queue
-                opened = reviews.load_draft(conn, ref)
+                opened = reviews.load_draft(conn, ref, REFERENCE)
                 following = reviews.place(conn, opened, Filters().around(opened)).next
             form = {"action": action, "reviewer": who, "note": note, "seen": subject["seen"]}
             done = reviews.save_decision(ref, form, core.writing, reviews.choose)
@@ -169,7 +169,7 @@ def draft_reply(ctx: Context, conn: Connection, ref: str, said: str = "", follow
         # Read before the text: a decision made in between then makes the ticket out of date, and
         # can't pass for something the person saw.
         seen = reviews.last_decision(conn, reviews.item_ref(*item))
-        d = reviews.load_draft(conn, ref)
+        d = reviews.load_draft(conn, ref, REFERENCE)
     place = reviews.place(conn, d, Filters().around(d))
     data = draft_data(reviews.facts(conn, d), place, by_assistant(conn, d)) | {"next": following or place.next}
     ticket = core.issue(ctx, ACTION, {"ref": d.ref, "seen": seen}) if data["open"] else None

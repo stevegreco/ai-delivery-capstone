@@ -237,7 +237,7 @@ def save_criteria(conn: Connection, job: Job, draft: ACDraft, call: LLMResult) -
 
 def shown(conn: Connection, ref: str) -> dict:
     """A saved draft as the review pages read it, so both say the same about it."""
-    d = load_draft(conn, ref)
+    d = load_draft(conn, ref, REFERENCE)
     return {"ref": ref, "headline": d.headline, "check": d.state.check_status, "stands": d.verdict,
             "in_the_way": d.in_the_way, "problems": [p["detail"] for p in d.state.problems]}
 

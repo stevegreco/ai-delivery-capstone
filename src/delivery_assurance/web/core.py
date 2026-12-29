@@ -26,10 +26,10 @@ from delivery_assurance.traceability import run_sql
 from delivery_assurance.web.nav import MORE, NAV, current
 from delivery_assurance.web.palettes import PALETTES
 
-# Drafting, review, Ask and the test agent work on this project only (W8-09). The project's own
+# Ask, the release summary and the test agent work on this project only (W8-09). The project's own
 # pages live under /p/{project}/ and take theirs from the address.
 PROJECT = "REFERENCE"
-# Projects AI may draft for in the Guided view (W8-21). Drafts cite the reference documents, so only a
+# Projects AI may draft for, whose drafts are reviewed here (W8-21). Drafts cite the reference documents, so only a
 # project written for those documents belongs here. Sets A to C have documents of their own.
 DRAFTING = (PROJECT, "DEMO")
 FIRST = "DEMO"      # what a new visitor sees
@@ -155,19 +155,28 @@ def chosen_release(request: Request, project: str = PROJECT) -> str:
     return request.cookies.get(f"release-{project}", "")
 
 
-def drafts_to_check(conn: Connection) -> int:
+def working_in(request: Request, conn: Connection, about: str = "") -> str:
+    """The project a review or drafting page is about: its draft's or criterion's, or else the project opened
+    last, if AI may draft for it. `page` reads it back."""
+    last = last_project(request, conn)
+    key = about or (last if last in DRAFTING else PROJECT)
+    request.state.working = projects(conn).get(key, REFERENCE)
+    return key
+
+
+def drafts_to_check(conn: Connection, project: str = PROJECT) -> int:
     """How many drafts /review opens with: the ones people asked for (W8-28)."""
-    refs = {item_ref("ac", r["id"]) for r in ac_rows(conn, project=PROJECT)}
-    refs |= {item_ref("test", r["id"]) for r in test_rows(conn, project=PROJECT)}
-    return len(refs & requested(conn, PROJECT))
+    refs = {item_ref("ac", r["id"]) for r in ac_rows(conn, project=project)}
+    refs |= {item_ref("test", r["id"]) for r in test_rows(conn, project=project)}
+    return len(refs & requested(conn, project))
 
 
 def page(request: Request, name: str, conn: Connection, *, project: str | None = None,
          release: str | None = None, **context) -> HTMLResponse:
     """Render a page. The connection is for the shell: the releases and the drafts waiting.
 
-    The project comes from the address. Without one, the page is about the reference project
-    unless it names another with `project`.
+    The project comes from the address, or from `working_in`. Without either, the page is about the
+    reference project unless it names another with `project`.
 
     A page about one release (or, with "", about all of them) says so with `release`, and that
     choice is kept for the pages that aren't about a release.
@@ -175,24 +184,26 @@ def page(request: Request, name: str, conn: Connection, *, project: str | None =
     ensure_review_tables(conn)
     loaded = projects(conn)
     addressed = getattr(request.state, "project", None)
-    about = addressed or loaded.get(project or PROJECT, REFERENCE)
+    working = getattr(request.state, "working", None)
+    about = addressed or working or loaded.get(project or PROJECT, REFERENCE)
     before = loaded.get(last_project(request, conn), REFERENCE)
+    follows = addressed or (working and before.key in DRAFTING)   # opening it changes the project looked at
     releases = [r["release"] for r in run_sql(conn, "releases", project=about.key)]
     chosen = chosen_release(request, about.key) if release is None else release
-    reference = about.key == PROJECT
+    drafting = about.key in DRAFTING
     site = {"project": about, "releases": releases, "release": chosen if chosen in releases else "",
-            # Set on a reference-only page opened from another project, so the page can say so.
-            "came_from": before if not addressed and before != about else None,
+            # Set on a page that can't show the project it was opened from, so the page can say so.
+            "came_from": before if not follows and before != about else None,
             "changes": conn.execute(text(
                 "SELECT count(*) FROM requirement_change c JOIN project p ON p.id = c.project_id "
                 "WHERE p.key = :project"), {"project": about.key}).scalar_one(),
-            "waiting": drafts_to_check(conn) if reference else 0,
-            "agent_waiting": count_waiting(conn) if reference else 0,
-            "stale": len(stale_approvals(conn, PROJECT)) if reference else 0}
+            "waiting": drafts_to_check(conn, about.key) if drafting else 0,
+            "agent_waiting": count_waiting(conn) if about.key == PROJECT else 0,
+            "stale": len(stale_approvals(conn, about.key)) if drafting else 0}
     SHOWN.set((about.key, frozenset(releases)))
     AI_ITEMS.set(ai_items(conn, about.key))
     response = templates.TemplateResponse(request, name, {"site": site, **context})
-    if addressed:
+    if follows:
         response.set_cookie(PROJECT_COOKIE, about.key, httponly=True, samesite="lax")
     if release is not None:
         response.set_cookie(f"release-{about.key}", release, httponly=True, samesite="lax")
@@ -361,12 +372,12 @@ def href_for(item: str, project: str | None = None) -> str:
 
 
 def is_reference() -> bool:
-    """Whether the page may offer drafting and review, which read the reference project only."""
+    """Whether the page may offer Ask and the release summary, which read the reference project only."""
     return SHOWN.get()[0] == PROJECT
 
 
 def can_draft() -> bool:
-    """Whether a Guided page may offer drafting and review."""
+    """Whether the page may offer drafting and review."""
     return SHOWN.get()[0] in DRAFTING
 
 

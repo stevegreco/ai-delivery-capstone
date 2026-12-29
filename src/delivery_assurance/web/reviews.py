@@ -30,9 +30,9 @@ from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, 
 from delivery_assurance.test_checks import has_placeholder
 from delivery_assurance.test_evidence import resolve
 from delivery_assurance.web import items
-from delivery_assurance.web.core import (PROJECT, db, label, page, read_form, remember_reviewer,
-                                         remembered_reviewer, reviewer_in, writer)
-from delivery_assurance.web.drafting import run_summary
+from delivery_assurance.web.core import (DRAFTING, PROJECT, db, label, page, read_form, remember_reviewer,
+                                         remembered_reviewer, reviewer_in, working_in, writer)
+from delivery_assurance.web.drafting import project_of, run_summary
 
 router = APIRouter(prefix="/review")
 
@@ -123,13 +123,14 @@ class Draft:
         return found
 
 
-def load_draft(conn: Connection, ref: str, project: str = PROJECT) -> Draft:
+def load_draft(conn: Connection, ref: str, project: str | None = None) -> Draft:
+    """One draft of `project`, or of any project AI may draft for."""
     try:
         kind, id_ = parse_item(ref)
         state = load_test(conn, id_) if kind == "test" else load_state(conn, id_)
-        if state.project != project:      # its IDs would be read as the other project's
+        if state.project not in ((project,) if project else DRAFTING):   # its IDs mean something else there
             raise ReviewError(f"draft {ref} belongs to {state.project}. Review it with `uv run review`")
-        return Draft(kind, state, asked=ref.upper() in requested(conn, project))
+        return Draft(kind, state, asked=ref.upper() in requested(conn, state.project))
     except (ValueError, ReviewError) as e:
         raise HTTPException(404, str(e)) from e
 
@@ -207,22 +208,20 @@ class Place:
     total: int
     previous: str | None      # both wrap around, so a skipped draft comes up again
     next: str | None
-    drafts: list[Draft]       # the ones it stands among, for the list beside it
-
-    @property
-    def groups(self) -> list[tuple[str, list[Draft]]]:
-        return by_requirement(self.drafts)
+    drafts: list[Draft]       # the ones it stands among
+    replaced: bool            # undecided, but a newer run's drafts wait instead
 
 
 def place(conn: Connection, d: Draft, filters: Filters) -> Place:
-    drafts = [x for x in waiting(conn) if x.kind == d.kind]
+    drafts = [x for x in waiting(conn, d.state.project) if x.kind == d.kind]
     near = [x for x in drafts if filters.keep(x)]
     shown = [x.ref for x in near]
     # Start from every draft of its kind: it may be outside the filters it was opened with.
     at = next((i for i, x in enumerate(drafts) if x.ref == d.ref), len(drafts))
     others = [x.ref for x in drafts[at + 1:] + drafts[:at] if filters.keep(x)]
     return Place(shown.index(d.ref) + 1 if d.ref in shown else None, len(shown),
-                 others[-1] if others else None, others[0] if others else None, near)
+                 others[-1] if others else None, others[0] if others else None, near,
+                 d.state.status == "DRAFT" and at == len(drafts))
 
 
 def just_recorded(conn: Connection, id_: int | None) -> dict | None:
@@ -242,7 +241,7 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
           drafted: int | None = None, conn: Connection = Depends(db)):
     """The two jobs, each with the drafts waiting for it, from each AC's latest generation run. It opens with
     the drafts people asked for; the others are one link away (W8-28)."""
-    drafts = waiting(conn)
+    drafts = waiting(conn, working_in(request, conn, project_of(conn, filters.ac)))
     shown = [d for d in drafts if filters.keep(d)]
     jobs = [Job(kind, [d for d in shown if d.kind == kind]) for kind in ("ac", "test")]
     return page(request, "review_queue.html", conn, jobs=jobs, shown=len(shown),
@@ -254,7 +253,7 @@ def queue(request: Request, filters: Filters = Depends(), recorded: int | None =
 def history(request: Request, conn: Connection = Depends(db)):
     """Every decision on every draft, newest first. The table is append-only."""
     ensure_review_tables(conn)
-    rows = decisions(conn, project=PROJECT)
+    rows = decisions(conn, project=working_in(request, conn))
     days = [(day, list(group)) for day, group in groupby(rows, key=lambda r: r["decided_at"].date())]
     return page(request, "review_history.html", conn, days=days, total=len(rows),
                 counts=Counter(r["action"] for r in rows))
@@ -264,10 +263,11 @@ def history(request: Request, conn: Connection = Depends(db)):
 def stale(request: Request, conn: Connection = Depends(db)):
     """Approvals made on another version of their requirement: the list `review stale` prints."""
     ensure_review_tables(conn)
-    rows = stale_approvals(conn, PROJECT)
+    project = working_in(request, conn)
+    rows = stale_approvals(conn, project)
     title_ids = [r["external_id"] for r in rows] + [r["requirement"] for r in rows]
     return page(request, "review_stale.html", conn, rows=rows,
-                item_titles=items.titles(conn, title_ids, PROJECT))
+                item_titles=items.titles(conn, title_ids, project))
 
 
 @router.get("/{ref}", response_class=HTMLResponse)
@@ -308,8 +308,8 @@ def change(tx: Connection, d: Draft, reviewer: str, form: dict) -> int:
     return (edit_test if d.kind == "test" else edit)(tx, d.state.id, reviewer, note(form), **changes)[0]
 
 
-def save_decision(ref: str, form: dict, begin, act, project: str = PROJECT) -> int:
-    """Both views record a decision here: `act` is choose or change. One transaction on a locked
+def save_decision(ref: str, form: dict, begin, act, project: str | None = None) -> int:
+    """Every decision on a draft is recorded here, from the app or from Claude: `act` is choose or change. One transaction on a locked
     draft. ReviewError: refused, and nothing was written."""
     reviewer = reviewer_in(form)
     if not reviewer:
@@ -385,7 +385,7 @@ def last_decision(conn: Connection, ref: str) -> str:
 
 
 def facts(conn: Connection, d: Draft) -> dict:
-    """What a draft rests on, for a page that shows it: both views use the same."""
+    """What a draft rests on, for a page or a view in Claude that shows it."""
     s, history = d.state, decisions(conn, (d.kind, d.state.id))
     source = conn.execute(text("""
         SELECT a.criterion, a.status FROM acceptance_criterion a
@@ -405,6 +405,8 @@ def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
                recorded: int | None = None, refused: str | None = None, form: dict | None = None,
                editing: bool = False) -> HTMLResponse:
     s, form, filters = d.state, form or {}, filters.around(d)
+    working_in(request, conn, s.project)
+    d.standing = requirement_standing(conn, s.project).get(s.requirement, {})
     return page(request, "review_draft.html", conn, **facts(conn, d), refused=refused, form=form,
                 editing=editing and s.status == "DRAFT" and d.verdict != "reject",
                 filters=filters, place=place(conn, d, filters), done=just_recorded(conn, recorded),

@@ -16,13 +16,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, text
 
 from delivery_assurance.ac_generation import Target, build_target_pack, load_target
-from delivery_assurance.drafting_runs import STEPS, Refused, latest_run, read_run, runs_going, start
+from delivery_assurance.drafting_runs import STEPS, Refused, ask_to_stop, latest_run, read_run, runs_going, start
 from delivery_assurance.grounding import EvidencePack
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, requirement_standing, test_rows
 from delivery_assurance.test_evidence import build_test_pack, load_test_target
-from delivery_assurance.web.core import (PROJECT, chosen_release, db, engine, page, read_form,
-                                         remembered_reviewer, templates, writer)
+from delivery_assurance.web.core import (DRAFTING, PROJECT, chosen_release, db, engine, page, read_form,
+                                         remembered_reviewer, templates, working_in, writer)
 from delivery_assurance.web.reasons import criteria_by_requirement
 
 router = APIRouter(prefix="/draft")
@@ -96,22 +96,32 @@ def prepare(conn: Connection, kind: Kind, ac: str, focus: str = "", project: str
                len(rows(conn, ac=ac, project=project)))
 
 
+def project_of(conn: Connection, ac: str) -> str:
+    """The project of a criterion or requirement named in an address, among those AI may draft for. "" if none."""
+    return conn.execute(text("""
+        SELECT p.key FROM requirement r JOIN project p ON p.id = r.project_id
+        LEFT JOIN acceptance_criterion a ON a.requirement_id = r.id
+        WHERE :item IN (a.external_id, r.external_id) AND p.key = ANY(:keys)
+        ORDER BY p.id LIMIT 1"""), {"item": ac, "keys": list(DRAFTING)}).scalar() or ""
+
+
 @router.get("", response_class=HTMLResponse)
 def hub(request: Request, release: str | None = None, q: str = "", conn: Connection = Depends(db),
         begin=Depends(writer)):
     """Starting point for drafting: approved ACs missing a test, draft ACs to rewrite, and a picker."""
     ensure_review_tables(conn)
+    project = working_in(request, conn, project_of(conn, q.strip()))
     with begin() as writing:
-        going = runs_going(writing, PROJECT)
+        going = runs_going(writing, project)
     valid_releases = [r[0] for r in conn.execute(text(
         "SELECT rel.external_id FROM release rel JOIN project p ON p.id = rel.project_id "
-        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": PROJECT})]
+        "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": project})]
     if release == "all":
         active_release = ""
     elif release in valid_releases:
         active_release = release
     else:
-        fallback = chosen_release(request)
+        fallback = chosen_release(request, project)
         active_release = fallback if (release is None and fallback in valid_releases) else ""
 
     rel = active_release or None
@@ -132,17 +142,17 @@ def hub(request: Request, release: str | None = None, q: str = "", conn: Connect
            )
         GROUP BY a.id, r.id
         ORDER BY r.priority, r.external_id, a.external_id
-    """), {"project": PROJECT, "release": rel}).mappings().all()
+    """), {"project": project, "release": rel}).mappings().all()
 
     needle = q.strip().lower()
     all_acs = [row for row in rows if not needle or any(
         needle in (row[k] or "").lower() for k in ("ac", "criterion", "requirement", "requirement_title"))]
-    standing = requirement_standing(conn, PROJECT)
+    standing = requirement_standing(conn, project)
 
     def job(kind: str, acs: list) -> dict:
         """Its criteria by requirement: first those that keep a release blocked, then the rest."""
         groups = [g | {"blocks": standing[g["requirement"]]["blocks"]}
-                  for g in criteria_by_requirement(conn, acs, kind, PROJECT)]
+                  for g in criteria_by_requirement(conn, acs, kind, project)]
         return {"total": len(acs), "cost": KINDS[kind].cost, "first": [g for g in groups if g["blocks"]],
                 "rest": [g for g in groups if not g["blocks"]]}
 
@@ -167,20 +177,30 @@ def run_page(request: Request, run_id: int, begin=Depends(writer)):
     """One run, going or ended. While it goes, draft_run.js keeps the page up to date."""
     with begin() as conn:
         run = run_or_404(conn, run_id)
+        working_in(request, conn, run["project"])
         try:
             target = load_target(conn, run["ac"], run["project"])
         except KeyError:                 # a reload of the data dropped the criterion; the run stays
             target = None
-        return page(request, "draft_run.html", conn, target=target, **run_context(run))
+        return page(request, "draft_run.html", conn, target=target, **run_context(conn, run))
 
 
 @router.get("/runs/{run_id}/live", response_class=HTMLResponse)
 def run_live(request: Request, run_id: int, begin=Depends(writer)):
     """The part of the run page that changes, for draft_run.js to ask for every second."""
     with begin() as conn:
-        run = run_or_404(conn, run_id)
-    return templates.TemplateResponse(request, "draft_run_live.html", run_context(run),
+        context = run_context(conn, run_or_404(conn, run_id))
+    return templates.TemplateResponse(request, "draft_run_live.html", context,
                                       headers={"Cache-Control": "no-store"})
+
+
+@router.post("/runs/{run_id}/stop")
+def stop_run(request: Request, run_id: int, begin=Depends(writer)):
+    """Free: the run ends before its next paid step. The run's page shows when it has."""
+    with begin() as conn:
+        run_or_404(conn, run_id)
+        ask_to_stop(conn, run_id, remembered_reviewer(request))
+    return RedirectResponse(f"/draft/runs/{run_id}", status_code=303)
 
 
 def run_or_404(conn: Connection, run_id: int) -> dict:
@@ -190,9 +210,14 @@ def run_or_404(conn: Connection, run_id: int) -> dict:
     return run
 
 
-def run_context(run: dict) -> dict:
+def run_context(conn: Connection, run: dict) -> dict:
+    """The run's facts. `left`: how many of its drafts still wait for a decision."""
+    rows = test_rows if run["kind"] == "test" else ac_rows
+    waiting = {r["id"] for r in rows(conn, ac=run["ac"], project=run["project"])}
+    made = conn.execute(text(f"SELECT id FROM {KINDS[run['kind']].table} WHERE grounded_output_id = :id"),
+                        {"id": run["output_id"]}).scalars()
     return {"run": run, "kind": KINDS[run["kind"]], "about": ABOUT, "said": said(run),
-            "ended": ended(run)}
+            "ended": ended(run), "left": len(waiting & set(made))}
 
 
 def ended(run: dict) -> str:
@@ -221,10 +246,11 @@ def said(run: dict) -> str:
 def show_preview(request: Request, conn: Connection, begin, kind: Kind, ac: str, focus: str,
                  refused: str | None = None) -> HTMLResponse:
     # Before the preview reads `seen`: a run that ends in between can only make this page out of date.
+    project = working_in(request, conn, project_of(conn, ac))
     with begin() as writing:
-        going = next((r for r in runs_going(writing, PROJECT)
+        going = next((r for r in runs_going(writing, project)
                       if (r["kind"], r["ac"]) == (kind.key, ac)), None)
-    return page(request, "draft.html", conn, job=prepare(conn, kind, ac, focus), going=going,
+    return page(request, "draft.html", conn, job=prepare(conn, kind, ac, focus, project), going=going,
                 steps=STEPS[kind.key], about=ABOUT, refused=refused)
 
 
@@ -242,7 +268,8 @@ def draft(request: Request, ac: str, kind: Kind = Depends(kind_of), form: dict =
     focus = form.get("focus", "")
     try:
         started = start(engine(), kind.key, ac, seen=form.get("seen"), focus=focus,
-                        started_by=remembered_reviewer(request), project=PROJECT)
+                        started_by=remembered_reviewer(request),
+                        project=working_in(request, conn, project_of(conn, ac)))
     except KeyError as e:
         raise HTTPException(404, f"unknown acceptance criterion {ac}") from e
     except Refused as e:

@@ -232,7 +232,7 @@ def run_context(conn: Connection, run: dict, at: str) -> dict:
     ids = set(conn.execute(select(own.id).where(own.grounded_output_id == run["output_id"])).scalars())
     made = [d.ref for d in reviews.waiting(conn, run["project"]) if d.kind == run["kind"] and d.state.id in ids] if ids else []
     on = f"{at}/decide/{made[0]}" if made else at if run["drafts"] else f"{at}/draft/{run['kind']}/{run['ac']}"
-    return {**drafting.run_context(run), "at": at, "left": len(made), "on": "" if run["going"] else on}
+    return {**drafting.run_context(conn, run), "at": at, "left": len(made), "on": "" if run["going"] else on}
 
 
 @router.get(PREFIX + "/runs/{run_id}", response_class=HTMLResponse)

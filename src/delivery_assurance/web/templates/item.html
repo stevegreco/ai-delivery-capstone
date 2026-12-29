@@ -27,7 +27,7 @@
 </section>
 {% endif %}
 
-{% if rec.kind == "AC" and is_reference() %}
+{% if rec.kind == "AC" and can_draft() %}
 <section class="card pad col g12">
   <h2>Draft with AI</h2>
   <p>The preview is free. Drafts go to <ds-link href="/review">AI drafts</ds-link> and don't count until a person approves them.</p>
