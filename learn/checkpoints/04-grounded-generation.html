@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 04 · W5-01 to W5-04 · updated Dec 9 with W5-03</div>
+  <div class="kicker">Checkpoint 04 · W5-01 to W5-04, W8-18 · updated Dec 29 with W8-18</div>
   <h1>The model only says what a cited passage supports, and code checks that before anyone sees it</h1>
   <p class="lede">Grounded answers (W5-01) and generated acceptance criteria (W5-02) share one pipeline: a numbered evidence pack, cited output, deterministic checks that block, a judge that flags, and a provenance record. Generated tests (W5-03) follow the same pattern, starting from approved ACs. A human review gate (W5-04) decides what enters the traceability graph. After reading this you can answer the reviewer's question: how do you stop the model inventing business rules?</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -108,6 +108,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p><code>uv run review</code> lists the DRAFT candidates from each AC's latest run. <code>show</code> displays a candidate's text, citations, check, judge verdict, classifier label and the model's open questions. <code>approve</code>, <code>edit</code> and <code>reject</code> each write one append-only <code>review_decision</code> row: reviewer, timestamp, before and after text, a unified diff, a note, and the requirement version the reviewer saw. Approving inserts the text into <code>acceptance_criterion</code> as <b>AI_APPROVED</b> (<code>AC-0044-G1</code>), next to the AC it rewrites, in the same transaction. An edit re-runs the free citation and number checks. <code>rebuild-db</code> puts approved rows back after every reload. The database enforces the gate: an AI row in core without a <code>review_decision_id</code> is refused (CHECK <code>ai_has_review</code>).</p>
   <h3>Generated tests (W5-03)</h3>
   <p><code>uv run gen-tests</code> takes an <b>approved</b> AC and builds a pack from the documents, the API endpoints in the requirement's domain and the payment samples. The model writes at most 5 tests. Each has a type, setup, steps, an expected result, citations and a list of values. Every value is labelled by origin: <b>STATED</b>, <b>SAMPLE</b>, <b>DERIVED</b> (one step past a stated limit) or <b>PLACEHOLDER</b>. Code verifies the first three, and a judge checks whether the cited items support the expected result. Drafts go to <code>test_candidate</code> and through the same <code>uv run review</code> gate, with IDs like <code>T72</code>. Approving one adds an ACTIVE test and its trace link to the AC in one transaction.</p>
+  <h3>Answers that lead with the answer (W8-18)</h3>
+  <p>A correct answer read like an audit log: a warning, then caveats, with the judge's reasons between the sentences. <code>LEAD_RULE</code> in the answer prompt now makes the first claim the direct answer. It is cited and judged like any other claim. <code>reading()</code> in <code>web/ask.py</code> sorts the claims for both answer pages: the first claim is the headline if the judge supported it, and other doubted claims move to "Check before relying on these", each with the passage it was judged against. If the first claim is doubted, the warning goes above it and it loses the headline style.</p>
 </section>
 
 <section id="decisions">
@@ -132,6 +134,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Where values come from (W5-03 D4)</td><td>An origin label on every value, verified by code</td><td>Trust the model's values</td><td>Answers "which values came from the spec, and which did the model guess?"</td></tr>
       <tr><td>Placeholders at approval (W5-03 D7)</td><td>Refused in the expected result; a note if in setup or steps</td><td>Allow with a note everywhere</td><td>Without an expected result, nobody can pass or fail the test. ADR 0002 amendment</td></tr>
       <tr><td>Scoring G-005 and G-009 (W5-03 D8)</td><td>An LLM matches expected items to tests; code decides PASS</td><td>An LLM grades the whole set</td><td>The verdict stays a rule you can read. ADR 0006 amendment</td></tr>
+      <tr><td>Where the direct answer comes from (W8-18)</td><td>The first claim, cited and judged</td><td>A summary field; a rewrite after the check; layout only</td><td>A summary repeats the claims and needs its own check, a rewrite would be unchecked, and layout can't add an answer nobody wrote</td></tr>
+      <tr><td>A doubted first claim (W8-18)</td><td>Warn above it, show its passage</td><td>Hide it</td><td>The judge can be wrong, and hiding would lose a correct answer</td></tr>
       <tr><td>Judge model</td><td>Same model as the answer by default; <code>--judge-model</code> available</td><td>Cheaper judge by default</td><td>Sonnet judged differently, and there's no judge eval set to choose by <span class="open">open</span></td></tr>
     </tbody>
   </table></div>
@@ -186,6 +190,17 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>v2 added two rules: keep undocumented details out of the expected result, and test each condition of a rule being broken. These are single runs on a demo set, not rates. Nothing was BLOCKED in either run, so only the unit tests show the deterministic checks working. Approvable means the gate would accept it, not that a reviewer has. Full output: <code>eval/results/test-generation.md</code>.</p>
+  <h3>W8-18: answers before and after</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Haiku 5.5, 10 questions, 6 runs each</th><th class="num">Old prompt</th><th class="num">New prompt</th></tr></thead>
+    <tbody>
+      <tr><td>Claims supported</td><td class="num">216/223 (97%)</td><td class="num">147/156 (94%)</td></tr>
+      <tr><td>First claims supported</td><td class="num">54/57 (95%)</td><td class="num">47/52 (90%)</td></tr>
+      <tr><td>Blocked answers</td><td class="num">0</td><td class="num">1</td></tr>
+      <tr><td>Claims per answer</td><td class="num">3.7</td><td class="num">2.6</td></tr>
+    </tbody>
+  </table></div>
+  <p>Answers got shorter and more direct, at a small cost in supported claims. The prompt was tuned on these same 10 questions, so the numbers describe fit. Whether a first sentence answers its question is for a person to judge: <code>eval/results/answer-comparison.md</code> lists them side by side.</p>
 </section>
 
 <section id="code">
@@ -195,6 +210,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>W5-02: <code>ac_generation.py</code> (<code>QUALITY_QUERIES</code>, <code>build_target_pack</code>, prompt v2, <code>check_numbers</code>, <code>run_one</code>), <code>ac_candidate.py</code>, <code>gen_ac_cli.py</code>; tests <code>test_ac_generation.py</code></li>
     <li>W5-04: <code>review.py</code> (state, re-check, approve/edit/reject), <code>review_decision.py</code>, <code>review_graph.py</code> (<code>materialize</code>, used by approve and rebuild-db), <code>review_cli.py</code>; CHECKs in <code>models.py</code> <code>ai_origin_checks()</code>; tests <code>test_review.py</code></li>
     <li>W5-03: <code>test_evidence.py</code> (pack), <code>test_generation.py</code> (prompts, <code>run_tests</code>), <code>test_checks.py</code> (value, number and API checks), <code>test_candidate.py</code>, <code>gen_tests_cli.py</code>, <code>review_tests.py</code>, <code>golden_tests.py</code> (scorer); tests <code>test_test_generation.py</code>, <code>test_review_tests.py</code>, <code>test_golden_tests.py</code></li>
+    <li>W8-18: <code>grounding.py</code> (<code>LEAD_RULE</code>, <code>cited_passage</code>), <code>web/ask.py</code> (<code>reading</code>), <code>eval_answers.py</code> (<code>uv run eval-answers</code>); tests <code>test_web_answers.py</code></li>
     <li>Results: <code>eval/results/test-generation.md</code>, <code>eval/results/ac-generation.md</code> (run output and document gaps), <code>eval/results/review-gate.md</code></li>
     <li>Full stories: <a href="https://claude.ai/artifact/NkSyukHjSRvG8N8fJGfMDT">W5-01 walkthrough</a> · <a href="https://claude.ai/artifact/NRVBFEwhwBvy1hDaUYWvzs">W5-02 walkthrough</a></li>
   </ul>
@@ -293,6 +309,24 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: the Dec 15 match check in <code>eval/results/test-generation.md</code>. Two of 18 matches were wrong; no v2 result changed.</p>
     <p class="now"><b>Now:</b> code decides PASS, but an LLM does the matching and has no labelled set. <code>docs/review-process.md</code> says how to check it. Claude did this first check, so it isn't independent. Since Dec 15 the app has a page for it (W8-05, <a href="https://claude.ai/artifact/WQVhr2XEyCARogSCgEQNG7">Checkpoint 06</a>). <span class="open">needs an independent check</span></p>
   </div>
+  <div class="gotcha">
+    <h3>A blank line made the judge reject the truth</h3>
+    <p>The judge marked "A gateway timeout does not prove that authorization failed" as not supported, although the cited passage says exactly that. The sentence is in the passage's second paragraph. The judge's input labelled where a passage began but not where it ended.</p>
+    <p class="ev">Evidence: the saved answer replayed on Haiku 5.5. Wrong 20 of 20 times as it was, right 20 of 20 with each passage in <code>&lt;passage&gt;</code> tags. Three false claims were still flagged every time. Sonnet 5.6 and Opus 5.5 read the old layout correctly, 5 of 5 each.</p>
+    <p class="now"><b>Now:</b> every passage has a closing tag, for both judges. The answer judge had never been measured: W6-03 chose Haiku on drafted tests only. It still has no labelled set. <span class="open">open</span></p>
+  </div>
+  <div class="gotcha">
+    <h3>"Answer directly" broke the questions with no answer</h3>
+    <p>With the first version of the rule, the model used its first claim to say that the documents don't say. That claim had nothing to cite, so the citation check blocked the whole answer.</p>
+    <p class="ev">Evidence: 6 of 30 answers blocked in the first comparison, against 0 with the old prompt.</p>
+    <p class="now"><b>Now:</b> the rule says a claim is about the subject, never about the pack, and gaps go in <code>not_covered</code>. In the last run 1 answer was blocked. A few first claims still talk about the pack.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The judge doesn't see the question either</h3>
+    <p>It marked a correct "No, AI-generated tests are only proposals…" as PARTIAL because the passage contains no "No".</p>
+    <p class="ev">Evidence: judge reasons from the third of four comparison runs.</p>
+    <p class="now"><b>Now:</b> unchanged. Showing the judge the question is a change to the checker, so it needs its own decision and test. <span class="open">open</span></p>
+  </div>
 </section>
 
 <section id="questions">
@@ -306,6 +340,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>A requirement changes after one of its generated ACs was approved. What should happen to the approval, and which part of the system decides?</li>
     <li>In a generated boundary test, how do you tell which values came from the spec and which the model guessed? What stops a guess being labelled STATED?</li>
     <li>v2 turned G-005 green and G-009 red. What would you need to see before calling v2 better than v1?</li>
+    <li>The judge flags the first sentence of an answer. What does the reader see, and why isn't the sentence hidden?</li>
   </ol>
   <p class="lede">Journal prompt: say the difference between BLOCKED and FLAGGED in your own words, then pick the one gotcha above that would worry you most in production.</p>
 </section>
