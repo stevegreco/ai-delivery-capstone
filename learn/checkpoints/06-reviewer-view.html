@@ -180,6 +180,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Worked out by fixed rules</td><td>A query over the records. The same data always gives the same answer</td><td>The decision, the out-of-date tests</td></tr>
     </tbody>
   </table></div>
+  <h3>The same labels on every page (W8-28)</h3>
+  <p>The Guided and Records pages now use the same three labels. One sits at the top of each block. A row gets its own when its source differs, because lists mix criteria that people wrote with criteria that AI wrote and a person approved. Those rows say "Written by AI, approved by" and the person's name. Policy passages say "From your documents". Projects, Runs and cost, and AI quality hold one kind of content, so they have none.</p>
+  <p>The review queue opens with the drafts people asked for. Drafts from the command line are behind "Other drafts".</p>
   <p>Two actions are new, both in the demo project only. A person can <b>record a test result</b> (outcome, build, day, evidence, name) and <b>retire an out-of-date test</b> or keep it for a new run. Both are entries in <code>test_log</code>, a table that only grows and that <code>rebuild-db</code> never drops.</p>
 </section>
 
@@ -225,6 +228,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Where a new result comes from (W8-27, ADR 0015)</td><td>A person records it by hand, and the page says so</td><td>Importing a results file, or building a small refund service to test</td><td>It is the smallest honest option: the app never claims to have run anything</td></tr>
       <tr><td>What happens to an out-of-date test (W8-27)</td><td>A person retires or keeps it, with a reason</td><td>Retiring it when the rule changes</td><td>A date can show that a pass is old. It can't show that the test is wrong</td></tr>
       <tr><td>What needs a test (W8-27)</td><td>Every approved criterion, in the demo project only</td><td>One test per requirement, as elsewhere</td><td>One test could make a requirement with two criteria look proven. Elsewhere the rule would change the evaluation's answer key</td></tr>
+      <tr><td>How approved AI text is marked in a list (W8-28)</td><td>Each such row has its own label, with the approver's name</td><td>One label at the top of the list</td><td>One label would be wrong for some of the rows. Approval says who accepted a text, not who wrote it</td></tr>
+      <tr><td>Which drafts the queue opens with (W8-28)</td><td>Those asked for in the app or from Claude. The others are one link away</td><td>Deleting the samples, or marking each one</td><td>Nothing is lost. Older drafts carry no mark that tells a sample from real work</td></tr>
       <tr><td>Old tests that were never activated (W8-17)</td><td>Draft new ones from the approved criterion</td><td>A button that activates the old test</td><td>Activating is a new kind of approval and would need its own record</td></tr>
     </tbody>
   </table></div>
@@ -326,6 +331,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>The release story (W8-27)</h3>
   <p>Checked on Dec 29 in the browser, on a scratch database. The demo release <code>D27.01</code> went from "Not yet" to "Yes" with the page's own buttons: two tests retired, two drafts approved, two results recorded. The records view showed the same decision. The test suite covers the same path.</p>
   <div class="limit"><b>What it doesn't show:</b> that the refund rule works. No software was tested. The two drafts were written by hand for the check, so it made no paid AI call, and the results are made up.</div>
+  <h3>Labels on every page (W8-28)</h3>
+  <p>Checked on Dec 29 in the browser on a scratch database, with one criterion and one test that AI drafted and a made-up reviewer approved. Both kept their label in lists, in the history and on their own pages. At phone width no label ran off the 14 pages checked.</p>
+  <div class="limit"><b>What it doesn't show:</b> that every block is labelled. The tests check named pages and forbid the old phrases. A new block without a label would not fail them.</div>
 </section>
 
 <section id="code">
@@ -353,6 +361,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
       <tr><td>The guided view (W8-17)</td><td class="mono">src/delivery_assurance/web/guided/, templates/guided/, static/guided.css, tests/test_web_guided*.py</td></tr>
       <tr><td>The release story (W8-27)</td><td class="mono">web/guided/story.py, templates/guided/story.html, tests/test_story.py</td></tr>
+      <tr><td>The source labels (W8-28)</td><td class="mono">templates/labels.html, static/labels.css, web/core.py ai_items(), tests/test_web_labels.py</td></tr>
+      <tr><td>Which drafts were asked for</td><td class="mono">review_queue.requested()</td></tr>
       <tr><td>Results and retired tests</td><td class="mono">src/delivery_assurance/test_log.py</td></tr>
       <tr><td>The criterion rule</td><td class="mono">sql/readiness/untested_criteria.sql</td></tr>
       <tr><td>Draft with AI hub</td><td class="mono">templates/draft_hub.html, review_queue.requirement_standing()</td></tr>
@@ -518,6 +528,16 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>A new status opened a door for the source files (W8-27)</h3>
     <p class="ev">Adding <code>RETIRED</code> to the allowed test statuses also let a source file arrive with it. An existing loader test, which uses that value as its example of a bad one, failed and showed it.</p>
     <p class="now"><b>Now:</b> <code>APP_ONLY</code> in <code>models.py</code> lists values that only a person in the app can set, and the loader still rejects them.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The database knew, and the page didn't say (W8-28)</h3>
+    <p class="ev">Every approved AI criterion and test already had <code>origin = 'AI_APPROVED'</code> and the approver's name. Most pages listed them like loaded rows.</p>
+    <p class="now"><b>Now:</b> each page looks up its project's AI items once, and one shared template macro adds the label. Storing where a text came from is not enough. Every place that shows it has to ask.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A shared filter reached further than the page (W8-28)</h3>
+    <p class="ev">The queue in Claude uses the web page's filter. When the page began to hide other drafts, Claude's queue went empty in a test.</p>
+    <p class="now"><b>Now:</b> Claude's queue asks for both kinds, because the decision was only about the page. Whether it should follow is still open.</p>
   </div>
 </section>
 

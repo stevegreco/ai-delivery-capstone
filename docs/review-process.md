@@ -20,7 +20,7 @@ To use the app, run `uv run serve` and open http://localhost:8000.
 
 1. Open an acceptance criterion's page and choose **Draft better criteria** or **Draft tests**. Tests need an APPROVED criterion. (Terminal: `uv run gen-ac --ac AC-0069`, `uv run gen-tests --ac AC-0069`.)
 2. **Check the evidence before paying.** This step is free. If the passages miss the point, the drafts will too. For tests, type a focus and choose **Update evidence**.
-3. **Look for the "Replaces" warning.** The queue shows only a criterion's latest run, so undecided drafts from the run before leave it.
+3. **Look for the "Replaces" warning.** The queue shows only a criterion's latest run, so undecided drafts from the run before leave it. It opens with the drafts people asked for in the app or from Claude. Drafts from the command line are behind **Other drafts**.
 4. Choose **Write drafts (paid)**. It takes up to a minute, then opens the new drafts in the queue.
 
 ## Find approvals that went stale

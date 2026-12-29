@@ -18,7 +18,7 @@ The order is deliberate:
 
 **Being built:** W8-27, one page per release story.
 
-**Next:** W8-28, the source labels on every page. Its design choices wait for approval.
+**Built, not merged:** W8-28, the source labels on every page.
 
 ### Remaining work, in order
 

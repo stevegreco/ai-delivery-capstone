@@ -548,11 +548,11 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-28 · Source labels on every page
 `week-8` `build`
-**Status:** Not started, choices wait for approval · supporting tier
+**Status:** Built, Dec 29, not merged · supporting tier
 > **Added Dec 29.** W8-27 put the three source labels on the release story and the draft page. The other pages still show AI text beside records without saying which is which ([ADR 0015](../adr/0015-one-page-release-story.md), D5).
 - **Learn:** Tracking where a text came from after it has been approved, copied and listed somewhere else.
 - **Do:** Use the same three labels, "From your records", "Written by AI" and "Worked out by fixed rules", on the remaining Guided pages and on the Records pages.
-- **To decide:** what counts as a record, how approved AI text is marked in a list, which pages need no label, and whether sample drafts made from the command line leave the review queue.
+- **Decided (Dec 29, by Steve):** the seven choices in [ADR 0015](../adr/0015-one-page-release-story.md#labels-on-every-page-w8-28), L1–L7.
 - **Not in this issue:** the views inside Claude, and any new page.
 - **Done when:** every page that mixes sources labels each block, AI text never sits beside records without its label, each label has words and an icon as well as its color, and tests check it.
 - **Check yourself:** A list mixes criteria that people wrote with criteria that AI wrote and a person approved. Why isn't one label at the top enough?

@@ -38,9 +38,24 @@ Choices made while building:
 | B6 | A result keeps the day the test ran, never a later one | A run from before the change, recorded today, must still count as out of date |
 | B7 | A test that AI drafted keeps its AI label after approval | Approval says who accepted it, not who wrote it |
 
+## Labels on every page (W8-28)
+
+Approved by Steve on 2026-12-29, before the build. This section was drafted by Claude and waits for Steve's review.
+
+| # | Decision | Choice |
+|---|---|---|
+| L1 | Where a label goes | At the top of each block, and on any row whose source differs from its block |
+| L2 | Approved AI text | "Written by AI, approved by Dana" wherever it appears: lists, history and item pages too |
+| L3 | Passages from policies | The records icon and style, worded "From your documents" |
+| L4 | What people type, such as a decision note or an accepted risk | It counts as a record and is always shown with the person's name |
+| L5 | Pages with one kind of content: Projects, Runs and cost, AI quality | No labels |
+| L6 | The Records pages | The same labels as the Guided pages. Their violet AI badge and their own phrases for fixed rules are gone |
+| L7 | The review queue | `/review` and its count in the sidebar show the drafts people asked for in the app or from Claude. The rest are behind one "Other drafts" link, and nothing is deleted |
+
 ## Consequences
 
 - `D27.01` can go from `REVIEW_REQUIRED` to `READY` in the app. Between the two it can be `BLOCKED`: with both old tests retired and no new one approved, the requirement has no test at all.
 - **A result by hand is a claim.** The app has no sign-in and runs nothing, so it can only say who recorded what. The label says so.
 - **One test per criterion doesn't prove both sides of a limit.** `AC-902` has two edges, day 14 and day 15, and one test satisfies the rule. The person approving still has to look.
+- **"Other drafts" can hold real work.** A draft doesn't say that it is a sample, so drafts someone wrote from the command line, and app drafts from before W8-16, are there too. The queue in Claude still lists every draft.
 - Core schema: a run may come from `test_log` instead of a source file, `test_case` gains `RETIRED` and `acceptance_criterion` gains `SUPERSEDED`. **An existing database needs `uv run rebuild-db` once.** Reviews, accepted risks and drafts survive it.
