@@ -527,7 +527,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-26 · AI quality, models and cost from Claude
 `week-8` `build` `eval`
-**Status:** Built, in review · supporting tier
+**Status:** Done (#82) · supporting tier
 > **Added Dec 29.** The web app shows which model does each job and what the AI has cost. From Claude, nobody could ask.
 - **Learn:** Giving an assistant numbers it can repeat safely: each with its source, and "unknown" where nothing was measured.
 - **Do:** Add one free, read-only tool, `get_ai_quality`, over the same function as the AI quality page. It answers in text: a summary, or one part in detail (models, usage, golden, search). Also fix two replies that named the same requirement or test twice.
