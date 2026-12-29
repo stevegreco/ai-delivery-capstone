@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 29 with the guided view</div>
+  <div class="kicker">Checkpoint 00 · System overview · living page, last updated Dec 29 with the app inside an assistant</div>
   <h1>Facts come from SQL; words come from a model that has to cite them</h1>
   <p class="lede">The whole system on one page: what it's made of, the principles every part follows, what's built and what's planned, and where each question from the final defense is answered. This is the source for the final presentation. Each checkpoint adds its piece here when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#picture">The picture</a><a href="#principles">Principles</a><a href="#stack">Stack</a><a href="#status">Built and planned</a><a href="#story">End-to-end story</a><a href="#defense">Defense tracker</a><a href="#numbers">Numbers</a><a href="#limits">Limits</a></nav>
@@ -157,6 +157,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Embeddings</td><td><code>fastembed</code> + BGE-small, local</td><td>Free, no key, repeatable</td><td>ADR 0004</td></tr>
       <tr><td>Evaluation</td><td>Golden runner, hand labels, recall@k</td><td>Answer keys a human wrote, scored against the real system</td><td>ADR 0006</td></tr>
       <tr><td>UI</td><td>FastAPI, Jinja templates, <code>@taproot-ds</code> web components</td><td>Pages show what existing functions return; no JavaScript framework or build step</td><td>ADR 0008</td></tr>
+      <tr><td>In the assistant</td><td><code>mcp</code> server, MCP Apps views with <code>@taproot-ds</code>, packed by <code>esbuild</code></td><td>The same functions and database as the web app. A person decides by clicking in the view</td><td>ADR 0014 (proposed)</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -183,6 +184,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr class="bad"><td>Held-out check of the classifier</td><td>W8-02</td><td>Built, waiting for 15 labels</td><td><a href="https://claude.ai/artifact/6BQpvv7MtzaDAismBzvexh">Checkpoint 10</a></td></tr>
       <tr><td>Adapters for Sets A, B and C</td><td>W7-02, W7-03</td><td>Built (ADR 0011 and ADR 0012 accepted)</td><td><a href="https://claude.ai/artifact/KfueEbtj6LoGtXtHaL3QLT">Checkpoint 07</a></td></tr>
       <tr><td>Agentic test execution against the mock runner</td><td>W8-04</td><td>Built, v1 (ADR 0013 accepted)</td><td><a href="https://claude.ai/artifact/AUgLxfh8AA7WNAvX2urWgJ">Checkpoint 09</a></td></tr>
+      <tr><td>The app inside an AI assistant (MCP server and views)</td><td>W8-18</td><td>Built (ADR 0014 proposed)</td><td>Checkpoint 11</td></tr>
       <tr><td>Out of scope</td><td>Requirement extraction, document conflicts</td><td>Cut Nov 24</td><td>Roadmap</td></tr>
     </tbody>
   </table></div>
@@ -262,6 +264,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li><b>Required evidence isn't checked.</b> Set C's scope asks for a security review; no file supplies one and no rule reports it (ADR 0012).</li>
     <li><b>The softening judge is unmeasured.</b> The structural checks are proven by tests with crafted replies; the judge's flags are warnings only (W6-02).</li>
     <li><b>The agent's test runs are replays.</b> The mock runner repeats a recorded result, so its runs never count toward readiness (W8-04).</li>
+    <li><b>The approval gate trusts the assistant's app.</b> It stops a model inside an app that follows the MCP Apps rules. It doesn't stop an assistant with a terminal on the same machine; only sign-in would (W8-18).</li>
     <li><b>No real risk acceptance exists yet.</b> READY_WITH_RISK is shown only in tests; every release is still BLOCKED.</li>
   </ul>
 </section>
