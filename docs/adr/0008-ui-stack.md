@@ -98,3 +98,11 @@ This replaces "The page waits" and "That last check lives in the app's memory" i
 - **One server process is assumed.** The index and the lock would hold with more than one, but nothing limits how many runs go at once or shares them out.
 
 **Why no queue service.** A queue (Celery with Redis, for example) would let runs survive a restart, retry and spread over machines. This app has one user on one machine, a run takes up to about a minute, and an automatic retry would pay again without asking. That isn't worth another service to run and explain. Reconsider it if several people draft at once, or if runs get long enough that losing one matters.
+
+## Amendment, 2026-12-28: Taproot's own parts, and a palette switcher
+
+*Requested by Steve, 2026-12-28. He hasn't reviewed this wording yet.* It replaces "Tidal is the only palette" and "Changes to Taproot are in one file" in the W8-13 amendment above.
+
+- **Taproot moved to web components 0.5 and tokens 0.6.** They answer most of the gaps the redesign found: sans headings, a selected color, neutral palettes, a table, a meter, a row of fields, and a button that can send a value. The app uses these and no longer has its own.
+- **Seven palettes to choose from.** Colors, at the foot of the sidebar, lists Taproot's six palettes and its default colors. Tidal and light stay the defaults, and the browser remembers each choice. The list is `web/palettes.py`, because Taproot exports none; a test checks it against the package.
+- **The overrides file sets no color,** so each palette looks the way Taproot made it. Two things are left in it: links in the brand color, and a 44px touch height on phones.

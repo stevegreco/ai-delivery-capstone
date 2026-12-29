@@ -4,20 +4,21 @@
 {% block content %}
 {{ page_head("Golden matches", "This checks the AI, not the project. A golden scenario lists what a good set of tests should cover. AI says which drafted test covers each item, and a person checks that it's right.", [("AI quality", "/quality")], "Golden matches") }}
 {% if runs %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Golden scenarios scored">
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Golden scenarios scored</caption>
   <thead><tr><th scope="col" style="width: 48%">Scenario</th><th scope="col">Checked</th><th scope="col">From the AI</th><th scope="col">After checking</th><th scope="col">Next step</th></tr></thead>
   <tbody>
   {% for r in runs %}
   {% set was, now, n = result(r, r.original), result(r, r.corrected), r.items | length %}
   <tr><th scope="row"><div class="col g4"><span>{{ scenarios[r.golden].request }}</span>
       <span class="sm mut reg"><span class="id">{{ r.golden }}</span> · scored {{ r.scored_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></div></th>
-    <td data-l="Checked">{{ r.checked }} of {{ n }}</td>
-    <td data-l="From the AI">{{ status(was) }}</td>
-    <td data-l="After checking">{% if r.checked %}{{ status(now) }}{{ " so far" if r.checked < n }}{% else %}-{% endif %}</td>
+    <td>{{ r.checked }} of {{ n }}</td>
+    <td>{{ status(was) }}</td>
+    <td>{% if r.checked %}{{ status(now) }}{{ " so far" if r.checked < n }}{% else %}-{% endif %}</td>
     <td>{{ go("See matches" if r.checked == n else "Check matches", "/review/golden/" ~ r.call_id) }}</td></tr>
   {% endfor %}
   </tbody>
-</table></div></section>
+</table></ds-table></section>
 {% else %}<p>No scenario has been scored yet. Runs appear here after a golden evaluation.</p>{% endif %}
 <p class="mut sm">Nothing here changes a release's readiness.</p>
 {% endblock %}

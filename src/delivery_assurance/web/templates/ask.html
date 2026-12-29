@@ -40,7 +40,7 @@
 {% endif %}
 {% if grounded %}
 <article class="card pad col g16">
-  <div class="row sp"><h2 style="font-size: 1.1875rem">{{ q }}</h2>{% if grounded.answer %}{{ ai() }}{% endif %}</div>
+  <div class="row sp"><h2>{{ q }}</h2>{% if grounded.answer %}{{ ai() }}{% endif %}</div>
   {% if grounded.status != "OK" %}
   <ds-alert variant="{{ "warning" if grounded.status == "FLAGGED" else "danger" }}" label="{{ label(grounded.status) }}">
     {{- {"FLAGGED": "At least one claim isn't fully backed by the passages. Check it before you rely on it.",
@@ -53,7 +53,7 @@
   <ol class="col g16">
     {% for c in grounded.answer.claims %}
     {% set v = verdicts.get(loop.index) %}
-    <li class="col g4"><p class="big">{{ c.text }}
+    <li class="col g4"><p>{{ c.text }}
       {% for n in c.cites %}<a class="cite" href="#pack-{{ n }}" aria-label="Source {{ n }}">{{ n }}</a> {% else %}<em>(no citation)</em>{% endfor %}</p>
       {% if v and v.verdict != "SUPPORTED" %}<p class="sm"><ds-badge variant="{{ badge(v.verdict) }}">{{ label(v.verdict) }}</ds-badge> <span class="mut">{{ v.reason }}</span></p>{% endif %}
     </li>
@@ -74,28 +74,29 @@
     <div class="col g12" style="padding-top: 10px">
     <ol class="numbers"><li>Search found {{ pack.hits | length }} passages, by meaning and by keyword.</li><li>AI wrote an answer from those passages only.</li>{% if grounded.answer and grounded.answer.claims %}<li>Fixed rules checked that each citation exists.</li>{% endif %}{% if grounded.judge_call %}<li>A second AI call compared each claim with its source.</li>{% endif %}</ol>
     {% if verdicts %}<ul class="col g4">{% for v in verdicts.values() %}<li>Claim {{ v.claim }}: {{ label(v.verdict) | lower }}. <span class="mut">{{ v.reason }}</span></li>{% endfor %}</ul>{% endif %}
-    <div class="tw"><table class="t stack" aria-label="AI calls">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>AI calls</caption>
       <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
       <tbody>
       {% for c in calls %}
         <tr>
           <th scope="row">{{ "Answer" if loop.first else "Fact-check" }}</th>
-          <td data-l="Model">{{ c.model }}</td>
-          <td data-l="Tokens in / out">{{ c.input_tokens }} / {{ c.output_tokens }}</td>
-          <td data-l="Speed">{{ c.latency_ms }} ms</td>
-          <td data-l="Cost">{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
-          <td data-l="Call ID">#{{ c.call_id }}</td>
+          <td>{{ c.model }}</td>
+          <td>{{ c.input_tokens }} / {{ c.output_tokens }}</td>
+          <td>{{ c.latency_ms }} ms</td>
+          <td>{{ "$%.4f" | format(c.cost_usd) if c.cost_usd is not none else "unknown" }}</td>
+          <td>#{{ c.call_id }}</td>
         </tr>
       {% endfor %}
       </tbody>
-    </table></div>
+    </table></ds-table>
     <p class="mut">Saved as record #{{ grounded.output_id }}{% if grounded.answer_call %}, prompt <code>{{ grounded.answer_call.prompt_version }}</code>{% endif %}.</p>
     </div>
   </details>
 </article>
 {% elif pack.hits %}
 <section class="card pad col g12">
-  <h2 style="font-size: 1.1875rem">{{ q }}</h2>
+  <h2>{{ q }}</h2>
   <p>The search found {{ pack.hits | length }} passages. AI can write an answer from only these, and a second AI call then checks each claim.</p>
   <form method="post" action="/ask">
     <input type="hidden" name="q" value="{{ q }}">

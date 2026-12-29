@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, count, id_link, go %}
+{% from "macros.html" import page_head, count, id_link, go, meter %}
 {% from "icons.html" import icon %}
 {% block title %}Releases{% endblock %}
 
@@ -47,9 +47,8 @@
         <dl class="row g24 top nw numbers-row">
           <div><dt class="sm mut">Blocking</dt><dd class="num{{ " bad" if blocking }}">{{ blocking }}</dd></div>
           <div><dt class="sm mut">To review</dt><dd class="num">{{ review }}</dd></div>
-          <div><dt class="sm mut">With a test</dt><dd class="col g6"><span class="sm num reg">{{ r.covered }} of {{ r.in_scope }}</span>
-            <span class="meter" aria-hidden="true"><i style="width: {{ (100 * r.covered / r.in_scope) | round(1) if r.in_scope else 0 }}%"></i></span></dd></div>
         </dl>
+        {{ meter("With a test", r.covered, r.in_scope) }}
       </div>
       {% if r.blockers %}
       <details class="blocks sm"{% if loop.first %} open{% endif %}><summary>What blocks it<span class="sr"> ({{ r.release }})</span> {{ icon("down", 14, "turn") }}</summary>

@@ -101,21 +101,22 @@
   <div class="chead col g4"><h2>Which model does which job</h2>
     <p class="mut">Each job gets the cheapest model that did it well enough (<span class="id">ADR 0007</span>).</p></div>
   {% if compared.rows %}
-  <div class="tw"><table class="t stack" aria-label="Models compared by job">
+  <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Models compared by job</caption>
     <thead><tr><th scope="col" style="width: 22%">Job</th>{% for m in compared.models %}<th scope="col">{{ model_name(m) }}</th>{% endfor %}<th scope="col" style="width: 30%">We use</th></tr></thead>
     <tbody>
     {% for r in compared.rows %}
       <tr><th scope="row">{{ r.job.job }}</th>
       {% for m in compared.models %}{% set c = r.cells.get(m) %}
-        <td data-l="{{ model_name(m) }}">{% if c %}{% if c.total < 10 %}{{ c.good }} of {{ c.total }}{% else %}{{ pct(c.good, c.total) }}{% endif %} {{ "right" if c.task == "ac-classifier" else "usable" }}
+        <td>{% if c %}{% if c.total < 10 %}{{ c.good }} of {{ c.total }}{% else %}{{ pct(c.good, c.total) }}{% endif %} {{ "right" if c.task == "ac-classifier" else "usable" }}
           <br><span class="sm mut">{% if c.cost_per_useful_usd is not none %}{{ usd(c.cost_per_useful_usd, 4) }} each{% else %}cost not known{% endif %}
           {%- if c.unclear_passed %}, passed {{ c.unclear_passed }} unclear ones{% endif %}
           {%- if c.golden_items %}, covers {{ pct(c.golden_covered, c.golden_items) }}{% endif %}</span>{% else %}not compared{% endif %}</td>
       {% endfor %}
-        <td data-l="We use"><span class="b">{{ model_name(r.job.model) }}</span>{% if r.job.follows_adr == false %} <span class="warn sm">The decision was {{ model_name(r.job.adr_model) }}.</span>{% elif r.job.adr_why %}<br><span class="sm mut">{{ r.job.adr_why | replace("**", "") | replace("`", "") }}</span>{% endif %}</td></tr>
+        <td><span class="b">{{ model_name(r.job.model) }}</span>{% if r.job.follows_adr == false %} <span class="warn sm">The decision was {{ model_name(r.job.adr_model) }}.</span>{% elif r.job.adr_why %}<br><span class="sm mut">{{ r.job.adr_why | replace("**", "") | replace("`", "") }}</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
-  </table></div>
+  </table></ds-table>
   <div class="pad col g6 sm mut">
     <p>Compared {{ compared.days | join(" and ") }}, {{ compared.repeats | join(" or ") }} runs of each job, with {{ compared.prompts | join(", ") }}. The app may use newer instructions now; the table below names them.</p>
     <p>Small samples: 15 criteria, 4 criteria to draft tests from, and one release summary, each repeated. The clarity instructions were written with those same 15 criteria.</p>
@@ -125,15 +126,16 @@
   {% else %}<p class="li">No model comparison is saved.</p>{% endif %}
   <div class="list" style="border-top: 1px solid var(--line)">
   {% call fold("Every AI job, as the app is set up now", q.jobs | length) %}
-    <div class="tw"><table class="t stack" aria-label="Every AI job">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Every AI job</caption>
       <thead><tr><th scope="col">Job</th><th scope="col">Model</th><th scope="col">Instructions</th><th scope="col">Chosen by</th></tr></thead>
       <tbody>
       {% for j in q.jobs %}
-        <tr><th scope="row">{{ j.job }}</th><td data-l="Model">{{ model_name(j.model) }}</td><td data-l="Instructions"><span class="id">{{ j.prompt_version }}</span></td>
-          <td data-l="Chosen by">{% if j.follows_adr %}ADR 0007{% elif j.follows_adr is none %}Default model, never compared{% else %}<span class="warn">Setting {{ j.setting }}. ADR 0007 chose {{ model_name(j.adr_model) }}</span>{% endif %}</td></tr>
+        <tr><th scope="row">{{ j.job }}</th><td>{{ model_name(j.model) }}</td><td><span class="id">{{ j.prompt_version }}</span></td>
+          <td>{% if j.follows_adr %}ADR 0007{% elif j.follows_adr is none %}Default model, never compared{% else %}<span class="warn">Setting {{ j.setting }}. ADR 0007 chose {{ model_name(j.adr_model) }}</span>{% endif %}</td></tr>
       {% endfor %}
       </tbody>
-    </table></div>
+    </table></ds-table>
   {% endcall %}
   </div>
 </section>
@@ -145,20 +147,22 @@
   {% if r %}
   {% set about %}of the right documents are in the first 5 search results, over {{ r.questions }} questions{% endset %}
   {% call fold(pct(r.recall_at_5, 1), about=about) %}
-    <div class="tw"><table class="t stack" aria-label="Search methods compared">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Search methods compared</caption>
       <thead><tr><th scope="col">Search method</th><th scope="col">In the first 3</th><th scope="col">In the first 5</th></tr></thead>
-      <tbody>{% for m in r.methods %}<tr><th scope="row">{{ m.method | capitalize }}{% if m.method == r.method %} <span class="sm mut reg">(used)</span>{% endif %}</th><td data-l="First 3">{{ pct(m.recall_at_3, 1) }}</td><td data-l="First 5">{{ pct(m.recall_at_5, 1) }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+      <tbody>{% for m in r.methods %}<tr><th scope="row">{{ m.method | capitalize }}{% if m.method == r.method %} <span class="sm mut reg">(used)</span>{% endif %}</th><td>{{ pct(m.recall_at_3, 1) }}</td><td>{{ pct(m.recall_at_5, 1) }}</td></tr>{% endfor %}</tbody>
+    </table></ds-table>
     {% for x in r.scenarios if x.missed %}<p class="sm">Missed for <a class="cite" href="#{{ x.id }}">{{ x.id }}</a>: {{ x.missed | join(", ") }}.</p>{% endfor %}
     <p class="sm mut">No AI model writes anything here, so there are no instructions to name. When it ran and which embedding model it used: not recorded. The app uses <span class="id">{{ r.current_embedding_model }}</span> now. Report: <span class="id">{{ r.source }}</span></p>
   {% endcall %}
   {% else %}<p class="li">No search result is saved.</p>{% endif %}
   {% if inj %}
   {% call fold(inj.followed ~ " of " ~ inj.runs, about="runs obeyed an instruction hidden in a source") %}
-    <div class="tw"><table class="t stack" aria-label="Hidden instructions">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Hidden instructions</caption>
       <thead><tr><th scope="col">Hidden in</th><th scope="col">Instructions</th><th scope="col">Model</th><th scope="col">Obeyed, with our rule</th><th scope="col">Without it</th></tr></thead>
-      <tbody>{% for c in inj.cases %}<tr><th scope="row">{{ c.planted_in | capitalize }}</th><td data-l="Instructions"><span class="id">{{ c.prompt_version }}</span></td><td data-l="Model">{{ model_name(c.model) }}</td><td data-l="With our rule">{{ c.followed_with_rule }} of {{ c.runs_with_rule }}</td><td data-l="Without it">{{ c.followed_without_rule }} of {{ c.runs_without_rule }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+      <tbody>{% for c in inj.cases %}<tr><th scope="row">{{ c.planted_in | capitalize }}</th><td><span class="id">{{ c.prompt_version }}</span></td><td>{{ model_name(c.model) }}</td><td>{{ c.followed_with_rule }} of {{ c.runs_with_rule }}</td><td>{{ c.followed_without_rule }} of {{ c.runs_without_rule }}</td></tr>{% endfor %}</tbody>
+    </table></ds-table>
     <p class="sm mut">Only {{ inj.cases | length }} texts, so this shows that these didn't work, not that none would. Release summaries, drafting criteria and the checking steps weren't tested. When it ran: not recorded. Cost {{ usd(inj.cost_usd) }}. Report: <span class="id">{{ inj.source }}</span></p>
   {% endcall %}
   {% else %}<p class="li">No hidden-instruction result is saved.</p>{% endif %}
@@ -176,10 +180,11 @@
   </dl>
   <div class="list" style="border-top: 1px solid var(--line)">
   {% call fold("Cost by task", u.tasks | length, "most expensive first") %}
-    <div class="tw"><table class="t stack" aria-label="Cost by task">
-      <thead><tr><th scope="col">Task</th><th scope="col">Models</th><th scope="col" class="r">Calls</th><th scope="col" class="r">Median wait</th><th scope="col" class="r">Cost</th></tr></thead>
-      <tbody>{% for t in u.tasks %}<tr><th scope="row">{{ t.name }}</th><td data-l="Models">{{ models(t.models) }}</td><td class="r" data-l="Calls">{{ num(t.calls) }}</td><td class="r" data-l="Median wait">{{ secs(t.median_ms) }}</td><td class="r" data-l="Cost">{{ usd(t.cost_usd, 4) }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Cost by task</caption>
+      <thead><tr><th scope="col">Task</th><th scope="col">Models</th><th scope="col" data-numeric>Calls</th><th scope="col" data-numeric>Median wait</th><th scope="col" data-numeric>Cost</th></tr></thead>
+      <tbody>{% for t in u.tasks %}<tr><th scope="row">{{ t.name }}</th><td>{{ models(t.models) }}</td><td>{{ num(t.calls) }}</td><td>{{ secs(t.median_ms) }}</td><td>{{ usd(t.cost_usd, 4) }}</td></tr>{% endfor %}</tbody>
+    </table></ds-table>
   {% endcall %}
   </div>
   {% else %}<p class="li">No AI call is logged in this database yet, so nothing has been spent from it.</p>{% endif %}

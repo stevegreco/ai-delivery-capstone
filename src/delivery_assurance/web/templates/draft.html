@@ -25,10 +25,12 @@
     <div class="chead col g4"><h2>2. What AI may read <span class="mut reg">({{ job.pack.hits | length }} passages)</span></h2>
       <p class="sm mut">Only these passages and the text above, and it must cite them. If a value it needs isn't here, it leaves a placeholder and asks a question.</p></div>
     {% if test %}
-    <form method="get" action="/draft/test/{{ target.ac }}" class="filters pad">
+    <form method="get" action="/draft/test/{{ target.ac }}" class="pad">
+<ds-field-row>
       <ds-text-field label="Focus (optional)" name="focus" value="{{ job.focus or "" }}" hint="What to test, in your own words. Adds a free search for that topic and guides the AI."></ds-text-field>
-      <ds-button type="submit" variant="secondary">Update evidence</ds-button>
-    </form>
+      <ds-button slot="actions" type="submit" variant="secondary">Update evidence</ds-button>
+    </ds-field-row>
+</form>
     {% endif %}
     {{ sources(job.pack.hits) }}
   </section>

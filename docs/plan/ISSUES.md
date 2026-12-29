@@ -402,7 +402,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 > **Added Dec 28**, from the app redesign. The new look applies first to pages that already work. It comes before W8-09 because both change the same templates.
 - **Learn:** Changing how an app looks without changing what it decides, and where a design system helps or falls short.
 - **Do:** Apply the "Redesign" page of the design canvas to the home, release, item, explore, drafting, review and Ask pages, including the phone layouts. Make light the default theme. Keep Taproot overrides together in one marked place, so they can be deleted when Taproot catches up. No new features, and no links to pages that don't exist yet.
-- **Decided (Dec 28, by Steve):** supporting tier; the sidebar, as drawn; links look like links, not buttons; the Tidal palette only, with no palette picker; pages the design doesn't draw keep their features and get the new style.
+- **Decided (Dec 28, by Steve):** supporting tier; the sidebar, as drawn; links look like links, not buttons; the Tidal palette only, with no palette picker (changed later the same day: a palette switcher, see [ADR 0008](../adr/0008-ui-stack.md)); pages the design doesn't draw keep their features and get the new style.
 - **Done when:** the pages in scope follow the design, work at desktop and phone widths in light and dark and by keyboard, keep every action they have today, and the test suite passes.
 - **Check yourself:** How would you show that the restyle changed no decision, number or citation?
 

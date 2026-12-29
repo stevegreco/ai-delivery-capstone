@@ -10,7 +10,7 @@
   <div>
     {% if crumbs %}<nav class="crumb" aria-label="Breadcrumb">{% for text, href in crumbs %}<ds-link href="{{ href }}">{{ text }}</ds-link><span aria-hidden="true">/</span>{% endfor %}<span>{{ here }}</span></nav>{% endif %}
     <h1>{{ title }}</h1>
-    {% if sub %}<p class="mut big">{{ sub }}</p>{% endif %}
+    {% if sub %}<p class="mut">{{ sub }}</p>{% endif %}
   </div>
   {% if right %}<div class="row">{{ right }}</div>{% endif %}
 </header>
@@ -72,23 +72,24 @@
 {%- endmacro %}
 
 {# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes.
-   On a phone each row stacks, with the header in front of each value. #}
-{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.", label="") -%}
-<div class="tw"><table class="t stack"{% if label %} aria-label="{{ label }}"{% endif %}>
+   ds-table stacks each row when it is narrow, with the header in front of each value. #}
+{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.", label="", snug=false) -%}
+<ds-table{% if snug %} class="snug"{% endif %} narrow-layout="stack"><table>
+  <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
     {% for key, header in columns %}
       {% if loop.first %}<th scope="row">{{ cell(row[key], key in link_cols, key in label_cols) }}</th>
-      {% else %}<td data-l="{{ header }}">{{ cell(row[key], key in link_cols, key in label_cols) }}</td>{% endif %}
+      {% else %}<td>{{ cell(row[key], key in link_cols, key in label_cols) }}</td>{% endif %}
     {% endfor %}
     </tr>
   {% else %}
     <tr><td colspan="{{ columns | length }}">{{ empty }}</td></tr>
   {% endfor %}
   </tbody>
-</table></div>
+</table></ds-table>
 {%- endmacro %}
 
 {% macro status(code) %}{% if code %}<ds-badge variant="{{ badge(code) }}">{{ label(code) }}</ds-badge>{% else %}-{% endif %}{% endmacro %}
@@ -98,7 +99,8 @@
 {% macro reason_table(rows, label, where="Owner") -%}
 {% set next = namespace(any=false) %}
 {% for r in rows if r.step or r.action != r.item %}{% set next.any = true %}{% endfor %}
-<div class="tw"><table class="t stack" aria-label="{{ label }}">
+<ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr><th scope="col" style="width: 44%">Item</th><th scope="col">Priority</th><th scope="col">{{ where }}</th>{% if next.any %}<th scope="col" style="width: 26%">Next step</th>{% endif %}</tr></thead>
   <tbody>
   {% for r in rows %}
@@ -109,22 +111,22 @@
           {%- set more = r.more if where == "Owner" else "" %}
           {%- if more or r.item != r.requirement %}<br>{% if r.item != r.requirement %}for {{ id_link(r.requirement) }}{{ " · " if more }}{% endif %}{{ more }}{% endif %}</span>
       </div></th>
-      <td data-l="Priority">{{ r.priority }}</td>
-      <td data-l="{{ where }}">{{ (r.owner if where == "Owner" else r.more) or "-" }}</td>
+      <td>{{ r.priority }}</td>
+      <td>{{ (r.owner if where == "Owner" else r.more) or "-" }}</td>
       {% if next.any %}<td>{% if r.action != r.item %}{{ go(r.action, r.href) }}{% else %}<span class="mut">{{ r.step or "None" }}</span>{% endif %}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
-</table></div>
+</table></ds-table>
 {%- endmacro %}
 
-{# Requirements with an active test, by priority. The bar repeats the numbers above it. #}
+{# An amount out of a known total. #}
+{% macro meter(label, value, max) %}<ds-meter label="{{ label }}" value-text="{{ value }} of {{ max }}" value="{{ value }}" max="{{ max or 1 }}">{{ label }}: {{ value }} of {{ max }}</ds-meter>{% endmacro %}
+
+{# Requirements with an active test, by priority. #}
 {% macro meters(by_priority) %}
 {% for p in by_priority %}
-<div class="col g4">
-  <div class="row sp sm"><span>{{ p.priority }}</span><span class="num">{{ p.covered }} of {{ p.in_scope }}</span></div>
-  <div class="meter" aria-hidden="true"><i style="width: {{ (100 * p.covered / p.in_scope) | round(1) if p.in_scope else 0 }}%"></i></div>
-</div>
+{{ meter(p.priority, p.covered, p.in_scope) }}
 {% endfor %}
 {% endmacro %}
 

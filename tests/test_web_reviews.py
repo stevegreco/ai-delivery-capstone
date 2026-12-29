@@ -85,9 +85,9 @@ def test_the_page_offers_only_what_the_rules_allow(client, conn, made, verdict):
     d = load_draft(conn, f"T{generated(conn, **made)}")
     assert d.verdict == verdict and (verdict == "ready") == (not d.state.blockers())
     page = client.get(f"/review/{d.ref}").text
-    assert ('value="approve"' in page) == (verdict == "ready")
+    assert ('name="action" value="approve"' in page) == (verdict == "ready")
     assert ("editing=1" in page) == (verdict != "reject")
-    assert 'value="reject"' in page
+    assert 'name="action" value="reject"' in page
 
 
 def test_the_page_names_a_reason_whenever_a_note_is_needed(conn):

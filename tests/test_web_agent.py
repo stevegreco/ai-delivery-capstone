@@ -2,7 +2,11 @@
 
 The runs commit, as in test_agent_runs.py, whose fixture deletes them."""
 
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -67,6 +71,7 @@ def test_a_run_from_start_to_explained_result(client, model):
     page = client.get(f"/agent/{run_id}").text
     assert "The agent wants to run a test" in page and "TC-0058" in page and "build-2127" in page
     assert "Latest build." in page and "Decide by" in page and "Found 1 test it may run" in page
+    assert 'name="action" value="approve">Approve' in page and 'name="action" value="reject">Reject' in page
     assert hidden(page, "version") == "1"
     hub = client.get("/agent").text
     assert "1 run waiting for a person" in hub and f'href="/agent/{run_id}"' in hub
@@ -237,3 +242,29 @@ def test_readiness_pages_do_not_change(client, model):
     model("RESULT", DONE)
     decide(client, run_id)
     assert read(run_id).state == agent.COMPLETE and shown() == before
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+@pytest.mark.parametrize("action, spins", [("approve", True), ("reject", False), (None, True)])
+def test_the_page_sends_a_decision_once_and_shows_progress_only_when_the_agent_works(action, spins):
+    """agent.js in a stand-in browser. None is a form with no choice, such as Start the agent."""
+    script = Path(__file__).parents[1] / "src/delivery_assurance/web/static/agent.js"
+    run = """
+const [file, action] = process.argv.slice(1);
+const on = {}, shown = [], buttons = [{ disabled: false }, { disabled: false }];
+const progress = { replaceChildren: (...parts) => shown.push(parts) };
+const form = { dataset: { message: "Working" }, querySelectorAll: () => buttons, querySelector: () => progress,
+               addEventListener: (name, f) => (on[name] = f) };
+globalThis.FormData = class { get() { return action || null; } };
+globalThis.document = { querySelectorAll: () => [form], createElement: () => ({ setAttribute() {} }) };
+globalThis.addEventListener = () => {};
+eval(require("fs").readFileSync(file, "utf8"));
+let stopped = 0;
+const event = { preventDefault: () => stopped++ };
+on.submit(event);
+const first = [stopped, buttons[0].disabled];
+on.submit(event);
+setTimeout(() => console.log(JSON.stringify([...first, stopped, shown.length, buttons.every((b) => b.disabled)])), 5);
+"""
+    out = subprocess.run(["node", "-e", run, str(script), action or ""], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [0, False, 1, int(spins), True]

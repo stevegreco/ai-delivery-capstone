@@ -17,46 +17,48 @@
 <section class="card">
 <div class="chead col g4"><h2>By task and model</h2>
   <p class="sm mut">Most expensive first. The version says which wording of the instructions AI was given.</p></div>
-<div class="tw"><table class="t stack" aria-label="Cost by task and model">
-    <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col" class="r">Calls</th><th scope="col" class="r">Tokens in / out</th><th scope="col" class="r">Median wait</th><th scope="col" class="r">Cost</th></tr></thead>
+<ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Cost by task and model</caption>
+    <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col" data-numeric>Calls</th><th scope="col" data-numeric>Tokens in / out</th><th scope="col" data-numeric>Median wait</th><th scope="col" data-numeric>Cost</th></tr></thead>
     <tbody>
     {% for r in by_prompt %}
       <tr>
         <th scope="row">{{ task_name(r.prompt_version) }}<br><span class="id mut">{{ r.prompt_version }}</span></th>
-        <td data-l="Model">{{ r.model }}</td>
-        <td class="r" data-l="Calls">{{ num(r.calls) }}</td>
-        <td class="r" data-l="Tokens in / out">{{ num(r.tokens_in) }} / {{ num(r.tokens_out) }}</td>
-        <td class="r" data-l="Median wait">{{ secs(r.latency_ms) }}</td>
-        <td class="r" data-l="Cost">{{ usd(r.cost_usd) }}</td>
+        <td>{{ r.model }}</td>
+        <td>{{ num(r.calls) }}</td>
+        <td>{{ num(r.tokens_in) }} / {{ num(r.tokens_out) }}</td>
+        <td>{{ secs(r.latency_ms) }}</td>
+        <td>{{ usd(r.cost_usd) }}</td>
       </tr>
     {% else %}
       <tr><td colspan="6">No AI call is logged yet.</td></tr>
     {% endfor %}
     </tbody>
-</table></div>
+</table></ds-table>
 </section>
 
 <section class="card list">
 {% call fold("Recent AI calls", calls | length, "newest first") %}
-<div class="tw"><table class="t stack" aria-label="Recent AI calls">
-    <thead><tr><th scope="col">Call</th><th scope="col">Task</th><th scope="col">Model</th><th scope="col" class="r">Tokens in / out</th><th scope="col" class="r">Cached</th><th scope="col" class="r">Wait</th><th scope="col" class="r">Cost</th><th scope="col">Result</th></tr></thead>
+<ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Recent AI calls</caption>
+    <thead><tr><th scope="col">Call</th><th scope="col">Task</th><th scope="col">Model</th><th scope="col" data-numeric>Tokens in / out</th><th scope="col" data-numeric>Cached</th><th scope="col" data-numeric>Wait</th><th scope="col" data-numeric>Cost</th><th scope="col">Result</th></tr></thead>
     <tbody>
     {% for c in calls %}
       <tr>
         <th scope="row"><span class="id">#{{ c.id }}</span><br><span class="sm mut reg">{{ c.called_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></th>
-        <td data-l="Task">{{ task_name(c.prompt_version) }}<br><span class="id mut">{{ c.prompt_version }}</span></td>
-        <td data-l="Model">{{ c.model }}</td>
-        <td class="r" data-l="Tokens in / out">{{ num(c.tokens_in) }} / {{ num(c.tokens_out) }}</td>
-        <td class="r" data-l="Cached">{{ num(c.cached) }}</td>
-        <td class="r" data-l="Wait">{{ secs(c.latency_ms) }}</td>
-        <td class="r" data-l="Cost">{{ usd(c.cost_usd) }}</td>
-        <td data-l="Result">{{ stop_label(c.stop_reason) }}</td>
+        <td>{{ task_name(c.prompt_version) }}<br><span class="id mut">{{ c.prompt_version }}</span></td>
+        <td>{{ c.model }}</td>
+        <td>{{ num(c.tokens_in) }} / {{ num(c.tokens_out) }}</td>
+        <td>{{ num(c.cached) }}</td>
+        <td>{{ secs(c.latency_ms) }}</td>
+        <td>{{ usd(c.cost_usd) }}</td>
+        <td>{{ stop_label(c.stop_reason) }}</td>
       </tr>
     {% else %}
       <tr><td colspan="8">No AI call is logged yet.</td></tr>
     {% endfor %}
     </tbody>
-</table></div>
+</table></ds-table>
 {% endcall %}
 </section>
 {% endblock %}

@@ -83,7 +83,7 @@
 {% if f.description or f.summary or f.criterion %}
 <section class="card pad col g12">
   <h2>What it says</h2>
-  {% for body in (f.description, f.summary, f.criterion) if body %}<p class="big">{{ body }}</p>{% endfor %}
+  {% for body in (f.description, f.summary, f.criterion) if body %}<p>{{ body }}</p>{% endfor %}
 </section>
 {% endif %}
 
@@ -102,17 +102,18 @@
 {% if effects %}
 <section class="card">
   <div class="chead"><h2>What it does to a release</h2></div>
-  <div class="tw"><table class="t stack" aria-label="What it does to a release">
+  <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>What it does to a release</caption>
     <thead><tr><th scope="col">Release</th><th scope="col">Effect</th><th scope="col">Why</th></tr></thead>
     <tbody>
     {% for r, row in effects %}
     <tr><th scope="row" style="white-space: nowrap"><ds-link href="{{ href_for(r.release) }}#{{ r.impact }}-{{ r.rule }}">{{ r.release }}</ds-link></th>
-      <td data-l="Effect"><ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></td>
+      <td><ds-badge variant="{{ badge(r.impact) }}">{{ {"BLOCKED": "Blocks it", "REVIEW_REQUIRED": "Needs review"}.get(r.impact, label(r.impact)) }}</ds-badge></td>
       <td><div class="col g4"><span>{{ "No active test" if r.rule.startswith("UNCOVERED") else row.what }}{% if row.item not in (item, row.requirement) %}, {{ id_link(row.item) }}{% endif %}</span>
         <span class="sm mut">{{ [row.what if r.rule.startswith("UNCOVERED") else "", row.owner if rec.kind == "DEF" else "", row.more] | select | join(" · ") }}</span></div></td></tr>
     {% endfor %}
     </tbody>
-  </table></div>
+  </table></ds-table>
 </section>
 {% endif %}
 
@@ -159,7 +160,7 @@
     <p class="sm mut">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement.</p></div>
   {{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "Criterion"),
                       ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
-           link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",), label="What it affects") }}
+           link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",), label="What it affects", snug=true) }}
 </section>
 {% endif %}
 

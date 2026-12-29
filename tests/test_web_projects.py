@@ -241,8 +241,8 @@ def test_changes_pages_agree_with_uv_run_change_impact(conn, project):
     count = re.search(r"\*\*Stale tests:\*\* (\d+)", printed)
     assert f"{count[1]} test" in words(re.search(r"<h1>.*?</h1>", page)[0])
     rows = re.findall(r"^\| STALE_\w+ \| (\S+) \| (\S+) \|", stale, re.M)
-    everything = page.split('aria-label="Every test that is out of date"')[1].split("</table>")[0]
-    assert everything.count('data-l="Why"') == len(rows) and all(f">{t}<" in everything for t, _ in rows)
+    everything = page.split('hidden>Every test that is out of date<')[1].split("</table>")[0]
+    assert everything.count("<tr>") - 1 == len(rows) and all(f">{t}<" in everything for t, _ in rows)
     # Every change for the small projects; the first ten of the reference project's 45.
     for section in reports[:10]:
         change = section.split(" ", 1)[0]
