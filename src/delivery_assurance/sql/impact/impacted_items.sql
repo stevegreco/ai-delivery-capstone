@@ -46,9 +46,10 @@ direct_tests AS (
     SELECT DISTINCT req.change_id, req.req_id, req.requirement, t.id AS test_id,
            t.external_id AS test, t.status, t.test_type
     FROM req
-    JOIN test_case t ON t.requirement_id = req.req_id
-                     OR t.id IN (SELECT l.test_case_id FROM trace_link l
-                                 WHERE l.requirement_id = req.req_id)
+    JOIN (SELECT requirement_id, id AS test_id FROM test_case   -- UNION, not OR: see stale_tests.sql
+          UNION
+          SELECT requirement_id, test_case_id FROM trace_link) o ON o.requirement_id = req.req_id
+    JOIN test_case t ON t.id = o.test_id
 ),
 items AS (
     SELECT req.change_id, req.requirement, 'REQUIREMENT' AS item_type,

@@ -56,8 +56,10 @@ build-backend = "uv_build"
 dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--dist loadfile"   # with -n: a file stays on one worker, so its rebuild runs once
 markers = ["live: makes a real, paid LLM call (opt-in: RUN_LIVE_LLM=1)"]
