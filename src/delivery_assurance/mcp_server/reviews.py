@@ -50,7 +50,7 @@ def view_tools(apps: Apps) -> None:
         ac = ac.strip().upper()
         with core.reading() as conn:
             drafts = reviews.waiting(conn)
-        chosen = Filters(type=kind, ac=ac or "all")
+        chosen = Filters(type=kind, ac=ac or "all", other="all")
         shown = [d for d in drafts if chosen.keep(d)]
         jobs = [{"kind": k, "title": title, "what": what, "drafts": [in_queue(d) for d in shown if d.kind == k]}
                 for k, (title, what) in JOBS.items() if kind in ("all", k)]
@@ -71,7 +71,7 @@ def view_tools(apps: Apps) -> None:
         with core.redeem(ctx, ACTION, ticket) as subject, plainly():
             ref, who = subject["ref"], core.person(reviewer)
             with core.reading() as conn:        # found first: once decided, it has no place in the queue
-                following = reviews.place(conn, reviews.load_draft(conn, ref), Filters()).next
+                following = reviews.place(conn, reviews.load_draft(conn, ref), Filters(other="all")).next
             form = {"action": action, "reviewer": who, "note": note, "seen": subject["seen"]}
             done = reviews.save_decision(ref, form, core.writing, reviews.choose)
         with core.reading() as conn:

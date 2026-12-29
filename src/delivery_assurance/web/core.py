@@ -21,7 +21,7 @@ from delivery_assurance.agent_runs import count_waiting
 from delivery_assurance.db import get_engine
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.review_decision import ensure_review_tables
-from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
+from delivery_assurance.review_queue import ac_rows, item_ref, requested, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
 from delivery_assurance.web.nav import NAV, current, guided_href
 from delivery_assurance.web.palettes import PALETTES
@@ -152,6 +152,13 @@ def chosen_release(request: Request, project: str = PROJECT) -> str:
     return request.cookies.get(f"release-{project}", "")
 
 
+def drafts_to_check(conn: Connection) -> int:
+    """How many drafts /review opens with: the ones people asked for (W8-28)."""
+    refs = {item_ref("ac", r["id"]) for r in ac_rows(conn, project=PROJECT)}
+    refs |= {item_ref("test", r["id"]) for r in test_rows(conn, project=PROJECT)}
+    return len(refs & requested(conn, PROJECT))
+
+
 def page(request: Request, name: str, conn: Connection, *, project: str | None = None,
          release: str | None = None, **context) -> HTMLResponse:
     """Render a page. The connection is for the shell: the releases and the drafts waiting.
@@ -176,7 +183,7 @@ def page(request: Request, name: str, conn: Connection, *, project: str | None =
             "changes": conn.execute(text(
                 "SELECT count(*) FROM requirement_change c JOIN project p ON p.id = c.project_id "
                 "WHERE p.key = :project"), {"project": about.key}).scalar_one(),
-            "waiting": len(ac_rows(conn, project=PROJECT)) + len(test_rows(conn, project=PROJECT)) if reference else 0,
+            "waiting": drafts_to_check(conn) if reference else 0,
             "agent_waiting": count_waiting(conn) if reference else 0,
             "stale": len(stale_approvals(conn, PROJECT)) if reference else 0}
     SHOWN.set((about.key, frozenset(releases)))

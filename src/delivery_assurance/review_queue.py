@@ -73,6 +73,21 @@ def ac_rows(conn: Connection, status: str = "DRAFT", ac: str | None = None,
         {"all_runs": all_runs, "status": status, "ac": ac, "project": project}).mappings().all()
 
 
+def requested(conn: Connection, project: str) -> set[str]:
+    """Refs of the drafts someone asked for in the app, or sent from Claude (W8-28). The rest came
+    from the command line or its samples, or from the app before it kept its runs (W8-16)."""
+    return {item_ref(r.kind, r.id) for r in conn.execute(text("""
+        WITH asked AS (
+            SELECT g.id FROM grounded_output g JOIN llm_call k ON k.id = g.answer_call_id
+            WHERE k.workflow = 'assistant-drafting'
+               OR k.trace_id IN (SELECT trace_id FROM drafting_run WHERE trace_id IS NOT NULL))
+        SELECT 'ac' AS kind, id FROM ac_candidate
+        WHERE project = :project AND grounded_output_id IN (SELECT id FROM asked)
+        UNION ALL
+        SELECT 'test', id FROM test_candidate
+        WHERE project = :project AND grounded_output_id IN (SELECT id FROM asked)"""), {"project": project})}
+
+
 def requirement_standing(conn: Connection, project: str) -> dict[str, dict]:
     """Each requirement's title, priority and releases, and the releases it blocks because it
     has no active test. The last part is the readiness rule itself (W2-04), not a copy of it."""

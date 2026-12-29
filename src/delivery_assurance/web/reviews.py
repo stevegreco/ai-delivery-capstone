@@ -11,7 +11,7 @@ Process: docs/review-process.md, part A.
 """
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import groupby
 from urllib.parse import urlencode
 
@@ -24,7 +24,7 @@ from delivery_assurance.review import (FIELDS, ReviewError, State, approve, edit
                                        load_state, reject)
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import (ac_rows, decisions, item_ref, parse_item,
-                                             requirement_standing, stale_approvals, test_rows)
+                                             requested, requirement_standing, stale_approvals, test_rows)
 from delivery_assurance.review_tests import (EDITABLE, TestState, approve_test, edit_test,
                                              load_test, reject_test)
 from delivery_assurance.test_checks import has_placeholder
@@ -56,6 +56,7 @@ class Draft:
     kind: str                 # "ac" or "test"
     state: State | TestState
     standing: dict = field(default_factory=dict)   # its requirement's, from requirement_standing
+    asked: bool = True        # someone asked for it in the app or from Claude; see review_queue.requested
 
     @property
     def ref(self) -> str:
@@ -128,7 +129,7 @@ def load_draft(conn: Connection, ref: str, project: str = PROJECT) -> Draft:
         state = load_test(conn, id_) if kind == "test" else load_state(conn, id_)
         if state.project != project:      # its IDs would be read as the other project's
             raise ReviewError(f"draft {ref} belongs to {state.project}. Review it with `uv run review`")
-        return Draft(kind, state)
+        return Draft(kind, state, asked=ref.upper() in requested(conn, project))
     except (ValueError, ReviewError) as e:
         raise HTTPException(404, str(e)) from e
 
@@ -136,15 +137,24 @@ def load_draft(conn: Connection, ref: str, project: str = PROJECT) -> Draft:
 @dataclass
 class Filters:
     """Which drafts the reviewer is working through: all, or one AC's (where a drafting run
-    leads). It travels in the URL from draft to draft."""
+    leads). It travels in the URL from draft to draft. Drafts nobody asked for in the app are
+    apart, under `other`, unless one AC is named: then all of its drafts are here."""
     type: str = "all"
     ac: str = "all"
+    other: str = ""        # "1": the others. "all": both, for the queue in Claude
 
     def keep(self, d: Draft) -> bool:
-        return self.type in ("all", d.kind) and self.ac in ("all", d.state.source_ac)
+        return self.type in ("all", d.kind) and self.ac in ("all", d.state.source_ac) and self.has(d)
+
+    def has(self, d: Draft) -> bool:
+        return self.ac != "all" or self.other == "all" or d.asked != bool(self.other)
+
+    def around(self, d: Draft) -> "Filters":
+        """For a draft opened by its own link: the list it is in."""
+        return self if self.has(d) else replace(self, other="" if d.asked else "1")
 
     def url(self, path: str, **more) -> str:
-        chosen = {k: v for k, v in vars(self).items() if v != "all"}
+        chosen = {k: v for k, v in vars(self).items() if v not in ("all", "")}
         query = urlencode(chosen | more)
         return f"{path}?{query}" if query else path
 
@@ -153,10 +163,10 @@ def waiting(conn: Connection, project: str = PROJECT) -> list[Draft]:
     """Every draft waiting for a decision. A requirement that blocks a release comes first,
     then by priority; a requirement's drafts stay together."""
     ensure_review_tables(conn)
-    standing = requirement_standing(conn, project)
+    standing, asked = requirement_standing(conn, project), requested(conn, project)
 
     def draft(kind: str, state: State | TestState) -> Draft:
-        return Draft(kind, state, standing.get(state.requirement, {}))
+        return Draft(kind, state, standing.get(state.requirement, {}), item_ref(kind, state.id) in asked)
 
     drafts = [draft("ac", load_state(conn, r["id"])) for r in ac_rows(conn, project=project)]
     drafts += [draft("test", load_test(conn, r["id"])) for r in test_rows(conn, project=project)]
@@ -230,12 +240,13 @@ def just_recorded(conn: Connection, id_: int | None) -> dict | None:
 @router.get("", response_class=HTMLResponse)
 def queue(request: Request, filters: Filters = Depends(), recorded: int | None = None,
           drafted: int | None = None, conn: Connection = Depends(db)):
-    """The two jobs, each with the drafts waiting for it, from each AC's latest generation run."""
+    """The two jobs, each with the drafts waiting for it, from each AC's latest generation run. It opens with
+    the drafts people asked for; the others are one link away (W8-28)."""
     drafts = waiting(conn)
     shown = [d for d in drafts if filters.keep(d)]
     jobs = [Job(kind, [d for d in shown if d.kind == kind]) for kind in ("ac", "test")]
-    return page(request, "review_queue.html", conn, jobs=jobs, shown=len(shown), total=len(drafts),
-                filters=filters, done=just_recorded(conn, recorded),
+    return page(request, "review_queue.html", conn, jobs=jobs, shown=len(shown),
+                total=sum(filters.has(d) for d in drafts), others=sum(not d.asked for d in drafts), filters=filters, done=just_recorded(conn, recorded),
                 made=run_summary(conn, drafted))
 
 
@@ -344,6 +355,7 @@ def record(request: Request, ref: str, filters: Filters, form: dict, begin, conn
     typed, and nothing written. Done: redirect, so reloading can't send the form twice. With
     `advance`, to the next waiting draft of the same kind, or to the queue after the last one."""
     opened = load_draft(conn, ref)     # an unknown draft is a 404, not a refusal
+    filters = filters.around(opened)
     target = ref
     if advance:               # found first: once decided, this draft has no place in the queue
         target = place(conn, opened, filters).next
@@ -392,7 +404,7 @@ def facts(conn: Connection, d: Draft) -> dict:
 def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
                recorded: int | None = None, refused: str | None = None, form: dict | None = None,
                editing: bool = False) -> HTMLResponse:
-    s, form = d.state, form or {}
+    s, form, filters = d.state, form or {}, filters.around(d)
     return page(request, "review_draft.html", conn, **facts(conn, d), refused=refused, form=form,
                 editing=editing and s.status == "DRAFT" and d.verdict != "reject",
                 filters=filters, place=place(conn, d, filters), done=just_recorded(conn, recorded),

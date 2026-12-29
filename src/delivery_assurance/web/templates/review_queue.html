@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% from "labels.html" import ai, rules %}
 {% from "macros.html" import page_head, recorded, review_tabs, go %}
-{% block title %}AI drafts{% endblock %}
+{% block title %}{{ "Other drafts" if filters.other == "1" else "AI drafts" }}{% endblock %}
 
 {% set TEXT = {
   "ac": {"step": 1, "title": "Agree what it should do", "one": "criterion", "many": "criteria",
@@ -8,10 +9,11 @@
   "test": {"step": 2, "title": "Check the tests", "one": "test", "many": "tests",
            "what": "The AI drafted tests from approved criteria. Approve one if passing it would prove the criterion. The test becomes active, but someone still has to run it."}} %}
 {% set VERDICT = {"ready": ("Ready for your decision", "ok"), "fix": ("Needs a fix", "warn"), "reject": ("Can only be rejected", "bad")} %}
-{% set scoped = filters.url("") != "" %}
+{% set other = filters.other == "1" and filters.ac == "all" %}
+{% set scoped = filters.type != "all" or filters.ac != "all" %}
 
 {% block content %}
-{{ page_head((total ~ " AI draft" ~ ("s" if total > 1) ~ " to check") if total else "No AI drafts to check",
+{{ page_head((total ~ (" other" if other) ~ " AI draft" ~ ("s" if total > 1) ~ ("" if other else " to check")) if total else "No other drafts" if other else "No AI drafts to check",
              (("None of them counts" if total > 1 else "It doesn't count") ~ " until a person approves it.") if total else "Drafts wait here until a person decides.",
              right=go("Draft with AI", "/draft")) }}
 {{ review_tabs("/review", site.stale) }}
@@ -23,8 +25,11 @@
 {% endif %}
 {% if done %}{{ recorded(done, "No draft is left to review." if not total else "That was the last one here." if scoped and not shown else "") }}{% endif %}
 
+{% if other %}
+<p>These came from the command line, from its samples, or from the app before it kept its runs. You can still decide them. <ds-link href="/review">Back to the drafts you asked for</ds-link></p>
+{% endif %}
 {% if scoped %}
-<p>{{ shown or "None" }} of {{ total }} draft{{ "s" if total != 1 }}{% if filters.ac != "all" %} from {{ filters.ac }}{% endif %} {{ "is" if shown == 1 else "are" }} shown here. <ds-link href="/review">Show all drafts</ds-link></p>
+<p>{{ shown or "None" }} of {{ total }} draft{{ "s" if total != 1 }}{% if filters.ac != "all" %} from {{ filters.ac }}{% endif %} {{ "is" if shown == 1 else "are" }} shown here. <ds-link href="{{ "/review?other=1" if other else "/review" }}">Show all drafts</ds-link></p>
 {% endif %}
 
 {% for job in jobs if job.drafts or not scoped and total %}
@@ -48,6 +53,7 @@
   {% if n %}
   <details class="plain" style="border-top: 1px solid var(--line)"{% if scoped %} open{% endif %}>
     <summary class="li b">Pick from {{ "all " if n > 1 }}{{ n }} {{ t.one if n == 1 else t.many }}</summary>
+    <div class="li row">{{ ai() }}{{ rules("Order worked out by fixed rules") }}</div>
     {% for req, drafts in job.groups %}
     {% set s = drafts[0].standing %}
     <div class="li col g4" style="border-top: 1px solid var(--line)">
@@ -69,5 +75,6 @@
   {% endif %}
 </section>
 {% endfor %}
+{% if others and not scoped and not other %}<p><ds-link href="/review?other=1">Other drafts ({{ others }})</ds-link> <span class="mut">Nobody asked for these in the app.</span></p>{% endif %}
 {% if total and not scoped %}<p class="mut sm">Step 3 is running the approved tests. That happens outside this queue.</p>{% endif %}
 {% endblock %}

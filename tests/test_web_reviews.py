@@ -7,19 +7,20 @@ from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import insert, text
 
 from delivery_assurance.db import get_engine
+from delivery_assurance.drafting_runs import DraftingRun
 from delivery_assurance.review import approve
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web.app import app
-from delivery_assurance.review_queue import decisions, stale_approvals
+from delivery_assurance.review_queue import decisions, requested, stale_approvals
 from delivery_assurance.web.core import db, mark_gaps, writer
 from delivery_assurance.web.reviews import load_draft, waiting
 from test_golden_match import scored
-from test_review import candidate
-from test_review_tests import generated
+from test_review import candidate as sample_candidate
+from test_review_tests import generated as sample_test
 
 
 @pytest.fixture
@@ -29,6 +30,22 @@ def conn():
         ensure_review_tables(c)
         yield c
         tx.rollback()
+
+
+def asked_for(conn, table, id_):
+    """As if someone asked for it: the call says it was drafted from Claude. Others go under Other drafts."""
+    conn.execute(text(f"""UPDATE llm_call SET workflow = 'assistant-drafting' WHERE id = (
+        SELECT g.answer_call_id FROM grounded_output g JOIN {table} c ON c.grounded_output_id = g.id
+        WHERE c.id = :id)"""), {"id": id_})
+    return id_
+
+
+def candidate(conn, **made):
+    return asked_for(conn, "ac_candidate", sample_candidate(conn, **made))
+
+
+def generated(conn, **made):
+    return asked_for(conn, "test_candidate", sample_test(conn, **made))
 
 
 @contextmanager
@@ -333,3 +350,32 @@ def test_open_questions_are_in_plain_view_beside_the_decision(client, conn):
 def test_a_closed_draft_keeps_its_questions_with_the_evidence(client, conn):
     page = client.get(f"/review/T{generated(conn, questions=['What timeout applies?'], status='REJECTED')}").text
     assert "What timeout applies?" in page and 'id="questions"' not in page
+
+
+def test_drafts_nobody_asked_for_wait_behind_one_link(client, conn):
+    def count():
+        return int((re.search(r"(\d+) AI drafts? to check", client.get("/review").text) or [0, 0])[1])
+    before = count()
+    asked, sample = generated(conn), sample_test(conn, requirement="REQ-059", source_ac="AC-0185")
+    front, others = client.get("/review").text, client.get("/review?other=1").text
+    assert count() == before + 1
+    assert re.search(rf'href="/review" aria-current="page">.*?class="count[^>]*>{before + 1}<', front, re.S)   # the sidebar
+    assert f'href="/review/T{asked}"' in front and f"/review/T{sample}" not in front
+    assert "Other drafts (" in front and 'href="/review?other=1"' in front
+    assert f'href="/review/T{sample}?other=1"' in others and f"/review/T{asked}" not in others
+    # A link from a requirement opens it among the others, and one criterion's list leaves nothing out.
+    assert f'action="/review/T{sample}/decide?other=1"' in client.get(f"/review/T{sample}").text
+    assert f"/review/T{sample}?ac=AC-0185" in client.get("/review?ac=AC-0185").text
+    # Nothing was deleted, and it can still be decided.
+    assert post(client, f"T{sample}", action="reject", note="a sample").status_code == 303
+
+
+def test_an_app_run_counts_as_asked_for(conn):
+    id_ = sample_test(conn)
+    assert f"T{id_}" not in requested(conn, "REFERENCE")
+    conn.execute(text("""UPDATE llm_call SET trace_id = 'trace-w828' WHERE id = (
+        SELECT g.answer_call_id FROM grounded_output g JOIN test_candidate c ON c.grounded_output_id = g.id
+        WHERE c.id = :id)"""), {"id": id_})
+    conn.execute(insert(DraftingRun).values(kind="test", project="REFERENCE", source_ac="AC-0092", started_by="app",
+                                            state="DONE", trace_id="trace-w828", steps=[]))
+    assert f"T{id_}" in requested(conn, "REFERENCE")
