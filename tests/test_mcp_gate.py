@@ -9,7 +9,7 @@ from mcp.client import Client
 from sqlalchemy import text
 
 from delivery_assurance.mcp_server import core, server
-from mcp_kit import APPS, rolled_back, words  # noqa: F401  (a fixture)
+from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.anyio
 DECIDED = ("review_decision", "risk_acceptance", "agent_approval")
@@ -26,7 +26,7 @@ def app_only(tool) -> bool:
 
 async def a_draft(client) -> str:
     queue = await client.call_tool("show_review_queue", {})
-    found = [d["ref"] for job in queue.structured_content["data"]["jobs"] for d in job["drafts"]]
+    found = [d["ref"] for job in drawn(queue)["data"]["jobs"] for d in job["drafts"]]
     if not found:
         pytest.skip("no draft waits for review in this database")
     return found[0]
@@ -34,17 +34,17 @@ async def a_draft(client) -> str:
 
 async def a_risk(client) -> dict:
     listed = await client.call_tool("show_risk", RISK)
-    first = listed.structured_content["data"]["acceptable"][0]
+    first = drawn(listed)["data"]["acceptable"][0]
     return {**RISK, "rule": first["rule"], "item": first["item"]}
 
 
 async def test_no_reply_shows_the_model_a_ticket(rolled_back):  # noqa: F811
-    """Not in the text and not in structured_content, which some hosts also give to the model."""
+    """Not in the text, which is all it gets."""
     async with Client(server.build(), extensions=APPS) as client:
         for tool, args in (("show_draft", {"ref": await a_draft(client)}), ("show_risk", await a_risk(client))):
             got = await client.call_tool(tool, args)
             ticket = got.meta[core.TICKET]
-            assert ticket and ticket not in words(got) and ticket not in json.dumps(got.structured_content)
+            assert ticket and ticket not in words(got) and ticket not in str(drawn(got))
 
 
 async def test_made_up_empty_and_borrowed_tickets_decide_nothing(rolled_back):  # noqa: F811

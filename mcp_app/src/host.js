@@ -2,7 +2,9 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import { html, raw } from "./html.js";
 
+// Both are in the result's _meta, which the model doesn't read.
 const TICKET = "delivery-assurance/ticket";
+const DRAWN = "delivery-assurance/view";
 export const app = new App({ name: "delivery-assurance", version: "1.0.0" }, {});
 
 let views = {};
@@ -16,10 +18,12 @@ export async function start(all) {
   const root = document.querySelector("#view");
   let given = {};
   app.ontoolinput = (input) => { given = input.arguments ?? {}; };
-  app.ontoolresult = (result) => {
+  app.ontoolresult = async (result) => {
     const name = app.getHostContext()?.toolInfo?.tool?.name;
     before.length = 0;
     current = name ? { name, arguments: given } : null;
+    // A host that left out _meta: ask again from here. Only for show tools, which change nothing.
+    if (!result.isError && !result._meta?.[DRAWN] && /^show/.test(name ?? "")) result = await app.callServerTool(current);
     show(result);
   };
   app.onhostcontextchanged = theme;
@@ -49,7 +53,7 @@ function theme(host) {
 }
 
 function show(result, message = "") {
-  const { view, link, data } = result.structuredContent ?? {};
+  const { view, link, data } = result._meta?.[DRAWN] ?? {};
   if (result.isError || !views[view]) return say(words(result) || "There is nothing to show.");
   shown = { view, link, data, result, ticket: result._meta?.[TICKET] };
   document.querySelector("#view").innerHTML = html`

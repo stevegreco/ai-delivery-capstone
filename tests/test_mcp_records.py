@@ -10,7 +10,7 @@ from delivery_assurance.mcp_server import core, records, server
 from delivery_assurance.readiness import assess
 from delivery_assurance.traceability import ac_gaps, requirement_gaps, run_sql
 from delivery_assurance.web import app as web_app, items
-from mcp_kit import APPS, words
+from mcp_kit import APPS, drawn, words
 
 RELEASES = [("REFERENCE", "R26.10"), ("REFERENCE", "R26.11"), ("SET_A", "R24.11"), ("SET_B", "RC-2026.10"),
             ("SET_C", "Train-7"), ("SET_C", "Train-8"), ("DEMO", "D27.01")]
@@ -24,9 +24,9 @@ async def call(tool: str, **arguments):
 @pytest.mark.anyio
 async def test_every_project_and_release_is_listed_with_the_rules_decision():
     got = await call("list_projects")
-    listed = {(p["key"], r["release"]): r for p in got.structured_content["data"]["projects"] for r in p["releases"]}
+    listed = {(p["key"], r["release"]): r for p in drawn(got)["data"]["projects"] for r in p["releases"]}
     with core.reading() as conn:
-        assert {p["key"] for p in got.structured_content["data"]["projects"]} == set(core.web.projects(conn))
+        assert {p["key"] for p in drawn(got)["data"]["projects"]} == set(core.web.projects(conn))
         assert set(listed) == {(key, r["release"]) for key in core.web.projects(conn)
                                for r in run_sql(conn, "releases", project=key)}
         for (project, release), shown in listed.items():
@@ -47,7 +47,7 @@ async def test_coverage_is_what_the_web_page_shows(project, release, monkeypatch
         web_app.release_coverage(None, release, project, conn)
         gaps, acs = requirement_gaps(conn, release, project), ac_gaps(conn, release, project)
     got = await call("get_coverage", release=release.lower(), project=project.lower())
-    data = got.structured_content["data"]
+    data = drawn(got)["data"]
     assert data["by_priority"] == page["by_priority"] and data["decision"] == page["result"].decision
     for part in ("blocking", "others"):
         assert [(r["requirement"], r["what"], r["more"]) for r in data[part]] == \
@@ -60,7 +60,7 @@ async def test_coverage_is_what_the_web_page_shows(project, release, monkeypatch
     assert sum(len(g["criteria"]) for g in data["approved"] + data["drafts"]) == len(acs)
     assert f"{data['covered']} of {data['in_scope']} requirements" in words(got)
     assert all(g["requirement"] in words(got) for g in gaps)
-    assert got.structured_content["link"].endswith(f"/p/{project}/releases/{release}/coverage")
+    assert drawn(got)["link"].endswith(f"/p/{project}/releases/{release}/coverage")
 
 
 @pytest.mark.anyio
@@ -84,10 +84,10 @@ async def test_a_trail_exists_for_every_kind_and_agrees_with_coverage(project):
         for kind, item in first.items():
             if item:
                 got = await client.call_tool("trace_item", {"item": item.lower(), "project": project})
-                data = got.structured_content["data"]
+                data = drawn(got)["data"]
                 assert not got.is_error and (data["kind"], data["id"]) == (kind, item) and item in words(got)
         for item in gaps:
-            data = (await client.call_tool("trace_item", {"item": item, "project": project})).structured_content["data"]
+            data = drawn((await client.call_tool("trace_item", {"item": item, "project": project})))["data"]
             assert not data["verdict_covered"] and not any(t["counts"] for t in data["tests"])
 
 
@@ -102,7 +102,7 @@ async def test_a_trail_is_what_the_web_page_shows(project, item, monkeypatch):
     with core.reading() as conn:
         web_app.item_page(None, item, project, conn)
     got = await call("trace_item", item=item, project=project)
-    data = got.structured_content["data"]
+    data = drawn(got)["data"]
     assert data["fields"] == core.plain(page["rec"]["fields"])
     assert [r["item"] for r in data["related"]] == [r["item"] for r in page["related"]]
     assert [(r["release"], r["rule"], r["detail"]) for r in data["reasons"]] == \
@@ -118,7 +118,7 @@ async def test_a_trail_is_what_the_web_page_shows(project, item, monkeypatch):
         assert [{k: v for k, v in u.items() if k != "title"} for u in data["up"]] == core.plain(page["upstream"])
     if "runs" in page:
         assert data["runs"] == core.plain(page["runs"]) and data["defects"] == core.plain(page["defects"])
-    assert got.structured_content["link"].endswith(f"/p/{project}/items/{item}")
+    assert drawn(got)["link"].endswith(f"/p/{project}/items/{item}")
 
 
 @pytest.mark.anyio

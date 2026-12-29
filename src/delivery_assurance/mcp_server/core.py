@@ -23,7 +23,9 @@ from delivery_assurance.web import core as web
 
 VIEW = "ui://delivery-assurance/app.html"
 REFERENCE = web.PROJECT             # drafting, review and test runs work on this project only
-TICKET = "delivery-assurance/ticket"    # the key in a result's _meta
+# Keys in a result's _meta, which hosts pass to the view and not to the model.
+TICKET = "delivery-assurance/ticket"
+DRAWN = "delivery-assurance/view"       # {"view": its name, "link": the web app, "data": what it draws}
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
@@ -82,12 +84,13 @@ def plain(value: Any) -> Any:
 
 def reply(text: str, view: str | None = None, data: dict | None = None, *, link: str | None = None,
           ticket: str | None = None) -> CallToolResult:
-    """text is what the model reads: complete on its own, with the IDs behind each fact, because some
-    clients show no views. view and data are what the view draws. link opens the web app."""
+    """text is all the model gets: short, complete on its own, with the IDs behind each fact. view and
+    data are what a view draws. They travel in _meta and not in structured_content, because a host may
+    give the model structured_content instead of the text, and then the model loses the text's rules."""
     return CallToolResult(
         content=[TextContent(type="text", text=text + (f"\n\nIn the web app: {link}" if link else ""))],
-        structured_content={"view": view, "link": link, "data": plain(data or {})} if view else None,
-        _meta={TICKET: ticket} if ticket else None)
+        _meta={**({DRAWN: {"view": view, "link": link, "data": plain(data or {})}} if view else {}),
+               **({TICKET: ticket} if ticket else {})} or None)
 
 
 def refusals(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResult]:
@@ -102,7 +105,8 @@ def refusals(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResul
 
 
 def view_tool(apps: Apps, title: str, *, annotations: ToolAnnotations = READ) -> Callable:
-    """A tool the model may call, whose result is drawn by the view."""
+    """A tool the model may call that puts a view in the chat, every time. Only for what a person asked
+    to see or has to decide: a lookup is a text_tool."""
     return lambda fn: apps.tool(resource_uri=VIEW, title=title, annotations=annotations,
                                 structured_output=False)(refusals(fn))
 
@@ -114,8 +118,16 @@ def decision_tool(apps: Apps, title: str) -> Callable:
 
 
 def text_tool(server, title: str, *, annotations: ToolAnnotations = READ) -> Callable:
-    """A tool with no view."""
-    return lambda fn: server.tool(title=title, annotations=annotations, structured_output=False)(refusals(fn))
+    """A tool that answers in text and puts nothing in the chat. A view may call it too, and draw the
+    data in its reply in place."""
+    def add(fn: Callable[..., CallToolResult]) -> Callable:
+        answers[fn.__name__] = answer = refusals(fn)
+        return server.tool(title=title, annotations=annotations, structured_output=False,
+                           meta={"ui": {"visibility": ["model", "app"]}})(answer)
+    return add
+
+
+answers: dict[str, Callable[..., CallToolResult]] = {}      # every text tool by name, for show.py
 
 
 # --- Tickets ------------------------------------------------------------------------------

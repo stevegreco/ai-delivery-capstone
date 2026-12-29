@@ -20,7 +20,7 @@ from delivery_assurance.review_tests import approve_test, edit_test, load_test
 from delivery_assurance.web.app import app
 from delivery_assurance.web.core import db, writer
 from delivery_assurance.web.reviews import load_draft, waiting
-from mcp_kit import APPS, rolled_back, words  # noqa: F401  (a fixture)
+from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("no_model")]
 APPROVED, UNCLEAR = "AC-0092", "AC-0044"
@@ -60,7 +60,7 @@ async def submit(client, drafts, ac=APPROVED, kind="test", brief=None, **more):
 
 def drafts_in(result) -> list[dict]:
     assert not result.is_error, words(result)
-    return result.structured_content["data"]["drafts"]
+    return drawn(result)["data"]["drafts"]
 
 
 async def test_the_brief_has_our_rules_the_evidence_as_data_and_the_shape():
@@ -220,7 +220,7 @@ async def test_the_web_app_shows_the_drafts_and_no_false_cost(rolled_back):  # n
     try:
         web = TestClient(app, base_url="http://localhost")
         pages = {p: web.get(p) for p in (f"/review/{test}", f"/review/{ac}", "/runs", "/quality")}
-        queue = web.get(got.structured_content["link"].removeprefix("http://localhost:8000"))
+        queue = web.get(drawn(got)["link"].removeprefix("http://localhost:8000"))
     finally:
         app.dependency_overrides.clear()
     assert all(p.status_code == 200 for p in [*pages.values(), queue])

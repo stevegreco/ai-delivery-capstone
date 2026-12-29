@@ -11,7 +11,7 @@ from delivery_assurance.grounding import EvidencePack, build_pack
 from delivery_assurance.mcp_server import changes, core, server
 from delivery_assurance.retrieval import IndexModelMismatch
 from delivery_assurance.web.changes import stale_rows, steps
-from mcp_kit import APPS, words
+from mcp_kit import APPS, drawn, words
 
 
 async def call(tool: str, **args):
@@ -25,7 +25,7 @@ async def test_the_list_is_the_core_functions_answer_for_every_project(project):
     with core.reading() as conn:
         found = impact(conn, project=project)
     got = await call("get_change_impact", project=project.lower())
-    data = got.structured_content["data"]
+    data = drawn(got)["data"]
     assert {c["id"] for c in data["changes"]} == {c.id for c in found.changes}
     assert data["totals"] == dict(found.actions) and data["stale_count"] == found.stale_count
     assert [(s["test"], s["rule"]) for s in data["stale"]] == [(s["test"], s["rule"]) for s in found.stale]
@@ -43,7 +43,7 @@ async def test_one_change_is_what_the_web_page_shows(project, change):
         one = next(c for c in found.changes if c.id == change)
         cites = doc07_citations(conn, one.type, one.description)
     got = await call("get_change_impact", project=project, change=f" {change.lower()} ")
-    data, text = got.structured_content["data"], words(got)
+    data, text = drawn(got)["data"], words(got)
     assert [(s["name"], s["count"], [i["id"] for i in s["items"]]) for s in data["steps"]] == [
         (s.name, s.count, [r["item_id"] for r in s.items]) for s in steps(one)]
     stale = [s for s in stale_rows(found.stale) if s["requirement"] in one.requirements]
@@ -52,7 +52,7 @@ async def test_one_change_is_what_the_web_page_shows(project, change):
     assert all(c["citation"] in text and c["body"] in text for c in cites)
     assert ("A forecast" in text) == one.forecast
     assert ("REFERENCE project's documents" in text) == (project != "REFERENCE")
-    assert got.structured_content["link"].endswith(f"/p/{project}/changes/{change}")
+    assert drawn(got)["link"].endswith(f"/p/{project}/changes/{change}")
 
 
 @pytest.mark.anyio
@@ -61,7 +61,7 @@ async def test_a_document_conflict_is_reported_with_its_change():
         wrong = [c["change_id"] for c in impact(conn).conflicts if not c["agrees"]]
     assert wrong
     got = await call("get_change_impact", change=wrong[0])
-    assert [c["change_id"] for c in got.structured_content["data"]["conflicts"]] == wrong[:1]
+    assert [c["change_id"] for c in drawn(got)["data"]["conflicts"]] == wrong[:1]
     assert "disagrees with the change list" in words(got) and "DOC-07-T1" in words(got)
 
 
@@ -83,7 +83,7 @@ async def test_the_search_returns_the_pack_and_calls_no_model(monkeypatch):
     with core.reading() as conn:
         pack = build_pack(conn, question)
     got = await call("search_evidence", question=question)
-    data, text = got.structured_content["data"], words(got)
+    data, text = drawn(got)["data"], words(got)
     assert [p["chunk"] for p in data["passages"]] == pack.chunk_ids
     assert all(h.body in text and f"{h.document_id} §{h.section}" in text for h in pack.hits)
     assert [(r["id"], r["tool"]) for r in data["named"]] == [
@@ -98,9 +98,9 @@ async def test_the_search_returns_the_pack_and_calls_no_model(monkeypatch):
 async def test_archived_passages_stay_out_unless_asked_for_and_are_marked():
     question = "legacy checkout rules"
     plain = await call("search_evidence", question=question)
-    assert all(p["current"] for p in plain.structured_content["data"]["passages"])
+    assert all(p["current"] for p in drawn(plain)["data"]["passages"])
     got = await call("search_evidence", question=question, archived=True)
-    old = [p for p in got.structured_content["data"]["passages"] if not p["current"]]
+    old = [p for p in drawn(got)["data"]["passages"] if not p["current"]]
     assert old and all(p["status"] == "ARCHIVED" for p in old)
     assert words(got).count("status ARCHIVED, no longer approved") == len(old)
 

@@ -12,7 +12,7 @@ from mcp.server.mcpserver import Context, MCPServer
 
 from delivery_assurance.mcp_server import core, server
 from delivery_assurance.readiness import assess
-from mcp_kit import APPS, words
+from mcp_kit import APPS, drawn, words
 
 ROOT = Path(__file__).parents[1]
 
@@ -44,7 +44,7 @@ async def test_a_ticket_lets_one_person_decide_once():
     async with Client(small(), extensions=APPS) as client:
         shown = await client.call_tool("show", {"item": "T1"})
         ticket = shown.meta[core.TICKET]
-        assert ticket not in words(shown) and ticket not in str(shown.structured_content)
+        assert ticket not in words(shown) and ticket not in str(drawn(shown))
         done = await client.call_tool("decide", {"ticket": ticket, "reviewer": " Dana  Lee "})
         assert words(done) == "Dana Lee decided T1"
         again = await client.call_tool("decide", {"ticket": ticket, "reviewer": "Dana Lee"})
@@ -102,10 +102,11 @@ async def test_readiness_is_the_rules_answer_for_every_project(project, release)
         rules = assess(conn, release, project)
     async with Client(server.build(), extensions=APPS) as client:
         got = await client.call_tool("get_readiness", {"release": release.lower(), "project": project.lower()})
-    data = got.structured_content["data"]
+    data = drawn(got)["data"]
     assert data["decision"] == rules.decision and f"{release} ({project}): {rules.decision}" in words(got)
-    assert sum(len(g["rows"]) for g in data["groups"]) == len(rules.reasons)
-    assert f"/p/{project}/releases/{release}" in got.structured_content["link"]
+    assert len(data["reasons"]) + sum(g["count"] for g in data["rest"]) == len(rules.reasons)
+    assert {r["impact"] for r in data["reasons"]} <= {data["main"]}
+    assert f"/p/{project}/releases/{release}" in drawn(got)["link"]
 
 
 @pytest.mark.anyio
@@ -113,6 +114,42 @@ async def test_an_unknown_release_says_which_ones_exist():
     async with Client(server.build()) as client:
         got = await client.call_tool("get_readiness", {"release": "R99"})
         assert got.is_error and "R26.10" in words(got)
+
+
+LOOKUPS = (("list_projects", {}), ("get_readiness", {"release": "R26.10"}), ("get_coverage", {"release": "R26.10"}),
+           ("trace_item", {"item": "REQ-059"}), ("get_change_impact", {}), ("search_evidence", {"question": "p95 latency"}))
+
+
+@pytest.mark.anyio
+async def test_a_lookup_is_a_short_text_and_puts_no_view_in_the_chat():
+    async with Client(server.build(), extensions=APPS) as client:
+        tools = {t.name: (t.meta or {}).get("ui", {}) for t in (await client.list_tools()).tools}
+        for name, args in LOOKUPS:
+            got = await client.call_tool(name, args)
+            assert not got.is_error and "resourceUri" not in tools[name], name
+            assert got.structured_content is None, name      # a host may give the model this instead of the text
+            assert len(words(got)) < 10_000, name
+
+
+@pytest.mark.anyio
+async def test_show_draws_what_the_lookup_found_and_tells_the_model_little():
+    async with Client(server.build(), extensions=APPS) as client:
+        looked = await client.call_tool("get_readiness", {"release": "R26.10"})
+        got = await client.call_tool("show", {"what": "readiness", "id": "R26.10"})
+        assert drawn(got) == drawn(looked) and len(words(got)) < 400
+        missing = await client.call_tool("show", {"what": "coverage"})
+        assert missing.is_error and "release" in words(missing)
+    async with Client(server.build()) as client:             # a client without views gets the whole answer
+        got = await client.call_tool("show", {"what": "readiness", "id": "R26.10"})
+        assert words(got) == words(looked)
+
+
+@pytest.mark.anyio
+async def test_readiness_lists_one_rules_reasons_on_request():
+    async with Client(server.build()) as client:
+        got = await client.call_tool("get_readiness", {"release": "R26.10", "rule": "stale_test"})
+        assert "TC-0078" in words(got) and "CR-035" in words(got) and "DEF-0010" not in words(got)
+        assert (await client.call_tool("get_readiness", {"release": "R26.10", "rule": "NOPE"})).is_error
 
 
 def test_the_built_view_matches_its_source():

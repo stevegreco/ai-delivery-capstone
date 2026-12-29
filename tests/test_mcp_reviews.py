@@ -11,7 +11,7 @@ from delivery_assurance.review_queue import decisions, parse_item
 from delivery_assurance.web.app import app
 from delivery_assurance.web.core import db, writer
 from delivery_assurance.web.reviews import load_draft, waiting
-from mcp_kit import APPS, rolled_back, words  # noqa: F401  (rolled_back is a fixture)
+from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401  (rolled_back is a fixture)
 from test_review import candidate
 from test_review_tests import generated
 
@@ -63,12 +63,12 @@ async def test_the_queue_is_the_web_apps_in_the_same_order(conn):
     async with claude() as client:
         got = await client.call_tool("show_review_queue", {})
         tests = await client.call_tool("show_review_queue", {"kind": "test", "ac": "ac-0092"})
-    jobs = {j["kind"]: j["drafts"] for j in got.structured_content["data"]["jobs"]}
+    jobs = {j["kind"]: j["drafts"] for j in drawn(got)["data"]["jobs"]}
     for kind in ("ac", "test"):
         assert [(d["ref"], d["verdict"], d["why"]) for d in jobs[kind]] == \
             [(d.ref, d.verdict, d.why) for d in waiting(conn) if d.kind == kind]
     assert ac in [d["ref"] for d in jobs["ac"]]
-    [job] = tests.structured_content["data"]["jobs"]
+    [job] = drawn(tests)["data"]["jobs"]
     assert [d["ref"] for d in job["drafts"]] == [test] and job["drafts"][0]["verdict"] == "fix"
     assert test in words(tests) and "needs a fix: The expected result has a placeholder" in words(tests)
     assert core.TICKET not in (got.meta or {})
@@ -82,21 +82,21 @@ async def test_an_empty_queue_says_what_to_do_next_and_a_wrong_kind_is_refused(c
         conn.execute(text("UPDATE ac_candidate SET status = 'REJECTED' WHERE status = 'DRAFT'"))
         conn.execute(text("UPDATE test_candidate SET status = 'REJECTED' WHERE status = 'DRAFT'"))
         none = await client.call_tool("show_review_queue", {})
-        assert none.structured_content["data"]["total"] == 0 and "get_readiness" in words(none)
+        assert drawn(none)["data"]["total"] == 0 and "get_readiness" in words(none)
 
 
 async def test_a_draft_shows_what_it_rests_on_and_says_a_person_decides(conn):
     ref = f"T{generated(conn, check='FLAGGED', questions=['Which status code?'])}"
     async with claude() as client:
         got = await client.call_tool("show_draft", {"ref": ref.lower()})
-    data, said = got.structured_content["data"], words(got)
+    data, said = drawn(got)["data"], words(got)
     for part in ("Replay creates no second charge", "Submit it again", "[DOC-06-T1]", "Which status code?", "AC-0092",
                  "needs a note", "Only a person can approve"):
         assert part in said
     assert [s["id"] for s in data["sources"]] == ["AC-0092", "DOC-06-T1", "API-003"] and data["sources"][0]["text"]
     assert data["look_at"] == load_draft(conn, ref).look_at(None)
     ticket = got.meta[core.TICKET]
-    assert ticket not in said and ticket not in str(got.structured_content)
+    assert ticket not in said and ticket not in str(drawn(got))
 
 
 async def test_unknown_drafts_and_other_projects_are_refused(conn):
@@ -120,7 +120,7 @@ async def test_an_approval_in_claude_shows_in_the_web_app(conn, site):
             assert (made["action"], made["reviewer"]) == ("APPROVE", WHO)
             assert made["external_id"].startswith(prefix)
             assert words(done).startswith(f"Approved {ref}, by {WHO}. It is now {made['external_id']}.")
-            data = done.structured_content["data"]
+            data = drawn(done)["data"]
             assert not data["open"] and data["next"] != ref and core.TICKET not in (done.meta or {})
             assert (await decide(client, ticket)).is_error          # a second click
             assert load_draft(conn, ref).state.status == "APPROVED"
@@ -172,7 +172,7 @@ async def test_an_edit_needs_its_own_decision_with_a_new_ticket(conn):
         first = await opened(client, ref)
         assert "changes nothing" in words(await edit(client, first, title="Replay creates no second charge ", steps=""))
         saved = await edit(client, first, title="Replay is safe", steps="Submit it\nSubmit it again")
-        data, second = saved.structured_content["data"], saved.meta[core.TICKET]
+        data, second = drawn(saved)["data"], saved.meta[core.TICKET]
         assert data["open"] and data["edited"] and data["current"]["steps"] == ["Submit it", "Submit it again"]
         assert data["current"]["expected_result"] == "the existing payment is returned"      # left out: unchanged
         assert "still needs a decision" in words(saved) and second != first
@@ -186,7 +186,7 @@ async def test_an_edited_criterion_is_checked_again(conn):
     ref = str(candidate(conn))
     async with claude() as client:
         saved = await edit(client, await opened(client, ref), then="p95 checkout latency is at most 300 ms")
-        assert saved.structured_content["data"]["verdict"] == "fix" and "can't be approved until" in words(saved)
+        assert drawn(saved)["data"]["verdict"] == "fix" and "can't be approved until" in words(saved)
         assert (await decide(client, saved.meta[core.TICKET], note="tighter")).is_error
 
 

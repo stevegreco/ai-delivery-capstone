@@ -10,7 +10,7 @@ from delivery_assurance import risk_acceptance
 from delivery_assurance.mcp_server import core, server
 from delivery_assurance.readiness import assess
 from delivery_assurance.web.guided.next_steps import can_accept
-from mcp_kit import APPS, rolled_back, words  # noqa: F401 (a fixture)
+from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401 (a fixture)
 
 WHO, WHY = "Test Fixture", "test fixture"
 S2 = {"release": "R27.01", "rule": "OPEN_S2_DEFECT", "item": "DEF-0038"}
@@ -25,7 +25,7 @@ def views() -> Client:
 async def shown(client, **args):
     got = await client.call_tool("show_risk", args)
     assert not got.is_error, words(got)
-    return got, got.structured_content["data"], (got.meta or {}).get(core.TICKET)
+    return got, drawn(got)["data"], (got.meta or {}).get(core.TICKET)
 
 
 async def decide(client, ticket, action="accept", reviewer=WHO, reason=WHY):
@@ -61,7 +61,7 @@ async def test_one_risk_has_its_record_evidence_and_what_else_blocks(rolled_back
     assert [e["id"] for e in data["evidence"]] == reason_of(rolled_back, **S2)["evidence"]
     assert len(data["others"]) == sum(r["impact"] == "BLOCKED" for r in result.reasons) - 1
     assert "Accepted: no. A person may accept it." in words(got)
-    assert ticket and ticket not in words(got) and ticket not in json.dumps(got.structured_content)
+    assert ticket and ticket not in words(got) and ticket not in str(drawn(got))
 
 
 async def test_accept_then_withdraw(rolled_back):  # noqa: F811

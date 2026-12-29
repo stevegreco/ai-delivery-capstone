@@ -3,13 +3,12 @@
 import secrets
 from urllib.parse import quote
 
-from mcp.server.apps import Apps
 from sqlalchemy import Connection
 
 from delivery_assurance.change_impact import ACTION_ORDER, TYPE_WORDS, Change, doc07_citations, impact
 from delivery_assurance.grounding import build_pack
 from delivery_assurance.mcp_server import core
-from delivery_assurance.mcp_server.core import app_url, project_of, reply, view_tool
+from delivery_assurance.mcp_server.core import app_url, project_of, reply, text_tool
 from delivery_assurance.retrieval import IndexModelMismatch
 from delivery_assurance.web import items
 from delivery_assurance.web.changes import STATUSES, stale_rows, steps
@@ -19,8 +18,8 @@ NO_PAGE = ("STORY", "ENDPOINT")     # trace_item has no record to open for these
 OPENS = {"RELEASE": ("get_readiness", "release"), "CR": ("get_change_impact", "change")}
 
 
-def view_tools(apps: Apps) -> None:
-    @view_tool(apps, "Change impact")
+def text_tools(server) -> None:
+    @text_tool(server, "Change impact")
     def get_change_impact(project: str = "REFERENCE", change: str = ""):
         """What requirement changes affect, and which tests are out of date. Works for every project.
         Without change: every recorded change with how much it affects, and every stale test. With a change
@@ -48,7 +47,7 @@ def view_tools(apps: Apps) -> None:
                 "stale": stale, "stale_count": found.stale_count, "conflicts": found.conflicts}
         return reply(list_text(data), "changes", data, link=app_url("/changes", key))
 
-    @view_tool(apps, "Search the documents")
+    @text_tool(server, "Search the documents")
     def search_evidence(question: str, archived: bool = False):
         """Find the passages in the policy documents that may answer a question, to answer from and cite.
         For what the rules or policies say, not for the state of a release or a record. The documents belong

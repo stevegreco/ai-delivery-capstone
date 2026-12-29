@@ -18,6 +18,12 @@ def words(result) -> str:
     return "\n".join(c.text for c in result.content)
 
 
+def drawn(result) -> dict:
+    """What the view gets, and the model doesn't."""
+    assert result.structured_content is None
+    return result.meta[core.DRAWN]
+
+
 @pytest.fixture
 def rolled_back(monkeypatch):
     """The server's tools read and write on this connection, and nothing is kept. A tool's own

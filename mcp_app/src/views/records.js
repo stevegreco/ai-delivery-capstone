@@ -1,6 +1,6 @@
 // Projects and releases, coverage, and the trail behind one record.
 import { count, each, html, raw } from "../html.js";
-import { decisionBadge, impactBadge, plainName } from "../parts.js";
+import { decisionBadge, fold, impactBadge, plainName } from "../parts.js";
 
 const FEW = 5;     // rows shown before "show all"
 const GOOD = ["ACTIVE", "APPROVED", "PASS", "FIXED", "RESOLVED"];
@@ -36,18 +36,16 @@ const release = (project, r) => {
   const reasons = Object.entries(r.counts).map(([i, n]) => count(n, ...(REASONS[i] ?? [i, i])));
   const go = (tool, label) => html`<ds-button size="small" variant="secondary" aria-label="${label} for ${r.release}"
     data-do="open" data-tool="${tool}" data-release="${r.release}" data-project="${project}">${label}</ds-button>`;
-  return html`<li class="records-release">
-    <strong>${r.release} ${raw(decisionBadge(r.decision))}</strong>
-    <span class="muted">Reasons: ${reasons.join(", ") || "none"}</span>
-    ${r.in_scope ? meter("Requirements with an active test", r) : raw(html`<span class="muted">Nothing in scope yet</span>`)}
-    <div class="actions">${raw(go("get_readiness", "Readiness"))}${raw(go("get_coverage", "Coverage"))}</div>
-  </li>`;
+  return html`<li class="line">
+    <span><strong>${r.release}</strong> ${raw(decisionBadge(r.decision))}
+      <span class="muted">${[r.counts.BLOCKED ? reasons[0] : "", r.in_scope ? `${r.covered} of ${r.in_scope} covered` : "nothing in scope yet"].filter(Boolean).join(" · ")}</span></span>
+    ${raw(go("get_readiness", "Open"))}</li>`;
 };
 
 const releases = (d) => html`
   <header><h2>Projects and releases</h2>
-    <p class="muted">${count(d.projects.length, "project")}. Fixed rules decide whether each release is ready.</p></header>
-  ${each(d.projects, (p) => html`<section class="card"><h3>${p.name}</h3><p class="muted id">${p.key}</p>
+    <p class="muted">Covered means a requirement has an active test.</p></header>
+  ${each(d.projects, (p) => html`<section class="card"><h3>${p.name}</h3>
     <ul class="rows">${each(p.releases, (r) => release(p.key, r))}</ul>
     ${p.releases.length ? "" : raw(html`<p class="muted">No releases</p>`)}</section>`)}`;
 
@@ -75,16 +73,12 @@ const coverage = (d) => {
       "Only active tests count. Tests still waiting for review don't.")
       : raw(html`<p>Nothing is in scope for this release.</p>`)}
     ${d.blocking.length ? card(`No active test, blocks the release (${d.blocking.length})`, list(d.blocking, gap)) : ""}
-    ${d.others.length ? card(`No active test, doesn't block it (${d.others.length})`, list(d.others, gap)) : ""}
+    ${d.others.length ? raw(fold(`No active test, doesn't block it (${d.others.length})`, list(d.others, gap))) : ""}
     ${d.in_scope && !none ? raw(html`<p>Every requirement in scope has an active test.</p>`) : ""}
-    ${d.approved.length ? card(`Approved criteria with no active test (${total(d.approved)})`, list(d.approved, criteria),
-      "Some of these requirements have an active test, but not one linked to the criterion.") : ""}
-    ${d.drafts.length ? card(`Draft criteria (${total(d.drafts)})`, list(d.drafts, criteria),
-      "Not agreed yet, so not counted as gaps.") : ""}
-    ${d.inactive.length ? card(`Tests that aren't active (${d.inactive.length})`, list(d.inactive, test),
-      "In all releases. They don't count until they are.") : ""}
-    ${d.orphans.length ? card(`Tests with no requirement (${d.orphans.length})`, list(d.orphans, test),
-      "In all releases. They prove nothing until they're linked.") : ""}`;
+    ${d.approved.length ? raw(fold(`Approved criteria with no active test (${total(d.approved)})`, list(d.approved, criteria))) : ""}
+    ${d.drafts.length ? raw(fold(`Draft criteria (${total(d.drafts)})`, list(d.drafts, criteria), { note: "not counted as gaps" })) : ""}
+    ${d.inactive.length ? raw(fold(`Tests that aren't active (${d.inactive.length})`, list(d.inactive, test), { note: "in all releases" })) : ""}
+    ${d.orphans.length ? raw(fold(`Tests with no requirement (${d.orphans.length})`, list(d.orphans, test), { note: "in all releases" })) : ""}`;
 };
 
 // --- One record ---
@@ -106,7 +100,7 @@ const trace = (d) => {
     const tests = d.tests.filter((t) => t.ac === ac);
     return tests.length ? list(tests, test) : raw(html`<p class="muted">No test linked</p>`);
   };
-  const criterion = (c) => html`<section class="card"><h3>${c.ac === d.id ? "Its tests" : `Criterion ${c.ac}`} ${status(c.status)}</h3>
+  const criterion = (c) => html`<section class="card"><h3>${c.ac === d.id ? "Its tests" : c.ac} ${status(c.status)}</h3>
     ${c.ac === d.id ? "" : raw(html`<p>${c.text}</p>`)}<div class="records-under">${under(c.ac)}</div>
     ${c.ac === d.id ? "" : raw(html`<div class="actions">${id(c.ac)}</div>`)}</section>`;
   const up = (u) => html`<li><strong>${u.title || u.requirement}</strong>
@@ -138,13 +132,13 @@ const trace = (d) => {
       d.defects.length ? list(d.defects, (x) => html`<li><span>${status(x.status)} <span class="muted">${x.severity}</span></span>
         ${x.summary ? raw(html`<span>${x.summary}</span>`) : ""}<div class="actions">${id(x.defect)}</div></li>`)
         : raw(html`<p class="muted">None</p>`)) : ""}
-    ${card("What it does to a release", d.reasons.length ? list(d.reasons, (r) => html`<li>
+    ${raw(fold(`What it does to a release (${d.reasons.length})`, d.reasons.length ? list(d.reasons, (r) => html`<li>
       <span><strong>${r.release}</strong> ${raw(impactBadge(r.impact))}</span>
       <span>${plainName(r.rule)}</span><span class="muted">${r.detail}</span>
       ${r.rule === "UNCLEAR_CRITERIA" ? raw(html`<span class="muted">An AI model rated this. It never affects the decision.</span>`) : ""}
       <div class="actions"><ds-button size="small" variant="tertiary" data-do="open" data-tool="get_readiness"
         data-release="${r.release}" data-project="${d.project}">Readiness of ${r.release}</ds-button></div></li>`)
-      : raw(html`<p class="muted">No readiness rule names it.</p>`))}
+      : raw(html`<p class="muted">No readiness rule names it.</p>`)))}
     ${d.source ? raw(html`<p class="muted">Source: ${d.source}</p>`) : ""}`;
 };
 

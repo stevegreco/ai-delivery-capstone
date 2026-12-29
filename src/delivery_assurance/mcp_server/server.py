@@ -14,12 +14,17 @@ from delivery_assurance.mcp_server.core import VIEW
 APP_HTML = Path(__file__).with_name("app.html")
 
 # Each has view_tools(apps), text_tools(server), or both.
-SLICES = ("records", "readiness", "changes", "reviews", "risks", "drafting", "test_runs")
+SLICES = ("records", "readiness", "changes", "reviews", "risks", "drafting", "test_runs",
+          "show")
 
 INSTRUCTIONS = """\
 Release readiness, test coverage, traceability, change impact and the review of AI drafts, for several
-delivery projects. Call list_projects when you don't know the project or release.
+delivery projects. Call list_projects only when you don't know the project or release.
 
+- Answer in a few sentences: the decision, what stands in the way, the best next step. Offer the rest.
+- The get_ tools, trace_item and search_evidence answer you and show the person nothing. Use them to look
+  things up. show and the show_ tools put a view in the chat: call one at most per question, when the person
+  asks to see something or has a decision to make. Don't repeat in words what the view shows.
 - Fixed rules decide readiness. Report the decision a tool returns, with its reasons and record IDs.
   Never work out, soften or predict one yourself.
 - Give the IDs (REQ-, AC-, TC-, DEF-, DOC-) behind each fact, so a person can check it.

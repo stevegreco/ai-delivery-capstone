@@ -2,11 +2,10 @@
 
 from collections import Counter
 
-from mcp.server.apps import Apps
 from sqlalchemy import Connection, text
 
 from delivery_assurance.mcp_server import core
-from delivery_assurance.mcp_server.core import app_url, project_of, release_of, reply, view_tool
+from delivery_assurance.mcp_server.core import app_url, project_of, release_of, reply, text_tool
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, assess
 from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_evidence, requirement_gaps,
                                              run_sql, test_hygiene, trace_upstream)
@@ -19,8 +18,8 @@ KINDS = {"REQ": "Requirement", "AC": "Acceptance criterion", "TC": "Test", "DEF"
          "TR": "Trace link"}
 
 
-def view_tools(apps: Apps) -> None:
-    @view_tool(apps, "Projects and releases")
+def text_tools(server) -> None:
+    @text_tool(server, "Projects and releases")
     def list_projects():
         """Every project and its releases, each with its readiness decision, how many reasons are behind it,
         and how many requirements in scope have an active test. Start here when you don't know which
@@ -31,7 +30,7 @@ def view_tools(apps: Apps) -> None:
         data = {"projects": found}
         return reply(projects_text(data), "releases", data, link=app_url("/projects"))
 
-    @view_tool(apps, "Test coverage")
+    @text_tool(server, "Test coverage")
     def get_coverage(release: str, project: str = "REFERENCE"):
         """Which requirements in a release have an active test, by priority, and the gaps: requirements with
         none, approved acceptance criteria with none, draft criteria, tests that don't count yet and tests
@@ -41,7 +40,7 @@ def view_tools(apps: Apps) -> None:
             data = coverage(conn, release_of(conn, release, key), key)
         return reply(coverage_text(data), "coverage", data, link=app_url(f"/releases/{data['release']}/coverage", key))
 
-    @view_tool(apps, "Trace one record")
+    @text_tool(server, "Trace one record")
     def trace_item(item: str, project: str = "REFERENCE"):
         """One record by its ID and everything it connects to: requirement, acceptance criteria, tests, each
         test's latest run, and defects, with the status of every record and link. Answers "why is REQ-059

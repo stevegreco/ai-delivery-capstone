@@ -87,7 +87,7 @@ async function call(tool, args) {
   await closeView();
   $("#call").textContent = `${tool.name} ${JSON.stringify(args)}`;
   $("#text").hidden = false;
-  $("#text pre").textContent = words(result.content);     // structuredContent and _meta are for the view only
+  $("#text pre").textContent = words(result.content);     // _meta is for the view only
   $("#told").replaceChildren();
   $("#did").replaceChildren();
   log("#told", `Result of ${tool.name}${result.isError ? " (error)" : ""}`, "The text above.");

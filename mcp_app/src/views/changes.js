@@ -1,6 +1,6 @@
 // What a changed requirement affects, and what the documents say.
 import { count, each, html, raw } from "../html.js";
-import { plainName } from "../parts.js";
+import { fold, plainName } from "../parts.js";
 
 const FEW = 5;     // rows shown before "show all"
 const STATUS = { APPROVED: "success", IMPLEMENTING: "info", PROPOSED: "warning" };
@@ -22,20 +22,18 @@ const staleList = (rows, project) => some(rows, (s) => html`<li>
 const about = (c) => c.requirements.map((r) => r.title || r.id).join(", ") || "No requirement in the records";
 
 const changeRow = (project) => (c) => html`<li>
-  <span class="actions change-ids"><ds-button size="small" variant="secondary" data-do="open" data-tool="get_change_impact"
-    data-change="${c.id}" data-project="${project}">${c.id}</ds-button>${status(c.status)}</span>
-  <strong>${c.type}: ${about(c)}</strong>
-  <span class="muted">${[c.release && `For ${c.release}`, c.requested ? `requested ${c.requested}` : "no request date"].filter(Boolean).join(" · ")}</span>
-  <span>${c.affects.map((s) => `${s.name}: ${s.count}`).join(" · ") || "Nothing is linked to it"}</span>
+  <div class="line"><strong>${about(c)}</strong>
+    <ds-button size="small" variant="secondary" data-do="open" data-tool="get_change_impact"
+      data-change="${c.id}" data-project="${project}">Open ${c.id}</ds-button></div>
+  <span class="muted">${[c.type, plainName(c.status).toLowerCase(), c.release && `for ${c.release}`, c.requested ?? "no request date"].filter(Boolean).join(" · ")}</span>
 </li>`;
 
-const conflicts = (rows) => rows.length ? raw(html`<section class="card">
-  <h3>The policy document disagrees with the change list</h3>
+const conflicts = (rows) => rows.length ? raw(fold(`The policy document disagrees with the change list (${rows.length})`, raw(html`
   <p>The change list wins here. Someone should correct the document.</p>
   <ul class="rows">${each(rows, (c) => html`<li><strong class="id">${c.change_id}</strong>
     <span>DOC-07 says: ${c.doc07_says} <span class="muted id">DOC-07-T1</span></span>
     <span>The change list says: ${c.csv_type ? `${plainName(c.csv_type)} in ${c.csv_domain}. ${c.csv_says}` : "nothing, it isn't listed"}
-      <span class="muted id">${c.csv_requirement}</span></span></li>`)}</ul></section>`) : "";
+      <span class="muted id">${c.csv_requirement}</span></span></li>`)}</ul>`))) : "";
 
 const list = (d) => html`
   <header><h2>${d.changes.length ? count(d.changes.length, "requirement change") : "No changes on record"}</h2>
@@ -43,17 +41,15 @@ const list = (d) => html`
   ${d.changes.length ? raw(html`<section class="card"><h3>Changes</h3><p class="muted">Agreed changes first, newest first.</p>
     ${some(d.changes, changeRow(d.project))}</section>`)
     : raw(html`<p>This project's files hold no list of requirement changes, so the app can't say what a change affects.</p>`)}
-  ${d.stale.length ? raw(html`<section class="card"><h3>Tests that are out of date</h3>
-    <p class="muted">A test appears twice if there are two reasons.</p>${staleList(d.stale, d.project)}</section>`) : ""}
+  ${d.stale.length ? raw(fold(`Tests that are out of date (${d.stale_count})`, raw(html`
+    <p class="muted">A test appears twice if there are two reasons.</p>${staleList(d.stale, d.project)}`))) : ""}
   ${conflicts(d.conflicts.filter((c) => !c.agrees))}`;
 
-const step = (project) => (s) => html`<section class="card">
-  <h3>${s.name}</h3><p class="muted">${s.count}</p><p>${s.why}</p>
+const step = (project) => (s) => fold(s.name, raw(html`<p>${s.why}</p>
   ${some(s.items, (i) => html`<li>
     <span class="actions change-ids">${i.opens ? trace(i.id, project) : raw(html`<span class="id">${i.id}</span>`)}
       <span class="muted">${[plainName(i.type === "AC" ? "CRITERION" : i.type), i.type === "ENDPOINT" ? i.status : i.status && plainName(i.status)].filter(Boolean).join(" · ")}</span></span>
-    ${i.title ? raw(html`<span>${i.title}</span>`) : ""}</li>`)}
-</section>`;
+    ${i.title ? raw(html`<span>${i.title}</span>`) : ""}</li>`)}`), { note: s.count });
 
 const detail = (d) => {
   const c = d.change;
@@ -72,11 +68,11 @@ const detail = (d) => {
   <section class="card"><h3>Tests that are out of date</h3>
     ${d.stale.length ? staleList(d.stale, d.project) : raw(html`<p>${c.forecast ? "None. A proposed change makes nothing out of date."
       : "None of this requirement's tests passed before the change."}</p>`)}</section>
-  <section class="card"><h3>What the change policy says</h3>
+  ${raw(fold("What the change policy says", raw(html`
     ${each(d.cites, (x) => html`<blockquote class="passage">${x.body}</blockquote><p class="muted id">${x.citation}</p>`)}
     ${d.cites.length ? "" : raw(html`<p>No passage was found.</p>`)}
     ${d.cites.length && !d.cites[0].type_specific ? raw(html`<p class="muted">General guidance: DOC-07 has no section for this type of change.</p>`) : ""}
-    ${d.project !== "REFERENCE" ? raw(html`<p class="muted">DOC-07 comes from the Reference project's documents.</p>`) : ""}</section>
+    ${d.project !== "REFERENCE" ? raw(html`<p class="muted">DOC-07 comes from the Reference project's documents.</p>`) : ""}`)))}
   ${conflicts(d.conflicts)}`;
 };
 

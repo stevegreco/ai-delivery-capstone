@@ -101,6 +101,36 @@ def text_tools(server) -> None:
                       "number. A person then approves or rejects it." if check.ok else in_the_way(check)]
         return reply("\n".join([*lines, NOT_EVIDENCE]))
 
+    @text_tool(server, "Explain a test run", annotations=WRITE)
+    def explain_test_run(run: int, summary: str, ctx: Context):
+        """Finish an approved test run with your explanation of its result. It works once per run, and only after
+        a person approved it. Reference project only. Read the run first with show_test_run.
+        The summary is 2 to 4 plain sentences for a delivery lead. It must:
+        - give the test ID, environment, build, the outcome exactly as returned (for example FAIL), and the EX- ID
+          it replays;
+        - say that this is a mock run that replays the recorded EX- run, so nothing was executed again;
+        - say what the test checks. A result covers only what this one test checks.
+        Use only facts the tools returned. Don't guess why a test failed. Don't mention releases or readiness at
+        all: separate rules decide that. A summary that breaks a checked rule is refused, and you can correct it."""
+        saved, summary = run_of(run), summary.strip()
+        if saved.state == WAITING:
+            raise Refused(f"Run {run} waits for a person. Nothing ran, so there is nothing to explain. "
+                          "They approve or reject it in the view.")
+        if saved.state != APPROVED:
+            raise Refused(f"Run {run} can't be explained now. Its state: {looks(saved).name.lower()}.")
+        if not started_here(saved):     # its record names the paid agent's model as the author
+            raise Refused(f"Run {run} was started by the web app's own agent. A person finishes it there.")
+        if not nothing_to_explain(saved):
+            problems = agent.summary_problems(summary, saved.result) if summary else ["is empty"]
+            if problems:
+                raise Refused(f"The summary wasn't saved: it {'; it '.join(problems)}. Run {run} is unchanged, so "
+                              f"correct it and call explain_test_run again.\n\n{RULES}")
+        try:
+            done = agent_runs.resume_run(run, turn_fn=scripted(read_result(saved), summary), engine=core.web.engine())
+        except AlreadyHandled as e:
+            raise Refused(f"Run {run} was already finished, so this explanation wasn't saved.") from e
+        return shown(done, ctx, f"Run {run} " + ("is finished." if done.summary else "ended without an explanation."))
+
 
 def view_tools(apps: Apps) -> None:
     @view_tool(apps, "Propose a test run", annotations=WRITE)
@@ -175,36 +205,6 @@ def view_tools(apps: Apps) -> None:
             return shown(run, ctx, f"{who} rejected run {run.id}. Nothing ran.")
         return shown(run, ctx, f"{who} approved run {run.id}, and the mock run is done: "
                                f"{run.result['outcome'] or 'no recorded result'}.")
-
-    @view_tool(apps, "Explain a test run", annotations=WRITE)
-    def explain_test_run(run: int, summary: str, ctx: Context):
-        """Finish an approved test run with your explanation of its result. It works once per run, and only after
-        a person approved it. Reference project only. Read the run first with show_test_run.
-        The summary is 2 to 4 plain sentences for a delivery lead. It must:
-        - give the test ID, environment, build, the outcome exactly as returned (for example FAIL), and the EX- ID
-          it replays;
-        - say that this is a mock run that replays the recorded EX- run, so nothing was executed again;
-        - say what the test checks. A result covers only what this one test checks.
-        Use only facts the tools returned. Don't guess why a test failed. Don't mention releases or readiness at
-        all: separate rules decide that. A summary that breaks a checked rule is refused, and you can correct it."""
-        saved, summary = run_of(run), summary.strip()
-        if saved.state == WAITING:
-            raise Refused(f"Run {run} waits for a person. Nothing ran, so there is nothing to explain. "
-                          "They approve or reject it in the view.")
-        if saved.state != APPROVED:
-            raise Refused(f"Run {run} can't be explained now. Its state: {looks(saved).name.lower()}.")
-        if not started_here(saved):     # its record names the paid agent's model as the author
-            raise Refused(f"Run {run} was started by the web app's own agent. A person finishes it there.")
-        if not nothing_to_explain(saved):
-            problems = agent.summary_problems(summary, saved.result) if summary else ["is empty"]
-            if problems:
-                raise Refused(f"The summary wasn't saved: it {'; it '.join(problems)}. Run {run} is unchanged, so "
-                              f"correct it and call explain_test_run again.\n\n{RULES}")
-        try:
-            done = agent_runs.resume_run(run, turn_fn=scripted(read_result(saved), summary), engine=core.web.engine())
-        except AlreadyHandled as e:
-            raise Refused(f"Run {run} was already finished, so this explanation wasn't saved.") from e
-        return shown(done, ctx, f"Run {run} " + ("is finished." if done.summary else "ended without an explanation."))
 
 
 def read_result(run: SavedRun) -> tuple[str, dict]:

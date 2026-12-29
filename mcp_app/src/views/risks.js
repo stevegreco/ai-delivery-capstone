@@ -1,6 +1,6 @@
 // Accepting a risk that blocks a release, or withdrawing an acceptance.
 import { count, each, html, raw } from "../html.js";
-import { decisionBadge, impactBadge, plainName } from "../parts.js";
+import { decisionBadge, fold, impactBadge, plainName } from "../parts.js";
 
 const FEW = 5;       // rows shown before "show all"
 let person = "";     // the name typed here, kept while this view is open and never taken from the server
@@ -23,8 +23,7 @@ const past = (h) => html`<li>
     · <span class="id">${h.item}</span></strong>
   <span>${h.reason}</span><span class="muted">${h.accepted_by}, ${when(h.recorded_at)}</span></li>`;
 
-const history = (items) => items.length ? raw(html`<section class="card"><h3>History</h3>
-  <p class="muted">Newest first. Nothing here is ever removed.</p>${rows(items, past)}</section>`) : "";
+const history = (items) => items.length ? raw(fold(count(items.length, "earlier decision"), rows(items, past))) : "";
 
 const header = (d, title) => raw(html`<header><h2>${title}</h2>
   <p class="muted">${d.project} · ${d.release} ${raw(decisionBadge(d.decision))} ${blocks(d.blocked)}</p></header>`);
@@ -122,10 +121,9 @@ const detail = (d, context) => html`${header(d, title(d))}
   ${d.acceptance ? raw(html`<section class="card"><h3>Accepted <span class="id">${d.acceptance.id}</span></h3>
     <blockquote class="risk-said">${d.acceptance.reason}</blockquote>
     <p class="muted">${d.acceptance.accepted_by}, ${when(d.acceptance.recorded_at)}</p></section>`) : ""}
-  <section class="card"><h3>Evidence</h3><ul class="rows">${each(d.evidence, evidence(d))}</ul></section>
   ${decision(d, context)}
-  <section class="card"><h3>What else blocks ${d.release} (${d.others.length})</h3>
-    ${d.others.length ? rows(d.others, other) : raw(html`<p>Nothing else.</p>`)}</section>
+  ${raw(fold(`Evidence (${d.evidence.length})`, raw(html`<ul class="rows">${each(d.evidence, evidence(d))}</ul>`)))}
+  ${d.others.length ? raw(fold(`What else blocks ${d.release} (${d.others.length})`, rows(d.others, other))) : ""}
   ${history(d.history)}`;
 
 /** Both fields are needed. Marks the empty ones and stops; the server checks again. */

@@ -1,7 +1,8 @@
 // Test runs proposed by the user's own assistant and approved by a person.
 import { count, each, html, raw } from "../html.js";
+import { fold } from "../parts.js";
 
-const NOT_EVIDENCE = "This is a mock run. It replays a recorded run and tests nothing new, so it proves nothing about the release.";
+const NOT_EVIDENCE = "A mock run: it replays a recorded run and proves nothing new about the release.";
 let reviewer = "";     // typed once, then offered again while this view is open
 
 const badge = (r) => html`<ds-badge variant="${r.badge}">${r.name}</ds-badge>`;
@@ -20,21 +21,18 @@ const warnings = (r) => {
 };
 
 const proposal = (r) => html`<section class="card">
-  <h3>${r.state === "WAITING_FOR_APPROVAL" ? "The run you are asked about" : "The proposed run"}</h3>
-  <dl class="test-run-facts">
-    ${fact("Test", raw(html`${id(r.test)} ${r.test_title}`))}
-    ${fact("Build", raw(html`${id(r.build)}${r.last_run ? `, last run ${r.last_run}` : ""}`))}
-    ${fact("Environment", r.environment)}
-    ${fact("What it does", r.does)}
-    ${fact("What it expects", r.expects)}
+  <h3>${id(r.test)} ${r.test_title}</h3>
+  <p>On ${id(r.build)} in ${r.environment}${r.last_run ? `, last run ${r.last_run}` : ""}</p>
+  <p><span class="muted">Why, written by AI:</span> ${r.reason || "None given."}</p>
+  ${raw(fold("What the test does", raw(html`<dl class="test-run-facts">
+    ${fact("Steps", r.does)}
+    ${fact("Expects", r.expects)}
     ${r.state === "WAITING_FOR_APPROVAL" ? fact("Decide by", r.expires) : ""}
     ${fact("Proposed by", r.model)}
-  </dl>
-  <div><p class="muted">Reason, written by AI</p><p>${r.reason || "None given."}</p></div>
+  </dl>`)))}
 </section>`;
 
 const form = (r, c) => c.canDecide ? html`<section class="card">
-  <h3>Your decision</h3>
   <ds-text-field label="Your name" name="reviewer" autocomplete="name" hint="Kept on record with your decision." value="${reviewer}" required></ds-text-field>
   <ds-text-area label="Note" name="note" rows="2" hint="Optional. Why you approve or reject it."></ds-text-area>
   <div class="actions">
@@ -66,30 +64,29 @@ const ended = (r) => ["WAITING_FOR_APPROVAL", "APPROVED", "EXECUTION_COMPLETE", 
   : html`${r.ended ? raw(html`<p>${r.ended}</p>`) : ""}${r.detail ? raw(html`<p class="muted">${r.detail}</p>`) : ""}`;
 
 const one = (r, c) => html`
-  <header><h2>Test run ${r.id} ${raw(badge(r))}</h2>
-    <p class="muted"><span class="id">${r.requirement}</span> ${r.title}</p></header>
+  <header><h2>${r.state === "WAITING_FOR_APPROVAL" ? "Run this test?" : raw(html`Test run ${r.id} ${raw(badge(r))}`)}</h2>
+    <p class="muted">Run ${r.id} · <span class="id">${r.requirement}</span> ${r.title}</p></header>
   ${r.changed ? raw(html`<ds-alert variant="warning" label="Nothing ran yet: look again">${r.changed.length
     ? raw(html`New since you opened it:<ul class="test-run-list">${each(r.changed, (w) => html`<li>${w}</li>`)}</ul>`)
     : "This run changed after you opened it. Read it and decide again."}</ds-alert>`) : ""}
-  <ds-alert variant="info" label="Mock run">${NOT_EVIDENCE}</ds-alert>
   ${raw(warnings(r))}
   ${r.test ? raw(proposal(r)) : ""}
   ${r.decision ? raw(decided(r.decision)) : ""}
   ${raw(ended(r))}
   ${r.result ? raw(result(r)) : ""}
-  ${r.state === "WAITING_FOR_APPROVAL" ? raw(form(r, c)) : ""}`;
+  ${r.state === "WAITING_FOR_APPROVAL" ? raw(form(r, c)) : ""}
+  <p class="muted">${NOT_EVIDENCE}</p>`;
 
-const row = (r) => html`<li class="card">
-  <strong>Run ${r.id} ${raw(badge(r))}</strong>
-  <span><span class="id">${r.requirement}</span> ${r.title}</span>
-  <span class="muted">${[r.test && `${r.test} on ${r.build}`, r.environment, r.started].filter(Boolean).join(" · ")}</span>
-  ${r.result ? raw(html`<span>Mock result ${outcome(r.result.outcome)}</span>`) : ""}
-  <div class="actions"><ds-button size="small" variant="secondary" data-do="open" data-tool="show_test_run" data-run="${r.id}">Open run ${r.id}</ds-button></div>
+const row = (r) => html`<li>
+  <div class="line"><span><strong>${r.title}</strong> ${r.result ? outcome(r.result.outcome) : raw(badge(r))}</span>
+    <ds-button size="small" variant="secondary" data-do="open" data-tool="show_test_run" data-run="${r.id}">Open run ${r.id}</ds-button></div>
+  <span class="muted">${[r.requirement, r.test && `${r.test} on ${r.build}`, r.started].filter(Boolean).join(" · ")}</span>
 </li>`;
 
 const list = (d) => html`
   <header><h2>Test runs</h2><p class="muted">${count(d.waiting, "run")} waiting for a person</p></header>
-  ${d.runs.length ? raw(html`<ul class="rows">${each(d.runs, row)}</ul>`) : raw(html`<p>There are no test runs yet.</p>`)}
+  ${d.runs.length ? raw(html`<ul class="rows">${each(d.runs.slice(0, 5), row)}</ul>
+    ${d.runs.length > 5 ? raw(fold(`${d.runs.length - 5} more`, raw(html`<ul class="rows">${each(d.runs.slice(5), row)}</ul>`))) : ""}`) : raw(html`<p>There are no test runs yet.</p>`)}
   <p class="muted">These are mock runs. They never count as release evidence.</p>`;
 
 export const test_runs = {

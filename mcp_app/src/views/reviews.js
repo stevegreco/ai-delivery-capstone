@@ -1,7 +1,8 @@
 // The review queue, one AI draft with its sources, and the decision on it.
 import { count, each, html, raw } from "../html.js";
+import { fold } from "../parts.js";
 
-const FEW = 6;         // drafts shown per job before "show all"
+const FEW = 3;         // drafts shown per job before "show all"
 let reviewer = "";     // the name the person typed, kept while this view is open. Never from a result.
 
 const VERDICTS = { ready: ["success", "Ready to decide"], fix: ["warning", "Needs a fix"], reject: ["danger", "Can only be rejected"] };
@@ -11,8 +12,6 @@ const ROWS = { title: 0, steps: 8 };
 
 const when = (piece, draw) => piece ? raw(draw(piece)) : "";
 const badge = (variant, text) => html`<ds-badge variant="${variant}">${text}</ds-badge>`;
-const verdict = (v) => raw(badge(...VERDICTS[v]));
-const blocks = (releases) => each(releases, (r) => badge("danger", `Blocks ${r}`));
 const sentence = (parts) => { const s = parts.join(". "); return s.charAt(0).toUpperCase() + s.slice(1); };
 /** Marks each <blank> the AI left open. Every piece is escaped. */
 const gaps = (text) => raw(String(text).split(/(<[A-Za-z][^<>]*>)/)
@@ -21,10 +20,9 @@ const gaps = (text) => raw(String(text).split(/(<[A-Za-z][^<>]*>)/)
 // --- The queue ---
 
 const waiting = (d) => html`<li class="rv-row">
-  <p><strong>${gaps(d.headline)}</strong></p>
-  <p class="muted"><span class="id">${d.requirement}</span> ${[d.title, d.priority].filter(Boolean).join(" · ")} · from <span class="id">${d.ac}</span></p>
-  <p>${verdict(d.verdict)} ${blocks(d.blocks)} <span class="muted">${d.why}</span></p>
-  <div><ds-button size="small" variant="secondary" data-do="open" data-tool="show_draft" data-ref="${d.ref}">Check ${d.ref}</ds-button></div>
+  <div class="line"><span><strong>${gaps(d.headline)}</strong></span>
+    <ds-button size="small" variant="secondary" data-do="open" data-tool="show_draft" data-ref="${d.ref}">Check ${d.ref}</ds-button></div>
+  <p class="muted">${[d.requirement, d.blocks.length && `blocks ${d.blocks.join(", ")}`, d.verdict !== "ready" && VERDICTS[d.verdict][1].toLowerCase()].filter(Boolean).join(" · ")}</p>
 </li>`;
 
 const job = (j) => html`<section class="card">
@@ -72,21 +70,25 @@ const value = (v) => html`<li><span>${v.name} = ${gaps(v.value)}</span>
 const check = (good, title, more) => html`<li><p>${raw(badge(good ? "success" : "warning", good ? "OK" : "Look"))} <strong>${title}</strong></p>
   ${when(more, (m) => html`<p class="muted">${m}</p>`)}</li>`;
 
-const checks = (d) => html`<section class="card"><h3>What was checked</h3><ul class="rows">
+const passed = (d) => !d.problems.length && d.fact_check?.good && (d.clarity?.good ?? true);
+
+// Opens by itself when a check found something, so a problem is never behind a closed line.
+const checks = (d) => fold("Checks", raw(html`<ul class="rows">
   ${raw(check(!d.problems.length, d.problems.length ? "The fixed checks found a problem" : "The fixed checks passed",
     d.problems.map((p) => `${p.what}: ${p.detail}`).join(". ")))}
   ${raw(check(d.fact_check?.good, `AI fact-check: ${d.fact_check ? d.fact_check.verdict : "no answer"}`, d.fact_check?.reason))}
   ${when(d.clarity, (c) => check(c.good, `AI rating: ${c.label}`, c.good ? "" : c.reasons.join(" ")))}
-  </ul><p class="muted">${d.edited ? "The AI read the draft before a person edited it. " : ""}What the AI says is advice, not proof.</p></section>`;
+  </ul><p class="muted">${d.edited ? "The AI read the draft before a person edited it. " : ""}What the AI says is advice, not proof.</p>`),
+  { note: passed(d) ? "all passed" : "look at these", open: !passed(d) });
 
-const questions = (d) => html`<section class="card"><h3>${count(d.questions.length, "open question")}</h3>
+const questions = (d) => fold(count(d.questions.length, "open question"), raw(html`
   <ul class="rv-list">${each(d.questions, (q) => html`<li>${q}</li>`)}</ul>
   <p class="muted">For the requirement owner. The AI asked them for the whole run, so some may be about another draft.
-    If one would change your answer, ask the owner first.</p></section>`;
+    If one would change your answer, ask the owner first.</p>`));
 
-const sources = (d) => html`<section class="card"><h3>Sources it cites</h3>
-  ${d.sources.length ? each(d.sources, (s, i) => html`<details class="rv-source"${i ? "" : raw(" open")}><summary class="id">${s.id}</summary>
-    <blockquote>${s.text ?? "This source no longer exists."}</blockquote></details>`) : raw(html`<p>This draft cites no source.</p>`)}</section>`;
+const sources = (d) => d.sources.length ? fold(count(d.sources.length, "source"),
+  each(d.sources, (s) => html`<div class="rv-source"><p class="id">${s.id}</p>
+    <blockquote>${s.text ?? "This source no longer exists."}</blockquote></div>`)) : html`<p>This draft cites no source.</p>`;
 
 const past = (h) => html`<li><p><strong>${h.action}</strong> by ${h.reviewer}, ${h.at.slice(0, 10)}${h.made ? `, as ${h.made}` : ""}</p>
   ${when(h.note, (n) => html`<p class="muted">${n}</p>`)}
@@ -103,11 +105,13 @@ const editField = (d) => (name) => {
 const noteHint = (d) => d.verdict !== "ready" ? "Needed. A rejected draft is closed for good."
   : d.look_at.length ? `Needed, because ${d.look_at.join(", and ")}.` : "Needed only to reject.";
 
+const question = (d) => !d.open ? `${d.noun === "test" ? "Test" : "Criterion"} draft ${d.ref}`
+  : d.verdict !== "ready" ? `${d.ref}: ${VERDICTS[d.verdict][1].toLowerCase()}`
+  : d.kind === "test" ? `Would passing this test prove ${d.ac}?` : "Is this what the system should do?";
+
 const decision = (d) => {
   const ready = d.verdict === "ready";
-  return html`<section class="card" aria-labelledby="rv-ask">
-    <h3 id="rv-ask">${!ready ? VERDICTS[d.verdict][1]
-      : d.kind === "test" ? "Would passing this test prove the criterion?" : "Is this what the system should do?"}</h3>
+  return html`<section class="card" aria-label="Your decision">
     ${when(!ready, () => html`<ds-alert variant="${d.verdict === "fix" ? "warning" : "danger"}" label="It can't be approved${d.verdict === "fix" ? " yet" : ""}">
       ${sentence(d.in_the_way)}${d.verdict === "reject" ? ", and editing can't change that" : ""}.</ds-alert>`)}
     <div class="rv-mode" data-mode="edit" hidden>
@@ -166,26 +170,23 @@ const decide = (action) => (_, c) => send(c, "decide_draft", { action, note: c.f
 
 const draft = {
   render: (d, c) => html`
-    <header><h2>Check ${d.noun} draft ${d.ref}</h2>
-      <p class="muted">${d.position ? `${d.position} of ${d.waiting} waiting · ` : ""}<span class="id">${d.requirement}</span>
-        ${[d.title, d.priority].filter(Boolean).join(" · ")}</p>
-      <p>${d.open ? verdict(d.verdict) : raw(badge("info", d.status))} ${blocks(d.blocks)}</p></header>
+    <header><h2>${question(d)} ${d.open ? "" : raw(badge("info", d.status))}</h2>
+      <p class="muted">${d.ref} · <span class="id">${d.requirement}</span> ${d.title}${d.blocks.length ? ` · blocks ${d.blocks.join(", ")}` : ""}</p></header>
+    <div class="rv-quote"><p class="muted"><span class="id">${d.ac}</span>${d.criterion_status ? ` · ${d.criterion_status}` : ""}${d.kind === "ac" ? " · the text it rewrites" : ""}</p>
+      <p>${d.criterion ?? "This criterion is no longer in the project."}</p></div>
     ${when(d.replaced, () => html`<ds-alert variant="warning" label="There is a newer draft">AI wrote new drafts from ${d.ac} after this one, so it left the queue.</ds-alert>`)}
     <section class="card">
-      <p>${raw(badge("default", d.edited ? "Written by AI, edited by a person" : "Written by AI"))} ${when(d.test_type, (t) => badge("default", `${t} test`))}</p>
+      <p class="muted">${[d.edited ? "Written by AI, edited by a person" : "Written by AI", d.test_type && `${d.test_type} test`].filter(Boolean).join(" · ")}</p>
       ${raw(d.kind === "test" ? testBody(d.current) : acBody(d.current))}
       ${when(d.values.length, () => html`<details><summary>Where its values come from</summary><ul class="rows rv-more">${each(d.values, value)}</ul></details>`)}
-      <div class="rv-quote"><p class="muted">${d.kind === "test" ? "It should prove" : "It rewrites"} <span class="id">${d.ac}</span>${d.criterion_status ? ` · ${d.criterion_status}` : ""}</p>
-        <p>${d.criterion ?? "This criterion is no longer in the project."}</p></div>
     </section>
-    ${raw(sources(d))}
     ${raw(checks(d))}
+    ${raw(sources(d))}
     ${when(d.questions.length, () => questions(d))}
-    ${when(d.history.length, () => html`<section class="card"><h3>Decisions so far</h3><ul class="rows">${each(d.history, past)}</ul></section>`)}
+    ${when(d.history.length, () => fold(count(d.history.length, "earlier decision"), raw(html`<ul class="rows">${each(d.history, past)}</ul>`)))}
     ${raw(d.open && c.canDecide ? decision(d) : closed(d))}
     <div class="actions">
       ${when(d.next, (ref) => html`<ds-button variant="${d.open ? "tertiary" : "primary"}" data-do="open" data-tool="show_draft" data-ref="${ref}">Next draft</ds-button>`)}
-      ${when(d.open && c.canDecide, () => html`<ds-button variant="tertiary" data-do="open" data-tool="show_draft" data-ref="${d.ref}">Reload this draft</ds-button>`)}
       <ds-button variant="tertiary" data-do="open" data-tool="show_review_queue">Back to the queue</ds-button>
       <ds-button variant="tertiary" data-do="discuss">Discuss with Claude</ds-button>
     </div>`,

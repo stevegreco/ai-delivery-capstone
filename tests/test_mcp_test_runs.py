@@ -8,7 +8,7 @@ from contextlib import contextmanager
 
 import pytest
 from mcp.client import Client
-from mcp_kit import APPS, words
+from mcp_kit import APPS, drawn, words
 from sqlalchemy import delete, func, select, text
 
 from delivery_assurance import agent, agent_runs
@@ -60,7 +60,7 @@ def count(table, run_id: int) -> int:
 
 def id_of(result) -> int:
     assert not result.is_error, words(result)
-    return result.structured_content["data"]["run"]["id"]
+    return drawn(result)["data"]["run"]["id"]
 
 
 def say_yes(shown, **changes) -> dict:
@@ -100,7 +100,7 @@ async def test_propose_approve_explain():
     async with Client(server.build(), extensions=APPS) as client:
         asked = await client.call_tool("propose_test_run", CHOICE)
         run_id, ticket = id_of(asked), asked.meta[core.TICKET]
-        assert ticket not in words(asked) and ticket not in str(asked.structured_content)
+        assert ticket not in words(asked) and ticket not in str(drawn(asked))
         assert "It is the newest QA run." in words(asked) and "Only a person" in words(asked)
         waiting = saved(run_id)
         assert waiting.state == WAITING and waiting.cost_usd == 0 and waiting.model.endswith("(reported)")
@@ -185,7 +185,7 @@ async def test_one_request_waits_at_a_time():
         second = await client.call_tool("propose_test_run", {**CHOICE, "build": OLDER})
         assert second.is_error and f"run {run_id}" in words(second)
         listed = await client.call_tool("show_test_run", {})
-        runs = listed.structured_content["data"]["runs"]
+        runs = drawn(listed)["data"]["runs"]
         assert run_id in [r["id"] for r in runs if r["state"] == WAITING] and runs[0]["state"] == WAITING
         assert f"Run {run_id}" in words(listed) and core.TICKET not in (listed.meta or {})
         assert (await client.call_tool("show_test_run", {"run": 2**40})).is_error
@@ -228,7 +228,7 @@ async def test_a_change_after_the_view_was_opened_asks_again():
             again = await client.call_tool("decide_test_run", say_yes(asked))
             assert saved(run_id).state == WAITING and count(AgentApproval, run_id) == 0
             assert "Nothing ran" in words(again) and "build-9998" in words(again)
-            assert any("build-9998" in w for w in again.structured_content["data"]["run"]["changed"])
+            assert any("build-9998" in w for w in drawn(again)["data"]["run"]["changed"])
             assert not (await client.call_tool("decide_test_run", say_yes(again))).is_error
         assert saved(run_id).state == APPROVED
 
