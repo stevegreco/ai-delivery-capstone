@@ -438,7 +438,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-17 · A guided view beside the records
 `week-8` `build`
-**Status:** Built, in review · supporting tier
+**Status:** Done · supporting tier
 > **Added Dec 29.** The existing screens show every record and leave the order to the person. A first-time user needs the next decision, with its reasons, and one place that says who does what ([ADR 0008](../adr/0008-ui-stack.md), W8-17 amendment).
 - **Learn:** Putting a person's decisions in order without letting AI choose them, and giving two views of one set of rules.
 - **Do:** Add a second view under `/guided`: one next step for a release, a page for each decision, the plan for what is left, the trail behind a criterion, a changed rule, an answer, what AI may do, and the test agent's approval. The existing screens stay as they are, with a switch between the two.
@@ -448,10 +448,33 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-18 · Use the app from Claude
 `week-8` `build` `decide`
-**Status:** Built, in review · core tier · [ADR 0014](../adr/0014-app-inside-an-assistant.md) · how to connect it: [connect-claude.md](../connect-claude.md)
+**Status:** Done · core tier · [ADR 0014](../adr/0014-app-inside-an-assistant.md) · how to connect it: [connect-claude.md](../connect-claude.md)
 > **Added Dec 29.** A reviewer who already works in an AI assistant shouldn't have to leave it to see why a release is blocked or to decide on a draft. The web app stays, and both work on the same records.
 - **Learn:** What an MCP server and an MCP App are, and how a human gate survives when the interface is a model.
 - **Do:** Add an MCP server over the same core functions, with Taproot views that show inside the chat: readiness, coverage, traceability, change impact and evidence for every project, the review queue, one draft with its decision, risk acceptance, drafting and test runs. Leave the web app's code as it is.
 - **Decided (Dec 29, by Steve):** core tier; three dependencies (`mcp`, `@modelcontextprotocol/ext-apps`, `esbuild`); a person approves by clicking in the view and types their name there; every action the app offers is in scope, with drafting, test runs and risk acceptance last; for drafting and test runs, the user's own assistant does the writing on its own usage, from our evidence and prompt, and our checks run on what it sends back. After the first try: answers are text, with one view when a person asks to see something or has to decide.
 - **Done when:** the same readiness answer comes from the command line, the web app and Claude for every project; a decision made in Claude shows in the web app and the other way round; and no call the model can make approves, rejects, edits or accepts anything.
 - **Check yourself:** Which three things stop Claude from approving its own draft, and which one of them would hold if the host misbehaved?
+
+### W8-19 · Answers that lead with the answer
+`week-8` `build`
+**Status:** Done · supporting tier
+> **Added Dec 29.** A correct answer read like an audit log: a warning first, then caveats, with the checker's reasons between the sentences. The checker was also wrong, because it lost track of a passage's second paragraph.
+- **Learn:** Showing doubt without burying the answer, and why a checker needs its own check.
+- **Do:** Fix how passages reach the judges. Make the first claim the direct answer, and rebuild the answer on the Ask page and in the guided view around it.
+- **Decided (Dec 29, by Steve):** the lead is a claim like any other, cited and checked, not a separate summary or a rewrite; a flagged lead gets the warning above it and no headline style; other flagged claims move to their own group with their passage; both screens change; old and new prompts are compared on 10 questions; the answer judge sees the question, as context and never as evidence.
+- **Done when:** a supported answer opens with a direct answer, a flagged claim shows the passage it was checked against, and the comparison shows no loss in supported claims.
+- **Result:** answers got shorter, about 3 claims instead of 4, but "no loss" wasn't quite met: 96.8% of claims were supported with the new prompt, against 98.5% with the old one (120 answers each, [answer-comparison.md](../../eval/results/answer-comparison.md)). The prompt was tuned on these same questions, and the answer judge has no labelled set yet.
+- **Check yourself:** Why is the first sentence checked like the rest, and what does the reader see when that check fails?
+
+### W8-20 · A labelled set for the answer judge
+`week-8` `build`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** W8-19 found that the answer judge had been rejecting true claims. Nobody had measured it, so nobody knew.
+- **Learn:** Measuring a judge when nobody on the team labels anything, and what that score can and can't show.
+- **Do:** Freeze 60 claims with their questions and passages: 30 written with a known answer, and 30 real ones from new questions. Label the real ones blind. Score the answer judge on Haiku 5.5 and Sonnet 5.6, 3 runs each.
+- **Decided (Dec 29, by Steve):** Claude writes the planted claims and a Claude subagent labels the rest without seeing any verdict; none of the 10 questions W8-19 was tuned on is reused; false claims accepted and true claims rejected are reported apart, never averaged. If a model misses the bar, the result comes back to Steve before anything changes.
+- **The bar, set before the first run:** no planted false claim accepted, and at most 10% of the clearly true claims rejected.
+- **Done when:** both models are scored against the bar, and the report says what labels from another Claude model can't prove.
+- **Result:** both models meet the bar. Each accepted 0 of 54 planted false claims and rejected 0 of 105 clearly true ones, and Haiku costs about a twentieth as much ([answer-judge.md](../../eval/results/answer-judge.md)). With the faulty layout from before W8-19, Haiku rejects 15 of 105 and fails, so the set would have caught it. It has only 3 real unsupported claims, too few to say how often a judge accepts a real mistake.
+- **Check yourself:** Why are the planted claims stronger evidence than the labelled ones?

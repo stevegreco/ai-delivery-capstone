@@ -41,7 +41,7 @@ async def ask_answer(request: Request):
     grounded = await run_in_threadpool(answer_question, q, archived)
     with engine().connect() as conn:
         return page(request, "ask.html", conn, q=q, archived=archived, pack=grounded.pack,
-                    named=items.named_in(conn, q, PROJECT), grounded=grounded,
+                    named=items.named_in(conn, q, PROJECT), grounded=grounded, reading=reading(grounded),
                     verdicts={v.claim: v for v in grounded.verdicts}, calls=calls(grounded))
 
 
@@ -50,6 +50,26 @@ def answer_question(q: str, archived: bool = False) -> Grounded:
     with engine().connect() as conn:
         pack = build_pack(conn, q, include_archived=archived)
     return ground(pack, engine=engine())
+
+
+def reading(grounded: Grounded) -> dict | None:
+    """The answer in the order a person reads it (W8-19). Both answer pages use it.
+
+    The first claim is the answer. It leads as a headline only if the judge supported it. Other
+    claims the judge doubted move to `doubtful`. With no verdicts, nothing was checked, so nothing
+    is a headline and nothing is sorted.
+    """
+    if not grounded.answer or not grounded.answer.claims:
+        return None
+    verdicts = {v.claim: v for v in grounded.verdicts}
+    claims = [{"text": c.text, "cites": c.cites, "verdict": verdicts.get(n)}
+              for n, c in enumerate(grounded.answer.claims, start=1)]
+    for c in claims:
+        c["doubted"] = bool(c["verdict"]) and c["verdict"].verdict != "SUPPORTED"
+    lead, others = claims[0], claims[1:]
+    return {"lead": lead, "headline": bool(lead["verdict"]) and not lead["doubted"],
+            "rest": [c for c in others if not c["doubted"]],
+            "doubtful": [c for c in others if c["doubted"]]}
 
 
 def calls(grounded: Grounded) -> list:

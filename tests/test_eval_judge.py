@@ -1,6 +1,7 @@
 """W6-03: scoring a judge against the labels. No database, no LLM."""
 
-from delivery_assurance.eval_judge import CURRENT, PROMPTS, score
+from delivery_assurance.eval_judge import CURRENT, PROMPTS, batch_input, score
+from delivery_assurance.grounding import cited_passage
 from delivery_assurance.test_generation import JUDGE_INSTRUCTIONS, JUDGE_VERSION
 
 CASES = [{"case": "J1", "planted": "INVENTS"}, {"case": "J2", "planted": None},
@@ -30,3 +31,9 @@ def test_a_missing_verdict_counts_as_flagged():
 def test_the_live_prompt_is_named_by_its_own_version():
     assert PROMPTS[CURRENT] == (JUDGE_VERSION, JUDGE_INSTRUCTIONS)
     assert JUDGE_VERSION.endswith(f"@{CURRENT}") and PROMPTS["v1"][0].endswith("@v1")
+
+
+def test_the_eval_sends_passages_in_the_live_layout_and_keeps_v1s():
+    cases = [{"claim": "C", "passages": [{"id": "DOC-02§2", "text": "One.\n\nTwo."}]}]
+    assert cited_passage(1, "DOC-02§2", "One.\n\nTwo.") in batch_input(cases)
+    assert "  [1] DOC-02§2: One.\n\nTwo." in batch_input(cases, "v1")

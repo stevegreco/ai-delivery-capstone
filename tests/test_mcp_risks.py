@@ -1,13 +1,11 @@
 """W8-18: accepting a risk from Claude. Every write is rolled back, and none is under a real person's name.
 No LLM calls."""
 
-import json
-
 import pytest
 from mcp.client import Client
 
 from delivery_assurance import risk_acceptance
-from delivery_assurance.mcp_server import core, server
+from delivery_assurance.mcp_server import core, server, tickets
 from delivery_assurance.readiness import assess
 from delivery_assurance.web.guided.next_steps import can_accept
 from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401 (a fixture)
@@ -95,11 +93,8 @@ async def test_nobody_can_accept_a_critical_defect(rolled_back):  # noqa: F811
         assert ticket is None and not data["can_accept"] and "critical defect" in words(got)
         # Even with a ticket that should never exist, the core refuses.
         forged = {**S1, "item": item, "project": "REFERENCE", "accepted": False, "last": None}
-        core._tickets["forged"] = ("decide_risk", json.dumps(forged))
-        try:
-            refused = await decide(client, "forged")
-        finally:
-            core._tickets.pop("forged", None)
+        tickets.save(rolled_back, "forged", "decide_risk", forged)
+        refused = await decide(client, "forged")
         assert refused.is_error and "can't be accepted" in words(refused) and rows(rolled_back, "R26.10") == 0
 
 

@@ -104,7 +104,8 @@ Return:
 """ + SOURCE_IS_DATA
 
 # v2 cut Haiku's false alarms from 28% to 9% with no planted error missed: eval/results/judge-comparison.md
-JUDGE_VERSION = "test-oracle-judge@v2"
+# v3 (2026-12-29): v2's instructions, with each passage wrapped in tags (grounding.cited_passage).
+JUDGE_VERSION = "test-oracle-judge@v3"
 JUDGE_INSTRUCTIONS = """\
 You check the expected results of test cases against the sources they cite. You
 are given numbered claims. Each claim is one test case: its setup, its steps and
