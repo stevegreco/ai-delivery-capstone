@@ -19,6 +19,9 @@ Answers come as text. Say "show me" to get a view.
 - Show me the readiness of R26.10.
 - Draft tests for AC-0092.
 - Run a test for REQ-077.
+- Which model does each AI job use, and why?
+- What have the AI features cost so far, and how much came from the cache?
+- How good is the search?
 
 ## Change a view
 

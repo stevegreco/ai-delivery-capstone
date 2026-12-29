@@ -149,7 +149,8 @@ async def test_an_empty_database_is_named(monkeypatch):
 
 
 LOOKUPS = (("list_projects", {}), ("get_readiness", {"release": "R26.10"}), ("get_coverage", {"release": "R26.10"}),
-           ("trace_item", {"item": "REQ-059"}), ("get_change_impact", {}), ("search_evidence", {"question": "p95 latency"}))
+           ("trace_item", {"item": "REQ-059"}), ("get_change_impact", {}), ("search_evidence", {"question": "p95 latency"}),
+           ("get_ai_quality", {}))
 
 
 @pytest.mark.anyio
