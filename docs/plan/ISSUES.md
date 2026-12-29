@@ -559,7 +559,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-29 · One simple app
 `week-8` `build`
-**Status:** Built, not merged · supporting tier · [ADR 0016](../adr/0016-one-simple-app.md), its text waits for Steve
+**Status:** Built, not merged · supporting tier · [ADR 0016](../adr/0016-one-simple-app.md)
 > **Added Dec 29.** The web app had three front ends for the same data: Records, Guided and the release story. Steve wants one basic, standard app that mixes the best of them ([mockup](https://claude.ai/artifact/7zcTL2MsYppd1RN2tPKt1A)).
 - **Learn:** Taking things out of a product without losing what they did.
 - **Do:** Keep the Records layout. Five menu items (Releases, Requirements, Changes, Review, Ask) and the other pages under "More". Move what only Guided and the story can do (accept a risk, record a result, retire a test, review in the demo project, stop a drafting run) into those pages, then delete Guided and the story.
