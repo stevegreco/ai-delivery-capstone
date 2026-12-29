@@ -44,17 +44,19 @@ def view_tools(apps: Apps) -> None:
         """The AI drafts that wait for a person, in the order to work through them: criteria to agree on and
         tests to check, each with its requirement, the release it blocks, and whether it can be approved as
         it stands. kind is all, ac (criteria) or test. ac keeps the drafts made from one criterion, such as
-        AC-0092. REFERENCE project only: the other projects have no drafts to review here."""
+        AC-0092. Drafts nobody asked for in the app or here, such as samples from the command line, are only
+        counted, unless ac names their criterion. REFERENCE project only: the other projects have no drafts to review here."""
         if (kind := kind.strip().lower()) not in ("all", *KINDS):
             raise Refused(f"There is no kind {kind}. Use all, ac or test.")
         ac = ac.strip().upper()
         with core.reading() as conn:
             drafts = reviews.waiting(conn)
-        chosen = Filters(type=kind, ac=ac or "all", other="all")
+        chosen = Filters(type=kind, ac=ac or "all")
         shown = [d for d in drafts if chosen.keep(d)]
         jobs = [{"kind": k, "title": title, "what": what, "drafts": [in_queue(d) for d in shown if d.kind == k]}
                 for k, (title, what) in JOBS.items() if kind in ("all", k)]
-        data = {"project": REFERENCE, "kind": kind, "ac": ac, "total": len(drafts), "shown": len(shown), "jobs": jobs}
+        data = {"project": REFERENCE, "kind": kind, "ac": ac, "total": sum(chosen.has(d) for d in drafts),
+                "others": sum(not chosen.has(d) for d in drafts), "shown": len(shown), "jobs": jobs}
         return reply(queue_text(data), "queue", data, link=app_url(chosen.url("/review")))
 
     @view_tool(apps, "Check an AI draft")
@@ -71,7 +73,8 @@ def view_tools(apps: Apps) -> None:
         with core.redeem(ctx, ACTION, ticket) as subject, plainly():
             ref, who = subject["ref"], core.person(reviewer)
             with core.reading() as conn:        # found first: once decided, it has no place in the queue
-                following = reviews.place(conn, reviews.load_draft(conn, ref), Filters(other="all")).next
+                opened = reviews.load_draft(conn, ref)
+                following = reviews.place(conn, opened, Filters().around(opened)).next
             form = {"action": action, "reviewer": who, "note": note, "seen": subject["seen"]}
             done = reviews.save_decision(ref, form, core.writing, reviews.choose)
         with core.reading() as conn:
@@ -127,6 +130,13 @@ def in_queue(d: Draft) -> dict:
 
 
 def queue_text(d: dict) -> str:
+    n = d["others"]
+    apart = (f"\n\n{n} more draft{'s' if n > 1 else ''}, which nobody asked for in the app or here, "
+             f"{'are' if n > 1 else 'is'} in the web app under Other drafts: {app_url('/review?other=1')}" if n else "")
+    return waiting_text(d) + apart
+
+
+def waiting_text(d: dict) -> str:
     scope = f" from {d['ac']}" if d["ac"] else ""
     if not d["shown"]:
         kind = {"ac": "criteria drafts", "test": "test drafts"}.get(d["kind"], "AI drafts")
@@ -160,7 +170,7 @@ def draft_reply(ctx: Context, conn: Connection, ref: str, said: str = "", follow
         # can't pass for something the person saw.
         seen = reviews.last_decision(conn, reviews.item_ref(*item))
         d = reviews.load_draft(conn, ref)
-    place = reviews.place(conn, d, Filters())
+    place = reviews.place(conn, d, Filters().around(d))
     data = draft_data(reviews.facts(conn, d), place, by_assistant(conn, d)) | {"next": following or place.next}
     ticket = core.issue(ctx, ACTION, {"ref": d.ref, "seen": seen}) if data["open"] else None
     text = "\n\n".join(filter(None, [said, draft_text(data)]))

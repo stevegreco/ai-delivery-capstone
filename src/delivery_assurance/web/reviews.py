@@ -141,13 +141,13 @@ class Filters:
     apart, under `other`, unless one AC is named: then all of its drafts are here."""
     type: str = "all"
     ac: str = "all"
-    other: str = ""        # "1": the others. "all": both, for the queue in Claude
+    other: str = ""
 
     def keep(self, d: Draft) -> bool:
         return self.type in ("all", d.kind) and self.ac in ("all", d.state.source_ac) and self.has(d)
 
     def has(self, d: Draft) -> bool:
-        return self.ac != "all" or self.other == "all" or d.asked != bool(self.other)
+        return self.ac != "all" or d.asked != bool(self.other)
 
     def around(self, d: Draft) -> "Filters":
         """For a draft opened by its own link: the list it is in."""

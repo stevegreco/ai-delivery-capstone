@@ -12,8 +12,8 @@ from delivery_assurance.web.app import app
 from delivery_assurance.web.core import db, writer
 from delivery_assurance.web.reviews import load_draft, waiting
 from mcp_kit import APPS, drawn, rolled_back, words  # noqa: F401  (rolled_back is a fixture)
-from test_review import candidate
-from test_review_tests import generated
+from test_review_tests import generated as sample_test
+from test_web_reviews import candidate, generated
 
 pytestmark = pytest.mark.anyio
 WHO = "Ana Ruiz"
@@ -66,12 +66,24 @@ async def test_the_queue_is_the_web_apps_in_the_same_order(conn):
     jobs = {j["kind"]: j["drafts"] for j in drawn(got)["data"]["jobs"]}
     for kind in ("ac", "test"):
         assert [(d["ref"], d["verdict"], d["why"]) for d in jobs[kind]] == \
-            [(d.ref, d.verdict, d.why) for d in waiting(conn) if d.kind == kind]
+            [(d.ref, d.verdict, d.why) for d in waiting(conn) if d.kind == kind and d.asked]
     assert ac in [d["ref"] for d in jobs["ac"]]
     [job] = drawn(tests)["data"]["jobs"]
     assert [d["ref"] for d in job["drafts"]] == [test] and job["drafts"][0]["verdict"] == "fix"
     assert test in words(tests) and "needs a fix: The expected result has a placeholder" in words(tests)
     assert core.TICKET not in (got.meta or {})
+
+
+async def test_drafts_nobody_asked_for_are_only_counted(conn):
+    asked, sample = f"T{generated(conn)}", f"T{sample_test(conn, requirement='REQ-059', source_ac='AC-0185')}"
+    async with claude() as client:
+        got = await client.call_tool("show_review_queue", {})
+        named = await client.call_tool("show_review_queue", {"ac": "AC-0185"})
+        await opened(client, sample)                # it can still be opened by its ref
+    listed = [d["ref"] for j in drawn(got)["data"]["jobs"] for d in j["drafts"]]
+    assert asked in listed and sample not in listed
+    assert "under Other drafts" in words(got) and "/review?other=1" in words(got)
+    assert sample in words(named) and "under Other drafts" not in words(named)
 
 
 async def test_an_empty_queue_says_what_to_do_next_and_a_wrong_kind_is_refused(conn):
