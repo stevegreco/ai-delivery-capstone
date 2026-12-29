@@ -130,11 +130,11 @@ def test_approving_a_test_clears_the_gap_and_says_so(client, conn):
     assert "Would passing this test prove the criterion?" in page and "stops blocking R26.10" in page
     before = find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocked
     done = decide(client, ref)
-    assert done.status_code == 303 and done.headers["location"].startswith(f"{AT}?recorded=")
+    assert done.status_code == 303 and done.headers["location"].startswith("/story/p/REFERENCE/R26.10/REQ-059?recorded=")
     after = client.get(done.headers["location"]).text
     assert "Approved, under Dana Lee’s name." in after
     assert find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocked == before - 1
-    assert "REQ-059" not in re.findall(r'id mut">(REQ-\d+)', after)
+    assert "REQ-059" not in re.findall(r'id mut">(REQ-\d+)', client.get(AT).text)
 
 
 def test_a_rewrite_shows_old_and_new_wording_and_an_approval_adds_a_criterion(client, conn):
@@ -239,7 +239,7 @@ def test_the_changed_rule_leads_to_drafting_on_the_demo_project(live, model):
     url = f"{DEMO}/draft/test/AC-902"
     assert f'href="{url}"' in live.get(f"{DEMO}/changes/CR-901").text
     page = live.get(url)
-    assert page.status_code == 200 and 'href="/p/DEMO/items/AC-902">Records</a>' in page.text and model.sent == 0
+    assert page.status_code == 200 and 'href="/p/DEMO/items/AC-902">All records</a>' in page.text and model.sent == 0
     model.queue = [{"tests": [make(title="A blank <value>")], "open_questions": []}, SUPPORTED]
     started = live.post(url, data={"seen": seen(page.text)})
     assert started.status_code == 303 and started.headers["location"].startswith(f"{DEMO}/runs/")
@@ -259,7 +259,7 @@ def test_a_demo_draft_is_decided_in_the_app_and_never_in_the_reference_project(c
     assert "wait for you" in client.get(DEMO).text
     assert client.get(f"{AT}/decide/{ref}").status_code == client.get(f"/review/{ref}").status_code == 404
     done = decide(client, ref, at=DEMO)
-    assert done.status_code == 303 and done.headers["location"].startswith(f"{DEMO}?recorded=")
+    assert done.status_code == 303 and done.headers["location"].startswith("/story/p/DEMO/D27.01/REQ-901?recorded=")
     after = client.get(done.headers["location"]).text
     assert "Approved, under Dana Lee’s name." in after and f"{DEMO}/decide/{other}" in after
     assert conn.execute(text("""
@@ -338,9 +338,9 @@ def test_the_switch_leads_to_the_same_thing_in_the_other_view(client, conn):
     ref = f"T{generated(conn)}"
     client.cookies.set("release-REFERENCE", "R26.10")
     assert f'href="{AT}/decide/{ref}">Guided</a>' in client.get(f"/review/{ref}").text
-    assert f'href="/review/{ref}">Records</a>' in client.get(f"{AT}/decide/{ref}").text
+    assert f'href="/review/{ref}">All records</a>' in client.get(f"{AT}/decide/{ref}").text
     assert f'href="{AT}">Guided</a>' in client.get("/p/REFERENCE/releases/R26.10").text
-    assert 'href="/p/REFERENCE/releases/R26.10">Records</a>' in client.get(AT).text
+    assert 'href="/p/REFERENCE/releases/R26.10">All records</a>' in client.get(AT).text
     assert guided_href("/p/SET_C/releases", "SET_C", "") == "/guided/p/SET_C"
 
 
@@ -374,7 +374,7 @@ def test_errors_stay_in_the_guided_view(client):
     for address in ("/guided/p/NOPE", "/guided/p/REFERENCE/R99", f"{AT}/decide/T999999", f"{AT}/runs/0",
                     f"{AT}/risk/OPEN_S2_DEFECT/DEF-9999"):
         page = client.get(address)
-        assert page.status_code == 404 and 'href="/guided">Back to the start' in page.text, address
+        assert page.status_code == 404 and 'href="/">Back to the start' in page.text, address
 
 
 # --- The plan, and stopping a run -----------------------------------------------------------------

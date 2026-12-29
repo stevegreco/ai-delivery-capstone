@@ -1,5 +1,5 @@
 {% extends "guided/base.html" %}
-{% from "guided/bits.html" import ai, go, price, your_name, recorded, alert, sources %}
+{% from "guided/bits.html" import ai, rules, record, go, price, your_name, recorded, alert, sources %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
 {% set open = s.status == "DRAFT" %}
@@ -14,11 +14,12 @@
   <p class="mut">{{ noun | capitalize }} {{ (refs.index(d.ref) + 1) ~ " of " ~ refs | length if d.ref in refs else "draft " ~ d.ref }} for {{ s.requirement }}, {{ req_title | plain }}</p>
   <h1>{% if not open %}This one is already {{ label(s.status) | lower }}{% elif test %}Would passing this test prove the criterion?{% else %}Is this what the system should do?{% endif %}</h1>
 </div>
-{% if not open %}<p>That decision is final. {{ go("See what’s next", at) }}</p>{% endif %}
-{% if replaced %}{% call alert("There is a newer draft") %}AI wrote new drafts from {{ s.source_ac }} after this one, so it no longer waits for a decision. {{ go("See what’s next", at) }}{% endcall %}{% endif %}
+{% if not open %}<p>That decision is final. {{ go("See what’s next", back) }}</p>{% endif %}
+{% if replaced %}{% call alert("There is a newer draft") %}AI wrote new drafts from {{ s.source_ac }} after this one, so it no longer waits for a decision. {{ go("See what’s next", back) }}{% endcall %}{% endif %}
 
 <section class="pair">
   <div>
+    <div>{% if source_by_ai %}{{ ai("Written by AI, approved by " ~ (approval.reviewer if approval else "a person")) }}{% else %}{{ record() }}{% endif %}</div>
     {% if test %}
     <div class="row sp"><h2>What must be true</h2>
       {% if approval %}<span class="who yes">Approved {{ approval.decided_at | human_day }}</span>{% elif source %}<span class="who {{ "yes" if source.status == "APPROVED" else "wait" }}">{{ label(source.status) }}</span>{% endif %}</div>
@@ -28,7 +29,8 @@
     {% if source %}<div>{{ go("Where this came from", at ~ "/trail/" ~ s.source_ac) }}</div>{% endif %}
   </div>
   <div id="draft">
-    <div class="row sp"><h2>{{ "What the test does" if test else "New wording" }}</h2>{{ ai("Written by AI, changed by a person" if s.edited else "Written by AI") }}</div>
+    <div>{{ ai("Written by AI, changed by a person" if s.edited else "Written by AI") }}</div>
+    <h2>{{ "What the test does" if test else "New wording" }}</h2>
     {% if editing %}
     <form method="post" action="{{ url }}/edit" class="col g16 once">
       <input type="hidden" name="seen" value="{{ seen }}">
@@ -62,6 +64,7 @@
 {% set verdict = made.verdict.verdict if made.verdict else none %}
 {% set good = not s.problems and verdict == "SUPPORTED" and not s.edited %}
 <section class="col g6">
+  <div class="row">{{ rules("Checked by fixed rules") }}{% if made.verdict and not s.edited %}{{ ai("Fact-checked by a second AI call") }}{% endif %}</div>
   <p>{% if s.problems %}<span class="b">The fixed checks found a problem.</span> {{ d.in_the_way | join(". ") }}.
     {%- elif s.edited %}<span class="b">A person changed this after AI’s fact-check.</span> The fixed checks passed on the new text.
     {%- elif good %}The fixed checks passed, and a second AI call found it supported by its sources.
@@ -103,7 +106,7 @@
 {% endif %}
 
 <div class="row sp foot">
-  <a class="lk" href="{{ at }}">Back to {{ site.release }}</a>
+  <a class="lk" href="{{ back }}">Back to the rule’s story</a>
   {% if next_ref %}<a class="lk" href="{{ at }}/decide/{{ next_ref }}">Leave it and see the next one</a>{% endif %}
   {% if open %}<a class="lk" href="{{ at }}/draft/{{ d.kind }}/{{ s.source_ac }}">Have AI start over, {{ price(new_cost) }}</a>{% endif %}
 </div>

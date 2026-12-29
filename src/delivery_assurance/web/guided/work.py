@@ -25,12 +25,13 @@ from delivery_assurance.web.core import (DRAFTING, PROJECT, chosen_release, db, 
                                          page, read_form, release_or_404, remember_reviewer, remembered_reviewer,
                                          reviewer_in, templates, writer)
 from delivery_assurance.web.guided.next_steps import YOU, can_accept, find_work, path_of
-from delivery_assurance.web.guided.shell import DECISION, PREFIX, address, drafting_project, show
+from delivery_assurance.web.guided.shell import DECISION, PREFIX, address, drafting_project, show, story_address
 
 router = APIRouter()
 
 RULE_WORDS = {      # what needs a look, once nothing blocks
     "UNCOVERED_P1": ("important requirement has no active test", "important requirements have no active test"),
+    "CRITERION_NOT_TESTED": ("approved criterion has no active test", "approved criteria have no active test"),
     "LATEST_RUN_FAIL": ("test failed its last run", "tests failed their last run"),
     "LATEST_RUN_BLOCKED": ("test couldn't finish its last run", "tests couldn't finish their last run"),
     "LATEST_RUN_NOT_RUN": ("test hasn't run in this release", "tests haven't run in this release"),
@@ -54,7 +55,7 @@ def pick_release(request: Request, project: str = Depends(known_project), conn: 
     """Every release with its decision. The rules' answer, never a second one."""
     found = [(r["release"], assess(conn, r["release"], project)) for r in run_sql(conn, "releases", project=project)]
     others = conn.execute(text("SELECT key, name FROM project WHERE key <> :key ORDER BY id"), {"key": project})
-    return page(request, "guided/pick.html", conn, records=in_project("/releases", project), at="",
+    return page(request, "guided/pick.html", conn, records=in_project("/releases", project), at="", story="", start="/guided/p",
                 releases=[(name, DECISION[r.decision], sum(x["impact"] == "BLOCKED" for x in r.reasons))
                           for name, r in found], others=others.all())
 
@@ -132,8 +133,10 @@ def decide(request: Request, release: str, ref: str, editing: bool = False, reco
 @router.post(PREFIX + "/decide/{ref}", response_class=HTMLResponse)
 def record_decision(request: Request, release: str, ref: str, form: dict = Depends(read_form),
                     project: str = Depends(drafting_project), conn: Connection = Depends(db), begin=Depends(writer)):
-    """Approve or reject, then back to Now, which has the next thing."""
-    return save(request, conn, begin, release, ref, form, reviews.choose, address(project, release))
+    """Approve or reject, then back to the rule's story, which has the next thing."""
+    scope, about = in_scope(conn, release, project), reviews.load_draft(conn, ref, project).state.requirement
+    return save(request, conn, begin, release, ref, form, reviews.choose,
+                story_address(project, release, about if about in scope else ""))
 
 
 @router.post(PREFIX + "/decide/{ref}/edit", response_class=HTMLResponse)
@@ -175,7 +178,8 @@ def decide_page(request: Request, conn: Connection, release: str, ref: str, *, e
                 result=result, unblocks=d.kind == "test" and any(
                     r["rule"].startswith("UNCOVERED") and r["impact"] == "BLOCKED" and r["requirement"] == s.requirement
                     for r in result.reasons),
-                first=first, rest=rest, approval=approval, form=form, refused=refused,
+                first=first, rest=rest, approval=approval, source_by_ai=approval is not None,
+                back=story_address(project, release, s.requirement if s.requirement in in_scope(conn, release, project) else ""), form=form, refused=refused,
                 editing=editing and s.status == "DRAFT" and d.verdict != "reject",
                 done=reviews.just_recorded(conn, recorded), new_cost=drafting.KINDS[d.kind].cost,
                 reviewer=form.get("reviewer") or remembered_reviewer(request), status=409 if refused else 200)

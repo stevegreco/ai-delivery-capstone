@@ -1,0 +1,136 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import ai, rules as by_rules, record, go, price, your_name, recorded, alert %}
+{% from "icons.html" import icon %}
+{% block title %}Is {{ site.release }} safe to ship?{% endblock %}
+{% set can_ship = result.decision in ("READY", "READY_WITH_RISK") %}
+{% set here = story ~ "/" ~ (rule.id | urlencode) if rule else story %}
+
+{# Retire an out-of-date test, or keep it for a new run. #}
+{% macro choice(t, action, button, hint, variant="secondary") %}
+<form method="post" action="{{ here }}/tests/{{ t.id | urlencode }}" class="col g16 once">
+  <input type="hidden" name="seen" value="{{ t.seen }}"><input type="hidden" name="action" value="{{ action }}">
+  <ds-text-area label="Why?" name="note" rows="2" required hint="{{ hint }}" value="{{ form.get("note", "") if form.get("test") == t.id and form.get("action") == action }}"></ds-text-area>
+  {{ your_name(reviewer) }}
+  <div><ds-button type="submit" variant="{{ variant }}">{{ button }}</ds-button></div>
+</form>
+{% endmacro %}
+
+{% macro opened(t, action) %}{% if form.get("test") == t.id and form.get("action") == action %} open{% endif %}{% endmacro %}
+
+{% block content %}
+{% if refused %}{% call alert("Not recorded", "danger", true) %}{{ refused[0] | upper }}{{ refused[1:] }}.{% endcall %}{% endif %}
+{% if done %}{{ recorded(done) }}{% endif %}
+{% if entry %}<div class="done" role="status">{{ icon("check", 20) }}<p><span class="b">Recorded, under {{ entry.person }}’s name.</span>
+  {% if entry.action == "RETIRE" %}{{ entry.test }} is retired and no longer counts.{% elif entry.action == "KEEP" %}{{ entry.test }} stays in use and needs a new run.{% else %}{{ entry.test }} {{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "was blocked"}[entry.outcome] }} on build {{ entry.build }}.{% endif %}</p></div>{% endif %}
+
+<section class="focus" aria-labelledby="decision">
+  <div>{{ by_rules() }}</div>
+  <h1 id="decision">Is {{ site.release }} safe to ship?</h1>
+  <p class="huge answer {{ "yes" if result.decision == "READY" else "wait" }}">{{ {"READY": "Yes", "READY_WITH_RISK": "Yes, with accepted risk"}.get(result.decision, "Not yet") }}</p>
+  {% if can_ship %}<p class="lead">Every rule passed{{ ", apart from the risks that a person accepted" if result.decision != "READY" }}. Shipping it is still a person’s call.</p>
+  {% else %}
+  {% if found %}<ul class="col g4 lead">{% for line in found %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% elif rule %}<p class="lead">Nothing is open for this rule. Other rules in the release hold it back.</p>{% endif %}
+  {% if elsewhere and found %}<p class="mut">Other rules in this release have {{ elsewhere }} more. <a href="#others">See them</a></p>{% endif %}
+  {% endif %}
+  {% if next %}<p>{{ go(next[0], next[1], true) }}</p>{% elif elsewhere %}<p>{{ go("See the other rules", "#others", true) }}</p>{% endif %}
+</section>
+
+{% if rule %}
+<section class="focus" aria-labelledby="the-rule">
+  <div>{{ record() }}</div>
+  <h2 id="the-rule">{% if change %}The rule changed{% if change.requested %} on {{ change.requested | human_day }}{% endif %}{% else %}The rule{% endif %}: {{ rule.title | plain }}</h2>
+  {% if before %}<div class="col g4"><h3>Before</h3>{% for a in before %}<p class="mut">{{ a.criterion }} <span class="id">{{ a.id }}</span></p>{% endfor %}</div>{% endif %}
+  <div class="col g4">{% if before or change %}<h3>Now</h3>{% endif %}<p class="lead">{{ rule.description or rule.title }}</p></div>
+  {% if change and not before %}<div class="col g4"><h3>What changed</h3><p>{{ change.description }}</p></div>{% endif %}
+  <p class="row sm mut"><a class="id" href="{{ in_project("/items/" ~ rule.id) }}">{{ rule.id }}</a>{% if change %}<a class="id" href="{{ in_project("/changes/" ~ change.id) }}">{{ change.id }}</a>{% endif %}{% if rule.owner %}<span>{{ rule.owner }}</span>{% endif %}</p>
+</section>
+
+{% if old or retired %}
+<section class="focus" id="old" aria-labelledby="old-title">
+  <div>{{ by_rules() }}</div>
+  <h2 id="old-title">{% if old %}{{ old | length | words(true) }} passing test{{ "s are" if old | length > 1 else " is" }} out of date{% else %}No test is out of date{% endif %}</h2>
+  {% if old %}<p>{{ "They" if old | length > 1 else "It" }} passed before the rule changed, so the pass may only prove the old rule. A person has to decide{{ " about each one" if old | length > 1 }}.</p>{% endif %}
+  <ul class="lst">{% for t in old %}
+    <li class="col"><p class="row sp"><span class="b">{{ t.title }}</span><a class="id" href="{{ in_project("/items/" ~ t.id) }}">{{ t.id }}</a></p>
+      <p class="sm mut">{{ t.steps | join(" ") }} {{ t.expected_result }}{% if t.executed_at %} Last passed on {{ t.executed_at | human_day }}.{% endif %}</p>
+      {% if can_record %}
+      <details class="more"{{ opened(t, "RETIRE") }}><summary>It checks the old rule: retire it</summary>{{ choice(t, "RETIRE", "Retire this test", "It stops counting. Its history stays.") }}</details>
+      <details class="more"{{ opened(t, "KEEP") }}><summary>It still holds: keep it and run it again</summary>{{ choice(t, "KEEP", "Keep this test", "It needs a new pass before it counts.") }}</details>
+      {% endif %}</li>{% endfor %}
+    {% for t in retired %}<li class="col g4"><p class="row sp"><span>{{ t.title }}</span><span class="row"><span class="who">Retired</span><span class="id mut">{{ t.id }}</span></span></p>
+      {% if t.choice %}<p class="sm mut">By {{ t.choice.person }}: {{ t.choice.note }}</p>
+      {% if can_record %}<details class="more sm"{{ opened(t, "KEEP") }}><summary>Bring it back</summary>{{ choice(t, "KEEP", "Bring it back", "It needs a new pass before it counts.") }}</details>{% endif %}{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="focus" id="new" aria-labelledby="new-title">
+  <div>{{ record() }}</div>
+  <h2 id="new-title">What has to be proven</h2>
+  {% if criteria %}
+  <ul class="lst">{% for a in criteria %}
+    <li class="col"><p>{{ a.criterion }}</p>
+      <p class="row sm"><span class="id mut">{{ a.id }}</span>{% if a.origin == "AI_APPROVED" %}{{ ai("Written by AI, approved by " ~ a.approved_by) }}{% endif %}<span class="who {{ "yes" if a.tested else "wait" }}">{{ "Has a test" if a.tested else "No test yet" }}</span></p>
+      {% if a.drafts %}<div class="said col g6"><div>{{ ai("Written by AI, not in use until you approve it") }}</div>
+        <ul class="col g4">{% for d in a.drafts %}<li class="row sp"><span>{{ d.headline | gaps }}</span>{{ go("Check it", at ~ "/decide/" ~ d.ref) }}</li>{% endfor %}</ul></div>
+      {% elif drafting and not a.tested %}<div>{{ go("Have AI draft tests, " ~ price(cost), at ~ "/draft/test/" ~ a.id) }}</div>
+      {% elif drafting %}<p class="sm"><a class="lk" href="{{ at }}/draft/test/{{ a.id }}">Have AI draft more tests, {{ price(cost) }}</a></p>{% endif %}</li>{% endfor %}</ul>
+  {% elif unclear %}<p>None of its criteria is approved, so nobody has agreed what to test. One clear criterion is enough to go on.</p>
+  <ul class="lst">{% for a in unclear %}<li class="col g6"><p>{{ a.criterion }}</p><p class="id mut">{{ a.id }}</p>
+    {% if a.drafts %}<div class="said col g6"><div>{{ ai("Written by AI, not in use until you approve it") }}</div>{% for d in a.drafts %}<p class="row sp"><span>{{ d.headline | gaps }}</span>{{ go("Check it", at ~ "/decide/" ~ d.ref) }}</p>{% endfor %}</div>
+    {% elif drafting %}<div>{{ go("Have AI make it clearer", at ~ "/draft/ac/" ~ a.id) }}</div>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p>This project’s records have no acceptance criteria for this rule.</p>{% endif %}
+</section>
+
+<section class="focus" id="results" aria-labelledby="results-title">
+  <div>{{ record() }}</div>
+  <h2 id="results-title">How the tests went</h2>
+  {% if not used %}<p>No test for this rule is in use yet{{ ", apart from the ones that are out of date" if old }}.</p>{% endif %}
+  <ul class="lst">{% for t in used %}
+    <li class="col"><p class="row sp"><span class="b">{{ t.title | gaps }}</span><a class="id" href="{{ in_project("/items/" ~ t.id) }}">{{ t.id }}</a></p>
+      <p class="row sm">{% if t.origin == "AI_APPROVED" %}{{ ai("Written by AI, approved by " ~ t.approved_by) }}{% endif %}
+        {% if t.stale %}<span class="who wait">Needs a new run</span><span class="mut">Kept by {{ t.choice.person }}: {{ t.choice.note }}</span>
+        {% elif t.outcome %}<span class="who {{ {"PASS": "yes", "FAIL": "no"}.get(t.outcome, "wait") }}">{{ label(t.outcome) }}</span>
+        <span class="mut">{% if t.build %}Build {{ t.build }}{% endif %}{% if t.executed_at %}, {{ t.executed_at | human_day }}{% endif %}{% if t.recorded_by %}. Recorded by hand by {{ t.recorded_by }}: {{ t.evidence }}{% endif %}</span>
+        {% else %}<span class="who wait">Not run yet</span>{% endif %}</p>
+      {% if can_record %}
+      <details class="more"{{ opened(t, "RESULT") }}><summary>{{ "Record another run" if t.proven else "Record how it went" }}</summary>
+        <div class="plainbox col g4">{% for step in t.steps %}<p>{{ step }}</p>{% endfor %}<p><span class="b">It passes if:</span> {{ t.expected_result }}</p></div>
+        {% set mine = form if form.get("test") == t.id else {} %}
+        <form method="post" action="{{ here }}/tests/{{ t.id | urlencode }}" class="col g16 once" style="padding-top: 16px">
+          <input type="hidden" name="seen" value="{{ t.seen }}"><input type="hidden" name="action" value="RESULT">
+          <ds-radio-group label="What happened?" name="outcome" required value="{{ mine.get("outcome", "") }}">
+            <option value="PASS">It passed</option><option value="FAIL">It failed</option><option value="BLOCKED">It couldn’t be finished</option>
+          </ds-radio-group>
+          <ds-text-field label="Which build?" name="build" required value="{{ mine.get("build", "") }}"></ds-text-field>
+          <ds-text-field label="Which day did it run?" name="ran_on" required hint="Year-month-day." value="{{ mine.get("ran_on", today) }}"></ds-text-field>
+          <ds-text-area label="What shows it?" name="note" rows="2" required hint="What you saw, or where the evidence is." value="{{ mine.get("note", "") }}"></ds-text-area>
+          {{ your_name(reviewer) }}
+          <div class="col g6"><div><ds-button type="submit" variant="primary">Record this result</ds-button></div>
+            <p class="sm mut">The app didn’t run the test. The record will say that you did.</p></div>
+        </form></details>
+      {% endif %}</li>{% endfor %}</ul>
+  {% if unused %}<p class="sm mut">{{ unused | length | words(true) }} more test{{ "s aren’t" if unused | length > 1 else " isn’t" }} active, so {{ "they don’t" if unused | length > 1 else "it doesn’t" }} count: {% for t in unused %}<a class="id" href="{{ in_project("/items/" ~ t.id) }}">{{ t.id }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if used and not can_record %}<p class="sm mut">Results for this project come from its own files. They can be recorded here in the Demo project only.</p>{% endif %}
+</section>
+
+{% if defects %}
+<section class="focus" id="defects" aria-labelledby="defects-title">
+  <div>{{ record() }}</div>
+  <h2 id="defects-title">{{ defects | length | words(true) }} serious defect{{ "s are" if defects | length > 1 else " is" }} open</h2>
+  <ul class="lst">{% for d in defects %}<li class="row sp"><span>{{ d.summary }}{% if d.owner %} <span class="sm mut">{{ d.owner }}</span>{% endif %}</span><a class="id" href="{{ in_project("/items/" ~ d.id) }}">{{ d.id }}</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+
+{% if others %}
+<details class="more" id="others"{% if others | length < 6 %} open{% endif %}><summary>The other {{ others | length | words if others | length > 1 }} rule{{ "s" if others | length > 1 }} in {{ site.release }}</summary>
+<ul class="lst">{% for r in others %}<li class="row sp"><a href="{{ story }}/{{ r.id | urlencode }}">{{ r.title | plain }}</a>
+  <span class="row"><span class="who {{ "no" if r.blocks else "wait" if r.open else "yes" }}">{{ "Blocks it" if r.blocks else "Needs a look" if r.open else "Nothing open" }}</span><span class="id mut">{{ r.id }}</span></span></li>{% endfor %}</ul></details>
+{% endif %}
+
+<div class="row sp foot"><p class="sm mut">Fixed rules decide whether a release can ship. AI has no say in it.</p>
+  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="/story/p/{{ site.project.key }}">Other releases</a></p></div>
+{% endblock %}
+{% block foot %}{% endblock %}

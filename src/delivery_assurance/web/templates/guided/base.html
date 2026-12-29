@@ -22,14 +22,14 @@
 <body class="v">
   <a class="skip" href="#main">Skip to the page</a>
   <header class="bar1">
-    <a class="mk" href="{{ at or "/guided" }}" aria-label="Assurance Copilot, start"><span>{{ icon("shield", 17) }}</span></a>
+    <a class="mk" href="{{ story or "/" }}" aria-label="Assurance Copilot, start"><span>{{ icon("shield", 17) }}</span></a>
     {% if at %}
-    <a href="{{ at }}"{% if path == at %} aria-current="page"{% endif %}>{{ site.release }}</a>
+    <a href="{{ story }}"{% if path == story %} aria-current="page"{% endif %}>{{ site.release }}</a>
     <span class="who {{ chip[1] }}">{{ chip[0] }}</span>
     {% endif %}
     <nav class="row end" aria-label="Main">
       {% if at %}<a href="{{ at }}/trust"{% if path == at ~ "/trust" %} aria-current="page"{% endif %}>What AI may do</a>{% endif %}
-      <span class="views" role="group" aria-label="View"><span aria-current="true">Guided</span><a href="{{ records or "/" }}">Records</a></span>
+      <a href="{{ records or "/p/REFERENCE/releases" }}">All records</a>
       <button class="plainbtn" type="button" popovertarget="looks">Colors</button>
     </nav>
     <div class="looks" id="looks" popover>

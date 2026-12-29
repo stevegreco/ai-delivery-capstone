@@ -26,8 +26,9 @@
 <body>
   <a class="skip" href="#main">Skip to the page</a>
   <header class="side">
-    <a class="brand" href="{{ in_project("/releases", site.project.key) }}"><span class="mark">{{ icon("shield") }}</span><span>Assurance Copilot</span></a>
+    <a class="brand" href="/"><span class="mark">{{ icon("shield") }}</span><span>Assurance Copilot</span></a>
     <a class="proj" href="/projects"{% if path == "/projects" %} aria-current="page"{% endif %}><span><small>Project</small><strong>{{ site.project.short }}</strong></span>{{ icon("right") }}</a>
+    <a class="proj" href="/story/p/{{ site.project.key }}{% if site.release %}/{{ site.release | urlencode }}{% endif %}"><span><small>Start here</small><strong>Release story</strong></span>{{ icon("right") }}</a>
     <div class="views" role="group" aria-label="View"><a href="{{ guided_href(path, site.project.key, site.release) }}">Guided</a><span aria-current="true">Records</span></div>
     {# The links live in nav.py. #}
     <nav class="navs" aria-label="Main">

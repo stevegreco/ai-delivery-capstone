@@ -88,7 +88,7 @@ def test_an_id_of_another_project_is_a_404():
 
 
 @pytest.mark.parametrize("old, new", [
-    ("/", "/p/REFERENCE/releases"),
+    ("/releases", "/p/REFERENCE/releases"),
     ("/releases/R26.10", "/p/REFERENCE/releases/R26.10"),
     ("/releases/R26.10/coverage", "/p/REFERENCE/releases/R26.10/coverage"),
     ("/items/REQ-009", "/p/REFERENCE/items/REQ-009"),

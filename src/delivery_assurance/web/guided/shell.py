@@ -11,6 +11,7 @@ from delivery_assurance.readiness import Readiness
 from delivery_assurance.web.core import DRAFTING, PROJECT, engine, known_project, page, release_or_404, templates
 
 PREFIX = "/guided/p/{project}/{release}"
+STORY = "/story/p/{project}/{release}"      # the front door (W8-27)
 DECISION = {"BLOCKED": ("Blocked", "no"), "REVIEW_REQUIRED": ("Needs review", "wait"),
             "READY_WITH_RISK": ("Ready, with accepted risk", "wait"), "READY": ("Ready", "yes")}
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
@@ -18,6 +19,11 @@ NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
 
 def address(project: str, release: str, path: str = "") -> str:
     return f"/guided/p/{project}/{quote(release, safe='')}{path}"
+
+
+def story_address(project: str, release: str, requirement: str = "") -> str:
+    path = f"/story/p/{project}/{quote(release, safe='')}"
+    return f"{path}/{quote(requirement, safe='')}" if requirement else path
 
 
 def reference_only(project: str = Depends(known_project)) -> str:
@@ -46,7 +52,7 @@ def show(request: Request, name: str, conn: Connection, release: str, *, records
     project = request.state.project.key
     result = result or release_or_404(conn, release, project)
     response = page(request, f"guided/{name}.html", conn, release=release, result=result, records=records,
-                    at=address(project, release), chip=DECISION[result.decision], **context)
+                    at=address(project, release), story=story_address(project, release), chip=DECISION[result.decision], **context)
     response.status_code = status
     return response
 

@@ -1,9 +1,11 @@
 {# Shared pieces of the Guided pages. #}
 {% from "icons.html" import icon %}
 
-{# Violet, and only for text that an AI wrote. #}
-{% macro ai(text="Written by AI") %}<span class="who ai">{{ text }}</span>{% endmacro %}
-{% macro rules() %}<span class="who">Fixed rules, no AI</span>{% endmacro %}
+{# Where a statement comes from (W8-27): one of three, always with an icon and words.
+   Violet is only for text that an AI wrote. #}
+{% macro ai(text="Written by AI") %}<span class="who ai">{{ icon("ai", 14) }}{{ text }}</span>{% endmacro %}
+{% macro rules(text="Worked out by fixed rules") %}<span class="who rule">{{ icon("scale", 14) }}{{ text }}</span>{% endmacro %}
+{% macro record(text="From your records") %}<span class="who">{{ icon("record", 14) }}{{ text }}</span>{% endmacro %}
 {% macro go(text, href, large=false) %}<a class="go{{ " l" if large }}" href="{{ href }}">{{ text }}{{ icon("right", 18) }}</a>{% endmacro %}
 {% macro price(n) %}about ${{ "%.2f" | format(n) }}{% endmacro %}
 {% macro spent(n) %}{{ "cost not known" if n is none else "$%.4f" | format(n) }}{% endmacro %}

@@ -17,13 +17,13 @@ from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from delivery_assurance import agent_runs, readiness_summary
-from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, CRITERIA_RULE, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
 from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafting, explore, extraction, golden_pages, items, projects,
                                     quality, reasons, reviews, runs, summary_update)
-from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, work as guided_work
+from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, story as guided_story, work as guided_work
 from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
                                          from_this_app, href_for, in_project, known_project, page,
                                          release_or_404, taproot_url, templates)
@@ -46,6 +46,7 @@ app.include_router(runs.router)
 app.include_router(quality.router)
 app.include_router(ask.router)
 app.include_router(summary_update.router)
+app.include_router(guided_story.router)     # it has "/", the front door
 app.include_router(guided_work.router)
 app.include_router(guided_read.router)
 app.include_router(guided_agent.router)
@@ -69,7 +70,7 @@ def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
     """Errors as a page with a way back, instead of raw JSON. The status code is kept."""
     project = getattr(request.state, "project", REFERENCE)
     SHOWN.set((project.key, frozenset()))
-    name = "guided/error.html" if request.url.path.startswith("/guided") else "error.html"
+    name = "guided/error.html" if request.url.path.startswith(("/guided", "/story")) else "error.html"
     return templates.TemplateResponse(request, name, {"error": exc, "site": {"project": project}},
                                       status_code=exc.status_code, headers=exc.headers)
 
@@ -81,14 +82,13 @@ def coverage(conn: Connection, release: str, project: str) -> list[dict]:
 
 # --- Pages ----------------------------------------------------------------------
 
-@app.get("/", include_in_schema=False)
 @app.get("/releases", include_in_schema=False)
 @app.get("/releases/{rest:path}", include_in_schema=False)
 @app.get("/items/{rest:path}", include_in_schema=False)
 @app.get("/explore", include_in_schema=False)
 def before_projects(request: Request):
     """Addresses from before a project was part of them (W8-09): bookmarks open the reference project."""
-    path = quote({"/": "/releases", "/explore": "/traceability"}.get(request.url.path, request.scope["path"]))
+    path = quote({"/explore": "/traceability"}.get(request.url.path, request.scope["path"]))
     query = f"?{request.url.query}" if request.url.query else ""
     return RedirectResponse(in_project(path, PROJECT) + query)
 
@@ -140,6 +140,8 @@ RULES = {
                                        "Every release-blocking requirement has an active test"),
     "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "readiness/uncovered", "Missing active test (P1)",
                          "Every other P1 requirement has an active test"),
+    "CRITERION_NOT_TESTED": Rule("REVIEW_REQUIRED", "readiness/untested_criteria", "Criterion without a test",
+                                 "Every approved criterion of a P0 or P1 requirement has an active test"),
     "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run failed",
                             "No P0 or P1 test failed its latest run in this release"),
     "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run blocked",
@@ -155,7 +157,7 @@ RULES = {
 }
 
 
-def rule_results(result: Readiness) -> list[dict]:
+def rule_results(result: Readiness, project: str = PROJECT) -> list[dict]:
     """Every rule with the rows it returned. All of them ran, so no rows means it passed.
     The first evidence ID is the row the rule is about: a defect, a requirement or a test."""
     rows = {name: [r["evidence"][0] for r in result.reasons if r["rule"] == name] for name in RULES}
@@ -165,7 +167,8 @@ def rule_results(result: Readiness) -> list[dict]:
     if worst["UNCLEAR_CRITERIA"] == "PASS" and result.unrated:   # not looked at isn't clear
         worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
     return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
-            for name, rule in RULES.items()]
+            for name, rule in RULES.items()
+            if name != "CRITERION_NOT_TESTED" or project in CRITERIA_RULE]   # not run isn't passed
 
 
 def stored_summary(conn: Connection, result: Readiness, project: str) -> dict | None:
@@ -209,7 +212,7 @@ def release_readiness(request: Request, release: str, project: str = Depends(kno
     scope = next(r for r in run_sql(conn, "releases", project=project) if r["release"] == release)
     return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
                 scope=scope, rows=reasons.reason_rows(conn, release, result.reasons, project),
-                rules=rule_results(result), summary=stored_summary(conn, result, project),
+                rules=rule_results(result, project), summary=stored_summary(conn, result, project),
                 by_priority=coverage(conn, release, project),
                 ambiguity=result.ambiguity)
 
