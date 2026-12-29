@@ -9,8 +9,9 @@
 {% set unreviewed = rows.get("UNCOVERED_P1", []) %}
 {% set failed, stuck, not_run = rows.get("LATEST_RUN_FAIL", []), rows.get("LATEST_RUN_BLOCKED", []), rows.get("LATEST_RUN_NOT_RUN", []) %}
 {% set stale = rows.get("STALE_TEST", []) %}
+{% set untested = rows.get("CRITERION_NOT_TESTED", []) %}
 {% set unscoped = rows.get("NO_SCOPE", []) %}
-{% set review = unscoped | length + unreviewed | length + failed | length + stuck | length + not_run | length + stale | length %}
+{% set review = unscoped | length + unreviewed | length + untested | length + failed | length + stuck | length + not_run | length + stale | length %}
 {% set minor = rows.get("OPEN_MINOR_DEFECT", []) %}
 {% set unclear = rows.get("UNCLEAR_CRITERIA", []) %}
 
@@ -41,6 +42,7 @@
   {% for list, title, about, where in [
       (unscoped, "Nothing is in scope", "No requirement is in this release's scope, so no other rule had anything to check.", "Details"),
       (unreviewed, "P1 requirement has no active test" if unreviewed | length == 1 else "P1 requirements have no active test", "Not release-blocking, but a person has to accept the gap.", "Owner"),
+      (untested, "Approved criterion has no active test" if untested | length == 1 else "Approved criteria have no active test", "Every approved criterion of a P0 or P1 requirement needs a test. This rule is on for the demo project only.", "Details"),
       (failed, "The last run failed", "A P0 or P1 test failed its latest run in this release.", "Details"),
       (stuck, "The last run was blocked", "The latest run could not finish.", "Details"),
       (not_run, "Not run in this release", "Every P0 and P1 test should run in this release.", "Details"),

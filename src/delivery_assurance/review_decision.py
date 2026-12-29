@@ -29,6 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from delivery_assurance.ac_candidate import AcCandidate  # noqa: F401  (FK target)
 from delivery_assurance.llm.usage import UsageBase
 from delivery_assurance.test_candidate import TestCandidate  # noqa: F401  (FK target)
+from delivery_assurance.test_log import TestLog  # noqa: F401  (so that create_all makes its table)
 
 ITEM_TYPE = "item_type IN ('ac_candidate', 'test_candidate')"
 ONE_ITEM = ("(item_type = 'ac_candidate' AND candidate_id IS NOT NULL "

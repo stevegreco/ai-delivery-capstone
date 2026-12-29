@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy import Connection, text
 
 from delivery_assurance.db import get_engine
-from delivery_assurance.models import ALLOWED
+from delivery_assurance.models import ALLOWED, APP_ONLY
 
 # The ID of each staging table: (label shown in reports, SQL expression).
 # release_scope has no ID column, so its key is the pair, e.g. R26.10/REQ-001.
@@ -156,7 +156,7 @@ def bad_value_query(table: str, column: str, condition: str, message: str) -> st
 def invalid_enum_checks() -> list[Check]:
     """Values outside the agreed list. Near misses (p0, 'APPROVED ') count too:
     mapping source values is the adapter's job, not something core guesses."""
-    lists = [(STAGING_OF[t], col, vals) for t, cols in ALLOWED.items() if t in STAGING_OF
+    lists = [(STAGING_OF[t], col, [v for v in vals if v not in APP_ONLY.get((t, col), ())]) for t, cols in ALLOWED.items() if t in STAGING_OF
              for col, vals in cols.items()]
     lists += [(t, col, ("YES", "NO")) for t, cols in YES_NO.items() for col in cols]
     checks = []

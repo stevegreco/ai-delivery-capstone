@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
+from delivery_assurance import test_log
 from delivery_assurance.adapters import ADAPTERS
 from delivery_assurance.adapters.contract import Staged
 from delivery_assurance.checks import run_checks
@@ -47,6 +48,7 @@ def rebuild(conn: Connection) -> list[Loaded]:
         # running them after each project adds each project's own approvals.
         materialize(conn)
         materialize_tests(conn)   # after the ACs they verify (W5-03)
+        test_log.materialize(conn)   # after the tests it names (W8-27)
         conn.execute(text(f'ALTER SCHEMA staging RENAME TO "{parked_schema(adapter.key)}"'))
         loaded.append(Loaded(adapter.key, project_id, run_id, staged))
     conn.execute(text(f'ALTER SCHEMA "{parked_schema(ADAPTERS[0].key)}" RENAME TO staging'))

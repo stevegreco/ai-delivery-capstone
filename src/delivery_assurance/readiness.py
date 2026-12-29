@@ -39,6 +39,9 @@ RULE_FILES = ["no_scope", "open_defects", "uncovered", "latest_runs"]
 # Rules built in Python from other queries, after the SQL files (W6-02 D4).
 STALE_RULE = "STALE_TEST"
 
+# Projects where every approved criterion needs an active test (W8-27, ADR 0015 D3).
+CRITERIA_RULE = ("DEMO",)
+
 # Requirements with no active test that block the release (W6-02 D3 split the old
 # UNCOVERED_BLOCKING rule in two, so that only the P0 case can be accepted).
 BLOCKING_GAP_RULES = ("UNCOVERED_P0", "UNCOVERED_RELEASE_BLOCKING")
@@ -118,6 +121,8 @@ def assess(conn: Connection, release: str, project: str = "REFERENCE") -> Readin
     reasons = []
     for name in RULE_FILES:
         reasons += run_sql(conn, f"readiness/{name}", release=release, project=project)
+    if project in CRITERIA_RULE:
+        reasons += run_sql(conn, "readiness/untested_criteria", release=release, project=project)
     reasons += stale_reasons(conn, release, project)
     unclear, ambiguity, unrated = ac_labels.unclear_criteria(conn, release, project)
     reasons += unclear

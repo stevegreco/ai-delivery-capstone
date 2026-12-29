@@ -246,6 +246,8 @@ LABEL = {
     "ACTIVE": "Active",
     "NEEDS_REVIEW": "Needs review",
     "DEPRECATED": "Deprecated",
+    "RETIRED": "Retired",
+    "SUPERSEDED": "Replaced",
     "OPEN": "Open",
     "IN_PROGRESS": "In progress",
     "IN_TEST": "In test",

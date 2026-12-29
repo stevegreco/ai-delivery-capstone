@@ -32,7 +32,7 @@ pairs AS (
     JOIN (SELECT requirement_id, id AS test_id FROM test_case
           UNION
           SELECT requirement_id, test_case_id FROM trace_link) o ON o.requirement_id = r.id
-    JOIN test_case t ON t.id = o.test_id
+    JOIN test_case t ON t.id = o.test_id AND t.status <> 'RETIRED'   -- W8-27: it no longer claims anything
     WHERE CAST(:release AS text) IS NULL
        OR r.id IN (SELECT rs.requirement_id FROM release_scope rs
                    JOIN release rel ON rel.id = rs.release_id

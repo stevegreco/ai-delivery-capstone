@@ -15,7 +15,7 @@ JOIN project p ON p.id = r.project_id AND p.key = :project
 JOIN acceptance_criterion a ON a.requirement_id = r.id
 LEFT JOIN trace_link l ON l.acceptance_criterion_id = a.id
 LEFT JOIN test_case t ON t.id = l.test_case_id
-WHERE rs.in_scope
+WHERE rs.in_scope AND a.status <> 'SUPERSEDED'   -- replaced by newer criteria (W8-27)
   AND (CAST(:release AS text) IS NULL OR rel.external_id = :release)
 GROUP BY rel.external_id, r.external_id, r.priority, a.external_id, a.status
 HAVING a.status = 'DRAFT'

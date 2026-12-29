@@ -29,8 +29,8 @@ ALLOWED: dict[str, dict[str, tuple[str, ...]]] = {
     "requirement": {"priority": ("P0", "P1", "P2", "P3"),
                     "status": ("DRAFT", "REVIEW", "APPROVED"),
                     "approval_status": ("PENDING_REVIEW", "APPROVED")},
-    "acceptance_criterion": {"status": ("DRAFT", "APPROVED")},
-    "test_case": {"status": ("ACTIVE", "NEEDS_REVIEW")},
+    "acceptance_criterion": {"status": ("DRAFT", "APPROVED", "SUPERSEDED")},   # SUPERSEDED: W8-27
+    "test_case": {"status": ("ACTIVE", "NEEDS_REVIEW", "RETIRED")},   # RETIRED: by a person, W8-27
     "trace_link": {"link_type": ("VERIFIES",), "status": ("ACTIVE",)},
     "test_execution": {"outcome": ("PASS", "FAIL", "NOT_RUN", "BLOCKED")},
     "defect": {"severity": ("S1", "S2", "S3", "S4"),
@@ -42,6 +42,8 @@ ALLOWED: dict[str, dict[str, tuple[str, ...]]] = {
                                            "SCOPE_CHANGE", "API_CHANGE"),
                            "status": ("PROPOSED", "APPROVED", "IMPLEMENTING")},
 }
+# Values that no source file may bring in: only a person in the app sets them (W8-27).
+APP_ONLY = {("test_case", "status"): ("RETIRED",)}
 ORIGINS = ("HUMAN", "AI_SUGGESTED", "AI_APPROVED")
 
 
@@ -274,12 +276,16 @@ class TraceLink(Base, Keyed, LoadedOrReviewed, AIOrigin):
 
 # --- Core: evidence --------------------------------------------------------------
 
-class TestExecution(Base, Keyed, Provenance):
+class TestExecution(Base, Keyed, LoadedOrReviewed):
+    """A run from a source file, or one a person recorded (W8-27): then test_log holds its origin."""
+
     __test__ = False  # not a pytest test class, despite the name
     __tablename__ = "test_execution"
     __table_args__ = (
         UniqueConstraint("project_id", "external_id"),
         *allowed("test_execution"),
+        CheckConstraint("(source_file_id IS NOT NULL AND source_row IS NOT NULL AND source_payload IS NOT NULL) "
+                        "OR (test_log_id IS NOT NULL AND recorded_by IS NOT NULL)", name="has_origin"),
     )
     test_case_id: Mapped[int] = mapped_column(ForeignKey("test_case.id"))
     release_id: Mapped[int] = mapped_column(ForeignKey("release.id"))
@@ -290,6 +296,8 @@ class TestExecution(Base, Keyed, Provenance):
     duration_seconds: Mapped[int | None]
     build_id: Mapped[str | None] = mapped_column(Text)
     evidence_uri: Mapped[str | None] = mapped_column(Text)
+    recorded_by: Mapped[str | None] = mapped_column(Text)
+    test_log_id: Mapped[int | None]   # not a foreign key: test_log survives a rebuild, like review_decision
 
 
 class Defect(Base, Keyed, Provenance):

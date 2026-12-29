@@ -27,6 +27,7 @@ The worst reason decides. So when every blocker is gone, the decision is still `
 | `UNCOVERED_P0` | Blocks | An active test, or a person accepts the risk. |
 | `UNCOVERED_RELEASE_BLOCKING` | Blocks | An active test. Nobody can accept it, even though it isn't a P0. |
 | `UNCOVERED_P1` | Needs a look | An active test. |
+| `CRITERION_NOT_TESTED` | Needs a look | An active test for that criterion. This rule is on for the Demo project only. |
 | `LATEST_RUN_FAIL`, `LATEST_RUN_BLOCKED`, `LATEST_RUN_NOT_RUN` | Needs a look | A passing run in this release. |
 | `STALE_TEST` | Needs a look | A new run. The last pass is older than a change to the requirement. |
 | `NO_SCOPE` | Needs a look | Someone puts requirements in scope. Nothing was checked, so this is not a clean result. |

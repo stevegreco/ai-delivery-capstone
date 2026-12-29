@@ -14,5 +14,5 @@ LEFT JOIN trace_link l ON l.test_case_id = t.id
 LEFT JOIN requirement r ON r.id = l.requirement_id AND l.status = 'ACTIVE'
 GROUP BY t.id, t.external_id, t.status, t.title
 HAVING count(l.id) FILTER (WHERE l.status = 'ACTIVE') = 0
-    OR t.status <> 'ACTIVE'
+    OR t.status NOT IN ('ACTIVE', 'RETIRED')   -- a person retired it on purpose (W8-27)
 ORDER BY issue, test;

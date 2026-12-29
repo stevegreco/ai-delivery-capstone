@@ -92,6 +92,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
             more = [reason["detail"].split(" is stale: ", 1)[-1]]
         elif reason["rule"] == "UNCLEAR_CRITERIA":   # W8-02: which criteria; the requirement's page says why
             what, more = reason["detail"].partition(". ")[0], [", ".join(reason["criteria"])]
+        elif reason["rule"] == "CRITERION_NOT_TESTED":   # W8-27
+            what, more = "This criterion has no active test", []
         elif d := defects.get(about):
             area = f" {d['domain'].lower()}" if d["domain"] else ""
             state = "being fixed" if d["status"] == "IN_PROGRESS" else "open"
@@ -146,13 +148,13 @@ def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWo
             JOIN project p ON p.id = r.project_id AND p.key = :project
             JOIN trace_link l ON l.requirement_id = r.id
             JOIN test_case t ON t.id = l.test_case_id
-            WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
+            WHERE r.external_id = ANY(:reqs) AND t.status <> 'RETIRED' ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
         found[r["requirement"]].tests.append(r)
     for r in conn.execute(text("""
             SELECT r.external_id AS requirement, a.external_id AS id, a.status
             FROM requirement r
             JOIN project p ON p.id = r.project_id AND p.key = :project
-            JOIN acceptance_criterion a ON a.requirement_id = r.id
+            JOIN acceptance_criterion a ON a.requirement_id = r.id AND a.status <> 'SUPERSEDED'
             WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
         found[r["requirement"]].criteria.append(r)
     if project in DRAFTING:
