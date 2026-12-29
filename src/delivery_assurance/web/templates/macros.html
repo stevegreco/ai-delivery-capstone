@@ -27,8 +27,9 @@
 {% endmacro %}
 
 {% macro release_tabs(release, current) %}
-{{ tabs("Release " ~ release, [(in_project("/releases/" ~ release), "Readiness", none), (in_project("/releases/" ~ release ~ "/coverage"), "Coverage", none),
-                               (in_project("/traceability?release=" ~ release), "Traceability", none)], current) }}
+{{ tabs("Release " ~ release, [(in_project("/releases/" ~ release), "Overview", none), (in_project("/traceability?release=" ~ release), "Requirements", none),
+                               (in_project("/traceability?release=" ~ release ~ "&view=tests"), "Tests", none),
+                               (in_project("/releases/" ~ release ~ "/coverage"), "Coverage", none)], current) }}
 {% endmacro %}
 
 {% macro review_tabs(current, stale=0) %}

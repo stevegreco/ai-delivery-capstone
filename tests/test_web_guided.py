@@ -17,7 +17,6 @@ from delivery_assurance.readiness import assess
 from delivery_assurance.web.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work, path_of
 from delivery_assurance.web.guided.shell import in_words
 from delivery_assurance.web.guided.work import questions
-from delivery_assurance.web.nav import guided_href
 from test_drafting_runs import SUPPORTED, engine, model  # noqa: F401  (fixtures)
 from test_review import candidate
 from test_review_tests import generated
@@ -333,15 +332,6 @@ def ended(client, at, result, decision, reasons):
 
 
 # --- Both views, side by side -------------------------------------------------------------------
-
-def test_the_switch_leads_to_the_same_thing_in_the_other_view(client, conn):
-    ref = f"T{generated(conn)}"
-    client.cookies.set("release-REFERENCE", "R26.10")
-    assert f'href="{AT}/decide/{ref}">Guided</a>' in client.get(f"/review/{ref}").text
-    assert f'href="/review/{ref}">All records</a>' in client.get(f"{AT}/decide/{ref}").text
-    assert f'href="{AT}">Guided</a>' in client.get("/p/REFERENCE/releases/R26.10").text
-    assert 'href="/p/REFERENCE/releases/R26.10">All records</a>' in client.get(AT).text
-    assert guided_href("/p/SET_C/releases", "SET_C", "") == "/guided/p/SET_C"
 
 
 @pytest.mark.parametrize("project, release", [

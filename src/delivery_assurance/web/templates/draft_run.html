@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "labels.html" import record, by %}
+{% from "labels.html" import by %}
 {% from "macros.html" import page_head, id_link, status %}
 {% set what = ("Tests" if run.kind == "test" else "Clearer criteria") ~ " from " ~ run.ac %}
 {% block title %}{{ what }}{% endblock %}
@@ -13,7 +13,7 @@
 <div id="run" data-live="/draft/runs/{{ run.id }}/live">{% include "draft_run_live.html" %}</div>
 
 <section class="card">
-  <div class="chead row sp"><h2>What it works from</h2>{{ record() }}</div>
+  <div class="chead"><h2>What it works from</h2></div>
   <ul class="list">
     <li class="li col g6"><div class="row g6">{{ id_link(run.ac) }}{% if target %} {{ status(target.ac_status) }}{% endif %}{{ by(run.ac) }}</div>
       <p>{{ target.ac_text if target else "This criterion is no longer in the project." }}</p></li>

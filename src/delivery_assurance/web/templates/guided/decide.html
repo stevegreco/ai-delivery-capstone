@@ -1,6 +1,6 @@
 {% extends "guided/base.html" %}
 {% from "guided/bits.html" import go, price, your_name, recorded, alert, sources %}
-{% from "labels.html" import ai, rules, record %}
+{% from "guided/labels.html" import ai, rules, record %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
 {% set open = s.status == "DRAFT" %}

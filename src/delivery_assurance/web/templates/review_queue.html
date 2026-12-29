@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "labels.html" import ai, rules %}
+{% from "labels.html" import ai %}
 {% from "macros.html" import page_head, recorded, review_tabs, go %}
 {% block title %}{{ "Other drafts" if filters.other == "1" else "AI drafts" }}{% endblock %}
 
@@ -53,7 +53,7 @@
   {% if n %}
   <details class="plain" style="border-top: 1px solid var(--line)"{% if scoped %} open{% endif %}>
     <summary class="li b">Pick from {{ "all " if n > 1 }}{{ n }} {{ t.one if n == 1 else t.many }}</summary>
-    <div class="li row">{{ ai() }}{{ rules("Order worked out by fixed rules") }}</div>
+    <div class="li row">{{ ai() }}</div>
     {% for req, drafts in job.groups %}
     {% set s = drafts[0].standing %}
     <div class="li col g4" style="border-top: 1px solid var(--line)">

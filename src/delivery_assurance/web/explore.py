@@ -1,4 +1,4 @@
-"""Explore data: browse all requirements, acceptance criteria, tests and defects, and see how they connect.
+"""Requirements: browse all requirements, criteria, tests and defects, and see how they connect.
 
 Display only: every decision still comes from readiness.py and traceability.py. A requirement's
 status label is the worst impact the readiness rules give it in the chosen release (W6-02 D9);
@@ -19,7 +19,7 @@ from delivery_assurance.web.core import chosen_release, db, in_project, known_pr
 
 router = APIRouter(prefix="/p/{project}/traceability")
 
-VIEWS = ("tree", "requirements", "acs", "tests", "defects")
+VIEWS = ("requirements", "tree", "acs", "tests", "defects")
 PRIORITIES = ("P0", "P1", "P2", "P3")
 HEALTH_OPTIONS = (
     ("all", "All statuses"),
@@ -279,24 +279,8 @@ def _req_matches_health(req: dict, health: str) -> bool:
     return True
 
 
-def criteria_to_work_on(conn: Connection, project: str) -> dict:
-    """For Home: criteria still in draft, and approved ones with no active test, in any release."""
-    row = conn.execute(text("""
-        SELECT
-            (SELECT count(*) FROM acceptance_criterion a JOIN project p ON p.id = a.project_id
-             WHERE p.key = :p AND a.status = 'DRAFT') AS draft_acs,
-            (SELECT count(*) FROM acceptance_criterion a JOIN project p ON p.id = a.project_id
-             WHERE p.key = :p AND a.status = 'APPROVED'
-               AND NOT EXISTS (
-                   SELECT 1 FROM trace_link l JOIN test_case t ON t.id = l.test_case_id
-                   WHERE l.acceptance_criterion_id = a.id AND l.status = 'ACTIVE' AND t.status = 'ACTIVE'
-               )) AS uncovered_acs
-    """), {"p": project}).mappings().one()
-    return dict(row)
-
-
 @router.get("", response_class=HTMLResponse)
-def explore_page(request: Request, view: str = "tree", release: str | None = None,
+def explore_page(request: Request, view: str = "requirements", release: str | None = None,
                  priority: str = "all", health: str = "all", q: str = "",
                  project: str = Depends(known_project), conn: Connection = Depends(db)):
     """Browse every requirement, AC, test and defect, connected in a tree or as flat tables."""
@@ -304,7 +288,7 @@ def explore_page(request: Request, view: str = "tree", release: str | None = Non
         "SELECT rel.external_id FROM release rel JOIN project p ON p.id = rel.project_id "
         "WHERE p.key = :project ORDER BY rel.external_id DESC"), {"project": project})]
     active_release = _norm_release(release, valid_releases, chosen_release(request, project))
-    view = view if view in VIEWS else "tree"
+    view = view if view in VIEWS else VIEWS[0]
     priority = priority if priority in PRIORITIES else "all"
     health = health if health in dict(HEALTH_OPTIONS) else "all"
     if not active_release and health in LABEL_FILTERS:

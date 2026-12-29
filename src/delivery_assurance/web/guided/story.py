@@ -43,7 +43,6 @@ WORDS = {            # one line for each rule that found something, singular and
 
 # --- Which story ----------------------------------------------------------------------
 
-@router.get("/", include_in_schema=False)
 @router.get("/story", include_in_schema=False)
 def front_door(request: Request, conn: Connection = Depends(db)):
     """The release opened last, or the demo's."""

@@ -19,7 +19,7 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
 from delivery_assurance.web.core import PROJECT, TAPROOT, db, engine, taproot_url
-from delivery_assurance.web.nav import NAV, current
+from delivery_assurance.web.nav import MORE, NAV, current
 from delivery_assurance.web.palettes import DEFAULT, PALETTES
 from delivery_assurance.web.reasons import gap_rows, reason_rows
 from test_review_tests import generated
@@ -30,7 +30,7 @@ client = TestClient(app, base_url="http://localhost")   # the app answers only t
 def test_home_renders():
     response = client.get("/p/REFERENCE/releases")
     assert response.status_code == 200
-    assert "<h1>No release is ready yet</h1>" in response.text
+    assert "<h1>Releases</h1>" in response.text and "0 of 3 releases safe to ship." in response.text
 
 
 def test_design_system_assets_are_served():
@@ -46,7 +46,7 @@ def test_home_lists_each_release_with_its_decision():
     for release in ("R26.10", "R26.11", "R27.01"):
         assert f'href="/p/REFERENCE/releases/{release}"' in text
     assert "Blocked" in text
-    assert "How this app works" in text
+    assert "blocking" in text and "to review" in text
 
 
 def test_readiness_links_blocked_reason_to_its_defect():
@@ -128,16 +128,24 @@ def test_navigation_marks_where_you_are():
 
     releases = "/p/REFERENCE/releases"
     assert here(releases) == [(releases, "page")]
-    assert here("/p/REFERENCE/items/REQ-009") == here("/p/REFERENCE/releases/R26.11") == [(releases, "true")]
+    assert here("/p/REFERENCE/releases/R26.11") == [(releases, "true")]
+    assert here("/p/REFERENCE/items/REQ-009") == [("/p/REFERENCE/traceability", "true")]
     assert here("/review") == [("/review", "page")]
     assert here("/draft") == here("/review/history") == [("/review", "true")]
     assert here("/review/golden") == here("/runs") == [("/quality", "true")]      # the longest address wins
 
 
 def test_every_navigation_entry_leads_to_its_page():
-    for _, links in NAV:
-        for link in links:
-            assert current(link.at(PROJECT)) == link and client.get(link.at(PROJECT)).status_code == 200, link
+    for link in NAV + MORE:
+        assert current(link.at(PROJECT)) == link and client.get(link.at(PROJECT)).status_code == 200, link
+
+
+def test_the_front_page_is_the_releases_of_the_last_project():
+    new = browser()
+    def front(): return new.get("/", follow_redirects=False).headers["location"]
+    assert front() == "/p/DEMO/releases"            # nothing opened yet
+    new.get("/p/SET_A/releases")
+    assert front() == "/p/SET_A/releases"
 
 
 def test_the_release_you_opened_stays_chosen():
@@ -241,10 +249,11 @@ def test_the_palette_choices_match_what_taproot_ships():
     assert not re.search(r"#[0-9a-f]{3,8}\b|--ds-[\w-]+:", client.get("/static/app/taproot-overrides.css").text)
 
 
-def test_sidebar_groups_its_links():
-    text = client.get("/p/REFERENCE/releases").text
-    assert (text.index("Release work") < text.index("AI drafts") < text.index("Find out")
-            < text.index("Traceability") < text.index("System") < text.index("AI quality"))
+def test_the_sidebar_has_five_entries_and_the_rest_under_more():
+    assert [link.name for link in NAV] == ["Releases", "Requirements", "Changes", "Review", "Ask"]
+    page = client.get("/p/REFERENCE/releases").text
+    assert "<details><summary>More" in page and "Guided" not in page and "Release story" not in page
+    assert "<details open><summary>More" in client.get("/quality").text      # the page you are on is never hidden
 
 
 def test_ai_text_is_labeled_and_a_decision_is_not():
@@ -276,10 +285,9 @@ def test_ask_page_says_which_step_is_free_without_cli_jargon():
 
 
 def test_explore_shows_all_views_and_connects_requirements_acs_and_tests():
-    tree = client.get("/p/REFERENCE/traceability").text
-    assert "Connected tree" in tree
+    tree = client.get("/p/REFERENCE/traceability?view=tree").text
     assert "REQ-009" in tree and "AC-0028" in tree and "TC-0014" in tree and "DEF-0010" in tree
-    for view in ("requirements", "acs", "tests", "defects"):
+    for view in ("requirements", "tree", "acs", "tests", "defects"):
         resp = client.get("/p/REFERENCE/traceability", params={"view": view})
         assert resp.status_code == 200, view
     filtered = client.get("/p/REFERENCE/traceability", params={"q": "DEF-0010"}).text
@@ -321,15 +329,6 @@ def test_coverage_tables_link_straight_to_drafting():
     assert 'href="/draft/ac/' in text
     assert 'href="/p/REFERENCE/traceability?release=R26.10"' in text
 
-
-def test_home_lists_the_work_that_waits_and_where_to_do_it():
-    text = client.get("/p/REFERENCE/releases").text
-    needs = text[text.index("Needs a person"):text.index("How this app works")]
-    assert 'href="/draft?release=all#tests"' in needs and 'href="/draft?release=all#criteria"' in needs
-    hub = client.get("/draft?release=all").text
-    for section, what in (("tests", "approved criteria have no active test"), ("criteria", "criteria are still drafts")):
-        n = re.search(rf'(\d+)</span> {what}', needs)[1]      # the same number where the link leads
-        assert f"({n})</span>" in hub[hub.index(f'id="{section}"'):].split("</h2>")[0]
 
 
 def test_every_reason_is_on_the_release_page_once_with_its_rule_to_link_to():
@@ -398,7 +397,7 @@ def test_release_pages_when_nothing_blocks():
                 WHERE r.external_id <> ALL(:named) ORDER BY r.id LIMIT 1)"""), {"named": named})
             assert "Nothing blocks this release or needs review." in client.get("/p/REFERENCE/releases/R26.10").text
             home = client.get("/p/REFERENCE/releases").text
-            assert "1 of 3 releases ready" in home and "The rules call R26.10 ready" in home
+            assert "1 of 3 releases safe to ship" in home
 
             # Nothing in scope means nothing was checked, so it is not ready (W7-03 D7).
             conn.execute(text("UPDATE release_scope SET in_scope = false"))

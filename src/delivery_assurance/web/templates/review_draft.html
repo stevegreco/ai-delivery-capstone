@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_head, id_link, decision_list, recorded, reviewer_field, go, status, fold %}
-{% from "labels.html" import ai, rules, record, source as written_by %}
+{% from "labels.html" import ai, by %}
 {% from "icons.html" import icon %}
 {% set test = d.kind == "test" %}
 {% set noun = "test" if test else "criterion" %}
@@ -87,7 +87,7 @@
   <h2>{{ s.current.title | gaps }}</h2>
   {% endif %}
 
-  <div class="quote col g4"><div>{{ written_by(s.source_ac) }}</div><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
+  <div class="quote col g4"><div>{{ by(s.source_ac) }}</div><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
     <p>{% if source %}{{ source.criterion }}{% else %}It is no longer in the project.{% endif %}</p></div>
 
   {% if not editing %}
@@ -167,7 +167,7 @@
 
 {% if history %}
 <section class="card">
-  <div class="chead row sp"><h2>Decisions so far</h2>{{ record() }}</div>
+  <div class="chead"><h2>Decisions so far</h2></div>
   {{ decision_list(history) }}
 </section>
 {% else %}<p class="mut sm">No earlier decisions on this draft.</p>{% endif %}
@@ -177,7 +177,6 @@
 <section class="card pad col g12">
   <h2>What was checked</h2>
   {% call check(not s.problems, "Rules failed" if s.problems else "Rules passed") %}
-    <div>{{ rules() }}</div>
     {% for p in s.problems %}<p class="sm"><strong>{{ label(p.problem) }}.</strong> {{ p.detail }}</p>
     {% else %}<p class="sm mut">Fixed rules checked its sources and values. No AI used.</p>{% endfor %}
   {% endcall %}
@@ -229,7 +228,7 @@
 {% endif %}
 
 <section class="card">
-  <div class="chead row sp"><h2>Sources</h2>{{ record() }}</div>
+  <div class="chead"><h2>Sources</h2></div>
   <div class="list">
   {% for c in cited %}
   {% set passage = passages.get(c, "This source no longer exists.") %}

@@ -1,6 +1,6 @@
 {% extends "guided/base.html" %}
 {% from "guided/bits.html" import go, your_name, alert, spent %}
-{% from "labels.html" import ai, rules, record, source %}
+{% from "guided/labels.html" import ai, rules, record, source %}
 {% from "agent_macros.html" import about %}
 {% set p, d, result, waiting, look = run.proposal, run.decision, run.result, run.state == WAITING, states[run.state] %}
 {% block title %}Agent run {{ run.id }}{% endblock %}

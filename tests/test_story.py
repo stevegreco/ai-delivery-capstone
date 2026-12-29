@@ -187,13 +187,6 @@ def test_stored_steps_read_as_sentences():
 
 # --- The front door -----------------------------------------------------------------------------
 
-def test_the_front_door_is_the_demo_then_the_release_opened_last(client):
-    assert client.get("/").headers["location"] == AT
-    client.get("/story/p/REFERENCE/R26.11")
-    assert client.get("/").headers["location"] == "/story/p/REFERENCE/R26.11"
-    assert 'href="/story/p/REFERENCE/R26.11"' in client.get("/p/REFERENCE/releases/R26.11").text
-    assert ">All records</a>" in client.get(AT).text
-
 
 @pytest.mark.parametrize("project, release", [
     ("REFERENCE", "R26.10"), ("REFERENCE", "R26.11"), ("REFERENCE", "R27.01"), ("SET_A", "R24.11"),

@@ -12,7 +12,6 @@ from delivery_assurance.review import approve
 from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web import agent_pages, ask
 from delivery_assurance.web.app import app
-from delivery_assurance.web.nav import guided_href
 from delivery_assurance.web.quality import by_who
 from test_review import candidate
 from test_review_tests import generated
@@ -138,10 +137,6 @@ def test_an_unknown_release_is_refused_before_anything_is_paid(monkeypatch):
     for path in ("/ask", "/agent", "/agent/1/decide", "/agent/1/continue"):
         assert client.post(f"/guided/p/REFERENCE/R99{path}", data={"q": "x"}).status_code == 404
 
-
-def test_the_switch_knows_every_projects_criteria():
-    assert guided_href("/p/SET_C/items/MBS-001-AC1", "SET_C", "Train-7").endswith("/Train-7/trail/MBS-001-AC1")
-    assert guided_href("/p/SET_C/items/MBS-001", "SET_C", "Train-7") == "/guided/p/SET_C/Train-7"
 
 
 def test_the_trail_of_an_approved_test_is_a_404(client, conn):

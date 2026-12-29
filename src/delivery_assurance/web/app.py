@@ -24,8 +24,8 @@ from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain
 from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafting, explore, extraction, golden_pages, items, projects,
                                     quality, reasons, reviews, runs, summary_update)
 from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, story as guided_story, work as guided_work
-from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
-                                         from_this_app, href_for, in_project, known_project, page,
+from delivery_assurance.web.core import (FIRST, HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
+                                         from_this_app, href_for, in_project, known_project, last_project, page,
                                          release_or_404, taproot_url, templates)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
@@ -46,7 +46,7 @@ app.include_router(runs.router)
 app.include_router(quality.router)
 app.include_router(ask.router)
 app.include_router(summary_update.router)
-app.include_router(guided_story.router)     # it has "/", the front door
+app.include_router(guided_story.router)
 app.include_router(guided_work.router)
 app.include_router(guided_read.router)
 app.include_router(guided_agent.router)
@@ -93,6 +93,12 @@ def before_projects(request: Request):
     return RedirectResponse(in_project(path, PROJECT) + query)
 
 
+@app.get("/", include_in_schema=False)
+def front_page(request: Request, conn: Connection = Depends(db)):
+    """The releases of the project opened last. A new visitor gets the demo."""
+    return RedirectResponse(in_project("/releases", last_project(request, conn, FIRST)))
+
+
 @app.get("/p/{project}", include_in_schema=False)
 def project_home(project: str = Depends(known_project)):
     return RedirectResponse(in_project("/releases", project))
@@ -104,16 +110,10 @@ def home(request: Request, project: str = Depends(known_project), conn: Connecti
     releases = []
     for row in reversed(run_sql(conn, "releases", project=project)):      # newest first
         result = assess(conn, row["release"], project)
-        blocking = [r for r in result.reasons if r["impact"] == "BLOCKED"]
-        rows = reasons.reason_rows(conn, row["release"], blocking, project)
         releases.append({
             **row, "decision": result.decision, "counts": Counter(r["impact"] for r in result.reasons),
-            "covered": sum(p["covered"] for p in coverage(conn, row["release"], project)),
-            "defects": sum(r["rule"] not in BLOCKING_GAP_RULES for r in blocking),
-            "gaps": sum(r["rule"] in BLOCKING_GAP_RULES for r in blocking),
-            "blockers": [r for group in rows.values() for r in group]})
-    return page(request, "home.html", conn, release="", releases=releases,
-                todo=explore.criteria_to_work_on(conn, project))
+            "covered": sum(p["covered"] for p in coverage(conn, row["release"], project))})
+    return page(request, "home.html", conn, release="", releases=releases)
 
 
 @dataclass(frozen=True)

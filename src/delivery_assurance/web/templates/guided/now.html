@@ -1,6 +1,6 @@
 {% extends "guided/base.html" %}
 {% from "guided/bits.html" import go, price, pay, recorded, alert %}
-{% from "labels.html" import ai, rules, record, source %}
+{% from "guided/labels.html" import ai, rules, record, source %}
 {% block title %}{{ site.release }}, the next decision{% endblock %}
 {% set mine, teams = work.blocking | length, work.teams | length %}
 {% set can = work.acceptable %}

@@ -23,7 +23,7 @@ from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, item_ref, requested, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
-from delivery_assurance.web.nav import NAV, current, guided_href
+from delivery_assurance.web.nav import MORE, NAV, current
 from delivery_assurance.web.palettes import PALETTES
 
 # Drafting, review, Ask and the test agent work on this project only (W8-09). The project's own
@@ -32,6 +32,7 @@ PROJECT = "REFERENCE"
 # Projects AI may draft for in the Guided view (W8-21). Drafts cite the reference documents, so only a
 # project written for those documents belongs here. Sets A to C have documents of their own.
 DRAFTING = (PROJECT, "DEMO")
+FIRST = "DEMO"      # what a new visitor sees
 HERE = Path(__file__).parent
 TAPROOT = HERE.parents[2] / "ui" / "node_modules" / "@taproot-ds"
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -140,10 +141,12 @@ def release_or_404(conn: Connection, release: str, project: str) -> Readiness:
 PROJECT_COOKIE = "project"
 
 
-def last_project(request: Request, conn: Connection) -> str:
-    """The project whose pages were opened last, for pages that aren't about one project."""
+def last_project(request: Request, conn: Connection, first: str = PROJECT) -> str:
+    """The project whose pages were opened last, for pages that aren't about one project.
+    Someone who hasn't opened any gets `first`."""
+    loaded = projects(conn)
     key = request.cookies.get(PROJECT_COOKIE, "")
-    return key if key in projects(conn) else PROJECT
+    return key if key in loaded else first if first in loaded else PROJECT
 
 
 def chosen_release(request: Request, project: str = PROJECT) -> str:
@@ -387,4 +390,4 @@ templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
                              href_for=href_for, in_project=in_project, is_reference=is_reference, can_draft=can_draft, ai_approver=ai_approver,
                              app_file=app_file, taproot_url=taproot_url,
-                             nav=NAV, nav_current=current, guided_href=guided_href, palettes=PALETTES)
+                             nav=NAV, more=MORE, nav_current=current, palettes=PALETTES)

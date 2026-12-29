@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "labels.html" import ai, record %}
+{% from "labels.html" import ai %}
 {% from "macros.html" import page_head, id_link, review_tabs, count, status %}
 {% from "icons.html" import icon %}
 {% block title %}Decision history{% endblock %}
@@ -11,7 +11,7 @@
 
 {% for day, rows in days %}
 <section class="card">
-<div class="chead row sp"><h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="mut reg">({{ rows | length }})</span></h2>{{ record() }}</div>
+<div class="chead"><h2>{{ day.strftime("%B ") ~ day.day ~ day.strftime(", %Y") }} <span class="mut reg">({{ rows | length }})</span></h2></div>
 <div class="list">
   {% for d in rows %}
   {% set test = d.test_candidate_id is not none %}

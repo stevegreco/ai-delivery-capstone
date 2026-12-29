@@ -1,6 +1,6 @@
 {# Shared pieces of the Guided pages. #}
 {% from "icons.html" import icon %}
-{% from "labels.html" import record %}
+{% from "guided/labels.html" import record %}
 
 {% macro go(text, href, large=false) %}<a class="go{{ " l" if large }}" href="{{ href }}">{{ text }}{{ icon("right", 18) }}</a>{% endmacro %}
 {% macro price(n) %}about ${{ "%.2f" | format(n) }}{% endmacro %}

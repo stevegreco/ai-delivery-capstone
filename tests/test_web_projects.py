@@ -180,7 +180,7 @@ def test_another_projects_drafts_and_decisions_stay_out_of_review(conn):
 
 def test_a_reference_only_page_says_so_when_you_come_from_another_project():
     web = browser()
-    note = "This page works on the Reference project only"
+    note = "This page shows the Reference project"
     assert note not in words(web.get("/ask").text)
     home = web.get("/p/SET_A/releases").text
     assert 'name="q" type="text"' not in home and "drafts to check" not in home

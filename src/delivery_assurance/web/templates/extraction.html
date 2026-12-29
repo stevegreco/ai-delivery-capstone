@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_head, fold, count, status %}
-{% from "labels.html" import ai, rules, document %}
+{% from "labels.html" import ai, rules %}
 {% block title %}Extracted requirements{% endblock %}
 
 {% block content %}
@@ -41,7 +41,7 @@
           <dt>Depends on</dt><dd>{{ i.dependencies | join("; ") or "Nothing stated" }}</dd>
           <dt>Source</dt><dd>{% if i.citation %}<span class="id">{{ i.citation }}</span>{% else %}No valid source{% endif %}</dd>
         </dl>
-        <div>{{ document() if i.support == "SUPPORTED" else ai("Quoted by AI, not found in the source") }}</div>
+        {% if i.support != "SUPPORTED" %}<div>{{ ai("Quoted by AI, not found in the source") }}</div>{% endif %}
         <blockquote class="quote">{{ i.quote or "No quote given" }}</blockquote>
       </li>
     {% else %}<li class="li">The AI found no requirements in this document.</li>

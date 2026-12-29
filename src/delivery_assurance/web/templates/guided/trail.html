@@ -1,6 +1,6 @@
 {% extends "guided/base.html" %}
 {% from "guided/bits.html" import go, sources %}
-{% from "labels.html" import ai, rules, record, by, source %}
+{% from "guided/labels.html" import ai, rules, record, by, source %}
 {% block title %}Where {{ ac }} came from{% endblock %}
 {% block content %}
 <div class="col"><p class="mut">{{ ac }}, for {{ now.requirement }}, {{ now.title | plain }}</p>

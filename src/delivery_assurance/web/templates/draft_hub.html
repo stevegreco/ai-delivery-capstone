@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "labels.html" import record %}
 {% from "macros.html" import page_head, criteria, count, go %}
 {% block title %}Draft with AI{% endblock %}
 
@@ -9,7 +8,6 @@
   <div class="chead col g4">
     <div class="row sp"><h2>{{ step }}. {{ title }} <span class="mut reg">({{ job.total }})</span></h2><p class="sm mut">about ${{ "%.2f" | format(job.cost) }} a run</p></div>
     <p class="mut">{{ about }}</p>
-    <div>{{ record() }}</div>
     {% if not job.total %}<p class="mut">{{ empty }}</p>{% endif %}
   </div>
   {% if job.first %}

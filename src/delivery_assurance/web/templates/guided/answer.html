@@ -1,6 +1,6 @@
 {% extends "guided/base.html" %}
 {% from "guided/bits.html" import go, spent, alert %}
-{% from "labels.html" import ai, record, document %}
+{% from "guided/labels.html" import ai, record, document %}
 {% block title %}{{ q }}{% endblock %}
 {% macro cites(c) %}{% for n in c.cites %}<a class="sm" href="#pack-{{ n }}" aria-label="Source {{ n }}">{{ n }}</a> {% endfor %}{% endmacro %}
 {# A claim the checker doubted, with what it was checked against, so a person can judge the checker too. #}

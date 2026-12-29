@@ -1,5 +1,5 @@
 {% extends "guided/base.html" %}
-{% from "labels.html" import source %}
+{% from "guided/labels.html" import source %}
 {% block title %}AI is {{ "drafting tests" if run.kind == "test" else "rewriting a criterion" }}{% endblock %}
 {% block content %}
 <p class="sr" id="run-said" role="status" aria-live="polite"></p>

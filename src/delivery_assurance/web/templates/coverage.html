@@ -1,5 +1,5 @@
 {% extends "release_base.html" %}
-{% from "labels.html" import rules, record, by %}
+{% from "labels.html" import rules, by %}
 {% from "macros.html" import reason_table, criteria, fold, count, status, id_link, meter %}
 
 {% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
@@ -42,7 +42,7 @@
 
 {% if approved or drafts or inactive or orphans %}
 <section class="card">
-  <div class="chead row sp"><h2>Behind the numbers</h2>{{ record() }}</div>
+  <div class="chead"><h2>Behind the numbers</h2></div>
   <div class="list">
   {% if approved %}
   {% call fold("Approved criteria with no active test", approved | sum(attribute="criteria", start=[]) | length, "across " ~ count(approved | length, "requirement"), id="criteria") %}
@@ -67,7 +67,7 @@
 </div>
 
 <section class="card pad col g16">
-  <div class="row sp"><h2>Coverage by priority</h2>{{ rules() }}</div>
+  <h2>Coverage by priority</h2>
   {% for p in by_priority %}
   <div class="col g4">
     {{ meter(p.priority, p.covered, p.in_scope) }}

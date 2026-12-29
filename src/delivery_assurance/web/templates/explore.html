@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% from "labels.html" import rules, record, by %}
+{% from "labels.html" import rules, by %}
 {% from "macros.html" import page_head, release_tabs, id_link, branch, run_result, count, status, go %}
 {% from "icons.html" import icon %}
-{% block title %}Traceability{% endblock %}
+{% block title %}Requirements{% endblock %}
 {% block content %}
 {% if active_release %}
-{{ page_head("Traceability", "Every requirement in " ~ active_release ~ ", with its criteria, tests, runs and defects.", [("Releases", in_project("/releases")), (active_release, href_for(active_release))], "Traceability") }}
-{{ release_tabs(active_release, in_project("/traceability?release=" ~ active_release)) }}
+{{ page_head("Requirements", "Every requirement in " ~ active_release ~ ", with its criteria, tests, runs and defects.", [("Releases", in_project("/releases")), (active_release, href_for(active_release))], "Tests" if active_view == "tests" else "Requirements") }}
+{{ release_tabs(active_release, in_project("/traceability?release=" ~ active_release ~ ("&view=tests" if active_view == "tests"))) }}
 {% else %}
-{{ page_head("Traceability", "Every requirement, with its criteria, tests, runs and defects.") }}
+{{ page_head("Requirements", "Every requirement, with its criteria, tests, runs and defects.") }}
 {% endif %}
 
 <nav class="row" aria-label="Data views">
-  {% for view, name, n in [("tree", "Connected tree", counts.requirements), ("requirements", "Requirements", counts.requirements),
-                           ("acs", "Acceptance criteria", counts.acs), ("tests", "Tests", counts.tests), ("defects", "Defects", counts.defects)] %}
+  {% for view, name, n in [("requirements", "Requirements", counts.requirements),
+                           ("acs", "Acceptance criteria", counts.acs), ("tests", "Tests", counts.tests), ("defects", "Defects", counts.defects), ("tree", "Tree", counts.requirements)] %}
   <a class="fil" href="{{ view_url(view) }}"{% if view == active_view %} aria-current="page"{% endif %}>{{ name }} <span class="num mut">{{ n }}</span></a>
   {% endfor %}
 </nav>
@@ -44,7 +44,7 @@
 {% if active_view in ("tree", "requirements") and not active_release %}
 <p class="mut sm">Readiness is decided per release, so requirements show no status here. Pick a release to see which ones the rules mark Blocked or Needs attention.</p>
 {% endif %}
-<div class="row">{{ record() }}{% if active_release and active_view in ("tree", "requirements") %}{{ rules("Status worked out by fixed rules") }}{% endif %}</div>
+{% if active_release and active_view in ("tree", "requirements") %}<div>{{ rules() }}</div>{% endif %}
 
 {% if active_view == "tree" %}
 {% if reqs %}

@@ -1,5 +1,5 @@
 {% extends "guided/base.html" %}
-{% from "labels.html" import rules, record %}
+{% from "guided/labels.html" import rules, record %}
 {% from "guided/bits.html" import go, your_name, alert %}
 {% set withdraw = acceptance %}
 {% block title %}{{ "An accepted risk" if withdraw else "Accept a risk" }}{% endblock %}

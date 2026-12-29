@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_head, fold, count %}
-{% from "labels.html" import ai, document %}
+{% from "labels.html" import ai %}
 {% block title %}Document conflicts{% endblock %}
 
 {% macro sides(i, planted=false) %}
@@ -8,7 +8,7 @@
   {% for name, s in (("First statement", i.a), ("Second statement", i.b)) %}
   <div class="col g6">
     <h4 class="sm mut">{{ name }}</h4>
-    <div>{{ ai() if planted else document() }}</div>
+    {% if planted %}<div>{{ ai() }}</div>{% endif %}
     <blockquote class="quote">{{ s.quote or s.statement }}</blockquote>
     <p class="sm mut">{{ s.citation }}{% if s.also_in %}<br>Also in {{ s.also_in | join(", ") }}{% endif %}</p>
   </div>

@@ -42,7 +42,6 @@ def test_a_run_waits_is_approved_once_and_is_explained(client, model):
     assert "May the agent run this test?" in page and "TC-0058" in page and "Decide by" in page
     assert "wants to run a test and waits for your answer" in client.get(AT).text
     assert "The test agent waits for you" in client.get(AGENT).text
-    assert f'href="{AGENT}/{run_id}">Guided</a>' in client.get(f"/agent/{run_id}").text
     fake = model("RESULT", DONE)
     assert decide(client, run_id, note="go").headers["location"] == f"{AGENT}/{run_id}"
     page = plain(client.get(f"{AGENT}/{run_id}").text)

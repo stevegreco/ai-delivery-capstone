@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_head, reviewer_field, fold, status %}
-{% from "labels.html" import ai, record %}
+{% from "labels.html" import ai %}
 {% from "icons.html" import icon %}
 {% macro test_text(t) %}
 <div class="quote col g6">
@@ -28,7 +28,7 @@
 <div class="two">
 <div class="col g24">
 <section class="card">
-<div class="chead row sp"><h2>What the tests should cover <span class="mut reg">({{ total }})</span></h2>{{ record() }}</div>
+<div class="chead"><h2>What the tests should cover <span class="mut reg">({{ total }})</span></h2></div>
 <ul class="list">
 {% for i in run.items %}
 {% set n = i.match.item_no %}{% set matched = i.match.test_candidate_id %}{% set mine = refused_item == n %}
@@ -42,7 +42,7 @@
       {% if i.match.reason %}"{{ i.match.reason }}"{% else %}<span class="mut sm">Its reason wasn't kept.</span>{% endif %}</p>
     {% if matched %}{{ test_text(tests[matched]) }}{% endif %}
     {% for v in i.verdicts %}
-    {% if loop.first %}<div>{{ record() }}</div><h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
+    {% if loop.first %}<h3>Verdict</h3>{% elif loop.index == 2 %}<h3>Earlier verdicts</h3>{% endif %}
     <p><strong>{{ label(v.verdict) }}</strong>{% if v.test_candidate_id %} to {{ test_link(v.test_candidate_id) }}{% endif %}: {{ v.reason }}
       <br><span class="mut sm">{{ v.reviewer }}, {{ v.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</span></p>
     {% endfor %}

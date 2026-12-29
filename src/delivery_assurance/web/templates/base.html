@@ -29,22 +29,16 @@
   <header class="side">
     <a class="brand" href="/"><span class="mark">{{ icon("shield") }}</span><span>Assurance Copilot</span></a>
     <a class="proj" href="/projects"{% if path == "/projects" %} aria-current="page"{% endif %}><span><small>Project</small><strong>{{ site.project.short }}</strong></span>{{ icon("right") }}</a>
-    <a class="proj" href="/story/p/{{ site.project.key }}{% if site.release %}/{{ site.release | urlencode }}{% endif %}"><span><small>Start here</small><strong>Release story</strong></span>{{ icon("right") }}</a>
-    <div class="views" role="group" aria-label="View"><a href="{{ guided_href(path, site.project.key, site.release) }}">Guided</a><span aria-current="true">Records</span></div>
     {# The links live in nav.py. #}
+    {% macro entry(link) %}
+    {% set href = link.at(site.project.key) %}
+    {% set count = site[link.count] if link.count else 0 %}
+    <li><a href="{{ href }}"{% if link == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ icon(link.icon, 18) }}<span>{{ link.name }}</span>{% if count %}<span class="count">{{ count }}<span class="sr"> {{ link.counts }}</span></span>{% endif %}</a></li>
+    {% endmacro %}
     <nav class="navs" aria-label="Main">
-      {% for group, links in nav %}
-      <div>
-        <p id="nav-{{ loop.index }}">{{ group }}</p>
-        <ul aria-labelledby="nav-{{ loop.index }}">
-          {% for link in links %}
-          {% set href = link.at(site.project.key) %}
-          {% set count = site[link.count] if link.count else 0 %}
-          <li><a href="{{ href }}"{% if link == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ icon(link.icon, 18) }}<span>{{ link.name }}</span>{% if count %}<span class="count">{{ count }}<span class="sr"> {{ link.counts }}</span></span>{% endif %}</a></li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endfor %}
+      <ul>{% for link in nav %}{{ entry(link) }}{% endfor %}</ul>
+      <details{% if here in more %} open{% endif %}><summary>More{% if site.agent_waiting %}<span class="count">{{ site.agent_waiting }}<span class="sr"> waiting</span></span>{% endif %}{{ icon("down", 14, "turn") }}</summary>
+        <ul>{% for link in more %}{{ entry(link) }}{% endfor %}</ul></details>
     </nav>
     <div class="foot">
       <button class="theme" type="button" popovertarget="looks">{{ icon("palette") }}<span>Colors</span></button>
@@ -60,7 +54,7 @@
   <main class="main" id="main">
     <div class="wrap">
       {% if site.came_from %}
-      <p class="quote">This page works on the <strong>Reference</strong> project only. You came from {{ site.came_from.name }}. <ds-link href="{{ in_project("/releases", site.came_from.key) }}">Back to {{ site.came_from.short }}</ds-link></p>
+      <p class="quote">This page shows the <strong>{{ site.project.short }}</strong> project. You came from {{ site.came_from.name }}. <ds-link href="{{ in_project("/releases", site.came_from.key) }}">Back to {{ site.came_from.short }}</ds-link></p>
       {% endif %}
       {% block content %}{% endblock %}
     </div>

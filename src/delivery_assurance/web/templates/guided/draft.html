@@ -1,5 +1,5 @@
 {% extends "guided/base.html" %}
-{% from "labels.html" import document, source %}
+{% from "guided/labels.html" import document, source %}
 {% from "guided/bits.html" import go, price, pay, alert %}
 {% set test = kind.key == "test" %}
 {% block title %}{{ "Draft tests" if test else "Rewrite a criterion" }}{% endblock %}
