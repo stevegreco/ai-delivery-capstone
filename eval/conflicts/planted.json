@@ -1,0 +1,36 @@
+{
+  "label": "planted, synthetic, not from the dataset",
+  "note": "Written by Claude on 2026-12-29, before any model run, and not changed afterwards. The checker is also a Claude model, so this is not an independent test.",
+  "cases": [
+    {
+      "id": "P1", "kind": "refund window", "expected": "CONFLICT",
+      "a": {"title": "Refund Requests", "text": "Registered customers may request a refund within 14 days of delivery. Requests after that are declined."},
+      "b": {"title": "Customer Refund Policy", "text": "A registered customer has 30 days from delivery to request a refund. The request is made from the order page."}
+    },
+    {
+      "id": "P2", "kind": "different wording", "expected": "DIFFERENT_WORDING",
+      "a": {"title": "Sign-in Protection", "text": "An account is locked after five failed sign-in attempts in a row."},
+      "b": {"title": "Failed Sign-in Handling", "text": "When a user enters the wrong password five consecutive times, the system locks their account."}
+    },
+    {
+      "id": "P3", "kind": "duplicate request", "expected": "CONFLICT",
+      "a": {"title": "Repeated Order Requests", "text": "A second order request with the same idempotency key must return the original order with a success response."},
+      "b": {"title": "Order API Errors", "text": "If an order request reuses an idempotency key, the API must reject it with a 409 error and must not return the original order."}
+    },
+    {
+      "id": "P4", "kind": "different scope", "expected": "DIFFERENT_SCOPE",
+      "a": {"title": "Guest Data Retention", "text": "Guest checkout contact details are deleted after 90 days."},
+      "b": {"title": "Account Data Retention", "text": "Contact details of customers with an account are kept for 24 months after their last order."}
+    },
+    {
+      "id": "P5", "kind": "stricter but compatible", "expected": "NOT_CONFLICT",
+      "a": {"title": "Password Rules", "text": "Passwords must have at least 8 characters."},
+      "b": {"title": "Administrator Accounts", "text": "Administrator passwords must have at least 14 characters."}
+    },
+    {
+      "id": "P6", "kind": "latency limit", "expected": "CONFLICT",
+      "a": {"title": "Search Performance", "text": "The product search API must respond within 800 ms at the 95th percentile under normal load."},
+      "b": {"title": "Service Targets", "text": "Under normal load, the 95th percentile response time limit for the product search API is 2 seconds."}
+    }
+  ]
+}

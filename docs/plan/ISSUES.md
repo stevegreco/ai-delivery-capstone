@@ -478,3 +478,37 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** both models are scored against the bar, and the report says what labels from another Claude model can't prove.
 - **Result:** both models meet the bar. Each accepted 0 of 54 planted false claims and rejected 0 of 105 clearly true ones, and Haiku costs about a twentieth as much ([answer-judge.md](../../eval/results/answer-judge.md)). With the faulty layout from before W8-19, Haiku rejects 15 of 105 and fails, so the set would have caught it. It has only 3 real unsupported claims, too few to say how often a judge accepts a real mistake.
 - **Check yourself:** Why are the planted claims stronger evidence than the labelled ones?
+
+### W8-21 · The refund scenario, start to finish in the app
+`week-8` `build`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** Drafting the boundary tests for the demo project (§26, step 6) worked only from the command line.
+- **Learn:** Where an assumption about one project hides, and how to widen it without mixing two projects' records.
+- **Do:** Open the guided view's draft, run and decide pages to the demo project. Link them from the changed rule, and show drafts that wait on the release page.
+- **Decided (Dec 29, by Steve):** the guided view only.
+- **Build choice, to confirm:** drafting opens to the demo project and not to Sets A to C, because drafts cite the reference documents and the Sets have documents of their own.
+- **Done when:** a person can go from the changed rule to an approved boundary test in the app, and a demo draft can't be opened or decided as the reference project's.
+- **Check yourself:** Why is a draft's ID not enough to know which project it belongs to?
+
+### W8-22 · Extract requirements from the documents
+`week-8` `build`
+**Status:** Built, in review · not scored yet · supporting tier · brings back part of W4-05
+> **Added Dec 29.** The brief asks for requirement and entity extraction, which W4-05 had dropped ([ADR 0005](../adr/0005-no-requirement-extraction.md)).
+- **Learn:** Turning prose into structured records, and what a code check on a quote can and can't prove.
+- **Do:** Read the seven current documents and return each requirement with its actor, condition, dependencies, passage and a quote. Check quotes and numbers in code.
+- **Decided (Dec 29, by Steve):** no comparison with `requirements.csv`; Haiku 5.5; Steve writes the expected answers.
+- **Done when:** every item cites a passage, an item that fails a check is kept and marked, and the result is scored against the expected answers.
+- **Result:** 104 items for $0.01, and all of them passed the checks ([requirement-extraction.md](../../eval/results/requirement-extraction.md)). About 15 say "must" where the passage doesn't, which no check catches. Not scored yet: `eval/labels/extraction_expected.csv` is empty.
+- **Check yourself:** All 104 items are "supported". Why isn't that an accuracy figure?
+
+### W8-23 · Find conflicts between current documents
+`week-8` `build`
+**Status:** Built, in review · supporting tier · brings back W5-05
+> **Added Dec 29.** The brief asks for conflict detection, which W5-05 had dropped.
+- **Learn:** Telling a contradiction from different wording or scope, and testing a detector on documents that may hold nothing to find.
+- **Do:** Pair related statements with the local embeddings, have a model compare each pair, and show both quotes with a question for the owner. Never pick a winner.
+- **Decided (Dec 29, by Steve):** planted cases in a file of their own, labelled as planted, beside a run on the real documents; Haiku 5.5; Steve checks what is flagged.
+- **Done when:** a report lists each conflict with both citations, and the planted cases show whether the detector works.
+- **Result:** 397 pairs compared for $0.06 and no conflict flagged. All 3 planted conflicts were caught, with no false alarm on 3 lookalikes ([doc-conflicts.md](../../eval/results/doc-conflicts.md)). Six cases are too few for a rate, and they test the comparison, not the pairing.
+- **Open question:** DOC-05 §4 says open S1 defects block a release, and the risk table (DOC-02-T1, DOC-05-T1) says "normally". The model called that a different scope. Steve decides whether it is a missed conflict.
+- **Check yourself:** The detector found nothing. What makes that a result and not a failure?

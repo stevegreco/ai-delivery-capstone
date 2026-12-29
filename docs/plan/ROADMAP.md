@@ -14,7 +14,7 @@ The order is deliberate:
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
-**In review:** W8-20, a labelled set for the answer judge.
+**In review:** W8-21 the refund scenario in the app, W8-22 requirement extraction, W8-23 conflicts between documents.
 
 ### Remaining work, in order
 
@@ -24,7 +24,7 @@ The order is deliberate:
 
 **Stretch, in order:** W8-10 a risk acceptance end to end, W8-11 the G-027 search miss, W8-12 required evidence in readiness, W8-03 traceability graph view, and v2 of W8-04 on Claude Managed Agents.
 
-**Dropped:** W4-05 requirement extraction ([ADR 0005](../adr/0005-no-requirement-extraction.md)) and W5-05 conflicts between current documents.
+**Dropped, then brought back in part (Dec 29):** W4-05 requirement extraction, as W8-22 without the comparison with the CSV ([ADR 0005](../adr/0005-no-requirement-extraction.md)), and W5-05 conflicts between current documents, as W8-23.
 
 ### Depth tiers
 
@@ -51,6 +51,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · The app inside Claude.** W8-18 added, core tier: an MCP server with views in the chat, beside the web app.
 - **Dec 29 · Answers that read as answers.** W8-19 added, supporting tier, after a correct answer proved hard to read and its fact-check proved wrong.
 - **Dec 29 · Measuring the answer judge.** W8-20 added, supporting tier: W8-19 fixed the judge but left it without an answer key.
+- **Dec 29 · Scope brought back.** W8-21 to W8-23 added, supporting tier: the refund scenario runs in the app from start to finish, and two things the brief asks for, requirement extraction and conflict detection, are built in a small form.
 
 ## The original plan
 
