@@ -39,19 +39,25 @@ Do these in order. Each takes under a minute.
 
 ## Part 2: inside Claude (about 3 minutes)
 
-Type each question as written. Answers come as text. A view appears only when you say "show me" or have a decision to make.
+Type each question as written. The **Shows** column says what each step is for:
 
-| # | Type this | What you should see | What to say |
-|---|---|---|---|
-| 1 | Is R26.10 ready, and what would unblock it? | `BLOCKED`. Five open defects and four requirements without an active test, each with its IDs. A list of next steps that starts with "check the drafted test T72, T73, T74" for REQ-021 | Claude reports the decision. It doesn't make one: fixed rules do. Every fact has a record ID I can check |
-| 2 | What do our documents say should happen after a payment timeout? Can checkout retry right away? | An answer that cites DOC-02 §2: reconcile the payment state before a second attempt | This is the hybrid search. Only current documents were searched |
-| 2b | Now include archived documents. | The archived DOC-98 §2 comes back **first**, marked as no longer approved and superseded by DOC-01 | Similarity can't tell old from current, so the filter runs before ranking. This is why |
-| 3 | In the DEMO project, what does CR-901 affect? | The refund window change: three criteria and two tests to rewrite, one story to check, and TC-901 and TC-902 marked out of date because their passes are older than the change | No model worked this out. It is a query over the links, and Claude put it into words |
-| 4 | Show me draft T72. | A view in the chat: the drafted test, its source and its checks, with a name field, a note field and Approve and Reject buttons | Type your name and a short note, such as "Checked against DOC-06", then click **Approve**. The note is required because the draft still has open questions. Say: "Claude can't press this button. The decision tools are offered to the view, not to the model, and each click needs a one-time ticket the model never sees" |
-| 4b | Is R26.10 ready now? | Still `BLOCKED`, with one requirement fewer in the "no active test" group: REQ-021 is covered | An approved AI test is real coverage, and it took a person to make it count |
-| 5 | Which model does each AI job use and why, and what have the AI features cost so far? | Sonnet 5.6 for drafting tests and checking criteria, Haiku 5.5 for the rest, each with its reason. Then the log: about 7,100 calls, about $19 in all with every evaluation included, and 54% of input tokens read from the cache | This is the token log: one row per model call. The model is chosen per task, on evidence |
+- **View**: the MCP app. A panel opens in the chat. These are the steps that show the app inside Claude, so pause on them.
+- **Text**: Claude answers in words from a tool's reply. No panel opens.
 
-If time is short, drop 2b's follow-up talk and 4b. Keep 1, 2b, 4 and 5: the decision, the search, the gate and the cost.
+A view opens only when you say "show me" or have a decision to make, so the wording of each question matters.
+
+| # | Shows | Type this | What you should see | What to say |
+|---|---|---|---|---|
+| 1 | Text | Is R26.10 ready, and what would unblock it? | `BLOCKED`. Five open defects and four requirements without an active test, each with its IDs. A list of next steps that starts with "check the drafted test T72, T73, T74" for REQ-021 | Claude reports the decision. It doesn't make one: fixed rules do. Every fact has a record ID I can check |
+| 1b | **View** | Show me the readiness of R26.10. | One small card in the chat: the decision, what blocks it, and the next step | This is the MCP app: the server sent a view with its answer, and Claude's app drew it. One card, not a dashboard |
+| 2 | Text | What do our documents say should happen after a payment timeout? Can checkout retry right away? | An answer that cites DOC-02 §2: reconcile the payment state before a second attempt | This is the hybrid search. Only current documents were searched |
+| 2b | Text | Now include archived documents. | The archived DOC-98 §2 comes back **first**, marked as no longer approved and superseded by DOC-01 | Similarity can't tell old from current, so the filter runs before ranking. This is why |
+| 3 | **View** | Show me what CR-901 affects in the DEMO project. | A view of the refund window change: three criteria and two tests to rewrite, one story to check, and TC-901 and TC-902 marked out of date because their passes are older than the change | No model worked this out. It is a query over the links, and Claude put it into words |
+| 4 | **View**, with a decision | Show me draft T72. | A view in the chat: the drafted test, its source and its checks, with a name field, a note field and Approve and Reject buttons | Type your name and a short note, such as "Checked against DOC-06", then click **Approve**. The note is required because the draft still has open questions. Say: "Claude can't press this button. The decision tools are offered to the view, not to the model, and each click needs a one-time ticket the model never sees" |
+| 4b | Text | Is R26.10 ready now? | Still `BLOCKED`, with one requirement fewer in the "no active test" group: REQ-021 is covered | An approved AI test is real coverage, and it took a person to make it count |
+| 5 | Text | Which model does each AI job use and why, and what have the AI features cost so far? | Sonnet 5.6 for drafting tests and checking criteria, Haiku 5.5 for the rest, each with its reason. Then the log: about 7,100 calls, about $19 in all with every evaluation included, and 54% of input tokens read from the cache | This is the token log: one row per model call. The model is chosen per task, on evidence |
+
+If time is short, drop 1b and 4b. Keep 1, 2b, 3, 4 and 5: the decision, the search, a view, the gate and the cost. Step 4 is the one that matters most for the MCP app: it is the only step where a person decides inside the chat.
 
 ## If something goes wrong
 
