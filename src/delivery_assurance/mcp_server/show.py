@@ -33,7 +33,7 @@ def view_tools(apps: Apps) -> None:
             raise Refused(f"To show {what}, give id: the {argument}.")
         args = {argument: id} if argument and id.strip() else {}
         got = answers[tool](**args, **({} if what in NO_PROJECT else {"project": project}))
-        if got.is_error or not client_supports_apps(ctx):
+        if got.is_error or not client_supports_apps(ctx):      # the whole answer: nobody sees a view
             return got
         first = got.content[0].text.partition("\n")[0]
         note = f"{first}\n\nThe person sees this in a view now. Don't repeat it: add one or two sentences at most."

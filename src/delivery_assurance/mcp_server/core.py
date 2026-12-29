@@ -32,6 +32,9 @@ DRAWN = "delivery-assurance/view"       # {"view": its name, "link": the web app
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 
+NO_VIEW = ("This app can't show views, so nothing was opened. A person who wants to see it or decide has to use the "
+           "web app.")
+
 
 class Refused(Exception):
     """Nothing was written. The message says why, in words for the person."""
@@ -128,8 +131,22 @@ def refusals(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResul
 def view_tool(apps: Apps, title: str, *, annotations: ToolAnnotations = READ) -> Callable:
     """A tool the model may call that puts a view in the chat, every time. Only for what a person asked
     to see or has to decide: a lookup is a text_tool."""
-    return lambda fn: apps.tool(resource_uri=VIEW, title=title, annotations=annotations,
-                                structured_output=False)(refusals(fn))
+    def add(fn: Callable[..., CallToolResult]) -> Callable:
+        return apps.tool(resource_uri=VIEW, title=title, annotations=annotations,
+                         structured_output=False)(no_view_said(refusals(fn)))
+    return add
+
+
+def no_view_said(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResult]:
+    """In an app without views, says so. Without this a model told a person that it had opened one."""
+    @wraps(tool)
+    def answer(*args, **kwargs) -> CallToolResult:
+        got, ctx = tool(*args, **kwargs), kwargs.get("ctx")
+        if got.is_error or ctx is None or client_supports_apps(ctx):
+            return got
+        text = f"{got.content[0].text}\n\n{NO_VIEW}"
+        return got.model_copy(update={"content": [TextContent(type="text", text=text)]})
+    return answer
 
 
 def decision_tool(apps: Apps, title: str) -> Callable:

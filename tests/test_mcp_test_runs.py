@@ -42,6 +42,8 @@ def clean(monkeypatch):
         for table in (AgentApproval, AgentPause):
             conn.execute(delete(table).where(table.agent_run_id.in_(mine)))
         conn.execute(delete(AgentRun).where(AgentRun.id.in_(mine)))
+    # After the cleanup is saved: a failure inside it would undo it and leave these runs behind.
+    with get_engine().connect() as conn:
         assert conn.execute(select(func.count()).select_from(LlmCall)).scalar_one() == calls
 
 

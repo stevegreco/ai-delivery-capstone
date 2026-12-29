@@ -8,12 +8,15 @@ from pathlib import Path
 
 import pytest
 from mcp.client import Client
+from mcp.extensions.skills.client import SkillsClientExtension
 from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context, MCPServer
 from sqlalchemy import create_engine, text
 
 from delivery_assurance.mcp_server import core, server
-from delivery_assurance.readiness import assess
+from delivery_assurance.readiness import DECISIONS, assess
+from delivery_assurance.risk_acceptance import ACCEPTABLE_RULES
+from delivery_assurance.traceability import run_sql
 from mcp_kit import APPS, drawn, words
 
 ROOT = Path(__file__).parents[1]
@@ -69,7 +72,7 @@ async def test_a_client_without_views_gets_no_ticket_and_cannot_use_one():
         ticket = (await client.call_tool("show", {"item": "T1"})).meta[core.TICKET]
     async with Client(app) as client:
         shown = await client.call_tool("show", {"item": "T1"})
-        assert words(shown) == "About T1" and core.TICKET not in (shown.meta or {})
+        assert words(shown) == f"About T1\n\n{core.NO_VIEW}" and core.TICKET not in (shown.meta or {})
         for guess in (ticket, "", "made-up"):
             refused = await client.call_tool("decide", {"ticket": guess, "reviewer": "Dana Lee"})
             assert refused.is_error and "Only a person" in words(refused)
@@ -170,7 +173,33 @@ async def test_show_draws_what_the_lookup_found_and_tells_the_model_little():
         assert missing.is_error and "release" in words(missing)
     async with Client(server.build()) as client:             # a client without views gets the whole answer
         got = await client.call_tool("show", {"what": "readiness", "id": "R26.10"})
-        assert words(got) == words(looked)
+        assert words(got) == f"{words(looked)}\n\n{core.NO_VIEW}"
+
+
+@pytest.mark.anyio
+async def test_a_defect_logged_in_another_release_says_that_it_counts_here():
+    """A bare R26.11 among the IDs made a model leave the defect out of what blocks R26.10."""
+    async with Client(server.build()) as client:
+        lines = words(await client.call_tool("get_readiness", {"release": "R26.10"})).splitlines()
+    [line] = [x for x in lines if x.startswith("- DEF-0040")]
+    assert "Logged in R26.11, and counts here too." in line and line.endswith("[DEF-0040, TC-0056]")
+
+
+@pytest.mark.anyio
+async def test_an_app_without_views_is_told_that_nothing_opened():
+    asked = {"release": "R26.10", "rule": "OPEN_S2_DEFECT", "item": "DEF-0040"}
+    async with Client(server.build()) as client:
+        assert core.NO_VIEW in words(await client.call_tool("show_risk", asked))
+    async with Client(server.build(), extensions=APPS) as client:
+        assert core.NO_VIEW not in words(await client.call_tool("show_risk", asked))
+
+
+@pytest.mark.anyio
+async def test_a_blocked_release_says_what_the_rules_would_say_next():
+    async with Client(server.build()) as client:
+        blocked = words(await client.call_tool("get_readiness", {"release": "R26.10"}))
+        open_ = words(await client.call_tool("get_readiness", {"release": "Train-7", "project": "SET_C"}))
+    assert "the rules would say REVIEW_REQUIRED, not READY" in blocked and "would say" not in open_
 
 
 @pytest.mark.anyio
@@ -179,6 +208,25 @@ async def test_readiness_lists_one_rules_reasons_on_request():
         got = await client.call_tool("get_readiness", {"release": "R26.10", "rule": "stale_test"})
         assert "TC-0078" in words(got) and "CR-035" in words(got) and "DEF-0010" not in words(got)
         assert (await client.call_tool("get_readiness", {"release": "R26.10", "rule": "NOPE"})).is_error
+
+
+@pytest.mark.anyio
+async def test_the_readiness_skill_is_served_and_says_what_the_rules_do():
+    async with Client(server.build(), extensions=[SkillsClientExtension()]) as client:
+        [skill] = (await client.extension(SkillsClientExtension).list_skills()).skills
+        assert skill.uri == "skill://release-readiness/SKILL.md"
+        got = (await client.read_resource(skill.uri)).contents[0].text
+    row = {rule: line for line in got.splitlines() if line.startswith("| `")
+           for rule in re.findall(r"`([A-Z0-9_]+)`", line.split("|")[1])}
+    with core.reading() as conn:
+        for key, project in core.web.projects(conn).items():
+            for r in run_sql(conn, "releases", project=key):
+                for reason in assess(conn, r["release"], key).reasons:
+                    effect = {"BLOCKED": "Blocks", "ACCEPTED_RISK": "Blocks", "REVIEW_REQUIRED": "Needs a look",
+                              "INFO": "Information"}[reason["impact"]]
+                    assert effect in row[reason["rule"]], reason["rule"]
+    assert set(DECISIONS) <= set(row)
+    assert {rule for rule, line in row.items() if "accepts the risk" in line} == set(ACCEPTABLE_RULES)
 
 
 def test_the_built_view_matches_its_source():

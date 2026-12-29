@@ -7,11 +7,12 @@ from collections import Counter
 
 from delivery_assurance.mcp_server import core
 from delivery_assurance.mcp_server.core import Refused, app_url, project_of, release_of, reply, text_tool
-from delivery_assurance.readiness import IMPACT_ORDER, assess
+from delivery_assurance.readiness import IMPACT_ORDER, assess, decide
 from delivery_assurance.web.guided.next_steps import can_accept, find_work
 from delivery_assurance.web.reasons import count, reason_rows
 
 LISTED = 25     # rows in the text; the web app has them all
+LOGGED = "logged in "     # how web/reasons.py starts its note on a defect from another release
 # One reason, in words, singular and plural. Rules that read the same are counted together.
 WORDS = {"OPEN_S1_DEFECT": ("open defect",), "OPEN_S2_DEFECT": ("open defect",),
          "OPEN_MINOR_DEFECT": ("minor defect",),
@@ -49,7 +50,9 @@ def text_tools(server) -> None:
             used[r["rule"]] += 1
             found.append({"rule": r["rule"], "impact": r["impact"], "item": r["item"], "requirement": row.requirement,
                           "title": row.title, "priority": row.priority, "what": row.what, "owner": row.owner,
-                          "detail": r["detail"], "evidence": r["evidence"], "can_accept": can_accept(r)})
+                          "detail": r["detail"], "more": row.more,
+                          # A release name among the IDs reads as "this belongs to another release".
+                          "evidence": [e for e in r["evidence"] if e not in (release, elsewhere(row.more))], "can_accept": can_accept(r)})
         link = app_url(f"/releases/{release}", key)
         if rule := rule.strip().upper():
             if not (chosen := [r for r in found if r["rule"] == rule]):
@@ -67,6 +70,7 @@ def text_tools(server) -> None:
                          if i != main and (n := Counter(r["rule"] for r in found if r["impact"] == i))],
                 "steps": [{"kind": s.kind, "requirement": s.requirement, "title": s.title,
                            "drafts": [d.ref for d in s.drafts], "ac": s.ac} for s in work.mine if s.impact == main],
+                "then": decide([r for r in result.reasons if r["impact"] != "BLOCKED"]),
                 "notes": result.notes, "ambiguity": result.ambiguity}
         return reply(as_text(data), "readiness", data, link=link)
 
@@ -84,10 +88,16 @@ def headline(found: list[dict], main: str) -> str:
                            "ACCEPTED_RISK": "is an accepted risk" if one else "are accepted risks"}[main]
 
 
+def elsewhere(more: str) -> str:
+    """The other release a defect was logged in, or nothing."""
+    return more.removeprefix(LOGGED) if more.startswith(LOGGED) else ""
+
+
 def full(r: dict) -> str:
     accept = " A person may accept this risk." if r["can_accept"] else ""
+    logged = f" Logged in {there}, and counts here too." if (there := elsewhere(r["more"])) else ""
     owner = f" Owner: {r['owner']}." if r["owner"] else ""
-    return (f"- {r['item']} · {r['requirement']} {r['priority']} {r['title']}: {r['detail'].rstrip('.')}.{accept}{owner}"
+    return (f"- {r['item']} · {r['requirement']} {r['priority']} {r['title']}: {r['detail'].rstrip('.')}.{logged}{accept}{owner}"
             + (f" [{', '.join(r['evidence'])}]" if r["evidence"] else ""))
 
 
@@ -98,6 +108,10 @@ def as_text(d: dict) -> str:
         lines.append(f"- and {more} more, in the web app")
     if d["main"] == "BLOCKED" and not all(r["can_accept"] for r in d["reasons"]):
         lines.append("Where it doesn't say that a person may accept the risk, nobody can: it has to be resolved.")
+    if d["main"] == "BLOCKED":
+        lines.append(f"If all of these were cleared and nothing else changed, the rules would say {d['then']}"
+                     + (", not READY, because of the reasons below that need a look." if d["then"] == "REVIEW_REQUIRED"
+                        else "."))
     if d["steps"]:
         lines += ["", "What a person can do next, in order:"]
         lines += [f"- {s['requirement']}: {STEPS[s['kind']]} {', '.join(s['drafts']) or s['ac']}" for s in d["steps"]]

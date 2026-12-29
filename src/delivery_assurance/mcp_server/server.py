@@ -6,12 +6,16 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
+from mcp.extensions.skills.server import Skills
 from mcp.server.apps import Apps
 from mcp.server.mcpserver import MCPServer
 
 from delivery_assurance.mcp_server.core import VIEW
 
 APP_HTML = Path(__file__).with_name("app.html")
+# How to do a job that takes several steps or needs background. Only advice: a client may not load
+# them, so every rule that protects something is in the code or in INSTRUCTIONS.
+SKILLS = Path(__file__).with_name("skills")
 
 # Each has view_tools(apps), text_tools(server), or both.
 SLICES = ("records", "readiness", "changes", "reviews", "risks", "drafting", "test_runs",
@@ -43,7 +47,7 @@ def build() -> MCPServer:
         if hasattr(s, "view_tools"):
             s.view_tools(apps)
     server = MCPServer("delivery-assurance", title="Assurance Copilot", instructions=INSTRUCTIONS,
-                       extensions=[apps], log_level="WARNING")
+                       extensions=[apps, Skills(SKILLS)], log_level="WARNING")
     for s in slices:
         if hasattr(s, "text_tools"):
             s.text_tools(server)
