@@ -12,13 +12,17 @@ from urllib.parse import quote
 from sqlalchemy import Connection, text
 
 from delivery_assurance.review_queue import ac_rows, item_ref, test_rows
+from delivery_assurance.risk_acceptance import can_accept
 from delivery_assurance.web import items
 from delivery_assurance.web.core import DRAFTING, PROJECT, href_for, in_project, label
 
 SEVERITY = {"S1": "Critical", "S2": "High-severity", "S3": "Medium-severity", "S4": "Low-severity"}
-# What a person does about a defect. A documented risk acceptance can clear an S2, never an S1.
+# What a person does about a defect. An S2 can also be accepted as a risk, never an S1.
 DEFECT_STEP = {"OPEN_S1_DEFECT": "Fix and close the defect",
-               "OPEN_S2_DEFECT": "Fix the defect, or record an accepted risk"}
+               "OPEN_S2_DEFECT": "Fix and close the defect"}
+# What a person does about a run, in the team's own tools.
+RUN_STEP = {"LATEST_RUN_FAIL": "Find out why it failed", "LATEST_RUN_BLOCKED": "Unblock it and run it again",
+            "LATEST_RUN_NOT_RUN": "Run it in this release", "STALE_TEST": "Check it still holds, or run it again"}
 OUTCOME = {"FAIL": "Latest run failed", "BLOCKED": "Latest run was blocked", "NOT_RUN": "Marked as not run"}
 
 
@@ -36,6 +40,9 @@ class Row:
     item: str = ""       # the ID the row is about: a defect, a test or the requirement itself
     owner: str = ""      # the team that owns that defect or requirement
     step: str = ""       # what to do next in words, when there is no page that does it
+    rule: str = ""
+    name: str = ""       # the item's own title, when the item isn't the requirement
+    can_accept: bool = False     # a person may accept it as a risk
 
 
 def count(n: int, one: str, many: str | None = None) -> str:
@@ -53,7 +60,7 @@ def owners(conn: Connection, reqs: list[str], project: str) -> dict[str, str]:
 
 def reason_rows(conn: Connection, release: str, reasons: list[dict], project: str) -> dict[str, list[Row]]:
     """Every reason as a row, by rule."""
-    titles = items.titles(conn, [r["requirement"] for r in reasons], project)
+    titles = items.titles(conn, [i for r in reasons for i in (r["requirement"], r["item"])], project)
     owner = owners(conn, [r["requirement"] for r in reasons], project)
     ids = [e for r in reasons for e in r["evidence"]]
     defects = {d["id"]: d for d in conn.execute(text("""
@@ -85,7 +92,7 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
             note = f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}"
             return replace(gaps[req], more=" · ".join(m for m in (note, gaps[req].more) if m))
         about = reason["evidence"][0]        # the defect or the test this reason is about
-        team, step = owner.get(req, ""), ""
+        team, step = owner.get(req, ""), RUN_STEP.get(reason["rule"], "")
         if reason["rule"] == "STALE_TEST":    # W6-02: its own words say which change it predates
             what = ("Last pass can't be shown to be current" if reason["signals"] == ["STALE_UNDATED"]
                     else "Last pass predates a requirement change")
@@ -117,7 +124,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
     anchored: set[tuple[str, str]] = set()
     for reason in reasons:
         r = row(reason)
-        r.impact = reason["impact"]
+        r.impact, r.rule, r.can_accept = reason["impact"], reason["rule"], can_accept(reason)
+        r.name = titles.get(r.item, "") if r.item != r.requirement else ""
         # One anchor per (impact, rule): a rule with accepted and blocking rows shows in two sections.
         if (reason["impact"], reason["rule"]) not in anchored:
             anchored.add((reason["impact"], reason["rule"]))

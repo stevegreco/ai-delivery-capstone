@@ -154,7 +154,7 @@ async def test_a_client_without_views_reads_but_cannot_decide(rolled_back):  # n
         _, _, ticket = await shown(client, **S2)
     async with Client(server.build()) as client:
         got, _, none = await shown(client, **S2)
-        assert none is None and "Only a person" in words(got) and "/guided/p/REFERENCE/R27.01/risk/" in words(got)
+        assert none is None and "Only a person" in words(got) and "/p/REFERENCE/releases/R27.01/risk/" in words(got)
         refused = await decide(client, ticket)
         assert refused.is_error and rows(rolled_back) == 0
 

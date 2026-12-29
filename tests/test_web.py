@@ -385,8 +385,7 @@ def test_release_pages_when_nothing_blocks():
                               "WHERE r.id = requirement_id AND r.external_id IN "
                               "('REQ-005', 'REQ-021', 'REQ-059', 'REQ-065', 'REQ-072')"))
             page = client.get("/p/REFERENCE/releases/R26.10").text
-            assert "Nothing blocks this release, but 16 things need a person" in page   # 14 + 2 stale (W6-02)
-            assert re.search(r'<details class="fold"[^>]* open>', page) and "What blocks it" not in page
+            assert "Nothing blocks it, but 16 things need a person" in page and "16 things to clear</h2>" in page   # 14 + 2 stale (W6-02)
             assert "block this release" not in client.get("/p/REFERENCE/releases/R26.10/coverage").text
 
             # Down to one requirement no rule has anything to say about: ready.
@@ -395,15 +394,15 @@ def test_release_pages_when_nothing_blocks():
                 SELECT r.id FROM requirement r JOIN release_scope rs ON rs.requirement_id = r.id AND rs.in_scope
                 JOIN release rel ON rel.id = rs.release_id AND rel.external_id = 'R26.10'
                 WHERE r.external_id <> ALL(:named) ORDER BY r.id LIMIT 1)"""), {"named": named})
-            assert "Nothing blocks this release or needs review." in client.get("/p/REFERENCE/releases/R26.10").text
+            assert "Nothing blocks it or needs a look." in client.get("/p/REFERENCE/releases/R26.10").text
             home = client.get("/p/REFERENCE/releases").text
             assert "1 of 3 releases safe to ship" in home
 
             # Nothing in scope means nothing was checked, so it is not ready (W7-03 D7).
             conn.execute(text("UPDATE release_scope SET in_scope = false"))
             page = client.get("/p/REFERENCE/releases/R26.10").text
-            assert "Nothing blocks this release, but 1 thing needs a person" in page
-            assert "Nothing is in scope" in page and 'id="REVIEW_REQUIRED-NO_SCOPE"' in page
+            assert "Nothing blocks it, but 1 thing needs a person" in page
+            assert 'id="REVIEW_REQUIRED-NO_SCOPE"' in page
             assert client.get("/p/REFERENCE/releases/R26.10/coverage").status_code == 200
         finally:
             app.dependency_overrides.clear()
@@ -443,7 +442,7 @@ def test_an_accepted_risk_is_shown_apart_with_who_and_why():
                         accepted_by="Test Fixture", reason="workaround in runbook")
             page = client.get("/p/REFERENCE/releases/R27.01").text
             assert "Accepted risks" in page and f"accepted by Test Fixture (RA-{ra}): workaround in runbook" in page
-            blocking = page[page.index("What blocks it"):page.index("Accepted risks")]
+            blocking = page[page.index("to clear</h2>"):page.index("Accepted risks")]
             assert "DEF-0038" not in blocking and "DEF-0042" in blocking
             # Cut the release down to that one defect: ready, with the risk named.
             conn.execute(text("UPDATE defect SET status = 'CLOSED' WHERE external_id <> 'DEF-0038'"))
@@ -453,7 +452,7 @@ def test_an_accepted_risk_is_shown_apart_with_who_and_why():
             conn.execute(text("UPDATE requirement SET priority = 'P2' WHERE external_id = 'REQ-038'"))
             conn.execute(text("UPDATE release_scope SET release_blocking = false"))
             page = client.get("/p/REFERENCE/releases/R27.01").text
-            assert "Ready with accepted risk" in page and "ready with 1 accepted risk" in page
+            assert "Ready with accepted risk" in page and "It can ship with 1 accepted risk." in page
         finally:
             app.dependency_overrides.clear()
             tx.rollback()

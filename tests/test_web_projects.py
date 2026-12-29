@@ -264,7 +264,7 @@ def test_the_change_page_shows_the_scenario_of_section_26():
     assert "DOC-07§3" in page and "Reference project only" in page
     assert "Draft new tests with AI" not in page
     release = words(web.get("/p/DEMO/releases/D27.01").text)
-    assert "needs a person to look" in release and "TC-901" in release and "TC-902" in release
+    assert "Needs review" in release and "4 things to clear" in release and "TC-901" in release and "TC-902" in release
 
 
 def test_the_reference_changes_page_names_the_policy_conflicts_and_leads_to_drafting():

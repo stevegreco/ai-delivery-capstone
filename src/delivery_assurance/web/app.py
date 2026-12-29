@@ -13,11 +13,12 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance import agent_runs, readiness_summary
+from delivery_assurance import agent_runs, readiness_summary, risk_acceptance
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, CRITERIA_RULE, IMPACT_ORDER, Readiness, assess
+from delivery_assurance.review_queue import decisions
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
@@ -26,7 +27,8 @@ from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafti
 from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, story as guided_story, work as guided_work
 from delivery_assurance.web.core import (FIRST, HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
                                          from_this_app, href_for, in_project, known_project, last_project, page,
-                                         release_or_404, taproot_url, templates)
+                                         read_form, release_or_404, remember_reviewer, remembered_reviewer,
+                                         reviewer_in, taproot_url, templates, writer)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
 app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_static")
@@ -204,17 +206,76 @@ def stored_summary(conn: Connection, result: Readiness, project: str) -> dict | 
     return view
 
 
+def in_scope(conn: Connection, release: str, project: str) -> set[str]:
+    return set(conn.execute(text("""
+        SELECT r.external_id FROM release_scope rs JOIN requirement r ON r.id = rs.requirement_id
+        JOIN release rel ON rel.id = rs.release_id JOIN project p ON p.id = rel.project_id
+        WHERE p.key = :project AND rel.external_id = :release AND rs.in_scope"""),
+        {"project": project, "release": release}).scalars())
+
+
+def release_page(request: Request, conn: Connection, release: str, *, risk: tuple[str, str] | None = None,
+                 refused: str = "", form: dict | None = None) -> HTMLResponse:
+    """What has to be cleared, each with its next step. `risk` opens the form for one reason."""
+    project, form = request.state.project.key, form or {}
+    result = release_or_404(conn, release, project)
+    rows = [r for group in reasons.reason_rows(conn, release, result.reasons, project).values() for r in group]
+    by_impact = {i: [r for r in rows if r.impact == i] for i in IMPACT_ORDER}
+    asked = None
+    if risk:
+        asked = next((r for r in rows if (r.rule, r.item) == risk), None)
+        if asked is None:
+            raise HTTPException(404, f"The rules give no such reason for {risk[1]} in {release}. It may be resolved.")
+    scope = in_scope(conn, release, project)
+    history = risk_acceptance.history(conn, release, project)
+    # The address can only name what is on record: an old one never says "accepted" of a risk withdrawn since.
+    latest = history[-1] if history else None
+    done = latest if latest and request.query_params.get("risk") == str(latest["id"]) else None
+    response = page(
+        request, "readiness.html", conn, release=release, result=result, tab="readiness",
+        blocking=by_impact["BLOCKED"], review=by_impact["REVIEW_REQUIRED"], accepted=by_impact["ACCEPTED_RISK"],
+        minor=[r for r in by_impact["INFO"] if r.rule != "UNCLEAR_CRITERIA"],
+        unclear=[r for r in by_impact["INFO"] if r.rule == "UNCLEAR_CRITERIA"],
+        rules=rule_results(result, project), summary=stored_summary(conn, result, project), ambiguity=result.ambiguity,
+        reviews=[d for d in decisions(conn, project=project) if d["requirement"] in scope], risks=history[::-1],
+        asked=asked, done=done, refused=refused, form=form,
+        reviewer=form.get("reviewer") or remembered_reviewer(request))
+    if refused:
+        response.status_code = 409
+    return response
+
+
 @app.get("/p/{project}/releases/{release}", response_class=HTMLResponse)
 def release_readiness(request: Request, release: str, project: str = Depends(known_project),
                       conn: Connection = Depends(db)):
-    """What blocks the release, then what needs review, each with its next step."""
-    result = release_or_404(conn, release, project)
-    scope = next(r for r in run_sql(conn, "releases", project=project) if r["release"] == release)
-    return page(request, "readiness.html", conn, release=release, result=result, tab="readiness",
-                scope=scope, rows=reasons.reason_rows(conn, release, result.reasons, project),
-                rules=rule_results(result, project), summary=stored_summary(conn, result, project),
-                by_priority=coverage(conn, release, project),
-                ambiguity=result.ambiguity)
+    return release_page(request, conn, release)
+
+
+@app.get("/p/{project}/releases/{release}/risk/{rule}/{item:path}", response_class=HTMLResponse)
+def risk_form(request: Request, release: str, rule: str, item: str, project: str = Depends(known_project),
+              conn: Connection = Depends(db)):
+    """The release page with one risk open: to accept it, or to withdraw an acceptance."""
+    return release_page(request, conn, release, risk=(rule, item))
+
+
+@app.post("/p/{project}/releases/{release}/risk/{rule}/{item:path}", response_class=HTMLResponse)
+def accept_risk(request: Request, release: str, rule: str, item: str, form: dict = Depends(read_form),
+                project: str = Depends(known_project), conn: Connection = Depends(db), begin=Depends(writer)):
+    """The same function as `uv run accept-risk`, which refuses an S1, a missing name and a missing reason."""
+    release_or_404(conn, release, project)
+    action = "REVOKE" if form.get("action") == "withdraw" else "ACCEPT"
+    try:
+        with begin() as tx:
+            # Two clicks at once: the second waits here, then finds the risk already accepted.
+            tx.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                       {"key": f"risk {project} {release} {rule} {item}"})
+            new = risk_acceptance.record(tx, release, rule, item, accepted_by=reviewer_in(form),
+                                         reason=form.get("note", ""), action=action, project=project)
+        response = RedirectResponse(in_project(f"/releases/{quote(release)}?risk={new}", project), status_code=303)
+    except risk_acceptance.AcceptanceError as e:
+        response = release_page(request, conn, release, risk=(rule, item), refused=str(e), form=form)
+    remember_reviewer(response, reviewer_in(form))
+    return response
 
 
 @app.get("/p/{project}/releases/{release}/coverage", response_class=HTMLResponse)

@@ -5,7 +5,6 @@ reason are given. This shows the risk, and passes on what the person clicked.
 """
 
 from collections import Counter
-from urllib.parse import quote
 
 from mcp.server.apps import Apps
 from mcp.server.mcpserver import Context
@@ -18,7 +17,6 @@ from delivery_assurance.mcp_server.core import (Refused, app_url, decision_tool,
 from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.risk_acceptance import AcceptanceError, can_accept, evidence_id
 from delivery_assurance.web import items
-from delivery_assurance.web.guided.shell import address
 from delivery_assurance.web.reasons import Row, reason_rows
 
 LISTED = 25     # rows per list in the text; the view has them all
@@ -47,7 +45,7 @@ def view_tools(apps: Apps) -> None:
             release = release_of(conn, release, key)
             if not item:
                 data = everything(conn, release, key)
-                return reply(list_text(data), "risk", data, link=app_url(address(key, release, "/decisions")))
+                return reply(list_text(data), "risk", data, link=app_url(f"/releases/{release}", key))
             data = one(conn, release, key, rule, item)
         ticket = None
         if data["acceptance"] or data["can_accept"]:
@@ -167,8 +165,10 @@ def why_not(reason: dict | None, acceptance: dict | None) -> str:
 
 
 def link_of(d: dict) -> str:
-    path = f"/risk/{quote(d['rule'])}/{quote(d['item'])}" if d["reason"] else "/decisions"
-    return app_url(address(d["project"], d["release"], path))
+    release = f"/releases/{d['release']}"
+    if d["reason"]:
+        return app_url(f"{release}/risk/{d['rule']}/{d['item']}", d["project"])
+    return app_url(release, d["project"]) + "#decided"
 
 
 # --- In words -------------------------------------------------------------------------------
