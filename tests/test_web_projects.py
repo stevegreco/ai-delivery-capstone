@@ -237,13 +237,10 @@ def test_changes_pages_agree_with_uv_run_change_impact(conn, project):
     printed = change_impact.render(conn, project=project)
     impact, _, stale = printed.partition("## Stale tests")
     page = web.get(f"/p/{project}/changes").text
-    actions = {a: n for n, a in re.findall(r"(\d+) ([A-Z_]+)", re.search(r"\*\*Actions:\*\* (.*)", printed)[1])}
     reports = re.split(r"^### ", impact, flags=re.M)[1:]
     if not reports:
         assert "No changes on record" in page
         return
-    totals = re.findall(r"<div><b>(\d+)</b>", page)
-    assert totals == [actions.get(a, "0") for a in change_impact.ACTION_ORDER]
     count = re.search(r"\*\*Stale tests:\*\* (\d+)", printed)
     assert f"{count[1]} test" in words(re.search(r"<h1>.*?</h1>", page)[0])
     rows = re.findall(r"^\| STALE_\w+ \| (\S+) \| (\S+) \|", stale, re.M)

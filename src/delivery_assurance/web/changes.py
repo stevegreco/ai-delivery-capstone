@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import Connection
 
-from delivery_assurance.change_impact import ACTION_ORDER, TYPE_WORDS, Change, doc07_citations, impact
+from delivery_assurance.change_impact import TYPE_WORDS, Change, doc07_citations, impact
 from delivery_assurance.web import items
 from delivery_assurance.web.core import db, known_project, page
 
@@ -102,6 +102,6 @@ def changes_page(request: Request, conn: Connection, project: str, chosen: str |
                    "stale": [s for s in stale if s["requirement"] in change.requirements],
                    "work": any(r["action"] in ("NEW_TEST_REQUIRED", "REGENERATE") for r in change.items)}
     return page(request, "changes.html", conn, found=found, groups=groups, change=change,
-                totals=[(a, found.actions[a]) for a in ACTION_ORDER], all_stale=stale, types=TYPE_WORDS,
+                all_stale=stale, types=TYPE_WORDS,
                 conflicts=found.conflicts,
                 titles=items.titles(conn, [r for c in found.changes for r in c.requirements], project), **context)
