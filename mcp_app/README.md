@@ -2,22 +2,9 @@
 
 `src/delivery_assurance/mcp_server/` is the server. This folder holds its views, built into one file, `mcp_server/app.html`, which is committed. Why it is built this way: [ADR 0014](../docs/adr/0014-app-inside-an-assistant.md).
 
-## Connect it to Claude Desktop
+## Connect it to Claude
 
-The database must be running and `.env` must exist, as for the web app. In Claude Desktop, open Settings → Developer → Edit Config and add this, with your own paths (`which uv` gives the first):
-
-```json
-{
-  "mcpServers": {
-    "delivery-assurance": {
-      "command": "/path/to/uv",
-      "args": ["run", "--directory", "/path/to/ai-delivery-capstone", "mcp-server"]
-    }
-  }
-}
-```
-
-Restart Claude Desktop. Run the web app too (`uv run serve`) if you want its links to work. Set `ASSURANCE_APP_URL` if it isn't at `http://localhost:8000`.
+[docs/connect-claude.md](../docs/connect-claude.md) has the steps, a prompt to give an agent, and what to do when something is wrong.
 
 ## Things to ask
 
