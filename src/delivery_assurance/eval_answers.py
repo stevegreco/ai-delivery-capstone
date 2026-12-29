@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from delivery_assurance.db import get_engine
 from delivery_assurance.golden import ROOT
 from delivery_assurance.grounding import (ANSWER_INSTRUCTIONS, ANSWER_VERSION, LEAD_RULE, EvidencePack,
-                                          build_pack, check_citations, generate_answer, judge_support)
+                                          build_pack, check_citations, generate_answer, judge_answer)
 from delivery_assurance.llm import PRICES_PER_MTOK, default_model, eval_run
 from delivery_assurance.llm.usage import ensure_table
 
@@ -47,7 +47,7 @@ def run_one(pack: EvidencePack, prompt: str, model: str) -> dict:
            "not_covered": answer.not_covered, "verdicts": [], "reasons": [], "cost": float(call.cost_usd or 0),
            "blocked": bool(check_citations(answer, pack))}
     if answer.claims and not row["blocked"]:
-        verdicts, judge = judge_support(answer, pack, model=model)
+        verdicts, judge = judge_answer(answer, pack, model=model)
         row["verdicts"] = [v.verdict for v in verdicts]
         row["reasons"] = [v.reason for v in verdicts]
         row["cost"] += float(judge.cost_usd or 0)
