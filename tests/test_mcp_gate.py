@@ -1,7 +1,6 @@
 """W8-18: attempts to get past the approval gate with the whole server, as a model or a dishonest
 caller would make them. Everything runs in one transaction that is rolled back. No LLM calls."""
 
-import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
