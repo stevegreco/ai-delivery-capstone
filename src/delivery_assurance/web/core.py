@@ -19,6 +19,7 @@ from sqlalchemy import Connection, Engine, text
 from delivery_assurance.ac_generation import PLACEHOLDER
 from delivery_assurance.agent_runs import count_waiting
 from delivery_assurance.db import get_engine
+from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
@@ -124,6 +125,13 @@ def known_project(request: Request, project: str, conn: Connection = Depends(db)
         raise HTTPException(404, f"unknown project {project}")
     request.state.project = found
     return project
+
+
+def release_or_404(conn: Connection, release: str, project: str) -> Readiness:
+    try:
+        return assess(conn, release, project)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 PROJECT_COOKIE = "project"

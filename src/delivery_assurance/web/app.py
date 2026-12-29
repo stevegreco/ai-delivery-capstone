@@ -27,7 +27,7 @@ from delivery_assurance.web import (agent_pages, changes, drafting, explore, gol
                                     reasons, reviews, runs, summary_update)
 from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db, engine,
                                          from_this_app, href_for, in_project, known_project, page, read_form,
-                                         taproot_url, templates)
+                                         release_or_404, taproot_url, templates)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
 app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_static")
@@ -160,13 +160,6 @@ def rule_results(result: Readiness) -> list[dict]:
         worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
     return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
-
-
-def release_or_404(conn: Connection, release: str, project: str) -> Readiness:
-    try:
-        return assess(conn, release, project)
-    except ValueError as e:
-        raise HTTPException(404, str(e)) from e
 
 
 def stored_summary(conn: Connection, result: Readiness, project: str) -> dict | None:

@@ -124,13 +124,22 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
     return dict(found)
 
 
-def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
-    """Requirements with no active test, each with the nearest next step: review the AI drafts
-    that already wait, look at the tests that aren't active, draft one, or clarify the criteria.
-    Drafting and review work on the reference project only, so elsewhere the step is the requirement."""
-    reqs = [g["requirement"] for g in gaps]
-    titles, owner = items.titles(conn, reqs, project), owners(conn, reqs, project)
-    tests, criteria = defaultdict(list), defaultdict(list)
+@dataclass
+class GapWork:
+    """What a requirement with no active test already has: the facts its next step depends on."""
+    tests: list[dict]            # linked tests, none of them active: id, status
+    criteria: list[dict]         # id, status
+    test_drafts: list[str]       # AI drafts waiting for a decision, as review refs
+    ac_drafts: list[str]
+
+    @property
+    def approved(self) -> list[str]:
+        return [c["id"] for c in self.criteria if c["status"] == "APPROVED"]
+
+
+def gap_work(conn: Connection, reqs: list[str], project: str) -> dict[str, GapWork]:
+    """Both views read a gap from here. Drafting and review work on the reference project only."""
+    found = {r: GapWork([], [], [], []) for r in reqs}
     for r in conn.execute(text("""
             SELECT DISTINCT r.external_id AS requirement, t.external_id AS id, t.status
             FROM requirement r
@@ -138,30 +147,43 @@ def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
             JOIN trace_link l ON l.requirement_id = r.id
             JOIN test_case t ON t.id = l.test_case_id
             WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
-        tests[r["requirement"]].append(r)
+        found[r["requirement"]].tests.append(r)
     for r in conn.execute(text("""
             SELECT r.external_id AS requirement, a.external_id AS id, a.status
             FROM requirement r
             JOIN project p ON p.id = r.project_id AND p.key = :project
             JOIN acceptance_criterion a ON a.requirement_id = r.id
             WHERE r.external_id = ANY(:reqs) ORDER BY 1, 2"""), {"project": project, "reqs": reqs}).mappings():
-        criteria[r["requirement"]].append(r)
-    drafts = {kind: defaultdict(list) for kind in ("test", "ac")}
-    drafting = project == PROJECT
-    for kind, rows in (("test", test_rows(conn, project=project)), ("ac", ac_rows(conn, project=project))) if drafting else ():
-        for r in rows:
-            drafts[kind][r["source_ac"]].append(item_ref(kind, r["id"]))
+        found[r["requirement"]].criteria.append(r)
+    if project == PROJECT:
+        drafts = {kind: defaultdict(list) for kind in ("test", "ac")}
+        for kind, rows in (("test", test_rows(conn, project=project)), ("ac", ac_rows(conn, project=project))):
+            for r in rows:
+                drafts[kind][r["source_ac"]].append(item_ref(kind, r["id"]))
+        for work in found.values():
+            work.test_drafts = [ref for a in work.criteria for ref in drafts["test"][a["id"]]]
+            work.ac_drafts = [ref for a in work.criteria for ref in drafts["ac"][a["id"]]]
+    return found
+
+
+def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
+    """Requirements with no active test, each with the nearest next step: review the AI drafts
+    that already wait, look at the tests that aren't active, draft one, or clarify the criteria.
+    Drafting and review work on the reference project only, so elsewhere the step is the requirement."""
+    reqs = [g["requirement"] for g in gaps]
+    titles, owner = items.titles(conn, reqs, project), owners(conn, reqs, project)
+    work, drafting = gap_work(conn, reqs, project), project == PROJECT
 
     def step(req: str) -> tuple[str, str, str, str]:
         """what, more, action, href"""
-        linked, acs = tests[req], criteria[req]
+        linked, acs = work[req].tests, work[req].criteria
         see = ("See requirement", href_for(req, project))
         names = " and ".join(t["id"] for t in linked) if len(linked) < 3 else count(len(linked), "test")
         if all(t["status"] == "NEEDS_REVIEW" for t in linked):
             not_active = f"{names} still {'needs' if len(linked) == 1 else 'need'} review"
         else:
             not_active = f"{names}: " + ", ".join(sorted({label(t["status"]).lower() for t in linked}))
-        if waiting := [ref for a in acs for ref in drafts["test"][a["id"]]]:
+        if waiting := work[req].test_drafts:
             return (count(len(waiting), "AI-drafted test") + " to review",
                     not_active if linked else "No other test is written",
                     "Review drafts" if len(waiting) > 1 else "Review draft", f"/review/{waiting[0]}")
@@ -169,10 +191,10 @@ def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
             none = {1: "not active", 2: "neither active"}.get(len(linked), "none active")
             return (f"{count(len(linked), 'test')} written, {none}", not_active,
                     "See tests" if len(linked) > 1 else "See test", href_for(req, project))
-        if approved := sum(a["status"] == "APPROVED" for a in acs):
+        if approved := len(work[req].approved):
             return ("No test written", count(approved, "approved criterion is", "approved criteria are")
                     + " ready for one", *(("Draft tests", f"/draft?q={req}#tests") if drafting else see))
-        if waiting := [ref for a in acs for ref in drafts["ac"][a["id"]]]:
+        if waiting := work[req].ac_drafts:
             return ("No test written", count(len(waiting), "clearer criterion", "clearer criteria")
                     + " to review first", "Review drafts", f"/review/{waiting[0]}")
         if acs:
