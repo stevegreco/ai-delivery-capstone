@@ -21,8 +21,7 @@ Is this release ready, and what evidence says so? This project answers that from
      |                             |
      +--------------+--------------+
                     |
-  Three ways in     Records view (web app): every record and its evidence
-                    Guided view (web app): one next decision at a time
+  Two ways in       Web app: releases, requirements, changes, review and ask
                     MCP server: the same functions from Claude, with views in the chat
 ```
 

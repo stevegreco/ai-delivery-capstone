@@ -156,7 +156,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td class="mono">/draft/runs/10</td><td>Each drafting step as it happens. You can leave and come back</td><td class="mono">drafting_runs.py</td></tr>
     </tbody>
   </table></div>
-  <h3>A guided view beside the records (W8-17)</h3>
+  <h3>A guided view beside the records (W8-17, replaced by W8-29)</h3>
   <p>The pages above show every record and leave the order to you. The guided view, under <code>/guided</code>, shows one decision at a time and says who acts: AI, you, or a fixed rule. The pages above are now called Records, and a switch leads from either view to the same thing in the other. Guided has no readiness, coverage or approval rules of its own.</p>
   <div class="scroll"><table>
     <thead><tr><th>Page</th><th>What it shows</th><th>Where the content comes from</th></tr></thead>
@@ -169,7 +169,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>It also covers changed rules, Ask, accepting a risk, past decisions and the test agent's approval.</p>
-  <h3>One page per release story (W8-27)</h3>
+  <h3>One page per release story (W8-27, its page replaced by W8-29)</h3>
   <p>The app opens on one page that answers one question: is this release safe to ship, and how do we know? It follows one rule from top to bottom. The decision comes first, then the rule and what changed, the tests that went out of date, what AI drafted, and how the tests went. The other pages are behind "All records".</p>
   <p>Every block starts with one of three labels, each with its own icon:</p>
   <div class="scroll"><table>
@@ -180,10 +180,23 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Worked out by fixed rules</td><td>A query over the records. The same data always gives the same answer</td><td>The decision, the out-of-date tests</td></tr>
     </tbody>
   </table></div>
-  <h3>The same labels on every page (W8-28)</h3>
+  <h3>The same labels on every page (W8-28, reduced by W8-29)</h3>
   <p>The Guided and Records pages now use the same three labels. One sits at the top of each block. A row gets its own when its source differs, because lists mix criteria that people wrote with criteria that AI wrote and a person approved. Those rows say "Written by AI, approved by" and the person's name. Policy passages say "From your documents". Projects, Runs and cost, and AI quality hold one kind of content, so they have none.</p>
   <p>The review queue opens with the drafts people asked for. Drafts from the command line are behind "Other drafts".</p>
   <p>Two actions are new, both in the demo project only. A person can <b>record a test result</b> (outcome, build, day, evidence, name) and <b>retire an out-of-date test</b> or keep it for a new run. Both are entries in <code>test_log</code>, a table that only grows and that <code>rebuild-db</code> never drops.</p>
+  <h3>One simple app (W8-29)</h3>
+  <p>Records, Guided and the release story showed the same data in three ways. They are now one app with five menu items. Old Guided and story links open the page that took their place.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Menu item</th><th>What it shows</th><th>What a person can do there</th></tr></thead>
+    <tbody>
+      <tr><td>Releases</td><td>Each release and whether it is safe to ship. One release opens on what to clear, with a next step in each row</td><td>Accept or withdraw a risk</td></tr>
+      <tr><td>Requirements</td><td>One requirement with its criteria, tests, runs and defects</td><td>Record a result, retire or keep a test (demo project)</td></tr>
+      <tr><td>Changes</td><td>What changed and which tests are out of date</td><td>Start drafting new tests</td></tr>
+      <tr><td>Review</td><td>One AI draft beside the criterion it should prove</td><td>Approve, reject, edit or skip</td></tr>
+      <tr><td>Ask</td><td>An answer from the policies, with its sources</td><td>Ask, for a few cents</td></tr>
+    </tbody>
+  </table></div>
+  <p>Only AI text has a badge now. One line says where fixed rules decided. Anything unmarked is a record.</p>
 </section>
 
 <section id="decisions">
@@ -334,6 +347,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <h3>Labels on every page (W8-28)</h3>
   <p>Checked on Dec 29 in the browser on a scratch database, with one criterion and one test that AI drafted and a made-up reviewer approved. Both kept their label in lists, in the history and on their own pages. At phone width no label ran off the 14 pages checked.</p>
   <div class="limit"><b>What it doesn't show:</b> that every block is labelled. The tests check named pages and forbid the old phrases. A new block without a label would not fail them.</div>
+  <h3>One simple app (W8-29)</h3>
+  <p>A test takes <code>D27.01</code> from "Needs review" to <code>READY</code> through the new pages: two tests retired, two drafts approved, two results recorded. Each action that moved has a test on its new page. On Dec 29, 16 pages were checked at phone width on a scratch database, and none ran off the screen.</p>
+  <div class="limit"><b>What it doesn't show:</b> that people find it simpler. Only Steve has seen the design, as a mockup. No paid answer, drafting run or agent run was made for this check.</div>
 </section>
 
 <section id="code">
@@ -359,8 +375,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>The guard on the dataset and .env</td><td class="mono">.claude/settings.json, .claude/hooks/protect_files.py, tests/test_protect_files.py</td></tr>
       <tr><td>Reasons and gaps as rows with a next step</td><td class="mono">src/delivery_assurance/web/reasons.py</td></tr>
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
-      <tr><td>The guided view (W8-17)</td><td class="mono">src/delivery_assurance/web/guided/, templates/guided/, static/guided.css, tests/test_web_guided*.py</td></tr>
-      <tr><td>The release story (W8-27)</td><td class="mono">web/guided/story.py, templates/guided/story.html, tests/test_story.py</td></tr>
+      <tr><td>A requirement and what to do about its tests</td><td class="mono">web/requirement.py, templates/requirement.html</td></tr>
+      <tr><td>The next step for each gap, by fixed rules</td><td class="mono">web/next_steps.py, tests/test_next_steps.py</td></tr>
+      <tr><td>Where Guided and story links lead now</td><td class="mono">web/old_addresses.py</td></tr>
       <tr><td>The source labels (W8-28)</td><td class="mono">templates/labels.html, static/labels.css, web/core.py ai_items(), tests/test_web_labels.py</td></tr>
       <tr><td>Which drafts were asked for</td><td class="mono">review_queue.requested()</td></tr>
       <tr><td>Results and retired tests</td><td class="mono">src/delivery_assurance/test_log.py</td></tr>
@@ -539,6 +556,16 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">The queue in Claude uses the web page's filter. When the page began to hide other drafts, Claude's queue went empty in a test.</p>
     <p class="now"><b>Now:</b> Steve decided that both queues hide them. Claude's queue also says how many there are and links to them, so they don't seem lost. Check who else uses a filter before changing it.</p>
   </div>
+  <div class="gotcha">
+    <h3>Each fix for a hard page was one more page (W8-29)</h3>
+    <p class="ev">Guided, the release story and the labels each passed their tests and made their own pages clearer. The app as a whole got harder to use, and Steve called it "so off base".</p>
+    <p class="now"><b>Now:</b> one app. No test could have found this. A person using the whole thing did, so show it early and ask what to take out, not only what to add.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The code that looked like Guided wasn't only Guided's (W8-29)</h3>
+    <p class="ev">Claude's tools imported the next-step rules and the risk check from the Guided folder. Deleting the folder first would have broken them.</p>
+    <p class="now"><b>Now:</b> shared rules moved out first, each action was tested in its new place, and only then was Guided deleted.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -561,8 +588,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Two projects both have a <code>CR-901</code>. What stops one project's row from appearing as evidence in the other?</li>
     <li>An agent run waits overnight for approval. What could change in that time, and what does the app check before it runs anything?</li>
     <li>The server restarts halfway through a drafting run. What is lost, what is kept, and why doesn't the run start again by itself?</li>
-    <li>Guided and Records show the same release. How would you prove that they can't disagree about whether it may ship?</li>
-    <li>The plan page looks like an agent's plan, but no model wrote it. What would have to change in the product before a model-written plan was worth its cost and its evaluation?</li>
+    <li>The web app and Claude show the same release. How would you prove that they can't disagree about whether it may ship?</li>
+    <li>Fixed rules pick the next step in each row. What would have to change in the product before a model-written plan was worth its cost and its evaluation?</li>
+    <li>Only AI text has a badge, so an unmarked block claims to be a record. What goes wrong if someone adds a page and forgets the badge, and how would you catch it?</li>
     <li>Someone presses Stop while a model call is in flight. What is paid, what is saved, and why not cancel the call?</li>
     <li>A person approved a test that AI wrote. Why does the page still say "Written by AI", and what would be lost if it didn't?</li>
     <li>Someone records "passed" for a test nobody ran. What does the app catch, what can't it catch, and what would you add before using it for a real release?</li>

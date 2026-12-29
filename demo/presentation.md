@@ -50,14 +50,13 @@ Do these in order, from the repository's root.
    uv run serve
    ```
 
-   Open two tabs: `http://localhost:8000/p/REFERENCE/releases/R26.10` (Records) and `http://localhost:8000/guided/p/REFERENCE/R26.10` (Guided).
+   Open `http://localhost:8000/p/REFERENCE/releases/R26.10`.
 5. **Open a new chat in Claude Desktop** and check that the `delivery-assurance` server is listed and on.
 6. **Rehearse step 5 with a different criterion.** An approval can't be undone, and it survives `rebuild-db`. Rehearse with "Draft a test for AC-0015", and keep AC-0067 for the talk. After that rehearsal the release shows four requirements without a test, not five. To go back to five, empty the database with `docker compose down -v` and repeat step 1 from `docker compose up`.
 
 ## Part 1: the web app (30 seconds)
 
-- **Records tab:** the release page for R26.10. Say: "This is the classic interface. Everything is here, and I have to know where to look."
-- **Guided tab:** the same release as one decision at a time. Say: "This one leads me. The next step is the same step the rules worked out."
+- **The release page for R26.10.** Say: "Is it safe to ship? No, and here is what blocks it. Each row has its next step. Fixed rules decided this, not AI."
 - Then switch to Claude: "And this is the same system with no app open."
 
 ## Part 2: inside Claude (about 3 minutes)

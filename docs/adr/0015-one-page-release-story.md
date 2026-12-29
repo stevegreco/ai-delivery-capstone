@@ -4,6 +4,7 @@
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-27 (one page per release story)
+- **Partly replaced by:** [ADR 0016](0016-one-simple-app.md) (W8-29), which changes D4, D5, L1, L5 and L6
 - **Builds on:** [ADR 0008](0008-ui-stack.md) (the web app, no sign-in), [ADR 0009](0009-change-impact-and-stale-tests.md) (stale tests), [ADR 0010](0010-readiness-explanation.md) (readiness), [ADR 0013](0013-agentic-test-execution.md) (mock runs never count)
 
 ## Context

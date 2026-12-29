@@ -109,6 +109,8 @@ This replaces "The page waits" and "That last check lives in the app's memory" i
 
 ## Amendment, 2026-12-29: a guided view beside the records (W8-17)
 
+> **Replaced by [ADR 0016](0016-one-simple-app.md) (W8-29).** The guided view is gone. Its rules for the next step, accepting a risk and stopping a run still hold, on the pages of the one app.
+
 *Decided by Steve, 2026-12-29: the points marked "Decided". The rest are build choices by Claude. Wording approved by Steve, 2026-12-29.*
 
 The app has a second view under `/guided`. It shows one decision at a time. The existing pages, now called Records, stay the front door, and a switch leads from either view to the same thing in the other.

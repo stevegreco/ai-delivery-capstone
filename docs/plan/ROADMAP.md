@@ -16,9 +16,7 @@ The order is deliberate:
 
 **In review:** W8-21, the refund scenario in the app, W8-23, conflicts between documents, and W8-24, requirement extraction.
 
-**Being built:** W8-27, one page per release story.
-
-**Built, not merged:** W8-28, the source labels on every page.
+**Built, not merged:** W8-27, one page per release story, W8-28, the source labels, and W8-29, one simple app. They merge in that order. W8-29 replaces the story page and most of the labels.
 
 **Next:** W8-29, one simple app in place of three views. Its design choices are made, and it is being built.
 
