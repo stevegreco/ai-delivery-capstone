@@ -9,7 +9,9 @@ from sqlalchemy import inspect, text
 
 from delivery_assurance import test_log as log
 from delivery_assurance.readiness import assess
+from delivery_assurance.review import approve
 from delivery_assurance.web.requirement import step_list
+from test_review import candidate
 from test_web_release import conn, plain  # noqa: F401  (fixture)
 from test_review_tests import generated
 from test_web_reviews import client  # noqa: F401  (fixture)
@@ -127,3 +129,12 @@ def test_opening_a_requirement_does_not_change_the_release_you_picked(client, co
 def test_stored_steps_read_as_sentences():
     assert step_list("1. Log in.; 2. Pay; then wait") == ["1. Log in.", "2. Pay; then wait."]
     assert step_list("1. Submit a refund") == ["Submit a refund."] and step_list(None) == []
+
+
+def test_a_criterion_page_says_which_draft_it_came_from_and_the_old_wording_leads_to_it(client, conn):
+    made = candidate(conn)                                      # a clearer version of AC-0044
+    _, ac = approve(conn, made, ME, "Doc 06 names the target")
+    page = plain(client.get(f"/p/REFERENCE/items/{ac}").text)
+    assert f"Approved from AI draft {made} by {ME}" in page
+    old = client.get("/p/REFERENCE/items/AC-0044").text
+    assert "A clearer version is approved:" in old and f'href="/p/REFERENCE/items/{ac}"' in old

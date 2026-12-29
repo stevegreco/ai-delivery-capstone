@@ -20,9 +20,8 @@ from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readi
 from delivery_assurance.review_queue import decisions
 from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafting, explore, extraction, golden_pages, items, projects,
-                                    quality, reasons, requirement, reviews, runs, summary_update)
-from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, story as guided_story, work as guided_work
+from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafting, explore, extraction, golden_pages, items, old_addresses,
+                                    projects, quality, reasons, requirement, reviews, runs, summary_update)
 from delivery_assurance.web.rules import RULES, query_of, reasons_naming, rule_results
 from delivery_assurance.web.core import (FIRST, HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
                                          from_this_app, href_for, in_project, known_project, last_project, page,
@@ -48,10 +47,7 @@ app.include_router(runs.router)
 app.include_router(quality.router)
 app.include_router(ask.router)
 app.include_router(summary_update.router)
-app.include_router(guided_story.router)
-app.include_router(guided_work.router)
-app.include_router(guided_read.router)
-app.include_router(guided_agent.router)
+app.include_router(old_addresses.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too
@@ -72,8 +68,7 @@ def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
     """Errors as a page with a way back, instead of raw JSON. The status code is kept."""
     project = getattr(request.state, "project", REFERENCE)
     SHOWN.set((project.key, frozenset()))
-    name = "guided/error.html" if request.url.path.startswith(("/guided", "/story")) else "error.html"
-    return templates.TemplateResponse(request, name, {"error": exc, "site": {"project": project}},
+    return templates.TemplateResponse(request, "error.html", {"error": exc, "site": {"project": project}},
                                       status_code=exc.status_code, headers=exc.headers)
 
 

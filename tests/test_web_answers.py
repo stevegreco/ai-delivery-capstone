@@ -1,4 +1,4 @@
-"""W8-19: an answer leads with the answer, on both pages. Stand-ins for the model, so nothing is spent."""
+"""W8-19: an answer leads with the answer. Stand-ins for the model, so nothing is spent."""
 
 import re
 from types import SimpleNamespace as Made
@@ -11,7 +11,6 @@ from delivery_assurance.web.app import app
 
 CALL = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=0.01, call_id=1, prompt_version="p@v1")
 TEXTS = ("Lead claim.", "Second claim.", "Third claim.")
-PAGES = ("/ask", "/guided/p/REFERENCE/R27.01/ask")
 GROUP = "Check before relying on"
 
 
@@ -52,31 +51,27 @@ def test_no_claims_means_nothing_to_read():
     assert ask.reading(grounded("OK", "", texts=())) is None
 
 
-@pytest.mark.parametrize("url", PAGES)
-def test_a_supported_answer_opens_with_the_answer(monkeypatch, url):
-    page = shown(monkeypatch, url, "OK", "SSS")
+def test_a_supported_answer_opens_with_the_answer(monkeypatch):
+    page = shown(monkeypatch, "/ask", "OK", "SSS")
     assert TEXTS[0] in headline(page) and GROUP not in page and "Why the checker doubted it" not in page
 
 
-@pytest.mark.parametrize("url", PAGES)
-def test_a_doubted_detail_moves_below_with_its_passage_and_no_warning_on_top(monkeypatch, url):
-    page = shown(monkeypatch, url, "FLAGGED", "SPS")
+def test_a_doubted_detail_moves_below_with_its_passage_and_no_warning_on_top(monkeypatch):
+    page = shown(monkeypatch, "/ask", "FLAGGED", "SPS")
     assert TEXTS[0] in headline(page) and "Its source" not in page
     before, group = page.split(GROUP)
     assert TEXTS[2] in before and TEXTS[1] not in before
     assert TEXTS[1] in group and "Reason 2." in group and "gateway timeout does not prove" in group
 
 
-@pytest.mark.parametrize("url", PAGES)
-def test_a_doubted_lead_gets_the_warning_and_no_headline(monkeypatch, url):
-    page = shown(monkeypatch, url, "FLAGGED", "PSS")
+def test_a_doubted_lead_gets_the_warning_and_no_headline(monkeypatch):
+    page = shown(monkeypatch, "/ask", "FLAGGED", "PSS")
     assert headline(page) is None and GROUP not in page
     assert page.index("Its source") < page.index(TEXTS[0]) < page.index("Reason 1.")
 
 
-@pytest.mark.parametrize("url", PAGES)
-def test_a_blocked_answer_is_not_presented_as_one(monkeypatch, url):
-    page = shown(monkeypatch, url, "BLOCKED", "")
+def test_a_blocked_answer_is_not_presented_as_one(monkeypatch):
+    page = shown(monkeypatch, "/ask", "BLOCKED", "")
     assert headline(page) is None and 'variant="danger"' in page and "Why the checker doubted it" not in page
 
 
@@ -85,3 +80,23 @@ def test_the_details_name_each_claim_by_its_words(monkeypatch):
     page = shown(monkeypatch, "/ask", "FLAGGED", "SPS")
     details = page[page.index("How this answer was made"):]
     assert f"“{TEXTS[1]}” Partially supported." in details and "Claim 2" not in details
+
+
+@pytest.mark.parametrize("answered", [True, False])
+def test_a_failed_call_says_so_claims_no_check_and_still_shows_its_cost(monkeypatch, answered):
+    def failed(pack, **_):
+        made = grounded("ERROR", "", pack)
+        made.judge_call, made.error = None, "MalformedOutput: cut off"
+        made.answer = made.answer if answered else None
+        return made
+    monkeypatch.setattr(ask, "ground", failed)
+    client = TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"})
+    page = client.post("/ask", data={"q": "What happens after a payment timeout?"}).text
+    assert "be finished." in page and "cut off" in page and "$0.0100" in page
+    assert "A second AI call compared" not in page and (TEXTS[0] in page) == answered
+
+
+def test_a_search_never_calls_a_model(monkeypatch):
+    monkeypatch.setattr(ask, "ground", lambda *a, **k: pytest.fail("a search must not call a model"))
+    client = TestClient(app, base_url="http://localhost")
+    assert "Answer from this evidence (paid)" in client.get("/ask", params={"q": "Which defects block a release?"}).text

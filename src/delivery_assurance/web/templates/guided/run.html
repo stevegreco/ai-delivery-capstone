@@ -1,9 +1,0 @@
-{% extends "guided/base.html" %}
-{% from "guided/labels.html" import source %}
-{% block title %}AI is {{ "drafting tests" if run.kind == "test" else "rewriting a criterion" }}{% endblock %}
-{% block content %}
-<p class="sr" id="run-said" role="status" aria-live="polite"></p>
-<div id="run" class="col g24" data-live="{{ at }}/runs/{{ run.id }}/live">{% include "guided/run_live.html" %}</div>
-<blockquote class="plainbox col g4"><div>{{ source(run.ac) }}</div><p class="sm mut">It works from</p><p>{{ words or "This criterion is no longer in the project." }}</p><p class="id mut">{{ run.ac }}</p></blockquote>
-{% if run.going %}<script defer src="{{ app_file("draft_run.js") }}"></script>{% endif %}
-{% endblock %}
