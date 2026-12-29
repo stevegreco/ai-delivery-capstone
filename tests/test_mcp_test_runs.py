@@ -296,3 +296,20 @@ async def test_a_run_of_the_paid_agent_is_decided_here_but_not_explained(monkeyp
             with get_engine().begin() as conn:
                 conn.execute(text("UPDATE agent_run SET model = :m WHERE id = :id"),
                              {"m": f"test{test_runs.REPORTED}", "id": run_id})
+
+
+async def test_a_saved_approval_is_never_reported_as_not_recorded(monkeypatch):
+    """Ending a run without a result comes after the approval is saved. Someone else may get there first."""
+    real = agent_runs.resume_run
+
+    def beaten(run_id, **kwargs):
+        real(run_id, **kwargs)
+        raise agent_runs.AlreadyHandled("someone else finished it")
+    monkeypatch.setattr(agent_runs, "resume_run", beaten)
+    async with Client(server.build(), extensions=APPS) as client:
+        asked = await client.call_tool("propose_test_run", {**CHOICE, "build": "build-0000"})
+        over = await client.call_tool("decide_test_run", say_yes(asked))
+        assert not over.is_error and "Test Fixture approved run" in words(over)
+        assert saved(id_of(asked)).decision.approved
+        again = await client.call_tool("decide_test_run", say_yes(asked))
+        assert again.is_error and "out of date" in words(again)

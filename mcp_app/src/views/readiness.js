@@ -16,6 +16,8 @@ const next = (s) => {
 };
 
 const reason = (d) => (r) => {
+  // The reason is about the release itself, such as an empty scope: there is no record to open.
+  if (r.item === d.release) return html`<li class="line"><span>${r.what}</span></li>`;
   const does = r.can_accept ? html`data-tool="show_risk" data-release="${d.release}" data-rule="${r.rule}"` : html`data-tool="trace_item"`;
   return html`<li class="line"><span><span class="id">${r.item}</span> ${r.item === r.requirement ? r.title : r.what}</span>
     <ds-button size="small" variant="tertiary" data-do="open" ${raw(does)} data-item="${r.item}" data-project="${d.project}"

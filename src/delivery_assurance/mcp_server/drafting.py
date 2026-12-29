@@ -203,7 +203,7 @@ def reported_call(conn: Connection, kind: str, ctx: Context, draft: TestDraft | 
                   prompt_hash=prompt_hash(prompt.INSTRUCTIONS), input_tokens=0, output_tokens=0,
                   cache_read_tokens=0, cache_write_tokens=0, latency_ms=0, cost_usd=None, stop_reason=None)
     with trace("assistant-drafting"):       # apart from the paid runs, whose usual wait and cost are real
-        return LLMResult(text=draft.model_dump_json(), call_id=record(conn, provider="mcp-client", **fields), **fields)
+        return LLMResult(text=draft.model_dump_json(), call_id=record(conn, provider=core.CLIENT, **fields), **fields)
 
 
 def save_tests(conn: Connection, job: Job, draft: TestDraft, call: LLMResult) -> tuple[int, list[int]]:

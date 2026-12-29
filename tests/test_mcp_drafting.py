@@ -228,3 +228,15 @@ async def test_the_web_app_shows_the_drafts_and_no_false_cost(rolled_back):  # n
     assert "own assistant wrote these drafts" in queue.text and "The run cost" not in queue.text
     assert "(reported)" in pages["/runs"].text and "assistant-drafting" in pages["/quality"].text
     assert load_draft(rolled_back, test).verdict == "ready"
+
+
+@pytest.mark.parametrize("ac,kind,draft", [(APPROVED, "test", a_test()), (UNCLEAR, "ac", criterion())])
+async def test_the_draft_view_says_that_no_fact_check_ran(rolled_back, ac, kind, draft):
+    async with Client(server.build(), extensions=APPS) as client:
+        ref = drafts_in(await submit(client, [draft], ac, kind))[0]["ref"]
+        got = await client.call_tool("show_draft", {"ref": ref})
+    data, said = drawn(got)["data"], words(got)
+    assert data["by_assistant"] and data["look_at"][0].startswith("no AI fact-check ran")
+    assert "AI fact-check: none ran" in said
+    for wrong in ("no answer", "didn't rate"):
+        assert wrong not in said and not any(wrong in x for x in data["look_at"])

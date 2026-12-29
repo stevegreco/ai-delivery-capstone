@@ -114,7 +114,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <section id="results">
   <h2>Results</h2>
   <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
-<tr><td>Full test suite, Dec 29</td><td>928 passed, 1 skipped</td></tr>
+<tr><td>Full test suite, Dec 29</td><td>933 passed, 1 skipped</td></tr>
 <tr><td>Readiness over MCP against the rules</td><td>Same decision in all five projects</td></tr>
 <tr><td>Coverage over MCP against the web page</td><td>Same numbers for 7 releases in five projects</td></tr>
 <tr><td>Made-up, empty and borrowed tickets</td><td>Refused by all four decision tools</td></tr>
@@ -151,7 +151,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
   <div class="gotcha"><h3>A refused click used up the ticket</h3><p>Forgetting the note meant opening the draft again.</p><p class="ev">Evidence: <code>test_a_refused_decision_can_be_corrected_and_sent_again</code>.</p><p class="now"><b>Now:</b> a refusal gives the ticket back, and what was typed stays.</p></div>
 
-  <div class="gotcha"><h3>The web app describes these drafts wrongly</h3><p>It says the AI fact-check gave no answer. None ran.</p><p class="ev">Evidence: <code>review_draft.html</code> has no wording for a check that never happened.</p><p class="now"><b>Now:</b> left as it is, because this issue doesn't change the web app. The view in the chat says it correctly.</p></div>
+  <div class="gotcha"><h3>The web app describes these drafts wrongly</h3><p>It says the AI fact-check gave no answer. None ran.</p><p class="ev">Evidence: <code>review_draft.html</code> has no wording for a check that never happened.</p><p class="now"><b>Now:</b> left as it is, because this issue doesn't change the web app. The view in the chat says that none ran. At first only its confirmation card did, and the draft itself repeated the web app's words until a review of the pull request caught it.</p></div>
 
 </section>
 

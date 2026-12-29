@@ -75,6 +75,7 @@ async def test_the_queue_is_the_web_apps_in_the_same_order(conn):
 
 
 async def test_an_empty_queue_says_what_to_do_next_and_a_wrong_kind_is_refused(conn):
+    generated(conn)         # another draft that waits: a new database, like CI's, has none
     async with claude() as client:
         one = await client.call_tool("show_review_queue", {"ac": "AC-9999"})
         assert "from AC-9999" in words(one) and "without a filter" in words(one)

@@ -10,7 +10,7 @@ export const app = new App({ name: "delivery-assurance", version: "1.0.0" }, {})
 let views = {};
 let shown = null;      // the result on screen
 const before = [];     // what to go back to: calls, made again so a list is never out of date
-let current = null;    // the call behind what is on screen; null when the host doesn't say
+let current = null;    // the call behind what is on screen; null when it isn't safe to repeat
 let busy = false;
 
 export async function start(all) {
@@ -21,9 +21,11 @@ export async function start(all) {
   app.ontoolresult = async (result) => {
     const name = app.getHostContext()?.toolInfo?.tool?.name;
     before.length = 0;
-    current = name ? { name, arguments: given } : null;
-    // A host that left out _meta: ask again from here. Only for show tools, which change nothing.
-    if (!result.isError && !result._meta?.[DRAWN] && /^show/.test(name ?? "")) result = await app.callServerTool(current);
+    // Only a show tool may be called again: it changes nothing. submit_drafts and propose_test_run save
+    // something each time, so Back draws their stored result instead.
+    current = /^show/.test(name ?? "") ? { name, arguments: given } : null;
+    // A host that left out _meta: ask again from here.
+    if (!result.isError && !result._meta?.[DRAWN] && current) result = await app.callServerTool(current);
     show(result);
   };
   app.onhostcontextchanged = theme;

@@ -190,8 +190,22 @@ async def test_an_app_without_views_is_told_that_nothing_opened():
     asked = {"release": "R26.10", "rule": "OPEN_S2_DEFECT", "item": "DEF-0040"}
     async with Client(server.build()) as client:
         assert core.NO_VIEW in words(await client.call_tool("show_risk", asked))
+        assert core.NO_VIEW in words(await client.call_tool("show_review_queue", {}))
     async with Client(server.build(), extensions=APPS) as client:
         assert core.NO_VIEW not in words(await client.call_tool("show_risk", asked))
+
+
+def test_a_view_tool_that_could_not_say_so_is_refused():
+    with pytest.raises(TypeError, match="needs ctx"):
+        core.view_tool(Apps(), "Show")(lambda item: core.reply(item))
+
+
+@pytest.mark.anyio
+async def test_documents_of_another_project_are_refused_not_swapped():
+    async with Client(server.build(), extensions=APPS) as client:
+        got = await client.call_tool("show", {"what": "documents", "id": "duplicate payments", "project": "SET_A"})
+        assert got.is_error and "REFERENCE project only" in words(got)
+        assert not (await client.call_tool("show", {"what": "documents", "id": "duplicate payments"})).is_error
 
 
 @pytest.mark.anyio

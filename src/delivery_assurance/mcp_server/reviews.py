@@ -9,10 +9,10 @@ from contextlib import contextmanager
 from fastapi import HTTPException
 from mcp.server.apps import Apps
 from mcp.server.mcpserver import Context
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 
 from delivery_assurance.mcp_server import core
-from delivery_assurance.mcp_server.core import REFERENCE, Refused, app_url, decision_tool, reply, view_tool
+from delivery_assurance.mcp_server.core import CLIENT, REFERENCE, Refused, app_url, decision_tool, reply, view_tool
 from delivery_assurance.review import ReviewError
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import decisions, parse_item
@@ -28,6 +28,10 @@ JOBS = {"ac": ("Agree on criteria", "Approve one if it says what the system shou
 CLOSED = {"APPROVED": "It is approved, and that is final.",
           "REJECTED": "It is rejected, and that is final.",
           "EVAL": "It was made to score the AI, so it never needs a decision."}
+# The web app's words for a missing AI check, and what is true when none was ever asked for.
+NEVER_RAN = {"the AI fact-check gave no answer": "no AI fact-check ran: the user's own assistant wrote it",
+             "it was edited after the AI checked it": "it was edited, and no AI fact-check ran",
+             "the AI didn't rate how clear it is": "no AI rated how clear it is"}
 LISTED = 25         # drafts per job in the text; the view has them all
 QUOTED = 1500       # characters per source in the text; the view has it all
 GATE = ("Only a person can approve, reject or edit this draft, by clicking in the view or in the web app. "
@@ -36,7 +40,7 @@ GATE = ("Only a person can approve, reject or edit this draft, by clicking in th
 
 def view_tools(apps: Apps) -> None:
     @view_tool(apps, "Review queue")
-    def show_review_queue(kind: str = "all", ac: str = ""):
+    def show_review_queue(ctx: Context, kind: str = "all", ac: str = ""):
         """The AI drafts that wait for a person, in the order to work through them: criteria to agree on and
         tests to check, each with its requirement, the release it blocks, and whether it can be approved as
         it stands. kind is all, ac (criteria) or test. ac keeps the drafts made from one criterion, such as
@@ -157,13 +161,21 @@ def draft_reply(ctx: Context, conn: Connection, ref: str, said: str = "", follow
         seen = reviews.last_decision(conn, reviews.item_ref(*item))
         d = reviews.load_draft(conn, ref)
     place = reviews.place(conn, d, Filters())
-    data = draft_data(reviews.facts(conn, d), place) | {"next": following or place.next}
+    data = draft_data(reviews.facts(conn, d), place, by_assistant(conn, d)) | {"next": following or place.next}
     ticket = core.issue(ctx, ACTION, {"ref": d.ref, "seen": seen}) if data["open"] else None
     text = "\n\n".join(filter(None, [said, draft_text(data)]))
     return reply(text, "draft", data, link=app_url(f"/review/{d.ref}"), ticket=ticket)
 
 
-def draft_data(f: dict, place: reviews.Place) -> dict:
+def by_assistant(conn: Connection, d: Draft) -> bool:
+    """Whether the user's own assistant wrote it (drafting.py), so no AI fact-check or rating ever ran."""
+    table = "test_candidate" if d.kind == "test" else "ac_candidate"
+    return conn.execute(text(f"""
+        SELECT c.provider FROM {table} x JOIN grounded_output o ON o.id = x.grounded_output_id
+        JOIN llm_call c ON c.id = o.answer_call_id WHERE x.id = :id"""), {"id": d.state.id}).scalar() == CLIENT
+
+
+def draft_data(f: dict, place: reviews.Place, by_assistant: bool) -> dict:
     d, s, source = f["d"], f["s"], f["source"]
     waiting = next((x for x in place.drafts if x.ref == d.ref), None)
     standing = waiting.standing if waiting else {}
@@ -179,7 +191,9 @@ def draft_data(f: dict, place: reviews.Place) -> dict:
         "values": s.test_values if d.kind == "test" else [],
         "ac": s.source_ac, "criterion": source["criterion"] if source else None,
         "criterion_status": label(source["status"]) if source else None,
-        "verdict": d.verdict, "in_the_way": d.in_the_way, "look_at": f["look_at"], "check": label(s.check_status),
+        "verdict": d.verdict, "in_the_way": d.in_the_way,
+        "look_at": [NEVER_RAN.get(x, x) for x in f["look_at"]] if by_assistant else f["look_at"],
+        "by_assistant": by_assistant, "check": label(s.check_status),
         "problems": [{"what": label(p["problem"]), "detail": p["detail"]} for p in s.problems],
         "fact_check": {"verdict": label(judged["verdict"]), "good": judged["verdict"] == "SUPPORTED",
                        "reason": judged.get("reason", "")} if judged.get("verdict") else None,
@@ -215,10 +229,12 @@ def draft_text(d: dict) -> str:
         state = d["closed"]
     checks = [f"Fixed checks: {d['check']}", *(f"- {p['what']}: {p['detail']}" for p in d["problems"])]
     fact = d["fact_check"]
-    checks.append(f"AI fact-check: {fact['verdict']}. {fact['reason']}" if fact else "AI fact-check: no answer")
+    checks.append(f"AI fact-check: {fact['verdict']}. {fact['reason']}" if fact else
+                  "AI fact-check: none ran, because the user's own assistant wrote this draft" if d["by_assistant"] else
+                  "AI fact-check: no answer")
     if d["clarity"]:
         checks.append(" ".join([f"AI rating of how clear it is: {d['clarity']['label']}.", *d["clarity"]["reasons"]]))
-    if d["edited"]:
+    if d["edited"] and not d["by_assistant"]:
         checks.append("The AI checks read the text before a person edited it.")
     parts = [[f"Draft {d['ref']}, an AI-written {d['noun']} for {d['requirement']} {d['title']}{standing_of(d)}, "
               f"project {d['project']}", state], ["The draft now:", *body],

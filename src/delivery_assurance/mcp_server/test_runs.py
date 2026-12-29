@@ -188,13 +188,16 @@ def view_tools(apps: Apps) -> None:
             try:
                 run = agent_runs.decide_run(run_id, Decision(action == "approve", who, note),
                                             version=subject["version"], engine=core.web.engine())
-                if run.state == APPROVED and started_here(run) and nothing_to_explain(run):
-                    # No model is needed to say there is no result, so the run ends here.
-                    run = agent_runs.resume_run(run_id, turn_fn=scripted(read_result(run)), engine=core.web.engine())
             except AlreadyHandled as e:
                 raise Refused("Someone already decided this run, so nothing new was recorded. Open it again.") from e
             except RunnerError as e:
                 raise Refused(sentence(e)) from e
+        # The decision is saved now, so nothing below may say that it wasn't.
+        if run.state == APPROVED and started_here(run) and nothing_to_explain(run):
+            try:        # No model is needed to say there is no result, so the run ends here.
+                run = agent_runs.resume_run(run_id, turn_fn=scripted(read_result(run)), engine=core.web.engine())
+            except RunnerError:         # someone else finished it first
+                run = run_of(run_id)
         if run.state == WAITING:
             new = [w for w in run.proposal.warnings if w not in subject["warnings"]]
             return shown(run, ctx, f"Nothing ran: run {run.id} changed after it was opened. "

@@ -76,9 +76,10 @@ const passed = (d) => !d.problems.length && d.fact_check?.good && (d.clarity?.go
 const checks = (d) => fold("Checks", raw(html`<ul class="rows">
   ${raw(check(!d.problems.length, d.problems.length ? "The fixed checks found a problem" : "The fixed checks passed",
     d.problems.map((p) => `${p.what}: ${p.detail}`).join(". ")))}
-  ${raw(check(d.fact_check?.good, `AI fact-check: ${d.fact_check ? d.fact_check.verdict : "no answer"}`, d.fact_check?.reason))}
+  ${raw(check(d.fact_check?.good, `AI fact-check: ${d.fact_check ? d.fact_check.verdict : d.by_assistant ? "none ran" : "no answer"}`,
+    d.by_assistant ? "Your own assistant wrote this draft, so compare it with its sources." : d.fact_check?.reason))}
   ${when(d.clarity, (c) => check(c.good, `AI rating: ${c.label}`, c.good ? "" : c.reasons.join(" ")))}
-  </ul><p class="muted">${d.edited ? "The AI read the draft before a person edited it. " : ""}What the AI says is advice, not proof.</p>`),
+  </ul><p class="muted">${d.edited && !d.by_assistant ? "The AI read the draft before a person edited it. " : ""}What the AI says is advice, not proof.</p>`),
   { note: passed(d) ? "all passed" : "look at these", open: !passed(d) });
 
 const questions = (d) => fold(count(d.questions.length, "open question"), raw(html`

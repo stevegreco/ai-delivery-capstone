@@ -9,7 +9,7 @@ from mcp.server.apps import Apps, client_supports_apps
 from mcp.server.mcpserver import Context
 from mcp.types import TextContent
 
-from delivery_assurance.mcp_server.core import Refused, answers, view_tool
+from delivery_assurance.mcp_server.core import REFERENCE, Refused, answers, view_tool
 
 # what -> the lookup tool, and which of its arguments id fills
 OPENS = {"projects": ("list_projects", None), "readiness": ("get_readiness", "release"),
@@ -31,6 +31,8 @@ def view_tools(apps: Apps) -> None:
         tool, argument = OPENS[what]
         if not id.strip() and what not in OPTIONAL:
             raise Refused(f"To show {what}, give id: the {argument}.")
+        if what == "documents" and project.strip().upper() != REFERENCE:
+            raise Refused(f"Document search covers the {REFERENCE} project only, not {project}.")
         args = {argument: id} if argument and id.strip() else {}
         got = answers[tool](**args, **({} if what in NO_PROJECT else {"project": project}))
         if got.is_error or not client_supports_apps(ctx):      # the whole answer: nobody sees a view
