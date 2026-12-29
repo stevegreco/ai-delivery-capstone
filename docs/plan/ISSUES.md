@@ -577,7 +577,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-30 · Mark a defect as fixed
 `week-8` `build`
-**Status:** Built, not merged · supporting tier · [ADR 0017](../adr/0017-defects-fixed-in-the-app.md), its text waits for Steve
+**Status:** Built, not merged · supporting tier · [ADR 0017](../adr/0017-defects-fixed-in-the-app.md)
 > **Added Dec 29.** The release page said "Fix and close the defect", and nothing in the app could do it.
 - **Learn:** Letting people change data that an evaluation also depends on.
 - **Do:** On a defect's page, mark it as fixed (name, build, how it was checked) or open it again. Keep the entries in their own history. Keep the golden scenarios on the source files.

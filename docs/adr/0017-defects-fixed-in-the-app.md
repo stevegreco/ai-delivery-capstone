@@ -1,6 +1,6 @@
 # ADR 0017: Marking a defect as fixed in the app
 
-- **Status:** Proposed. Steve made decisions D1 and D2 on 2026-12-29, before the build. This text and the build choices B1–B4 are Claude's and wait for approval
+- **Status:** Accepted by Steve, 2026-12-29: D1 and D2 before the build, B1–B4 (choices Claude made while building) and this text after it. Drafted by Claude
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-30 (mark a defect as fixed)
