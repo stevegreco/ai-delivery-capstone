@@ -11,7 +11,7 @@ from sqlalchemy import Connection
 from delivery_assurance.agent_runs import SavedRun, StartRefused
 from delivery_assurance.web import agent_pages as agent
 from delivery_assurance.web.core import db, read_form
-from delivery_assurance.web.guided.shell import PREFIX, address, reference_only, show
+from delivery_assurance.web.guided.shell import PREFIX, address, known_release, reference_only, show
 
 router = APIRouter(prefix=PREFIX + "/agent")
 
@@ -37,7 +37,7 @@ def start_or_pick(request: Request, release: str, requirement: str = "", environ
     return start_page(request, release, conn, requirement, environment)
 
 
-@router.post("", response_class=HTMLResponse)
+@router.post("", response_class=HTMLResponse, dependencies=[Depends(known_release)])
 def start(request: Request, release: str, form: dict = Depends(read_form), project: str = Depends(reference_only)):
     return agent.save_start(form, address(project, release, "/agent"), partial(start_page, request, release))
 
@@ -48,12 +48,12 @@ def one_run(request: Request, release: str, run_id: int, project: str = Depends(
     return run_page(request, release, conn, agent.run_or_404(conn, run_id))
 
 
-@router.post("/{run_id:int}/decide", response_class=HTMLResponse)
+@router.post("/{run_id:int}/decide", response_class=HTMLResponse, dependencies=[Depends(known_release)])
 def decide(request: Request, release: str, run_id: int, form: dict = Depends(read_form),
            project: str = Depends(reference_only)):
     return agent.save_decision(run_id, form, address(project, release, "/agent"), partial(run_page, request, release))
 
 
-@router.post("/{run_id:int}/continue", response_class=HTMLResponse)
+@router.post("/{run_id:int}/continue", response_class=HTMLResponse, dependencies=[Depends(known_release)])
 def go_on(request: Request, release: str, run_id: int, project: str = Depends(reference_only)):
     return agent.save_continue(run_id, address(project, release, "/agent"), partial(run_page, request, release))

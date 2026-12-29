@@ -10,10 +10,10 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, select, text
 
 from delivery_assurance import risk_acceptance
-from delivery_assurance.drafting_runs import STEPS, Refused, ask_to_stop, latest_run, runs_going, start
+from delivery_assurance.drafting_runs import CANDIDATES, STEPS, Refused, ask_to_stop, latest_run, runs_going, start
 from delivery_assurance.readiness import assess
 from delivery_assurance.review import ReviewError
 from delivery_assurance.review_decision import ensure_review_tables
@@ -80,7 +80,7 @@ def now_page(request: Request, conn: Connection, begin, release: str, skip: str 
         skipped = []                       # all of them: start again from the first
     step = next((s for s in todo if s.requirement not in skipped), None)
     return show(request, "now", conn, release, result=result, records=in_project(f"/releases/{release}", project),
-                work=work, todo=todo, step=step, position=todo.index(step) if step else 0,
+                work=work, todo=todo, step=step, later=[s for s in work.mine if s not in todo], position=todo.index(step) if step else 0,
                 skip_to=",".join([*skipped, step.requirement]) if step and len(todo) > 1 else "",
                 run=going.get((step.writes, step.ac)) if step else None,
                 seen=latest_run(conn, step.writes, step.ac, project) if step and step.writes else 0,
@@ -146,6 +146,7 @@ def decide_page(request: Request, conn: Connection, release: str, ref: str, *, e
     waiting = reviews.waiting(conn)
     beside = [x for x in waiting if x.kind == d.kind and x.state.requirement == s.requirement]
     refs = [x.ref for x in beside]
+    result = release_or_404(conn, release, PROJECT)
     d.standing = next((x.standing for x in waiting if x.ref == ref), {})
     first, rest = questions(s.open_questions)
     approval = next((x for x in decisions(conn, project=PROJECT)
@@ -153,7 +154,9 @@ def decide_page(request: Request, conn: Connection, release: str, ref: str, *, e
     return show(request, "decide", conn, release, records=f"/review/{ref}", **reviews.facts(conn, d),
                 refs=refs, replaced=s.status == "DRAFT" and ref not in refs,
                 next_ref=refs[(refs.index(ref) + 1) % len(refs)] if ref in refs and len(refs) > 1 else None,
-                unblocks=d.kind == "test" and release in d.standing.get("blocks", ()),
+                result=result, unblocks=d.kind == "test" and any(
+                    r["rule"].startswith("UNCOVERED") and r["impact"] == "BLOCKED" and r["requirement"] == s.requirement
+                    for r in result.reasons),
                 first=first, rest=rest, approval=approval, form=form, refused=refused,
                 editing=editing and s.status == "DRAFT" and d.verdict != "reject",
                 done=reviews.just_recorded(conn, recorded), new_cost=drafting.KINDS[d.kind].cost,
@@ -194,10 +197,11 @@ def pay_for_drafts(request: Request, release: str, ac: str, kind: drafting.Kind 
 
 def run_context(conn: Connection, run: dict, at: str) -> dict:
     """The run's facts, with the way on: to its first draft, or to a new free preview."""
-    made = [d.ref for d in reviews.waiting(conn) if d.kind == run["kind"] and d.state.source_ac == run["ac"]]
-    on = f"{at}/decide/{made[0]}" if run["drafts"] and made else at if run["drafts"] else (
-        f"{at}/draft/{run['kind']}/{run['ac']}")
-    return {**drafting.run_context(run), "at": at, "on": "" if run["going"] else on}
+    own = CANDIDATES[run["kind"]]
+    ids = set(conn.execute(select(own.id).where(own.grounded_output_id == run["output_id"])).scalars())
+    made = [d.ref for d in reviews.waiting(conn) if d.kind == run["kind"] and d.state.id in ids] if ids else []
+    on = f"{at}/decide/{made[0]}" if made else at if run["drafts"] else f"{at}/draft/{run['kind']}/{run['ac']}"
+    return {**drafting.run_context(run), "at": at, "left": len(made), "on": "" if run["going"] else on}
 
 
 @router.get(PREFIX + "/runs/{run_id}", response_class=HTMLResponse)
@@ -245,7 +249,7 @@ def plan(request: Request, release: str, project: str = Depends(known_project), 
     cleared = [d for d in decisions(conn, project=project) if d["action"] == "APPROVE" and d["test_candidate_id"]
                and d["requirement"] in in_scope(conn, release, project)]
     return show(request, "plan", conn, release, result=result, records=in_project(f"/releases/{release}", project),
-                work=work, groups=groups, cleared=cleared, cost=sum(p.cost for g in groups for p in g["path"]),
+                work=work, groups=groups, later=[s for s in work.mine if s not in todo], cleared=cleared, cost=sum(p.cost for g in groups for p in g["path"]),
                 yours=sum(p.who == YOU for g in groups for p in g["path"]), drafting=project == PROJECT)
 
 

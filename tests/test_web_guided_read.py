@@ -4,11 +4,13 @@ from types import SimpleNamespace as Made
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from delivery_assurance.ai_quality import quality
 from delivery_assurance.review import approve
-from delivery_assurance.web import ask
+from delivery_assurance.web import agent_pages, ask
 from delivery_assurance.web.app import app
+from delivery_assurance.web.nav import guided_href
 from delivery_assurance.web.quality import by_who
 from test_review import candidate
 from test_review_tests import generated
@@ -95,3 +97,47 @@ def test_trust_shows_the_saved_numbers(client, conn):
     missed = [s for s in q["scenarios"] if s["cost_usd"] and not s["passed"]]
     assert missed and page.count("questions that AI answered") == 1
     assert f"AI got wrong {missed[0]['question'][:30]}" in page
+
+
+@pytest.mark.parametrize("outcome, says", [("FAIL", "A team has to look into the failed test"),
+                                           ("BLOCKED", "Someone has to run the test again")])
+def test_a_trail_tells_a_failed_test_from_one_that_never_ran(client, conn, outcome, says):
+    conn.execute(text("UPDATE test_execution SET outcome = :o WHERE test_case_id = "
+                      "(SELECT id FROM test_case WHERE external_id = 'TC-0006')"), {"o": outcome})
+    page = plain(client.get(f"{AT}/trail/AC-0008").text)
+    assert says in page and "A test has shown" not in page
+
+
+def test_undated_passes_are_not_called_older_than_the_change(client):
+    page = plain(client.get("/guided/p/SET_C/Train-7/changes/CR-901").text)
+    assert "nothing shows it was after the change" in page and "These passed before the rule changed" not in page
+    assert "Their rule changed after they last passed" not in client.get("/guided/p/SET_C/Train-7").text
+
+
+@pytest.mark.parametrize("status, answered, says, never", [
+    ("ERROR", True, "This answer wasn’t checked", "Nothing was answered"),
+    ("ERROR", False, "Nothing was answered", "wasn’t checked"),
+    ("BLOCKED", True, "Don’t use this answer", "Nothing was answered")])
+def test_an_unchecked_answer_never_claims_a_check(monkeypatch, status, answered, says, never):
+    client = TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"})
+    call = Made(model="m", cost_usd=0.01, call_id=1)
+    monkeypatch.setattr(ask, "ground", lambda pack, *a, **k: Made(
+        status=status, pack=pack, error=None, output_id=7, answer_call=call, judge_call=None, problems=[],
+        verdicts=[], answer=Made(claims=[Made(text="A claim.", cites=[1])], not_covered=[]) if answered else None))
+    page = client.post(f"{AT}/ask", data={"q": "What happens after a timeout?"}).text
+    assert says in page and never not in page and "A second AI call found" not in page
+
+
+def test_an_unknown_release_is_refused_before_anything_is_paid(monkeypatch):
+    client = TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"})
+    monkeypatch.setattr(ask, "ground", lambda *a, **k: pytest.fail("this would have been paid for"))
+    monkeypatch.setattr(agent_pages, "save_start", lambda *a, **k: pytest.fail("this would have been paid for"))
+    monkeypatch.setattr(agent_pages, "save_decision", lambda *a, **k: pytest.fail("this would have been paid for"))
+    monkeypatch.setattr(agent_pages, "save_continue", lambda *a, **k: pytest.fail("this would have been paid for"))
+    for path in ("/ask", "/agent", "/agent/1/decide", "/agent/1/continue"):
+        assert client.post(f"/guided/p/REFERENCE/R99{path}", data={"q": "x"}).status_code == 404
+
+
+def test_the_switch_knows_every_projects_criteria():
+    assert guided_href("/p/SET_C/items/MBS-001-AC1", "SET_C", "Train-7").endswith("/Train-7/trail/MBS-001-AC1")
+    assert guided_href("/p/SET_C/items/MBS-001", "SET_C", "Train-7") == "/guided/p/SET_C/Train-7"

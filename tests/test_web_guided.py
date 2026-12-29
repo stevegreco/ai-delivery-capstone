@@ -3,6 +3,7 @@ tests press its buttons and compare it with the shared functions. Everything rol
 runs started with `live`, which clean up after themselves. No LLM calls."""
 
 import re
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
@@ -10,7 +11,8 @@ from sqlalchemy import text
 from delivery_assurance import drafting_runs as runs
 from delivery_assurance import risk_acceptance
 from delivery_assurance.readiness import assess
-from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work
+from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work, path_of
+from delivery_assurance.web.guided.shell import in_words
 from delivery_assurance.web.guided.work import questions
 from delivery_assurance.web.nav import guided_href
 from test_drafting_runs import engine, model  # noqa: F401  (fixtures)
@@ -106,13 +108,14 @@ def test_a_rewrite_shows_old_and_new_wording_and_an_approval_adds_a_criterion(cl
     (dict(questions=["Which code?"]), dict(note=""), "question"),
     (dict(expected_result="returns <code>"), dict(), "placeholder"),
     (dict(), dict(action="reject", note=""), "reason"),
-    (dict(), dict(seen="999999"), "")])
+    (dict(), dict(seen="999999"), "after you opened it")])
 def test_a_refused_decision_writes_nothing_and_keeps_the_note(client, conn, made, fields, reason):
     ref = f"T{generated(conn, **made)}"
     count = "SELECT count(*) FROM review_decision"
     before = conn.execute(text(count)).scalar_one()
     refused = decide(client, ref, **{"note": "my own words"} | fields)
-    assert refused.status_code == 409 and "Not recorded" in refused.text and reason in refused.text.lower()
+    alert = plain(re.search(r"<ds-alert[\s\S]*?</ds-alert>", refused.text)[0]).lower()
+    assert refused.status_code == 409 and "not recorded" in refused.text.lower() and reason in alert, alert
     assert conn.execute(text(count)).scalar_one() == before
     if fields.get("note") != "" and not made.get("expected_result"):
         assert "my own words" in refused.text
@@ -264,8 +267,14 @@ def test_every_release_shows_the_same_decision_and_count(client, conn, project, 
     page = plain(client.get(f"/guided/p/{project}/{release}").text)
     work = find_work(conn, result, project)
     assert {"BLOCKED": "can’t ship yet", "REVIEW_REQUIRED": "it needs a look"}[result.decision] in page
+    blocked = [r for r in result.reasons if r["impact"] == "BLOCKED"]        # the rules' own count
+    if blocked:
+        assert re.search(r"(\w+) things? blocks? it", page)[1].lower() == in_words(len(blocked))
     if work.blocking:
         assert f"{len(work.blocking)} you can clear" in page
+    look = sum(r["impact"] == "REVIEW_REQUIRED" for r in result.reasons)
+    if look and (work.blocking or not work.mine):
+        assert re.search(rf"\b{look} (more )?things? to look at", page)
     assert client.get(f"/guided/p/{project}/{release}/decisions").status_code == 200
     assert release in client.get(f"/guided/p/{project}").text
 
@@ -333,3 +342,98 @@ def test_stop_comes_too_late_for_the_last_paid_step(live, model):
     runs.wait_for_runs()
     live.post(f"{address}/stop")
     assert 'data-state="DONE"' in live.get(address).text and model.sent == 3
+    assert "None of its drafts waits" not in live.get(address).text
+
+
+def test_stop_during_the_last_paid_step_says_it_is_too_late(live, model, engine):
+    pages, answer = [], model.messages.create
+
+    def create(**request):
+        if model.sent == 2:                                   # the third call is the last one paid for
+            with engine.begin() as conn:
+                run = runs.runs_going(conn, "REFERENCE")[0]["id"]
+            live.post(f"{AT}/runs/{run}/stop")
+            pages.append(live.get(f"{AT}/runs/{run}/live").text)
+        return answer(**request)
+
+    model.messages.create = create
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    runs.wait_for_runs()
+    assert "already started its last paid step" in pages[0] and "It stops before" not in pages[0]
+    assert 'data-state="DONE"' in live.get(address).text
+
+
+def test_a_failure_after_a_stop_is_called_a_failure(live, model):
+    model.gate.clear()
+    model.queue = [ConnectionError("no network")]
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    assert model.asked.wait(10)
+    live.post(f"{address}/stop")
+    model.gate.set()
+    runs.wait_for_runs()
+    for page in (live.get(address).text, live.get(address.replace(AT, "/draft")).text):
+        assert "The run failed at step" in page and "The run was stopped" not in page
+
+
+def test_a_finished_run_counts_only_the_drafts_that_still_wait(live, model, engine):
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    runs.wait_for_runs()
+    assert "ready for you" in live.get(address).text
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE ac_candidate SET status = 'REJECTED' WHERE grounded_output_id =
+            (SELECT output_id FROM drafting_run WHERE id = :id)"""), {"id": int(address.rpartition("/")[2])})
+    page = live.get(address).text
+    assert "None of its drafts waits for you" in page and "ready for you" not in page
+
+
+# --- What the records support, and no more ----------------------------------------------
+
+def test_a_gap_that_does_not_block_is_still_counted_and_named(client, conn):
+    conn.execute(text("UPDATE requirement SET priority = 'P1' WHERE external_id = 'REQ-072'"))
+    conn.execute(text("""UPDATE release_scope SET release_blocking = FALSE
+        WHERE requirement_id = (SELECT id FROM requirement WHERE external_id = 'REQ-072')"""))
+    result = assess(conn, "R26.10", "REFERENCE")
+    assert "UNCOVERED_P1" in {r["rule"] for r in result.reasons if r["requirement"] == "REQ-072"}
+    look = sum(r["impact"] == "REVIEW_REQUIRED" for r in result.reasons)
+    page = client.get(AT).text
+    assert f"{look} more things to look at" in plain(page) and 'href="/p/REFERENCE/items/REQ-072"' in page
+    assert "One more requirement has no active test, but it doesn’t block R26.10: REQ-072" in plain(
+        client.get(f"{AT}/plan").text)
+
+
+def test_a_top_priority_gap_can_be_accepted_as_a_risk(client, conn):
+    at, risk = "/guided/p/REFERENCE/R26.11", "/guided/p/REFERENCE/R26.11/risk/UNCOVERED_P0/REQ-090"
+    assert f'href="{risk}"' in client.get(f"{at}/plan").text
+    ref = f"T{generated(conn, requirement='REQ-090', source_ac='AC-0278')}"
+    assert "stops blocking R26.11" in client.get(f"{at}/decide/{ref}").text
+    assert client.post(risk, data={"note": "Checked by hand", "reviewer": ME}).status_code == 303
+    assert "stops blocking R26.11" not in client.get(f"{at}/decide/{ref}").text       # it no longer blocks
+    page = client.get(risk).text
+    assert "It has no active test" in page and "to review</h2>" not in page
+
+
+def test_only_a_rated_criterion_is_called_the_clearest(client, conn):
+    skip = {"skip": "REQ-021,REQ-059,REQ-072"}
+    assert "start with the clearest" in client.get(AT, params=skip).text
+    conn.execute(text("DELETE FROM ac_label"))
+    assert "start with this one" in client.get(AT, params=skip).text
+    assert "the clearest" not in client.get(f"{AT}/plan").text
+
+
+def test_drafts_that_nobody_can_approve_add_a_paid_step_to_the_plan(conn):
+    generated(conn, requirement="REQ-059", source_ac="AC-0185")
+    step = next(s for s in find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocking
+                if s.requirement == "REQ-059")
+    assert [p.who for p in path_of(step)] == ["You"]
+    step.drafts = [SimpleNamespace(verdict="reject")]
+    path = path_of(step)
+    assert [p.who for p in path] == ["You", "AI", "You"] and path[0].what.startswith("Reject") and path[1].cost
+
+
+def test_a_release_with_no_scope_never_says_none(client):
+    page = plain(client.get("/guided/p/SET_C/Train-8/risk/NO_SCOPE/Train-8").text)
+    assert "None" not in page and "Nobody can accept this one" in page
+    assert "run or check these" not in client.get("/guided/p/SET_C/Train-8").text

@@ -6,7 +6,7 @@ first, then the cheapest step (drafts that wait, then a criterion ready for a te
 too vague to test), then priority.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import Connection
 
@@ -40,6 +40,8 @@ class Step:
     others: int = 0                                     # other criteria it could have used
     tests: list[str] = field(default_factory=list)      # tests people wrote that aren't active
     rejected: bool = False                              # its last drafts were all decided, none approved
+    clearest: bool = False                              # AI rated its criteria, and none is clearer than this one
+    risk: str = ""                                      # the rule, where a person may accept the gap as a risk
 
     @property
     def cost(self) -> float:
@@ -48,6 +50,11 @@ class Step:
     @property
     def writes(self) -> str:
         return DRAFTS.get(self.kind, "")
+
+    @property
+    def hopeless(self) -> bool:
+        """Drafts wait, but the rules let nobody approve any of them."""
+        return bool(self.drafts) and all(d.verdict == "reject" for d in self.drafts)
 
 
 @dataclass
@@ -107,13 +114,14 @@ def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) ->
 
     def clearest(acs: list[str], kind: str) -> dict:
         """Which criterion to work from: one whose drafts weren't turned down, then the clearest."""
-        def order(ac: str) -> tuple:
+        def rank(ac: str) -> int:
             label = (labels.get(ac) or {}).get("label")
-            return ac in turned_down[kind], CLARITY.index(label) if label in CLARITY else len(CLARITY), ac
-        ac = min(acs, key=order)
+            return CLARITY.index(label) if label in CLARITY else len(CLARITY)
+        ac = min(acs, key=lambda ac: (ac in turned_down[kind], rank(ac), ac))
         label = labels.get(ac)
         return {"ac": ac, "criterion": words.get(ac, ""), "others": len(acs) - 1,
                 "rejected": ac in turned_down[kind],
+                "clearest": rank(ac) < len(CLARITY) and rank(ac) == min(map(rank, acs)),
                 "unclear": label["reasons"] if label and label["label"] != "TESTABLE" else []}
 
     def to_check(refs: list[str]) -> list[Draft]:
@@ -134,7 +142,7 @@ def gap_steps(conn: Connection, release: str, gaps: list[dict], project: str) ->
         else:
             continue
         found.append(Step(requirement=req, title=titles.get(req, req), priority=gap["priority"],
-                          impact=gap["impact"], tests=[t["id"] for t in w.tests], **step))
+                          impact=gap["impact"], risk=gap["rule"] if can_accept(gap) else "", tests=[t["id"] for t in w.tests], **step))
     return found
 
 
@@ -158,10 +166,16 @@ def path_of(step: Step) -> list[PlanStep]:
     """Every step from here until the requirement has an active test. The order never changes, so a
     plan is only where in it a requirement stands (decided by Steve on 2026-12-29: fixed rules)."""
     n = len(step.drafts)
-    whole = [PlanStep(AI, "Rewrites the clearest criterion so that it can be tested", REWRITE, KINDS["ac"].cost),
+    which = "the clearest criterion" if step.clearest else "a criterion" if step.others else "the criterion"
+    whole = [PlanStep(AI, f"Rewrites {which} so that it can be tested", REWRITE, KINDS["ac"].cost),
              PlanStep(YOU, f"Check the {n} clearer criteria" if n > 1 else "Check the new wording and approve one",
                       CHECK_AC),
              PlanStep(AI, "Drafts tests from the approved criterion", DRAFT_TEST, KINDS["test"].cost),
              PlanStep(YOU, f"Check the {n} tests and approve one" if n > 1 and step.kind == CHECK_TEST
                       else "Check the tests and approve one", CHECK_TEST)]
-    return whole[[p.kind for p in whole].index(step.kind):]
+    at = [p.kind for p in whole].index(step.kind)
+    if step.hopeless:        # turn them down, then pay for new ones: the AI step just before
+        return [PlanStep(YOU, f"Reject the {n} drafts, because none can be approved" if n > 1
+                         else "Reject the draft, because it can’t be approved", step.kind),
+                whole[at - 1], replace(whole[at], what="Check the new drafts and approve one"), *whole[at + 1:]]
+    return whole[at:]

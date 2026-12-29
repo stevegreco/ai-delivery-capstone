@@ -14,7 +14,7 @@
   <h1>{{ site.release }} can’t ship yet</h1>
   <p class="lead mut">{{ (work.blocked | words(true)) }} thing{{ "s block" if work.blocked != 1 else " blocks" }} it.
     {% if mine %}You can clear {{ ("all of them" if mine == work.blocked and mine > 1 else "it" if mine == work.blocked else mine | words ~ " of them") }} here.
-    {%- else %}There’s nothing left for you to prepare.{% endif %}</p>
+    {%- else %}None of it can be cleared here.{% endif %}</p>
 {% elif result.decision == "REVIEW_REQUIRED" %}
   <h1>Nothing blocks {{ site.release }}, but it needs a look</h1>
   <p class="lead mut">The rules found things that a person should judge before it ships.</p>
@@ -52,7 +52,7 @@
   {% if step.unclear %}<details class="more sm"><summary>AI finds this wording unclear</summary><div class="said col g6">{% for why in step.unclear %}<p>{{ why }}</p>{% endfor %}</div></details>{% endif %}
   {% if step.tests %}<p class="sm mut">People wrote {{ step.tests | join(" and ") }} for it, but nobody made {{ "it" if step.tests | length == 1 else "them" }} active. {% if step.tests | length == 1 %}It doesn’t{% else %}They don’t{% endif %} count.</p>{% endif %}
   {% else %}
-  <p>{% if step.others %}None of its {{ (step.others + 1) | words }} criteria is approved. One clear criterion is enough to go on, so start with the clearest:{% else %}Its only criterion isn’t approved yet, so start there:{% endif %}</p>
+  <p>{% if step.others %}None of its {{ (step.others + 1) | words }} criteria is approved. One clear criterion is enough to go on, so start with {{ "the clearest" if step.clearest else "this one" }}:{% else %}Its only criterion isn’t approved yet, so start there:{% endif %}</p>
   <blockquote class="plainbox col g4"><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
   {% if step.unclear %}<div class="said col g6"><div>{{ ai("Found by AI") }}</div><p>{{ step.unclear[0] }}</p></div>{% endif %}
   {% endif %}
@@ -68,6 +68,7 @@
   {% endif %}
   {% endif %}
   {% if skip_to %}<a class="lk" href="{{ at }}?skip={{ skip_to }}">Skip for now</a>{% endif %}</div>
+  {% if step.risk %}<p class="sm"><a class="lk" href="{{ at }}/risk/{{ step.risk }}/{{ step.requirement | urlencode }}">Accept this risk instead</a></p>{% endif %}
 </section>
 {% if todo | length > 1 or step.writes %}<p class="row g6">Rather see it all at once? {{ go("The plan" ~ (" for all " ~ (todo | length | words) if todo | length > 1), at ~ "/plan") }}</p>{% endif %}
 {% elif work.blocked %}
@@ -95,21 +96,23 @@
 <details class="more"{% if not work.blocked %} open{% endif %}><summary>{{ "One accepted risk" if work.accepted | length == 1 else work.accepted | length | words(true) ~ " accepted risks" }}</summary>
 <ul class="lst">{% for reason, row in work.accepted %}
   <li class="row sp"><div class="col g4"><span>{{ row.title | plain }} <a class="id" href="{{ in_project("/items/" ~ (row.item | urlencode)) }}">{{ row.item }}</a></span>
-    <span class="sm mut">{{ row.what }}: {{ row.more }}</span></div>
+    <span class="sm mut">{{ "No active test" if reason.rule.startswith("UNCOVERED") else row.what }}: {{ row.more }}</span></div>
     <a class="lk sm" href="{{ at }}/risk/{{ reason.rule }}/{{ row.item | urlencode }}">Look at it again</a></li>
 {% endfor %}</ul></details>
 {% endif %}
 
-{% if work.review %}
-{% set n = work.review.values() | map("length") | sum %}
+{% if work.review or later %}
+{% set n = (work.review.values() | map("length") | sum) + later | length %}
 <details class="more"{% if not work.blocked %} open{% endif %}><summary>{% if work.blocked %}{{ n }} more thing{{ "s" if n != 1 }} to look at once nothing blocks it{% else %}{{ n }} thing{{ "s" if n != 1 }} to look at{% endif %}</summary>
-<div class="col g16">{% for rule, rows in work.review.items() %}
+<div class="col g16">{% if later %}<section class="col g4"><h3>{{ later | length }} {{ rule_words["UNCOVERED_P1"][later | length != 1] }}</h3>
+  <ul class="lst sm">{% for s in later %}<li><span>{{ s.title | plain }} <a class="id" href="{{ in_project("/items/" ~ s.requirement) }}">{{ s.requirement }}</a></span></li>{% endfor %}</ul></section>{% endif %}
+{% for rule, rows in work.review.items() %}
   <section class="col g4"><h3>{{ rows | length }} {{ rule_words.get(rule, (rule, rule))[rows | length != 1] }}</h3>
-  {% if rule == "STALE_TEST" %}<p>Their rule changed after they last passed. {{ go("See what changed", at ~ "/changes") }}</p>{% endif %}
+  {% if rule == "STALE_TEST" %}<p>{% set undated = rows | selectattr("what", "equalto", "Last pass can't be shown to be current") | list | length %}{% if undated == rows | length %}The records don’t show whether they passed before or after their rule changed.{% elif undated %}Their rule changed after they last passed, or the records don’t show which came first.{% else %}Their rule changed after they last passed.{% endif %} {{ go("See what changed", at ~ "/changes") }}</p>{% endif %}
   <ul class="lst sm">{% for row in rows[:6] %}<li class="row sp"><span>{{ row.title | plain }} <a class="id" href="{{ row.href }}">{{ row.item }}</a></span><span class="mut">{{ row.owner }}</span></li>{% endfor %}</ul>
   {% if rows | length > 6 %}<p class="sm"><a href="{{ records }}">See all {{ rows | length }} in Records</a></p>{% endif %}</section>
 {% endfor %}
-<p class="sm mut">The app can’t run tests for real, so a team has to run or check these.</p></div></details>
+{% if work.review.keys() | reject("equalto", "NO_SCOPE") | list %}<p class="sm mut">The app can’t run tests for real, so a team has to run or check these.</p>{% endif %}</div></details>
 {% endif %}
 </div>
 

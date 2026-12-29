@@ -18,7 +18,7 @@ from delivery_assurance.traceability import requirement_evidence
 from delivery_assurance.web import ask, drafting, items
 from delivery_assurance.web.changes import stale_rows, steps
 from delivery_assurance.web.core import PROJECT, db, engine, in_project, known_project, read_form
-from delivery_assurance.web.guided.shell import PREFIX, address, reference_only, show
+from delivery_assurance.web.guided.shell import PREFIX, address, known_release, reference_only, show
 from delivery_assurance.web.quality import by_who
 
 router = APIRouter()
@@ -72,6 +72,7 @@ def trail_of(conn: Connection, ac: str, project: str) -> dict:
         {"project": project, "ac": ac}).mappings().all()
     ran = {r["test"]: r for r in requirement_evidence(conn, now["requirement"], project)}
     passed = {t["id"]: ran.get(t["id"], {}).get("latest_outcome") for t in linked if t["status"] == "ACTIVE"}
+    outcomes = set(passed.values())
     out_of_date = bool(passed.keys() & {s["test"] for s in impact(conn, project=project).stale})
     # Approved rewrites of this wording, which have trails of their own.
     rewrites = [{"id": i, "text": words} for i, words in conn.execute(text("""
@@ -84,7 +85,8 @@ def trail_of(conn: Connection, ac: str, project: str) -> dict:
             "passages": resolve(conn, project, draft["cited_chunk_ids"]) if draft else {},
             "linked": [t for t in linked if t["origin"] == "HUMAN"],
             "runs": {t["id"]: ran[t["id"]] for t in linked if t["id"] in ran}, "has_test": bool(passed),
-            "proven": "PASS" in passed.values() and not out_of_date, "out_of_date": out_of_date}
+            "proven": "PASS" in outcomes and not outcomes & {"FAIL", "BLOCKED"} and not out_of_date,
+            "failed": "FAIL" in outcomes, "blocked": "BLOCKED" in outcomes, "out_of_date": out_of_date}
 
 
 @router.get(PREFIX + "/trail/{ac}", response_class=HTMLResponse)
@@ -154,7 +156,7 @@ def question(request: Request, release: str, q: str = "", project: str = Depends
                 named=items.named_in(conn, q, project), pack=build_pack(conn, q))
 
 
-@router.post(PREFIX + "/ask", response_class=HTMLResponse)
+@router.post(PREFIX + "/ask", response_class=HTMLResponse, dependencies=[Depends(known_release)])
 def answer(request: Request, release: str, form: dict = Depends(read_form), project: str = Depends(reference_only)):
     """Paid. The same steps as the Ask page: answer from the passages, check citations, judge each claim."""
     q = form.get("q", "").strip()

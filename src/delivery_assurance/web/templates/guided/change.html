@@ -17,7 +17,7 @@
 </section>
 {% endif %}
 
-{% if stale %}<section class="col"><h2>These passed before the rule changed</h2>
+{% if stale %}<section class="col">{% set undated = stale | selectattr("rule", "equalto", "STALE_UNDATED") | list | length %}<h2>{% if undated == stale | length %}These passed, but nothing shows it was after the change{% elif undated %}These passed before the rule changed, or nothing shows when{% else %}These passed before the rule changed{% endif %}</h2>
 <ul class="lst">{% for s in stale %}<li class="col g4"><p>{{ words.get(s.test, s.test) }} <a class="id" href="{{ in_project("/items/" ~ s.test) }}">{{ s.test }}</a></p><p class="sm mut">{{ s.why }}</p></li>{% endfor %}</ul></section>{% endif %}
 
 {% if untested %}<section class="col"><h2>{{ untested | length | words(true) }} approved criteri{{ "on has" if untested | length == 1 else "a have" }} no test yet</h2>
@@ -26,5 +26,5 @@
 
 <details class="more"{% if not stale %} open{% endif %}><summary>Everything it reaches</summary><ul class="lst">{% for s in todo %}<li class="col g4"><h3>{{ s.name }}: {{ s.count }}</h3><p class="sm mut">{{ s.why }}</p></li>{% else %}<li>Nothing is linked to it.</li>{% endfor %}</ul></details>
 {% if cites %}<details class="more"><summary>The policy behind this</summary><div class="col">{% for c in cites %}<blockquote class="plainbox col g4"><p class="pre sm">{{ c.body }}</p><p class="id mut">{{ c.citation }}</p></blockquote>{% endfor %}</div></details>{% endif %}
-<div class="row sp foot"><p class="sm mut">Fixed rules compared the dates. AI has no part in it.</p><a class="lk" href="{{ at }}/changes">Other changes</a></div>
+<div class="row sp foot"><p class="sm mut">Fixed rules compared the dates on record. AI has no part in it.</p><a class="lk" href="{{ at }}/changes">Other changes</a></div>
 {% endblock %}
