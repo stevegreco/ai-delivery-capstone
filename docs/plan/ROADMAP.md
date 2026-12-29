@@ -10,11 +10,11 @@ The order is deliberate:
 
 ## Where things stand (Dec 29)
 
-**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard, W8-13 the redesign, W8-09 change impact and projects in the app, W8-14 the AI quality page and summary updates, W8-15 approving agent runs in the app, W8-16 live drafting progress, W8-17 a guided view beside the records, W8-18 the app from Claude over MCP, W8-19 answers that lead with the answer, W8-22 a faster test suite. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
+**Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard, W8-13 the redesign, W8-09 change impact and projects in the app, W8-14 the AI quality page and summary updates, W8-15 approving agent runs in the app, W8-16 live drafting progress, W8-17 a guided view beside the records, W8-18 the app from Claude over MCP, W8-19 answers that lead with the answer, W8-20 a labelled set for the answer judge, W8-22 a faster test suite. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
-**In review:** W8-20, a labelled set for the answer judge, W8-21, the refund scenario in the app, W8-23, conflicts between documents, and W8-24, requirement extraction.
+**In review:** W8-21, the refund scenario in the app, W8-23, conflicts between documents, and W8-24, requirement extraction.
 
 ### Remaining work, in order
 
@@ -53,6 +53,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · Measuring the answer judge.** W8-20 added, supporting tier: W8-19 fixed the judge but left it without an answer key.
 - **Dec 29 · Faster tests.** W8-22 added, supporting tier: the suite had grown to 6 to 10 minutes in CI, most of it one query.
 - **Dec 29 · Scope brought back.** W8-21, W8-23 and W8-24 added, supporting tier: the refund scenario runs in the app from start to finish, and two things the brief asks for, requirement extraction and conflict detection, are built in a small form.
+- **Dec 29 · AI quality from Claude.** W8-26 added, supporting tier: the models, token use, cost and scores of the AI features can be asked for in the chat.
 
 ## The original plan
 

@@ -469,7 +469,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-20 · A labelled set for the answer judge
 `week-8` `build`
-**Status:** Built, in review · supporting tier
+**Status:** Done (#78) · supporting tier
 > **Added Dec 29.** W8-19 found that the answer judge had been rejecting true claims. Nobody had measured it, so nobody knew.
 - **Learn:** Measuring a judge when nobody on the team labels anything, and what that score can and can't show.
 - **Do:** Freeze 60 claims with their questions and passages: 30 written with a known answer, and 30 real ones from new questions. Label the real ones blind. Score the answer judge on Haiku 5.5 and Sonnet 5.6, 3 runs each.
@@ -524,3 +524,13 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** every item cites a passage, an item that fails a check is kept and marked, and the result is scored against the expected answers.
 - **Result:** 104 items for $0.01, and all of them passed the checks ([requirement-extraction.md](../../eval/results/requirement-extraction.md)). About 15 say "must" where the passage doesn't, which no check catches. Not scored yet: `eval/labels/extraction_expected.csv` is empty.
 - **Check yourself:** All 104 items are "supported". Why isn't that an accuracy figure?
+
+### W8-26 · AI quality, models and cost from Claude
+`week-8` `build` `eval`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** The web app shows which model does each job and what the AI has cost. From Claude, nobody could ask.
+- **Learn:** Giving an assistant numbers it can repeat safely: each with its source, and "unknown" where nothing was measured.
+- **Do:** Add one free, read-only tool, `get_ai_quality`, over the same function as the AI quality page. It answers in text: a summary, or one part in detail (models, usage, golden, search). Also fix two replies that named the same requirement or test twice.
+- **Done when:** the tool's numbers are the page's numbers, a missing report or an empty log says "no result", and a call without a price is never counted as free.
+- **Result:** the summary is about 1,900 characters and the longest part about 2,600. It calls no model and has no view. It can't say what the person's own assistant uses: that isn't in the log ([ADR 0014](../adr/0014-app-inside-an-assistant.md)).
+- **Check yourself:** Why does the reply say that the cost of this chat is unknown, instead of leaving it out?
