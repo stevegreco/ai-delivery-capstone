@@ -1,0 +1,172 @@
+"""What every slice shares: how a tool replies, the ticket behind a decision, and where data comes from."""
+
+import json
+import os
+import secrets
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import asdict, is_dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from functools import wraps
+from threading import Lock
+from typing import Any
+from urllib.parse import quote
+
+from mcp.server.apps import Apps, client_supports_apps
+from mcp.server.mcpserver import Context
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from sqlalchemy import Connection
+
+from delivery_assurance.traceability import run_sql
+from delivery_assurance.web import core as web
+
+VIEW = "ui://delivery-assurance/app.html"
+REFERENCE = web.PROJECT             # drafting, review and test runs work on this project only
+TICKET = "delivery-assurance/ticket"    # the key in a result's _meta
+
+READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+
+
+class Refused(Exception):
+    """Nothing was written. The message says why, in words for the person."""
+
+
+# --- The database: the web app's engine, so both use the same tables and rules -----------
+
+def reading() -> AbstractContextManager[Connection]:
+    return web.engine().connect()
+
+
+def writing() -> AbstractContextManager[Connection]:
+    """One transaction: committed at the end of the block, or nothing at all."""
+    return web.engine().begin()
+
+
+def project_of(conn: Connection, key: str) -> web.Project:
+    found = web.projects(conn)
+    if (project := found.get(key.strip().upper())) is None:
+        raise Refused(f"There is no project {key}. The projects are {', '.join(found)}.")
+    return project
+
+
+def release_of(conn: Connection, release: str, project: str) -> str:
+    names = [r["release"] for r in run_sql(conn, "releases", project=project)]
+    found = next((n for n in names if n.lower() == release.strip().lower()), None)
+    if found is None:
+        raise Refused(f"{project} has no release {release}. Its releases are {', '.join(names) or 'none'}.")
+    return found
+
+
+def app_url(path: str, project: str | None = None) -> str:
+    """The same thing in the web app. A path about one project's records needs its project."""
+    base = os.environ.get("ASSURANCE_APP_URL", "http://localhost:8000").rstrip("/")
+    return base + (f"/p/{quote(project)}" if project else "") + quote(path, safe="/?=&%")
+
+
+# --- Replies ------------------------------------------------------------------------------
+
+def plain(value: Any) -> Any:
+    """Rows, dataclasses and dates as JSON values."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return plain(asdict(value))
+    if isinstance(value, dict) or hasattr(value, "keys"):
+        return {str(k): plain(value[k]) for k in value.keys()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [plain(v) for v in value]
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return float(value) if isinstance(value, Decimal) else value
+
+
+def reply(text: str, view: str | None = None, data: dict | None = None, *, link: str | None = None,
+          ticket: str | None = None) -> CallToolResult:
+    """text is what the model reads: complete on its own, with the IDs behind each fact, because some
+    clients show no views. view and data are what the view draws. link opens the web app."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=text + (f"\n\nIn the web app: {link}" if link else ""))],
+        structured_content={"view": view, "link": link, "data": plain(data or {})} if view else None,
+        _meta={TICKET: ticket} if ticket else None)
+
+
+def refusals(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResult]:
+    """A refusal is a reply that says why, for the model and the view. Other errors stay errors."""
+    @wraps(tool)
+    def answer(*args, **kwargs) -> CallToolResult:
+        try:
+            return tool(*args, **kwargs)
+        except Refused as e:
+            return CallToolResult(content=[TextContent(type="text", text=str(e))], is_error=True)
+    return answer
+
+
+def view_tool(apps: Apps, title: str, *, annotations: ToolAnnotations = READ) -> Callable:
+    """A tool the model may call, whose result is drawn by the view."""
+    return lambda fn: apps.tool(resource_uri=VIEW, title=title, annotations=annotations,
+                                structured_output=False)(refusals(fn))
+
+
+def decision_tool(apps: Apps, title: str) -> Callable:
+    """A tool only the view may call, for a person's click. Its function must redeem a ticket."""
+    return lambda fn: apps.tool(resource_uri=VIEW, visibility=["app"], title=title, annotations=WRITE,
+                                structured_output=False)(refusals(fn))
+
+
+def text_tool(server, title: str, *, annotations: ToolAnnotations = READ) -> Callable:
+    """A tool with no view."""
+    return lambda fn: server.tool(title=title, annotations=annotations, structured_output=False)(refusals(fn))
+
+
+# --- Tickets ------------------------------------------------------------------------------
+
+# The host keeps decision tools from the model. That is the host's promise, so the server adds its
+# own check: a decision needs the ticket sent with the view the person is looking at. It travels in
+# the result's _meta, which hosts pass to the view and not to the model. It names one item and what
+# was on screen, and works once. Kept in memory: after a restart, the person opens the item again.
+_tickets: dict[str, tuple[str, str]] = {}
+_lock = Lock()
+MOST = 500
+
+
+def issue(ctx: Context, action: str, subject: dict) -> str | None:
+    """A ticket for one kind of decision on one thing, as it is now. None: this client can't show a
+    view, so nobody could click, and the model must not be handed the ticket."""
+    if not client_supports_apps(ctx):
+        return None
+    ticket = secrets.token_urlsafe(24)
+    with _lock:
+        while len(_tickets) >= MOST:
+            _tickets.pop(next(iter(_tickets)))
+        _tickets[ticket] = (action, json.dumps(plain(subject)))
+    return ticket
+
+
+@contextmanager
+def redeem(ctx: Context, action: str, ticket: str) -> Iterator[dict]:
+    """with redeem(...) as subject: what the ticket was issued for. It comes from here, never from
+    the call. Refuses a client without views, an unknown or used ticket, and one for another kind of
+    decision. If the block refuses, nothing was written and the ticket still works, so the person can
+    add the missing note and click again."""
+    if not client_supports_apps(ctx):
+        raise Refused("Only a person can decide this, in the view. This client can't show one. "
+                      "Use the web app instead.")
+    with _lock:
+        kind, subject = _tickets.get(ticket, (None, ""))
+        if kind == action:
+            del _tickets[ticket]        # a second click finds nothing
+    if kind != action:
+        raise Refused("This view is out of date, so nothing was recorded. Open the item again.")
+    try:
+        yield json.loads(subject)
+    except Refused:
+        with _lock:
+            _tickets[ticket] = (kind, subject)
+        raise
+
+
+def person(name: str) -> str:
+    """The name typed in the view. A claim, not a login, as in the web app."""
+    if not (name := " ".join(name.split())):
+        raise Refused("Enter your name, so the decision is on record as yours.")
+    return name

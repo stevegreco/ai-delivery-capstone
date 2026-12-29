@@ -445,3 +445,13 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 29, by Steve):** fixed rules pick the next step and write the plan; Ask keeps its fixed rule; a person may accept a risk in the app under the command's rules; a requirement whose old tests were never made active gets newly drafted tests, and there is no button to activate the old ones.
 - **Done when:** a person can take a release from blocked through each decision that is theirs to its end state, switch to the records at any point and see the same facts, and nothing else on the existing screens has changed.
 - **Check yourself:** Who picked the step you are looking at, and how would you prove that both views agree?
+
+### W8-18 · Use the app from Claude
+`week-8` `build` `decide`
+**Status:** In progress · core tier
+> **Added Dec 29.** A reviewer who already works in an AI assistant shouldn't have to leave it to see why a release is blocked or to decide on a draft. The web app stays, and both work on the same records.
+- **Learn:** What an MCP server and an MCP App are, and how a human gate survives when the interface is a model.
+- **Do:** Add an MCP server over the same core functions, with Taproot views that show inside the chat: readiness, coverage, traceability, change impact and evidence for every project, the review queue, one draft with its decision, risk acceptance, drafting and test runs. Leave the web app's code as it is.
+- **Decided (Dec 29, by Steve):** core tier; three dependencies (`mcp`, `@modelcontextprotocol/ext-apps`, `esbuild`); a person approves by clicking in the view and types their name there; every action the app offers is in scope, with drafting, test runs and risk acceptance last; for drafting and test runs, the user's own assistant does the writing on its own usage, from our evidence and prompt, and our checks run on what it sends back.
+- **Done when:** the same readiness answer comes from the command line, the web app and Claude for every project; a decision made in Claude shows in the web app and the other way round; and no call the model can make approves, rejects, edits or accepts anything.
+- **Check yourself:** Which three things stop Claude from approving its own draft, and which one of them would hold if the host misbehaved?

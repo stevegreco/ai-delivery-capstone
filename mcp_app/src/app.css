@@ -1,0 +1,18 @@
+@import "@taproot-ds/tokens";
+@import "@taproot-ds/tokens/palettes/tidal";
+@import "@taproot-ds/tokens/base";
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+#view { padding: var(--ds-primitives-space-4); display: grid; gap: var(--ds-primitives-space-3); }
+#view > * { min-width: 0; }
+#said:empty { display: none; }
+h2, h3, p, ul { margin: 0; overflow-wrap: anywhere; }
+.muted { color: var(--ds-semantic-color-foreground-muted); }
+.id { font-family: var(--ds-semantic-typography-code-sm-font-family); font-size: var(--ds-semantic-typography-code-sm-font-size); }
+.card { display: grid; gap: var(--ds-primitives-space-2); padding: var(--ds-primitives-space-3);
+  background: var(--ds-semantic-color-background-surface); border-radius: var(--ds-semantic-radius-surface);
+  border: var(--ds-semantic-border-width) solid var(--ds-semantic-color-border-subtle); }
+.rows { list-style: none; padding: 0; display: grid; gap: var(--ds-primitives-space-2); }
+.rows li { display: grid; gap: var(--ds-primitives-space-1); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--ds-primitives-space-2); }

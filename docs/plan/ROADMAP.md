@@ -14,6 +14,8 @@ The order is deliberate:
 
 **In review:** W8-17, a guided view beside the records.
 
+**In progress:** W8-18, using the app from Claude over MCP (core).
+
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
 ### Remaining work, in order
@@ -48,6 +50,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 28 · Additions after the final evaluation.** W8-09 to W8-12 added from the gaps the final evaluation left open. W8-09 comes right after W8-02; the other three are stretch, ahead of W8-03 and W8-04 v2.
 - **Dec 28 · App redesign.** W8-13 to W8-16 added for the redesign. W8-13 restyles the existing pages and now comes before W8-09; W8-14, W8-15 and W8-16 follow it. All are supporting tier.
 - **Dec 29 · Guided view.** W8-17 added, supporting tier: a second view that leads from one decision to the next. The existing screens stay.
+- **Dec 29 · The app inside Claude.** W8-18 added, core tier: an MCP server with views in the chat, beside the web app.
 
 ## The original plan
 
