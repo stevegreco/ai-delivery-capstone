@@ -160,7 +160,7 @@
     <p class="sm mut">Traces up from this {{ kinds[rec.kind] | lower }} to the requirements and releases it affects. A test with no link reaches no requirement.</p></div>
   {{ table(upstream, [("test", "Test"), ("link", "Link"), ("link_status", "Link status"), ("ac", "Criterion"),
                       ("requirement", "Requirement"), ("priority", "Priority"), ("releases", "In releases")],
-           link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",), label="What it affects") }}
+           link_cols=("test", "link", "ac", "requirement"), label_cols=("link_status",), label="What it affects", snug=true) }}
 </section>
 {% endif %}
 

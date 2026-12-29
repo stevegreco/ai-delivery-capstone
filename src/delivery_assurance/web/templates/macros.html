@@ -73,8 +73,8 @@
 
 {# columns: list of (key, header). link_cols: keys whose values are IDs. label_cols: status codes.
    ds-table stacks each row when it is narrow, with the header in front of each value. #}
-{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.", label="") -%}
-<ds-table narrow-layout="stack"><table>
+{% macro table(rows, columns, link_cols=(), label_cols=(), empty="None.", label="", snug=false) -%}
+<ds-table{% if snug %} class="snug"{% endif %} narrow-layout="stack"><table>
   <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr>{% for key, header in columns %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -121,7 +121,7 @@
 {%- endmacro %}
 
 {# An amount out of a known total. #}
-{% macro meter(label, value, max) %}<ds-meter label="{{ label }}" value-text="{{ value }} of {{ max }}" value="{{ value }}" max="{{ max or 1 }}"></ds-meter>{% endmacro %}
+{% macro meter(label, value, max) %}<ds-meter label="{{ label }}" value-text="{{ value }} of {{ max }}" value="{{ value }}" max="{{ max or 1 }}">{{ label }}: {{ value }} of {{ max }}</ds-meter>{% endmacro %}
 
 {# Requirements with an active test, by priority. #}
 {% macro meters(by_priority) %}

@@ -170,6 +170,9 @@ ds-table + .pad { border-top: 1px solid var(--line); }
 .list > * + * { border-top: 1px solid var(--line); }
 .li { padding: 13px 20px; }
 .li:target, tr:target { background: var(--sel); }
+/* Muted text and links are too faint on the selected color, so everything on it takes the color made for it. */
+:is(.li:target, tr:target, .pick[aria-current]) :is(.mut, .id) { color: var(--onsel); }
+:is(.li:target, tr:target) ds-link::part(link) { color: var(--onsel); }
 
 /* A row that opens: <details class="fold"> with a .pick summary. */
 .pick { display: block; width: 100%; padding: 12px 16px; border: 0; background: none; color: var(--fg); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -190,6 +193,7 @@ ds-table + .pad { border-top: 1px solid var(--line); }
 /* --- Tables ----------------------------------------------------------------- */
 
 /* ds-table draws them. In a card, the text of the outer columns lines up with the card's. */
+.snug [data-ds-table] > * > tr > * { min-inline-size: 5rem; }   /* many short columns: Taproot's 8rem each is too wide */
 .card [data-ds-table] > * > tr > :first-child { padding-inline-start: 20px; }
 .card [data-ds-table] > * > tr > :last-child { padding-inline-end: 20px; }
 @container (max-width: 40rem) {

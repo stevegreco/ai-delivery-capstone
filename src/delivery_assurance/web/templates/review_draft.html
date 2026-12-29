@@ -146,7 +146,6 @@
   <details class="plain"{% if refused and not editing %} open{% endif %}><summary class="b">Reject it instead</summary>
   {% endif %}
 
-  {# Native buttons: ds-button has no name or value, and the server needs to know which one was chosen. #}
   <form method="post" action="{{ filters.url(draft_url ~ "/decide") }}" class="col g12"{% if d.verdict == "fix" %} style="padding-top: 12px"{% endif %}>
     <input type="hidden" name="seen" value="{{ seen }}">
     <ds-text-area label="{{ "Why close it?" if d.in_the_way else "What did you check?" }}" name="note" rows="2"{% if look_at or d.in_the_way %} required{% endif %}
