@@ -104,6 +104,18 @@ claude mcp add --scope user delivery-assurance -- uv run --directory "$PWD" mcp-
 
 More to ask: [mcp_app/README.md](../mcp_app/README.md#things-to-ask).
 
+## The skill
+
+The server also offers a skill, `release-readiness`, which explains what the decisions and rules mean. Everything works without it.
+
+| Where | Does it load? |
+|---|---|
+| Claude Code, with the server added by `claude mcp add` | Yes, from version 2.1.332. Type `/delivery-assurance:release-readiness`, or ask about a release |
+| A server listed in `claude_desktop_config.json` | No, by [Claude Code's documentation](https://code.claude.com/docs/en/mcp) |
+| `claude -p` | No |
+
+If it doesn't appear in Claude Code, check that `ANTHROPIC_BASE_URL` isn't set.
+
 ## What a new database doesn't have
 
 The source data is in the repository. AI drafts, a person's decisions and the AI's clarity ratings are not: they live only in the database where they were made. So on a new one:

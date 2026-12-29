@@ -1,6 +1,6 @@
 # ADR 0014: Using the app from an AI assistant
 
-- **Status:** Proposed. D1–D5 are Steve's decisions of 2026-12-29. D6 is his of the same day, after his first try. B1–B7 are choices Claude made while building and wait for Steve's approval
+- **Status:** Proposed. D1–D5 are Steve's decisions of 2026-12-29. D6 is his of the same day, after his first try. B1–B8 are choices Claude made while building and wait for Steve's approval
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-18 (use the app from Claude)
@@ -34,6 +34,7 @@ Choices made while building:
 | B5 | A test run started by an assistant can't be continued by our paid model | The person approved a run, not a cost. The run stays `APPROVED` until the assistant explains it. This is a check in `agent_runs.py`, outside the UI |
 | B6 | Readiness, coverage, tracing, changes and risks work for every project. Drafts, reviews, test runs and document search work for REFERENCE only | The same limits as the web app |
 | B7 | What a view draws travels in the hidden part of the result (`_meta`), beside the ticket. Lookup tools have no view, and one `show` tool draws any of them on request. If an app drops the hidden part, the view asks for it again, for `show` tools only | See "What the first try showed" |
+| B8 | The server also offers a skill, `release-readiness`, which explains the decisions and rules. Anything the rules can state goes in a tool's reply first, and a skill never holds a protection | Not every app loads skills. In [our test](../../eval/readiness_skill/RESULTS.md) one added line in the tool did as much for correctness as the whole skill |
 
 ## What the first try showed
 

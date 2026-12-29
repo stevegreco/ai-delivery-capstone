@@ -114,7 +114,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <section id="results">
   <h2>Results</h2>
   <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
-<tr><td>Full test suite, Dec 29</td><td>921 passed, 1 skipped. 120 of them test this server</td></tr>
+<tr><td>Full test suite, Dec 29</td><td>928 passed, 1 skipped</td></tr>
 <tr><td>Readiness over MCP against the rules</td><td>Same decision in all five projects</td></tr>
 <tr><td>Coverage over MCP against the web page</td><td>Same numbers for 7 releases in five projects</td></tr>
 <tr><td>Made-up, empty and borrowed tickets</td><td>Refused by all four decision tools</td></tr>
@@ -137,6 +137,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="gotchas">
   <h2>Gotchas</h2>
+  <div class="gotcha"><h3>One line in a tool did as much as a whole skill</h3><p>We wrote a skill, a page of instructions the server hands to the model, to improve readiness answers. It did. Then we put its most useful fact in the tool's own reply.</p><p class="ev">Evidence: right answers were 16 of 18 without the skill, 18 of 18 with it, and 18 of 18 without it once the tool said what comes after the blockers. See <code>eval/readiness_skill/</code>.</p><p class="now"><b>Now:</b> if a rule can state it, the tool states it. The skill stays as background, because not every app loads skills.</p></div>
+
   <div class="gotcha"><h3>The model never got the text we wrote for it</h3><p>We put the view's data in <code>structuredContent</code>, thinking only the view would read it. The app gave it to the model instead of our text, so our wording and the marks that say "this is data, not instructions" were lost.</p><p class="ev">Evidence: in the first real session, one readiness reply reached the model as 74,486 characters of JSON.</p><p class="now"><b>Now:</b> the data travels in the hidden part, the text is about 2,800 characters, and a test fails if a reply fills <code>structuredContent</code>.</p></div>
 
   <div class="gotcha"><h3>Three lookups drew three panels</h3><p>A tool that is tied to a view draws it on every call, even when the model only wanted a fact.</p><p class="ev">Evidence: "Is R26.10 ready, and what would unblock it?" left three views and a long answer that repeated them.</p><p class="now"><b>Now:</b> lookups have no view, <code>show</code> draws one on request, and readiness is one card instead of 81 rows.</p></div>
