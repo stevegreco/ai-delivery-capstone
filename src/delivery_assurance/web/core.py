@@ -19,10 +19,11 @@ from sqlalchemy import Connection, Engine, text
 from delivery_assurance.ac_generation import PLACEHOLDER
 from delivery_assurance.agent_runs import count_waiting
 from delivery_assurance.db import get_engine
+from delivery_assurance.readiness import Readiness, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import ac_rows, stale_approvals, test_rows
 from delivery_assurance.traceability import run_sql
-from delivery_assurance.web.nav import NAV, current
+from delivery_assurance.web.nav import NAV, current, guided_href
 from delivery_assurance.web.palettes import PALETTES
 
 # Drafting, review, Ask and the test agent work on this project only (W8-09). The project's own
@@ -124,6 +125,13 @@ def known_project(request: Request, project: str, conn: Connection = Depends(db)
         raise HTTPException(404, f"unknown project {project}")
     request.state.project = found
     return project
+
+
+def release_or_404(conn: Connection, release: str, project: str) -> Readiness:
+    try:
+        return assess(conn, release, project)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 PROJECT_COOKIE = "project"
@@ -343,4 +351,4 @@ templates.env.filters["gaps"] = mark_gaps
 templates.env.globals.update(badge=lambda s: BADGE.get(s, "default"), label=label, shorten=shorten,
                              href_for=href_for, in_project=in_project, is_reference=is_reference,
                              app_file=app_file, taproot_url=taproot_url,
-                             nav=NAV, nav_current=current, palettes=PALETTES)
+                             nav=NAV, nav_current=current, guided_href=guided_href, palettes=PALETTES)

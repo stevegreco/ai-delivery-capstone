@@ -1,0 +1,22 @@
+{# What changes while a run goes. draft_run.js replaces each element that has an id, when it differs. #}
+{% from "guided/bits.html" import go, price, spent %}
+{% from "icons.html" import icon %}
+{% set WORDS = {"DONE": "Done", "RUNNING": "Now", "FAILED": "Failed", "INTERRUPTED": "Stopped here", "WAITING": "", "NOT_RUN": "Not done"} %}
+<section class="col g24" data-state="{{ run.state }}" data-next="{{ on }}" data-said="{{ said }}">
+  <div class="col" id="run-now">
+    {% if run.going %}<h1>AI is {{ "drafting tests" if run.kind == "test" else "rewriting the criterion" }}</h1>
+    <p class="lead mut">You can leave. It carries on, and nothing it writes counts until you approve it.</p><noscript><p>Reload the page to see how far it is.</p></noscript>
+    {% if run.stopping %}<p>It stops before the next paid step.</p>
+    {% elif run.stop_too_late %}<p>It had already started its last paid step, so it finishes and saves its drafts.</p>
+    {% elif run.can_stop %}<form method="post" action="{{ at }}/runs/{{ run.id }}/stop" class="row"><ds-button type="submit" variant="secondary">Stop</ds-button><span class="sm mut">If you stop, no drafts are saved. What ran so far is still paid for.</span></form>{% endif %}
+    {% elif run.state == "DONE" and not left %}<h1>This run is finished</h1><p class="lead mut">None of its drafts waits for you. They were decided, or a newer run replaced them.</p><div>{{ go("See what’s next", on, true) }}</div>
+    {% elif run.state == "DONE" %}<h1>{{ left }} draft{{ "s are" if left != 1 else " is" }} ready for you</h1><div>{{ go("Check the first one", on, true) }}</div>
+    {% else %}<h1>{{ ended }}</h1><p class="lead">{{ run.error }}</p><div>{{ go("Check the drafts" if left else "See what’s next" if run.drafts else "See the price of a new try", on, true) }}</div>{% endif %}
+  </div>
+  <ol class="path">{% for s in run.steps %}
+    <li id="step-{{ s.key }}"{% if s.state == "RUNNING" %} aria-current="step"{% endif %}><span class="who {{ {"DONE": "yes", "FAILED": "no", "INTERRUPTED": "wait"}.get(s.state, "") }}">{% if s.state == "RUNNING" %}{{ icon("spin", 14, "rot") }}{% endif %}{{ WORDS[s.state] or loop.index }}</span>
+      <div class="col g4"><h3>{{ s.title }}</h3><p class="mut">{{ s.outcome or about[s.key] }}</p></div>
+      <span class="p sm mut">{% if s.seconds is not none and s.state != "RUNNING" %}{{ s.seconds }} s{% endif %}</span></li>
+  {% endfor %}</ol>
+  <p class="sm mut" id="run-facts">{{ "Spent so far: " if run.going else "Spent: " }}{{ spent(run.cost_usd) }}{% if run.going %}, of {{ price(kind.cost) }}{% endif %}</p>
+</section>

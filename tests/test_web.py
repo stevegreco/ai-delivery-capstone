@@ -415,7 +415,7 @@ def test_an_answer_shows_its_claims_and_links_each_citation_to_its_passage(monke
     """The paid step with a stand-in for the model, so nothing is spent."""
     from types import SimpleNamespace as Made
 
-    from delivery_assurance.web import app as web
+    from delivery_assurance.web import ask as web
 
     call = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=None, call_id=1, prompt_version="p@v1")
     def fake(pack, *args, **kwargs):
@@ -594,7 +594,7 @@ def test_ask_points_to_the_records_a_question_names_before_anyone_pays():
 def test_an_answer_with_no_claims_does_not_look_checked(monkeypatch):
     from types import SimpleNamespace as Made
 
-    from delivery_assurance.web import app as web
+    from delivery_assurance.web import ask as web
 
     call = Made(model="m", input_tokens=1, output_tokens=1, latency_ms=1, cost_usd=None, call_id=1, prompt_version="p@v1")
     monkeypatch.setattr(web, "ground", lambda pack, **kw: Made(

@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08, the redesigns, and W8-09 and W8-13 to W8-16 · updated Dec 28</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08, the redesigns, W8-09, and W8-13 to W8-17 · updated Dec 29</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
   <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The redesign (#47, #51) then rebuilt the pages for people who don't know the data model. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -154,6 +154,19 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td class="mono">/draft/runs/10</td><td>Each drafting step as it happens. You can leave and come back</td><td class="mono">drafting_runs.py</td></tr>
     </tbody>
   </table></div>
+  <h3>A guided view beside the records (W8-17)</h3>
+  <p>The pages above show every record and leave the order to you. The guided view, under <code>/guided</code>, shows one decision at a time and says who acts: AI, you, or a fixed rule. The pages above are now called Records, and a switch leads from either view to the same thing in the other. Guided has no readiness, coverage or approval rules of its own.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Page</th><th>What it shows</th><th>Where the content comes from</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">/guided/p/REFERENCE/R26.10</td><td>The next decision, and how many blockers you can clear against how many need a team</td><td class="mono">web/guided/next_steps.py, over the readiness rules</td></tr>
+      <tr><td class="mono">…/decide/T72</td><td>One draft beside the rule it must prove, with approve, change and reject</td><td class="mono">The review functions behind uv run review</td></tr>
+      <tr><td class="mono">…/plan</td><td>Every step left, marked AI or You, with a price on each paid one</td><td class="mono">next_steps.py</td></tr>
+      <tr><td class="mono">…/trail/AC-0066-G1</td><td>First wording, AI's rating, the rewrite and the person who approved it</td><td>Saved ratings, drafts and reviews</td></tr>
+      <tr><td class="mono">…/trust</td><td>What AI may do, and how well it did when tested</td><td class="mono">eval/results/</td></tr>
+    </tbody>
+  </table></div>
+  <p>It also covers changed rules, Ask, accepting a risk, past decisions and the test agent's approval.</p>
 </section>
 
 <section id="decisions">
@@ -192,6 +205,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Which pages know other projects (W8-09)</td><td>Releases, items, changes and traceability. Drafting, review, Ask and the agent stay on the reference project</td><td>Everything for every project</td><td>The documents and the review rules belong to the reference project</td></tr>
       <tr><td>Where agent approval happens (W8-15, amends ADR 0013)</td><td>In the app too. The waiting run is saved and expires after 24 hours</td><td>The command line only</td><td>A person can decide later. The checks run again at approval, because the data may have changed</td></tr>
       <tr><td>While drafting runs (W8-16, replaces D3 above)</td><td>A thread in the app, with every step saved</td><td>A job queue service</td><td>One user, one machine and runs under a minute. A queue's automatic retry could also pay twice</td></tr>
+      <tr><td>Who picks the next step (W8-17)</td><td>Fixed rules: blockers first, then the cheapest step</td><td>A model that writes the plan</td><td>The path to a tested requirement never changes order. A model would cost a call, could miss a step and would need its own evaluation</td></tr>
+      <tr><td>Accepting a risk (W8-17)</td><td>In the app too, with a name and a reason. Never for an S1 defect</td><td>The command line only</td><td>Without it a person can't take an S2 defect any further</td></tr>
+      <tr><td>Old tests that were never activated (W8-17)</td><td>Draft new ones from the approved criterion</td><td>A button that activates the old test</td><td>Activating is a new kind of approval and would need its own record</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -264,6 +280,20 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <div class="limit"><b>What it doesn't show:</b> that people find the new pages easier. Nobody outside the project has tried them, and no screen reader was used. The approvals were Claude's, on a copy.</div>
+  <h3>The guided view</h3>
+  <p>Checked on Dec 29 on a copy of the database, with real AI calls. Total cost: $0.1213.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Step on R26.10</th><th class="num">Cost</th><th>What happened</th></tr></thead>
+    <tbody>
+      <tr><td>Rewrite <code>AC-0203</code></td><td class="num">$0.0221</td><td>A draft with two marked blanks where no source gives the value</td></tr>
+      <tr><td>Draft tests for three criteria</td><td class="num">$0.0978</td><td>5, 5 and 3 drafts. Each estimate was about $0.04</td></tr>
+      <tr><td>Stop a run</td><td class="num">$0.0000</td><td>It ended before its first call and saved no drafts</td></tr>
+      <tr><td>Ask one question</td><td class="num">$0.0007</td><td>3 of 3 sentences supported by their sources</td></tr>
+      <tr><td>One test agent run</td><td class="num">$0.0006</td><td>Paused, approved, and reported a replayed failure</td></tr>
+    </tbody>
+  </table></div>
+  <p>Blockers fell from 9 to 6, and the ones a person can clear from 4 to 1. The other 5 need a team.</p>
+  <div class="limit"><b>What it doesn't show:</b> that R26.10 can ship. It can't, because <code>DEF-0010</code> is an open S1. The approvals were Claude's, to test the path, not to judge the drafts. <code>R27.01</code> does reach REVIEW_REQUIRED in a test, but no loaded release can reach READY.</div>
 </section>
 
 <section id="code">
@@ -289,6 +319,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>The guard on the dataset and .env</td><td class="mono">.claude/settings.json, .claude/hooks/protect_files.py, tests/test_protect_files.py</td></tr>
       <tr><td>Reasons and gaps as rows with a next step</td><td class="mono">src/delivery_assurance/web/reasons.py</td></tr>
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
+      <tr><td>The guided view (W8-17)</td><td class="mono">src/delivery_assurance/web/guided/, templates/guided/, static/guided.css, tests/test_web_guided*.py</td></tr>
       <tr><td>Draft with AI hub</td><td class="mono">templates/draft_hub.html, review_queue.requirement_standing()</td></tr>
     </tbody>
   </table></div>
@@ -416,6 +447,18 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">Evidence: the page's job list read <code>LLM_MODEL</code>; the classifier now reads <code>LLM_MODEL_AC_CLASSIFIER</code>.</p>
     <p class="now"><b>Now:</b> the page reads the classifier's own setting and ADR 0007's amendment.</p>
   </div>
+  <div class="gotcha">
+    <h3>A failed check on Stop ended a paid run</h3>
+    <p>A drafting run looks for a Stop request before each paid step. The first version let a database error in that look-up end the run, so work already paid for would have been lost.</p>
+    <p class="ev">Evidence: <code>test_a_missed_progress_update_does_not_end_a_paid_run</code> failed as soon as Stop was added.</p>
+    <p class="now"><b>Now:</b> a look-up that fails is logged and counts as "no request".</p>
+  </div>
+  <div class="gotcha">
+    <h3>The rules were shared, but the sentences weren't</h3>
+    <p>Guided used the same rules as Records, and its tests passed. An independent review agent still found pages that said more than the records support.</p>
+    <p class="ev">Evidence: <code>AC-0008</code>'s trail said "Someone has to run the test" although <code>TC-0006</code> had run and failed. The same wording was wrong for 26 criteria. The review had 14 findings in all.</p>
+    <p class="now"><b>Now:</b> all 14 are fixed, with tests for failed, blocked, undated and unchecked cases. Sharing a rule doesn't check the words written around it.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -438,6 +481,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Two projects both have a <code>CR-901</code>. What stops one project's row from appearing as evidence in the other?</li>
     <li>An agent run waits overnight for approval. What could change in that time, and what does the app check before it runs anything?</li>
     <li>The server restarts halfway through a drafting run. What is lost, what is kept, and why doesn't the run start again by itself?</li>
+    <li>Guided and Records show the same release. How would you prove that they can't disagree about whether it may ship?</li>
+    <li>The plan page looks like an agent's plan, but no model wrote it. What would have to change in the product before a model-written plan was worth its cost and its evaluation?</li>
+    <li>Someone presses Stop while a model call is in flight. What is paid, what is saved, and why not cancel the call?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>

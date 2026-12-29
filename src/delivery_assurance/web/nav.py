@@ -3,6 +3,7 @@ project starts with /p/{project}, and its link leads to the project being looked
 
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,33 @@ NAV = [
         Link("Projects", "/projects", "project"),
     ]),
 ]
+
+
+# Records page -> the same thing in the Guided view (W8-17). {at} is the release looked at.
+GUIDED = [(re.compile(pattern), to) for pattern, to in [
+    (r"/review/(T?\d+)", "{at}/decide/{0}"),
+    (r"/review/history", "{at}/decisions"),
+    (r"/quality", "{at}/trust"),
+    (r"/p/[^/]+/changes", "{at}/changes"),
+    (r"/p/[^/]+/changes/([^/]+)", "{at}/changes/{0}"),
+    (r"/p/[^/]+/items/(AC-[^/]+|[^/]+-AC\d+)", "{at}/trail/{0}"),
+    (r"/agent", "{at}/agent"),
+    (r"/agent/(\d+)", "{at}/agent/{0}"),
+    (r"/draft/runs/(\d+)", "{at}/runs/{0}"),
+    (r"/draft/(ac|test)/([^/]+)", "{at}/draft/{0}/{1}"),
+]]
+
+
+def guided_href(path: str, project: str, release: str) -> str:
+    """Where the switch in the sidebar leads: the same thing in Guided, else the release, else the
+    list of releases."""
+    start = f"/guided/p/{project}"
+    at = f"{start}/{quote(release, safe='')}" if release else start
+    if release:
+        for pattern, to in GUIDED:
+            if found := pattern.fullmatch(path):
+                return to.format(*(quote(g, safe="") for g in found.groups()), at=at)
+    return at
 
 
 def current(path: str) -> Link | None:

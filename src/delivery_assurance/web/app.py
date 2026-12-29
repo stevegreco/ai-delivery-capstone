@@ -10,24 +10,23 @@ from dataclasses import dataclass
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance.grounding import Grounded, build_pack, ground
 from delivery_assurance import agent_runs, readiness_summary
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
                                              requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
-from delivery_assurance.web import (agent_pages, changes, drafting, explore, golden_pages, items, projects, quality,
+from delivery_assurance.web import (agent_pages, ask, changes, drafting, explore, golden_pages, items, projects, quality,
                                     reasons, reviews, runs, summary_update)
-from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db, engine,
-                                         from_this_app, href_for, in_project, known_project, page, read_form,
-                                         taproot_url, templates)
+from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, work as guided_work
+from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
+                                         from_this_app, href_for, in_project, known_project, page,
+                                         release_or_404, taproot_url, templates)
 
 app = FastAPI(title="Delivery assurance: reviewer view")
 app.mount("/static/app", StaticFiles(directory=HERE / "static"), name="app_static")
@@ -43,7 +42,11 @@ app.include_router(golden_pages.router)   # before reviews, whose /review/{ref} 
 app.include_router(reviews.router)
 app.include_router(runs.router)
 app.include_router(quality.router)
+app.include_router(ask.router)
 app.include_router(summary_update.router)
+app.include_router(guided_work.router)
+app.include_router(guided_read.router)
+app.include_router(guided_agent.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too
@@ -64,7 +67,8 @@ def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
     """Errors as a page with a way back, instead of raw JSON. The status code is kept."""
     project = getattr(request.state, "project", REFERENCE)
     SHOWN.set((project.key, frozenset()))
-    return templates.TemplateResponse(request, "error.html", {"error": exc, "site": {"project": project}},
+    name = "guided/error.html" if request.url.path.startswith("/guided") else "error.html"
+    return templates.TemplateResponse(request, name, {"error": exc, "site": {"project": project}},
                                       status_code=exc.status_code, headers=exc.headers)
 
 
@@ -160,13 +164,6 @@ def rule_results(result: Readiness) -> list[dict]:
         worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
     return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
             for name, rule in RULES.items()]
-
-
-def release_or_404(conn: Connection, release: str, project: str) -> Readiness:
-    try:
-        return assess(conn, release, project)
-    except ValueError as e:
-        raise HTTPException(404, str(e)) from e
 
 
 def stored_summary(conn: Connection, result: Readiness, project: str) -> dict | None:
@@ -302,44 +299,6 @@ def item_page(request: Request, item: str, project: str = Depends(known_project)
     if "trail" in context:      # what a run would cost, beside the link that leads to its free preview
         context["draft_cost"] = drafting.KINDS["test"].cost
     return page(request, "item.html", conn, **context)
-
-
-# --- Ask: grounded answers (W5-01), in two steps so retrieval is visible on its own ---
-
-@app.get("/ask", response_class=HTMLResponse)
-def ask(request: Request, q: str = "", archived: bool = False, conn: Connection = Depends(db)):
-    """Step 1, free: the evidence pack the search finds. No model call.
-
-    A GET, so a search can be bookmarked and reloaded at no cost.
-    """
-    pack = build_pack(conn, q, include_archived=archived) if q.strip() else None
-    return page(request, "ask.html", conn, q=q, archived=archived, pack=pack, grounded=None,
-                named=items.named_in(conn, q, PROJECT))
-
-
-@app.post("/ask", response_class=HTMLResponse)
-async def ask_answer(request: Request):
-    """Step 2, paid: answer from the pack, check citations, judge support (1-2 calls).
-
-    A POST, so reloading the page asks before paying again.
-    """
-    form = await read_form(request)
-    q = form.get("q", "").strip()
-    archived = form.get("archived") == "true"
-    if not q:
-        raise HTTPException(400, "Enter a question.")
-    grounded = await run_in_threadpool(answer_question, q, archived)
-    with engine().connect() as conn:
-        return page(request, "ask.html", conn, q=q, archived=archived, pack=grounded.pack,
-                    named=items.named_in(conn, q, PROJECT), grounded=grounded, verdicts={v.claim: v for v in grounded.verdicts},
-                    calls=[c for c in (grounded.answer_call, grounded.judge_call) if c])
-
-
-def answer_question(q: str, archived: bool) -> Grounded:
-    """The same flow as `uv run ground`: pack, answer, check, judge, record."""
-    with engine().connect() as conn:
-        pack = build_pack(conn, q, include_archived=archived)
-    return ground(pack, engine=engine())
 
 
 def main() -> None:

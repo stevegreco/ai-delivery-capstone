@@ -272,23 +272,47 @@ def draft(request: Request, ref: str, filters: Filters = Depends(), recorded: in
 def decide(request: Request, ref: str, filters: Filters = Depends(), form: dict = Depends(read_form),
            begin=Depends(writer), conn: Connection = Depends(db)):
     """Approve or reject, through the same functions as the command line. Then the next draft."""
-    def act(tx: Connection, d: Draft, reviewer: str) -> int:
-        if form.get("action") == "approve":
-            return (approve_test if d.kind == "test" else approve)(tx, d.state.id, reviewer, note(form))[0]
-        if form.get("action") == "reject":
-            return (reject_test if d.kind == "test" else reject)(tx, d.state.id, reviewer, note(form))
-        raise ReviewError("choose approve or reject")
-    return record(request, ref, filters, form, begin, conn, act, advance=True)
+    return record(request, ref, filters, form, begin, conn, choose, advance=True)
 
 
 @router.post("/{ref}/edit", response_class=HTMLResponse)
 def edit_text(request: Request, ref: str, filters: Filters = Depends(), form: dict = Depends(read_form),
               begin=Depends(writer), conn: Connection = Depends(db)):
     """Save new text. The free checks run again; the draft still needs a decision."""
-    def act(tx: Connection, d: Draft, reviewer: str) -> int:
-        changes = changed_fields(d, form)
-        return (edit_test if d.kind == "test" else edit)(tx, d.state.id, reviewer, note(form), **changes)[0]
-    return record(request, ref, filters, form, begin, conn, act)
+    return record(request, ref, filters, form, begin, conn, change)
+
+
+def choose(tx: Connection, d: Draft, reviewer: str, form: dict) -> int:
+    """Approve or reject, as the form says."""
+    if form.get("action") == "approve":
+        return (approve_test if d.kind == "test" else approve)(tx, d.state.id, reviewer, note(form))[0]
+    if form.get("action") == "reject":
+        return (reject_test if d.kind == "test" else reject)(tx, d.state.id, reviewer, note(form))
+    raise ReviewError("choose approve or reject")
+
+
+def change(tx: Connection, d: Draft, reviewer: str, form: dict) -> int:
+    """Save the text in the form."""
+    changes = changed_fields(d, form)
+    return (edit_test if d.kind == "test" else edit)(tx, d.state.id, reviewer, note(form), **changes)[0]
+
+
+def save_decision(ref: str, form: dict, begin, act) -> int:
+    """Both views record a decision here: `act` is choose or change. One transaction on a locked
+    draft. ReviewError: refused, and nothing was written."""
+    reviewer = reviewer_in(form)
+    if not reviewer:
+        raise ReviewError("enter your name, so the decision is on record as yours")
+    with begin() as tx:
+        lock(tx, ref)
+        if form.get("seen") != last_decision(tx, ref):
+            raise ReviewError("someone recorded a decision on this draft after you opened it. "
+                              "Read it again before deciding")
+        return act(tx, load_draft(tx, ref), reviewer, form)
+
+
+def why_refused(e: ReviewError) -> str:
+    return str(e).replace(" (--note)", "")      # a command-line option; the page has a field
 
 
 def note(form: dict) -> str | None:
@@ -323,24 +347,15 @@ def record(request: Request, ref: str, filters: Filters, form: dict, begin, conn
     target = ref
     if advance:               # found first: once decided, this draft has no place in the queue
         target = place(conn, opened, filters).next
-    reviewer = reviewer_in(form)
     try:
-        if not reviewer:
-            raise ReviewError("enter your name, so the decision is on record as yours")
-        with begin() as tx:
-            lock(tx, ref)
-            if form.get("seen") != last_decision(tx, ref):
-                raise ReviewError("someone recorded a decision on this draft after you opened it. "
-                                  "Read it again before deciding")
-            decision = act(tx, load_draft(tx, ref), reviewer)
+        decision = save_decision(ref, form, begin, act)
         response = RedirectResponse(
             filters.url(f"/review/{target}" if target else "/review", recorded=decision), status_code=303)
     except ReviewError as e:
-        refused = str(e).replace(" (--note)", "")      # a command-line option; the page has a field
-        response = draft_page(request, conn, load_draft(conn, ref), filters, refused=refused, form=form,
+        response = draft_page(request, conn, load_draft(conn, ref), filters, refused=why_refused(e), form=form,
                               editing=request.url.path.endswith("/edit"))
         response.status_code = 409
-    remember_reviewer(response, reviewer)
+    remember_reviewer(response, reviewer_in(form))
     return response
 
 
@@ -357,11 +372,9 @@ def last_decision(conn: Connection, ref: str) -> str:
     return str(rows[0]["id"] if rows else 0)
 
 
-def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
-               recorded: int | None = None, refused: str | None = None, form: dict | None = None,
-               editing: bool = False) -> HTMLResponse:
-    s, form = d.state, form or {}
-    history = decisions(conn, (d.kind, s.id))
+def facts(conn: Connection, d: Draft) -> dict:
+    """What a draft rests on, for a page that shows it: both views use the same."""
+    s, history = d.state, decisions(conn, (d.kind, d.state.id))
     source = conn.execute(text("""
         SELECT a.criterion, a.status FROM acceptance_criterion a
         JOIN requirement r ON r.id = a.requirement_id JOIN project p ON p.id = r.project_id
@@ -370,11 +383,17 @@ def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
     made = {"verdict": s.verdict, "reasons": []} if d.kind == "test" else dict(conn.execute(text(
         "SELECT verdict, classifier_reasons AS reasons FROM ac_candidate WHERE id = :id"),
         {"id": s.id}).mappings().one())
-    req_title = items.titles(conn, [s.requirement], s.project).get(s.requirement, "")
-    return page(request, "review_draft.html", conn, d=d, s=s, source=source, req_title=req_title,
-                made=made, cited=d.cited,
-                passages=resolve(conn, s.project, d.cited),
-                history=history, seen=history[0]["id"] if history else 0, refused=refused, form=form,
+    return {"d": d, "s": s, "source": source, "made": made, "cited": d.cited,
+            "req_title": items.titles(conn, [s.requirement], s.project).get(s.requirement, ""),
+            "passages": resolve(conn, s.project, d.cited), "history": history,
+            "seen": history[0]["id"] if history else 0, "look_at": d.look_at(made["verdict"])}
+
+
+def draft_page(request: Request, conn: Connection, d: Draft, filters: Filters,
+               recorded: int | None = None, refused: str | None = None, form: dict | None = None,
+               editing: bool = False) -> HTMLResponse:
+    s, form = d.state, form or {}
+    return page(request, "review_draft.html", conn, **facts(conn, d), refused=refused, form=form,
                 editing=editing and s.status == "DRAFT" and d.verdict != "reject",
-                look_at=d.look_at(made["verdict"]), filters=filters, place=place(conn, d, filters), done=just_recorded(conn, recorded),
+                filters=filters, place=place(conn, d, filters), done=just_recorded(conn, recorded),
                 reviewer=form.get("reviewer") or remembered_reviewer(request))

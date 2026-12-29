@@ -101,8 +101,23 @@ This replaces "The page waits" and "That last check lives in the app's memory" i
 
 ## Amendment, 2026-12-28: Taproot's own parts, and a palette switcher
 
-*Requested by Steve, 2026-12-28. He hasn't reviewed this wording yet.* It replaces "Tidal is the only palette" and "Changes to Taproot are in one file" in the W8-13 amendment above.
+*Requested by Steve, 2026-12-28. Wording approved by Steve, 2026-12-29.* It replaces "Tidal is the only palette" and "Changes to Taproot are in one file" in the W8-13 amendment above.
 
 - **Taproot moved to web components 0.5 and tokens 0.6.** They answer most of the gaps the redesign found: sans headings, a selected color, neutral palettes, a table, a meter, a row of fields, and a button that can send a value. The app uses these and no longer has its own.
 - **Seven palettes to choose from.** Colors, at the foot of the sidebar, lists Taproot's six palettes and its default colors. Tidal and light stay the defaults, and the browser remembers each choice. The list is `web/palettes.py`, because Taproot exports none; a test checks it against the package.
 - **The overrides file sets no color,** so each palette looks the way Taproot made it. Two things are left in it: links in the brand color, and a 44px touch height on phones.
+
+## Amendment, 2026-12-29: a guided view beside the records (W8-17)
+
+*Decided by Steve, 2026-12-29: the points marked "Decided". The rest are build choices by Claude. Wording approved by Steve, 2026-12-29.*
+
+The app has a second view under `/guided`. It shows one decision at a time. The existing pages, now called Records, stay the front door, and a switch leads from either view to the same thing in the other.
+
+- **One set of rules.** Guided has no readiness, coverage or approval logic of its own. Its pages call the functions the Records pages and the commands use, so every guard holds in both.
+- **Fixed rules pick the next step (decided).** What blocks the release comes first, then the cheapest step: drafts that wait, then a criterion ready for a test, then a criterion too vague to test. Among several criteria the clearest one goes first, by its saved label. That label only sets the order; it clears nothing.
+- **Fixed rules write the plan (decided).** The path to a tested requirement always has the same order, so a plan is only where in it each requirement stands. Every paid step has its own click and price, and every draft stops at a person. Rejected: a model that writes the plan. It could take a request in words, but it would cost a call each time, could miss or invent a step, and would need an evaluation of its own.
+- **Ask keeps its rule (decided).** A question that names an ID gets links to the records, free. Any question can get a paid answer from the policies. No model routes it.
+- **A person can accept a risk in the app (decided).** It calls the function behind `uv run accept-risk`, with a name and a reason. An S1 defect can never be accepted. The page can also withdraw an acceptance, which that function already allowed (build choice).
+- **Old tests stay inactive (decided).** Where people wrote tests that nobody made active, Guided offers newly drafted ones. Rejected: a button that activates an old test, because it is a new kind of approval that needs its own record.
+- **A drafting run can be stopped (build choice).** Stop takes effect before the next paid step. A call that was already sent is finished and paid for, and no drafts are saved. The request is kept in a table of its own, `drafting_stop`.
+- **Drafting, Ask and the test agent still work on the reference project only.** Guided says so on the other projects.

@@ -435,3 +435,13 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 28, by Steve):** supporting tier; drafting runs in the background inside the app, with an ADR 0008 amendment and no new service.
 - **Done when:** the steps shown are the run's real steps, a failed step says what failed, and closing or reloading the page neither loses the run nor pays twice.
 - **Check yourself:** What happens to a run if the server restarts halfway through?
+
+### W8-17 · A guided view beside the records
+`week-8` `build`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** The existing screens show every record and leave the order to the person. A first-time user needs the next decision, with its reasons, and one place that says who does what ([ADR 0008](../adr/0008-ui-stack.md), W8-17 amendment).
+- **Learn:** Putting a person's decisions in order without letting AI choose them, and giving two views of one set of rules.
+- **Do:** Add a second view under `/guided`: one next step for a release, a page for each decision, the plan for what is left, the trail behind a criterion, a changed rule, an answer, what AI may do, and the test agent's approval. The existing screens stay as they are, with a switch between the two.
+- **Decided (Dec 29, by Steve):** fixed rules pick the next step and write the plan; Ask keeps its fixed rule; a person may accept a risk in the app under the command's rules; a requirement whose old tests were never made active gets newly drafted tests, and there is no button to activate the old ones.
+- **Done when:** a person can take a release from blocked through each decision that is theirs to its end state, switch to the records at any point and see the same facts, and nothing else on the existing screens has changed.
+- **Check yourself:** Who picked the step you are looking at, and how would you prove that both views agree?

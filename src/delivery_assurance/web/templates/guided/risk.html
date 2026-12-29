@@ -1,0 +1,30 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import go, your_name, alert %}
+{% set withdraw = acceptance %}
+{% block title %}{{ "An accepted risk" if withdraw else "Accept a risk" }}{% endblock %}
+{% block content %}
+{% if refused %}{% call alert("Not recorded", "danger", true) %}{{ refused[0] | upper }}{{ refused[1:] }}.{% endcall %}{% endif %}
+<div class="col"><p class="mut">{% if reason.requirement %}{{ reason.requirement }}, {{ title.get(reason.requirement, "") | plain }}{% else %}{{ site.release }}{% endif %}</p>
+  <h1>{% if withdraw %}This risk is accepted. Is that still right?{% elif allowed %}Ship {{ site.release }} with this problem in it?{% else %}Nobody can accept this one{% endif %}</h1></div>
+<section class="focus">
+  <div class="row sp"><h2>{{ "It has no active test" if reason.rule.startswith("UNCOVERED") else row.what }}</h2><a class="id" href="{{ records }}">{{ reason["item"] }}</a></div>
+  {% if title.get(reason["item"]) and reason["item"] != reason.requirement %}<p>{{ title[reason["item"]] }}</p>{% endif %}
+  {% if row.owner %}<p class="mut">{{ row.owner }} has it.</p>{% endif %}
+  {% if withdraw %}
+  <blockquote class="plainbox col g4"><p>{{ acceptance.reason }}</p><p class="sm mut">Accepted by {{ acceptance.accepted_by }}, {{ acceptance.recorded_at | human_day }} ({{ acceptance.id }})</p></blockquote>
+  {% endif %}
+  {% if withdraw or allowed %}
+  <p>{% if withdraw %}<span class="b">If you withdraw it:</span> it blocks {{ site.release }} again.{% else %}<span class="b">If you accept it:</span> it stops blocking {{ site.release }}. The problem stays, and the release can only ever be “ready with accepted risk”.{% if others > 0 %} {{ others | words(true) }} other thing{{ "s" if others > 1 }} still block{{ "s" if others == 1 }} it.{% endif %}{% endif %}</p>
+  <form method="post" class="col g16 once">
+    <input type="hidden" name="action" value="{{ "withdraw" if withdraw else "accept" }}">
+    <ds-text-area label="{{ "Why isn’t it acceptable any more?" if withdraw else "Why is it acceptable?" }}" name="note" rows="3" required hint="{{ "Goes on record." if withdraw else "What protects users until it’s fixed? This goes on record." }}" value="{{ form.get("note", "") }}"></ds-text-area>
+    {{ your_name(reviewer) }}
+    <div class="row"><ds-button type="submit" variant="{{ "secondary" if withdraw else "primary" }}">{{ "Withdraw it" if withdraw else "Accept this risk" }}</ds-button><a class="lk" href="{{ at }}">{{ "Leave it" if withdraw else "Don’t accept it" }}</a></div>
+  </form>
+  {% else %}
+  <p>{% if reason.rule == "OPEN_S1_DEFECT" %}It is a critical defect. The rules allow no exception, so it has to be fixed and closed.{% else %}The rules allow a person to accept only a high-severity defect, or a top-priority requirement without a test.{% endif %}</p>
+  <div>{{ go("Back to " ~ site.release, at) }}</div>
+  {% endif %}
+</section>
+<p class="sm mut">Only a person can accept a risk. AI never does.</p>
+{% endblock %}

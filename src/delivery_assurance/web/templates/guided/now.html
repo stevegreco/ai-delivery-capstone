@@ -1,0 +1,121 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import ai, go, price, pay, recorded, alert %}
+{% block title %}{{ site.release }}, the next decision{% endblock %}
+{% set mine, teams = work.blocking | length, work.teams | length %}
+{% set can = work.acceptable %}
+
+{% block content %}
+{% if refused %}{% call alert("Nothing was run", urgent=true) %}{{ refused }}{% endcall %}{% endif %}
+{% if done %}{{ recorded(done) }}{% endif %}
+{% if newly_accepted %}<div class="done" role="status"><p><span class="b">Risk accepted, under {{ newly_accepted.accepted_by }}’s name.</span> {{ newly_accepted.item }} no longer blocks {{ site.release }}. The defect or gap is still there.</p></div>{% endif %}
+
+<div class="col">
+{% if work.blocked %}
+  <h1>{{ site.release }} can’t ship yet</h1>
+  <p class="lead mut">{{ (work.blocked | words(true)) }} thing{{ "s block" if work.blocked != 1 else " blocks" }} it.
+    {% if mine %}You can clear {{ ("all of them" if mine == work.blocked and mine > 1 else "it" if mine == work.blocked else mine | words ~ " of them") }} here.
+    {%- else %}None of it can be cleared here.{% endif %}</p>
+{% elif result.decision == "REVIEW_REQUIRED" %}
+  <h1>Nothing blocks {{ site.release }}, but it needs a look</h1>
+  <p class="lead mut">The rules found things that a person should judge before it ships.</p>
+{% elif result.decision == "READY_WITH_RISK" %}
+  <h1>{{ site.release }} can ship, with {{ "an accepted risk" if work.accepted | length == 1 else "accepted risks" }}</h1>
+  <p class="lead mut">No rule blocks it. Read the {{ "risk" if work.accepted | length == 1 else "risks" }} below once more before you ship.</p>
+{% else %}
+  <h1>{{ site.release }} can ship</h1>
+  <p class="lead mut">No rule blocks it, and nothing needs a look. Shipping it is still a person’s call.</p>
+{% endif %}
+</div>
+
+{% if work.blocked %}
+<section aria-label="What blocks {{ site.release }}" class="gate"{% if not (mine and teams) %} style="grid-template-columns: 1fr"{% endif %}>
+  {% if mine %}<div class="col g6"><div class="segs" aria-hidden="true">{% for s in work.blocking %}<i{% if s != step %} class="off"{% endif %}></i>{% endfor %}</div>
+    <p class="sm"><span class="b">{{ mine }} you can clear</span></p></div>{% endif %}
+  {% if teams %}<div class="col g6"><div class="segs t" aria-hidden="true">{% for t in work.teams %}<i></i>{% endfor %}</div>
+    <p class="sm"><span class="b">{{ teams }} need{{ "s" if teams == 1 }} a team</span></p></div>{% endif %}
+</section>
+{% endif %}
+
+{% if step %}
+<section class="focus" aria-label="The next thing to do">
+  <div class="row sp"><h2>{{ step.title | plain }} has no active test</h2><span class="id mut">{{ step.requirement }}</span></div>
+  {% if step.kind in ("CHECK_TEST", "CHECK_AC") %}
+  {% set n, d = step.drafts | length, step.drafts[0] %}
+  <p>{{ n | words(true) }} {{ ("test" if step.kind == "CHECK_TEST" else "clearer criterion") if n == 1 else ("tests" if step.kind == "CHECK_TEST" else "clearer criteria") }} {{ "is" if n == 1 else "are" }} drafted and wait{{ "s" if n == 1 }} for you. {{ "The first one" if n > 1 else "It" }} {{ "checks this" if step.kind == "CHECK_TEST" else "says" }}:</p>
+  <div class="said col g6"><div>{{ ai() }}</div><p>{{ d.headline | gaps }}{{ "." if not d.headline.endswith(".") }}</p></div>
+  {% if d.verdict != "ready" %}<p class="sm mut">{{ d.why }}.</p>{% endif %}
+  <div class="row sp">{{ go(("Check the first " if n > 1 else "Check the ") ~ ("test" if step.kind == "CHECK_TEST" else "criterion"), at ~ "/decide/" ~ d.ref, true) }}
+  {% elif step.kind == "DRAFT_TEST" %}
+  <p>This criterion is approved, so AI can draft a test from it. You check the draft before it counts.</p>
+  <blockquote class="plainbox col g4"><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
+  {% if step.rejected %}<p class="sm">You turned down the last drafts from it, so new ones may not be better.</p>{% endif %}
+  {% if step.unclear %}<details class="more sm"><summary>AI finds this wording unclear</summary><div class="said col g6">{% for why in step.unclear %}<p>{{ why }}</p>{% endfor %}</div></details>{% endif %}
+  {% if step.tests %}<p class="sm mut">People wrote {{ step.tests | join(" and ") }} for it, but nobody made {{ "it" if step.tests | length == 1 else "them" }} active. {% if step.tests | length == 1 %}It doesn’t{% else %}They don’t{% endif %} count.</p>{% endif %}
+  {% else %}
+  <p>{% if step.others %}None of its {{ (step.others + 1) | words }} criteria is approved. One clear criterion is enough to go on, so start with {{ "the clearest" if step.clearest else "this one" }}:{% else %}Its only criterion isn’t approved yet, so start there:{% endif %}</p>
+  <blockquote class="plainbox col g4"><p>{{ step.criterion }}</p><p class="id mut">{{ step.ac }}</p></blockquote>
+  {% if step.unclear %}<div class="said col g6"><div>{{ ai("Found by AI") }}</div><p>{{ step.unclear[0] }}</p></div>{% endif %}
+  {% endif %}
+
+  {% if step.writes %}
+  {% set what = "a test" if step.writes == "test" else "it clearer" %}
+  {% if run %}
+  <p class="row g6" role="status">{{ icon("spin", 18, "rot") }} AI is working on it.</p>
+  <div class="row sp">{{ go("See how far it is", at ~ "/runs/" ~ run.id, true) }}
+  {% else %}
+  <div class="row sp"><div class="row">{{ pay(at, step.writes, step.ac, seen, ("Draft a test, " if step.writes == "test" else "Have AI rewrite it, ") ~ price(step.cost)) }}
+    <a class="lk" href="{{ at }}/draft/{{ step.writes }}/{{ step.ac }}">What AI will read</a></div>
+  {% endif %}
+  {% endif %}
+  {% if skip_to %}<a class="lk" href="{{ at }}?skip={{ skip_to }}">Skip for now</a>{% endif %}</div>
+  {% if step.risk %}<p class="sm"><a class="lk" href="{{ at }}/risk/{{ step.risk }}/{{ step.requirement | urlencode }}">Accept this risk instead</a></p>{% endif %}
+</section>
+{% if todo | length > 1 or step.writes %}<p class="row g6">Rather see it all at once? {{ go("The plan" ~ (" for all " ~ (todo | length | words) if todo | length > 1), at ~ "/plan") }}</p>{% endif %}
+{% elif work.blocked %}
+<section class="focus">
+  <h2>{{ "One team has" if teams == 1 else "The rest is with the teams" }}{{ " the last step" if teams == 1 }}</h2>
+  <p>{% if can %}{{ can | words(true) }} of these could be accepted as a risk instead, with your name and a reason. {% endif %}{% if can < teams %}{{ "The others have" if can else "They have" }} to be fixed, because nobody may accept {{ "those" if can else "them" }}.{% endif %}</p>
+  {% if not drafting %}<p class="mut">AI drafting works on the Reference project only, so missing tests are listed here too.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if site.agent_waiting %}<p class="plainbox row sp"><span>The test agent wants to run a test and waits for your answer.</span>{{ go("Look at it", at ~ "/agent") }}</p>{% endif %}
+
+<div class="col g4">
+{% if work.teams %}
+<details class="more"{% if not step %} open{% endif %}><summary>{{ "The" if teams > 1 else "The one" }} {{ teams | words if teams > 1 }} thing{{ "s" if teams > 1 }} that need{{ "s" if teams == 1 }} a team</summary>
+<ul class="lst">{% for reason, row in work.teams %}
+  <li class="row sp"><div class="col g4"><span>{{ row.title | plain }} <a class="id" href="{{ in_project("/items/" ~ (row.item | urlencode)) }}">{{ row.item }}</a></span>
+    <span class="sm mut">{{ row.what }}{% if row.owner %} · {{ row.owner }}{% endif %}</span></div>
+    {% if can_accept(reason) %}<a class="lk sm" href="{{ at }}/risk/{{ reason.rule }}/{{ row.item | urlencode }}">Accept this risk instead</a>
+    {% elif reason.rule == "OPEN_S1_DEFECT" %}<span class="sm mut">Can’t be accepted</span>{% endif %}</li>
+{% endfor %}</ul></details>
+{% endif %}
+
+{% if work.accepted %}
+<details class="more"{% if not work.blocked %} open{% endif %}><summary>{{ "One accepted risk" if work.accepted | length == 1 else work.accepted | length | words(true) ~ " accepted risks" }}</summary>
+<ul class="lst">{% for reason, row in work.accepted %}
+  <li class="row sp"><div class="col g4"><span>{{ row.title | plain }} <a class="id" href="{{ in_project("/items/" ~ (row.item | urlencode)) }}">{{ row.item }}</a></span>
+    <span class="sm mut">{{ "No active test" if reason.rule.startswith("UNCOVERED") else row.what }}: {{ row.more }}</span></div>
+    <a class="lk sm" href="{{ at }}/risk/{{ reason.rule }}/{{ row.item | urlencode }}">Look at it again</a></li>
+{% endfor %}</ul></details>
+{% endif %}
+
+{% if work.review or later %}
+{% set n = (work.review.values() | map("length") | sum) + later | length %}
+<details class="more"{% if not work.blocked %} open{% endif %}><summary>{% if work.blocked %}{{ n }} more thing{{ "s" if n != 1 }} to look at once nothing blocks it{% else %}{{ n }} thing{{ "s" if n != 1 }} to look at{% endif %}</summary>
+<div class="col g16">{% if later %}<section class="col g4"><h3>{{ later | length }} {{ rule_words["UNCOVERED_P1"][later | length != 1] }}</h3>
+  <ul class="lst sm">{% for s in later %}<li><span>{{ s.title | plain }} <a class="id" href="{{ in_project("/items/" ~ s.requirement) }}">{{ s.requirement }}</a></span></li>{% endfor %}</ul></section>{% endif %}
+{% for rule, rows in work.review.items() %}
+  <section class="col g4"><h3>{{ rows | length }} {{ rule_words.get(rule, (rule, rule))[rows | length != 1] }}</h3>
+  {% if rule == "STALE_TEST" %}<p>{% set undated = rows | selectattr("what", "equalto", "Last pass can't be shown to be current") | list | length %}{% if undated == rows | length %}The records don’t show whether they passed before or after their rule changed.{% elif undated %}Their rule changed after they last passed, or the records don’t show which came first.{% else %}Their rule changed after they last passed.{% endif %} {{ go("See what changed", at ~ "/changes") }}</p>{% endif %}
+  <ul class="lst sm">{% for row in rows[:6] %}<li class="row sp"><span>{{ row.title | plain }} <a class="id" href="{{ row.href }}">{{ row.item }}</a></span><span class="mut">{{ row.owner }}</span></li>{% endfor %}</ul>
+  {% if rows | length > 6 %}<p class="sm"><a href="{{ records }}">See all {{ rows | length }} in Records</a></p>{% endif %}</section>
+{% endfor %}
+{% if work.review.keys() | reject("equalto", "NO_SCOPE") | list %}<p class="sm mut">The app can’t run tests for real, so a team has to run or check these.</p>{% endif %}</div></details>
+{% endif %}
+</div>
+
+<div class="row sp foot"><p class="sm mut">Fixed rules decide whether a release can ship. AI has no say in it.</p>
+  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a>{% if drafting %}<a class="lk" href="{{ at }}/agent">Test agent</a>{% endif %}<a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
+{% endblock %}
