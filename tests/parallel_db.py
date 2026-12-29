@@ -62,7 +62,8 @@ def pytest_configure(config) -> None:
         name = f"{PREFIX}{os.getpid()}"
         drop(url, dead)                                    # left by a run that was killed
         LOADED.update(url=url, name=name)
-        run_sql(url, f'CREATE DATABASE "{name}"')
+        # template0: Postgres won't copy the default, template1, after an upgrade of the system's sorting rules
+        run_sql(url, f'CREATE DATABASE "{name}" TEMPLATE template0')
         use(url, name)
         with open(os.devnull, "w") as quiet, redirect_stdout(quiet):
             rebuild.main()
