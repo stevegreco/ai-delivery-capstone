@@ -18,6 +18,8 @@ The order is deliberate:
 
 **On the `revised` branch, not going into `main`:** W8-27, one page per release story, W8-28, the source labels, W8-29, one simple app, and W8-30, marking a defect as fixed. W8-29 replaces the story page and most of the labels.
 
+**Next, on `revised`:** a small experiment on real code, planned in [REVISED.md](REVISED.md) as R-01 to R-05 and decided in [ADR 0018](../adr/0018-check-real-code-changes.md).
+
 ### Remaining work, in order
 
 | # | Issue | Tier | Why it's here |
@@ -60,6 +62,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 29 · Source labels everywhere.** W8-28 added, supporting tier: the three labels from W8-27 go on the remaining pages.
 - **Dec 29 · One simple app.** W8-29 added, supporting tier: Records, Guided and the release story become one app with five menu items.
 - **Dec 29 · Marking a defect as fixed.** W8-30 added, supporting tier, after Steve found no way to accept or close a defect on its own page.
+- **Dec 29 · Revised direction.** Decided for the `revised` branch: check real code changes instead of supplied records, starting with an experiment ([REVISED.md](REVISED.md)).
 
 ## The original plan
 
