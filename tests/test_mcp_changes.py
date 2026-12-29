@@ -49,10 +49,31 @@ async def test_one_change_is_what_the_web_page_shows(project, change):
     stale = [s for s in stale_rows(found.stale) if s["requirement"] in one.requirements]
     assert [s["why"] for s in data["stale"]] == [s["why"] for s in stale]
     assert all(s["test"] in text and s["why"] in text for s in stale)
+    listed = re.findall(r"^- (\S+) for (\S+): .* \[(.+)\]$", text, re.MULTILINE)      # each test once
+    assert [(t, r) for t, r, _ in listed] == list(dict.fromkeys((s["test"], s["requirement"]) for s in stale))
+    assert {(t, run) for t, _, runs in listed for run in runs.split(", ")} == {(s["test"], s["run"]) for s in stale}
     assert all(c["citation"] in text and c["body"] in text for c in cites)
     assert ("A forecast" in text) == one.forecast
     assert ("REFERENCE project's documents" in text) == (project != "REFERENCE")
     assert drawn(got)["link"].endswith(f"/p/{project}/changes/{change}")
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", ["", "CR-901"])
+async def test_a_test_with_two_reasons_is_one_line_with_both(change):
+    text = words(await call("get_change_impact", project="DEMO", change=change))
+    [line] = [x for x in text.splitlines() if x.startswith("- TC-901 for ")]
+    assert "7 days before CR-901 was requested. Last passed" in line
+    assert "9 days before the current version of REQ-901 took effect. [EX-901]" in line
+    assert "1 requirement change on record" in text or change
+
+
+def test_a_long_list_of_stale_tests_counts_tests_not_reasons():
+    rows = [{"test": f"TC-{n}", "requirement": "REQ-1", "why": f"Reason {why}.", "run": f"EX-{n}-{why}"}
+            for why in "ab" for n in range(changes.LISTED + 1)]
+    lines = changes.stale_text(rows)
+    assert lines[0] == "- TC-0 for REQ-1: Reason a. Reason b. [EX-0-a, EX-0-b]"
+    assert lines[changes.LISTED:] == ["- and 1 more test"]
 
 
 @pytest.mark.anyio

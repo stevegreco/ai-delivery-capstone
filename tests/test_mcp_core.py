@@ -186,6 +186,15 @@ async def test_a_defect_logged_in_another_release_says_that_it_counts_here():
 
 
 @pytest.mark.anyio
+async def test_a_reason_about_a_requirement_names_it_once():
+    async with Client(server.build()) as client:
+        lines = words(await client.call_tool("get_readiness", {"release": "R26.10"})).splitlines()
+    [gap] = [x for x in lines if x.startswith("- REQ-021 ") and "no active test" in x]
+    assert gap.startswith("- REQ-021 P1 ")
+    assert any(x.startswith("- DEF-0010 · REQ-009 P0 ") for x in lines)
+
+
+@pytest.mark.anyio
 async def test_an_app_without_views_is_told_that_nothing_opened():
     asked = {"release": "R26.10", "rule": "OPEN_S2_DEFECT", "item": "DEF-0040"}
     async with Client(server.build()) as client:

@@ -12,6 +12,7 @@ from delivery_assurance.mcp_server.core import app_url, project_of, reply, text_
 from delivery_assurance.retrieval import IndexModelMismatch
 from delivery_assurance.web import items
 from delivery_assurance.web.changes import STATUSES, stale_rows, steps
+from delivery_assurance.web.reasons import count
 
 LISTED = 25     # changes, stale tests or IDs per step in the text; the view has them all
 NO_PAGE = ("STORY", "ENDPOINT")     # trace_item has no record to open for these
@@ -106,8 +107,14 @@ def change_line(c: dict) -> str:
 
 
 def stale_text(rows: list[dict]) -> list[str]:
-    lines = [f"- {s['test']} for {s['requirement']}: {s['why']} [{s['run']}]" for s in rows[:LISTED]]
-    return lines + ([f"- and {len(rows) - LISTED} more reasons"] if len(rows) > LISTED else [])
+    """A line per test, with every reason and run. The rows have one per reason."""
+    tests: dict[tuple[str, str], list[dict]] = {}
+    for s in rows:
+        tests.setdefault((s["test"], s["requirement"]), []).append(s)
+    lines = [f"- {test} for {requirement}: {' '.join(s['why'] for s in found)} "
+             f"[{', '.join(dict.fromkeys(s['run'] for s in found))}]"
+             for (test, requirement), found in list(tests.items())[:LISTED]]
+    return lines + ([f"- and {count(len(tests) - LISTED, 'more test')}"] if len(tests) > LISTED else [])
 
 
 def conflict_text(rows: list[dict]) -> list[str]:
@@ -118,7 +125,7 @@ def conflict_text(rows: list[dict]) -> list[str]:
 
 def list_text(d: dict) -> str:
     if d["changes"]:
-        lines = [f"{d['project']}: {len(d['changes'])} requirement changes on record. Items by action: "
+        lines = [f"{d['project']}: {count(len(d['changes']), 'requirement change')} on record. Items by action: "
                  + ", ".join(f"{n} {a}" for a, n in d["totals"].items()), "", "Agreed changes first, newest first:"]
         lines += [f"- {change_line(c)}. " + ("; ".join(f"{s['name']}: {s['count']}" for s in c["affects"])
                                             or "Nothing is linked to it") for c in d["changes"][:LISTED]]
@@ -129,7 +136,7 @@ def list_text(d: dict) -> str:
                  "affects."]
     lines += ["", f"Tests that are out of date: {d['stale_count'] or 'none'}"]
     if d["stale"]:
-        lines += ["A test is listed twice if there are two reasons.", *stale_text(d["stale"])]
+        lines += stale_text(d["stale"])
     if wrong := [c for c in d["conflicts"] if not c["agrees"]]:
         lines += ["", "The policy document disagrees with the change list. The change list wins:",
                   *conflict_text(wrong)]
