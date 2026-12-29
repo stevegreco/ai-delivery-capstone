@@ -25,6 +25,7 @@
     {% else %}<h2>Old wording</h2>{% endif %}
     <p class="lead">{{ source.criterion if source else "This criterion is no longer in the project." }}</p>
     <p class="id mut">{{ s.source_ac }}</p>
+    {% if source %}<div>{{ go("Where this came from", at ~ "/trail/" ~ s.source_ac) }}</div>{% endif %}
   </div>
   <div id="draft">
     <div class="row sp"><h2>{{ "What the test does" if test else "New wording" }}</h2>{{ ai("Written by AI, changed by a person" if s.edited else "Written by AI") }}</div>
@@ -108,3 +109,4 @@
 </div>
 {% if history %}<details class="more sm"><summary>What was decided on this draft</summary><ul class="lst">{% for h in history %}<li>{{ label(h.action) }} by {{ h.reviewer }}, {{ h.decided_at | human_day }}{% if h.note %}: {{ h.note }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}
+{% block foot %}{% endblock %}

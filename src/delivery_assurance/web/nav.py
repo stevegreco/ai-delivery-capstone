@@ -41,6 +41,10 @@ NAV = [
 GUIDED = [(re.compile(pattern), to) for pattern, to in [
     (r"/review/(T?\d+)", "{at}/decide/{0}"),
     (r"/review/history", "{at}/decisions"),
+    (r"/quality", "{at}/trust"),
+    (r"/p/[^/]+/changes", "{at}/changes"),
+    (r"/p/[^/]+/changes/([^/]+)", "{at}/changes/{0}"),
+    (r"/p/[^/]+/items/(AC-[^/]+)", "{at}/trail/{0}"),
     (r"/draft/runs/(\d+)", "{at}/runs/{0}"),
     (r"/draft/(ac|test)/([^/]+)", "{at}/draft/{0}/{1}"),
 ]]

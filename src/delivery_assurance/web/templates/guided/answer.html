@@ -1,0 +1,34 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import ai, go, spent, alert %}
+{% block title %}{{ q }}{% endblock %}
+{% block content %}
+<div class="col"><p class="mut">You asked</p><h1>{{ q }}</h1></div>
+
+{% if named %}<section class="col"><h2>Your records can answer this, free</h2>
+<ul class="lst">{% for r in named %}<li class="row sp"><span>{{ r.title | plain }} <span class="id mut">{{ r.id }}</span></span>
+  {% if r.kind == "RELEASE" %}{{ go("Where it stands", at.rpartition("/")[0] ~ "/" ~ (r.id | urlencode)) }}{% elif r.kind == "CR" %}{{ go("What it reaches", at ~ "/changes/" ~ r.id) }}{% elif r.kind == "AC" %}{{ go("What happened to it", at ~ "/trail/" ~ r.id) }}{% else %}{{ go("Open its record", href_for(r.id)) }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+
+{% if grounded %}
+{% if grounded.status != "OK" %}{% call alert({"FLAGGED": "Check this answer before you use it", "BLOCKED": "Don’t use this answer"}.get(grounded.status, "AI couldn’t finish"), "warning" if grounded.status == "FLAGGED" else "danger") %}
+  {{- {"FLAGGED": "Its sources don’t fully back at least one sentence.", "BLOCKED": "A source is missing or wrong."}.get(grounded.status, "Nothing was answered.") }}{% if grounded.error %} {{ grounded.error }}{% endif %}{% endcall %}{% endif %}
+{% if grounded.answer %}
+<section class="col g16" aria-label="The answer">
+  {% if grounded.answer.claims %}<div class="said col g16"><div>{{ ai() }}</div>
+  {% for c in grounded.answer.claims %}{% set v = verdicts.get(loop.index) %}<div class="col g4"><p class="lead">{{ c.text }} {% for n in c.cites %}<a class="sm" href="#pack-{{ n }}" aria-label="Source {{ n }}">{{ n }}</a> {% endfor %}</p>
+    {% if v and v.verdict != "SUPPORTED" %}<p class="sm"><span class="who wait">{{ label(v.verdict) }}</span> {{ v.reason }}</p>{% endif %}</div>{% endfor %}</div>{% endif %}
+  {% if grounded.answer.not_covered %}<div class="col g4"><h2>What the policies don’t say</h2>{% for line in grounded.answer.not_covered %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
+  {% set backed = verdicts.values() | selectattr("verdict", "equalto", "SUPPORTED") | list | length %}
+  <p class="sm mut">{% if grounded.answer.claims %}A second AI call found {{ backed }} of {{ grounded.answer.claims | length }} sentences fully supported.{% else %}AI found no answer in the passages, so there was nothing to check.{% endif %} Cost: {{ spent(cost) }}.</p>
+</section>
+{% set cited = grounded.answer.claims | map(attribute="cites") | sum(start=[]) | unique | sort %}
+{% if cited %}<section class="col"><h2>Where it says so</h2>{% for n in cited if n > 0 and n <= pack.hits | length %}{% set h = pack.hits[n - 1] %}<blockquote class="plainbox col g4" id="pack-{{ n }}"><p class="pre sm">{{ h.body }}</p><p class="id mut">{{ n }}. {{ h.citation }}</p></blockquote>{% endfor %}</section>{% endif %}
+{% endif %}
+{% elif pack.hits %}
+<section class="focus"><h2>{{ "The policies may say more" if named else "The policies may answer this" }}</h2>
+  <p>AI answers from {{ pack.hits | length }} policy passages only, and names one for every sentence. It doesn’t read your project’s records here.</p>
+  <form method="post" action="{{ at }}/ask" class="once"><input type="hidden" name="q" value="{{ q }}"><ds-button type="submit" variant="{{ "secondary" if named else "primary" }}">Have AI answer, a few cents</ds-button></form></section>
+<details class="more"><summary>The {{ pack.hits | length }} passages AI will read</summary><div class="col">{% for h in pack.hits %}<blockquote class="plainbox col g4"><p class="pre sm">{{ h.body }}</p><p class="id mut">{{ h.citation }}</p></blockquote>{% endfor %}</div></details>
+{% elif not named %}<p class="lead">No policy passage matches this, so there is nothing to answer from. Try other words.</p>{% endif %}
+<div class="foot"><a class="lk" href="{{ at }}">Back to {{ site.release }}</a></div>
+{% endblock %}
+{% block ask %}Ask something else{% endblock %}

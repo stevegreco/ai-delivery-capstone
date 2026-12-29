@@ -102,6 +102,7 @@
 <details class="more"{% if not work.blocked %} open{% endif %}><summary>{% if work.blocked %}{{ n }} more thing{{ "s" if n != 1 }} to look at once nothing blocks it{% else %}{{ n }} thing{{ "s" if n != 1 }} to look at{% endif %}</summary>
 <div class="col g16">{% for rule, rows in work.review.items() %}
   <section class="col g4"><h3>{{ rows | length }} {{ rule_words.get(rule, (rule, rule))[rows | length != 1] }}</h3>
+  {% if rule == "STALE_TEST" %}<p>Their rule changed after they last passed. {{ go("See what changed", at ~ "/changes") }}</p>{% endif %}
   <ul class="lst sm">{% for row in rows[:6] %}<li class="row sp"><span>{{ row.title | plain }} <a class="id" href="{{ row.href }}">{{ row.item }}</a></span><span class="mut">{{ row.owner }}</span></li>{% endfor %}</ul>
   {% if rows | length > 6 %}<p class="sm"><a href="{{ records }}">See all {{ rows | length }} in Records</a></p>{% endif %}</section>
 {% endfor %}
@@ -110,5 +111,5 @@
 </div>
 
 <div class="row sp foot"><p class="sm mut">Fixed rules decide whether a release can ship. AI has no say in it.</p>
-  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
+  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a><a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
 {% endblock %}

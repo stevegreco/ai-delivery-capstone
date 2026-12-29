@@ -28,6 +28,7 @@
     <span class="who {{ chip[1] }}">{{ chip[0] }}</span>
     {% endif %}
     <nav class="row end" aria-label="Main">
+      {% if at %}<a href="{{ at }}/trust"{% if path == at ~ "/trust" %} aria-current="page"{% endif %}>What AI may do</a>{% endif %}
       <span class="views" role="group" aria-label="View"><span aria-current="true">Guided</span><a href="{{ records or "/" }}">Records</a></span>
       <button class="plainbtn" type="button" popovertarget="looks">Colors</button>
     </nav>
@@ -40,5 +41,11 @@
     </div>
   </header>
   <main class="mid{% block width %}{% endblock %}" id="main">{% block content %}{% endblock %}</main>
+  {% block foot %}{% if at and is_reference() %}
+  <div class="dock"><form class="comp" method="get" action="{{ at }}/ask" role="search">
+    <label class="sr" for="ask">Ask a question</label>
+    <input id="ask" name="q" type="text" required placeholder="{% block ask %}Ask about a policy, or name an ID{% endblock %}">
+    <button class="txt" type="submit">Ask {{ icon("right", 18) }}</button>
+  </form></div>{% endif %}{% endblock %}
 </body>
 </html>

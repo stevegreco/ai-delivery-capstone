@@ -1,0 +1,35 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import ai, go, sources %}
+{% block title %}Where {{ ac }} came from{% endblock %}
+{% block content %}
+<div class="col"><p class="mut">{{ ac }}, for {{ now.requirement }}, {{ now.title | plain }}</p>
+  <h1>{% if draft %}How this rule became clear enough to test{% else %}What happened to this criterion so far{% endif %}</h1></div>
+<ol class="tale">
+  <li class="you"><p class="sm mut">First wording</p><div class="col">
+    <p class="big">{{ original.criterion if original else "This wording is no longer in the project." }}</p><p class="id mut">{{ first }}</p></div></li>
+  {% if rated and rated.label != "TESTABLE" %}
+  <li class="ai"><p class="sm mut">AI rated it</p><div class="col"><h2>{{ {"AMBIGUOUS": "Too vague to test", "INCOMPLETE": "Something is missing"}.get(rated.label, "It can’t be tested as written") }}</h2>
+    <div class="said col g6"><div>{{ ai() }}</div>{% for why in rated.reasons %}<p>{{ why }}</p>{% endfor %}</div></div></li>
+  {% elif rated %}
+  <li class="ai"><p class="sm mut">AI rated it</p><div class="col"><h2>Clear enough to test</h2></div></li>
+  {% endif %}
+  {% if draft %}
+  <li class="ai"><p class="sm mut">{{ draft.written_at | human_day }}</p><div class="col"><h2>AI wrote it again, from {{ draft.cited_chunk_ids | length }} source{{ "s" if draft.cited_chunk_ids | length != 1 }}</h2>
+    <div class="said col g6"><div>{{ ai() }}</div><p><span class="mut">Given</span> {{ draft.given | gaps }}, <span class="mut">when</span> {{ draft.when | gaps }}, <span class="mut">then</span> {{ draft.then | gaps }}</p></div>
+    {{ sources(draft.cited_chunk_ids, passages) }}</div></li>
+  {% for e in edits %}<li class="you"><p class="sm mut">{{ e.decided_at | human_day }}</p><div class="col"><h2>{{ e.reviewer }} changed the wording</h2>{% if e.note %}<p>“{{ e.note }}”</p>{% endif %}</div></li>{% endfor %}
+  <li class="you"><p class="sm mut">{{ decision.decided_at | human_day }}</p><div class="col"><h2>{{ decision.reviewer }} approved it</h2>
+    <p class="big">{{ now.criterion }}</p>{% if decision.note %}<p>“{{ decision.note }}”</p>{% endif %}<p class="id mut">{{ ac }}</p></div></li>
+  {% endif %}
+  {% for r in rewrites %}<li class="you"><p class="sm mut">Written again</p><div class="col"><h2>A clearer version is approved</h2><p>{{ r.text }}</p><div>{{ go("See how " ~ r.id ~ " came about", at ~ "/trail/" ~ r.id) }}</div></div></li>{% endfor %}
+  {% for t in linked %}<li class="you"><p class="sm mut">Written by people</p><div class="col g4"><h2>{{ t.title | plain }}</h2><p class="row sm"><a class="id" href="{{ in_project("/items/" ~ t.id) }}">{{ t.id }}</a><span class="mut">{{ label(t.status) }}</span></p></div></li>{% endfor %}
+  {% if drafted %}<li class="ai"><p class="sm mut">{{ drafted[0].written_at | human_day }}</p><div class="col"><h2>AI drafted {{ drafted | length | words }} test{{ "s" if drafted | length != 1 }} from it</h2>
+    <ul class="lst">{% for t in drafted %}<li class="row sp"><div class="col g4"><p>{{ t.title | gaps }}</p>
+      {% if t.decision %}<p class="sm mut">{{ t.decision.reviewer }} approved it on {{ t.decision.decided_at | human_day }}. It is now <a class="id" href="{{ in_project("/items/" ~ t.decision.external_id) }}">{{ t.decision.external_id }}</a></p>{% elif t.status != "DRAFT" %}<p class="sm mut">{{ label(t.status) }}</p>{% endif %}</div>
+      {% if t.status == "DRAFT" and is_reference() %}<a class="lk sm" href="{{ at }}/decide/{{ t.ref }}">Check it</a>{% endif %}</li>{% endfor %}</ul></div></li>{% endif %}
+  {% for id, r in runs.items() if r.run_count %}<li><p class="sm mut">{{ r.latest_run_at | human_day }}</p><div class="col g4"><h2>{{ id }} {{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "couldn’t finish"}.get(r.latest_outcome, "didn’t run") }}</h2><p class="mut">Its latest run, in {{ r.latest_release }}</p></div></li>{% endfor %}
+  <li><p class="sm mut">{{ "Now" if proven else "Still to come" }}</p><div class="col"><h2>{% if proven %}A test has shown that it works{% elif out_of_date %}Someone has to check the test against the changed rule{% elif has_test %}Someone has to run the test{% elif now.status == "APPROVED" %}A test that a person approves{% else %}A person has to approve the wording{% endif %}</h2>
+    {% if not has_test and now.status == "APPROVED" and not drafted and is_reference() %}<div>{{ go("Have AI draft one", at ~ "/draft/test/" ~ ac) }}</div>{% elif now.status != "APPROVED" and not rewrites and is_reference() %}<div>{{ go("Have AI rewrite it", at ~ "/draft/ac/" ~ ac) }}</div>{% endif %}</div></li>
+</ol>
+<div class="foot"><a class="lk" href="{{ at }}">Back to {{ site.release }}</a></div>
+{% endblock %}
