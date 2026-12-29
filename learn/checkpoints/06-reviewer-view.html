@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08, the redesigns, W8-09, and W8-13 to W8-17 · updated Dec 29</div>
+  <div class="kicker">Checkpoint 06 · W8-01, W8-05, W8-06, W7-01, W8-07, W8-08, the redesigns, W8-09, W8-13 to W8-17, and W8-22 · updated Dec 29</div>
   <h1>The reviewer app shows decisions and records yours; it never makes them</h1>
   <p class="lede">W8-01 puts a web page in front of the readiness rules, the traceability queries and the grounded answers. Every decision on a page comes from a function the command line and the tests already use. After reading this you can answer the reviewer's question: how do I get from "BLOCKED" to the row that caused it, and how do I know the page isn't adding its own opinion? W8-05 then lets people review AI drafts and check golden matches in the same app, under the rules the command line already had. W7-01 makes repeated Claude calls cheaper with prompt caching. The redesign (#47, #51) then rebuilt the pages for people who don't know the data model. The final evaluation (W8-02) joins this page when it finishes.</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -139,6 +139,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>Every call sends the same instructions and output schema, then a different input. <code>complete()</code> now marks the end of the instructions, so Claude stores everything up to there for 5 minutes and charges later calls 5% of the input price to read it. Callers didn't change.</p>
   <h3>Tests in CI (W8-07)</h3>
   <p>CI (continuous integration) runs the test suite on GitHub's machines for every PR and every push to <code>main</code>. Before this, a PR could merge with failing tests. Each run starts from nothing: a temporary Postgres, <code>rebuild-db</code>, <code>index-docs</code>, then <code>pytest</code>. So it also proves that the two setup commands work on a machine that has never seen the project.</p>
+  <h3>A faster test suite (W8-22)</h3>
+  <p><code>uv run pytest -n 4</code> splits the test files over four worker processes. Many tests commit, and some rebuild the database, so workers can't share one. The process that starts the run loads the source data once, each worker copies that database, and all of them are dropped at the end. CI runs it this way, and it still proves that both setup steps work from nothing.</p>
   <h3>A guard on the dataset (W8-08)</h3>
   <p>The dataset is the evidence every answer rests on, so agents may read it but never change it. Until now that was a sentence in <code>AGENTS.md</code>. Now the harness, the program that runs the agent's tools, refuses. Deny rules stop the file-editing tools, and a hook (a script that runs before each shell command) refuses commands that would change the dataset or <code>.env</code>.</p>
   <h3>The second redesign and four new areas (W8-13, W8-09, W8-14 to W8-16)</h3>
@@ -203,6 +205,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Navigation (W8-13)</td><td>A sidebar with every destination</td><td>A slim top bar with four items</td><td>Every area can be pointed at in a demo. It takes width from tables</td></tr>
       <tr><td>Which project a page shows (W8-09)</td><td>The project is in the address</td><td>A cookie, or one global setting</td><td>A link always opens the same rows, and two tabs can show two projects</td></tr>
       <tr><td>Which pages know other projects (W8-09)</td><td>Releases, items, changes and traceability. Drafting, review, Ask and the agent stay on the reference project</td><td>Everything for every project</td><td>The documents and the review rules belong to the reference project</td></tr>
+      <tr><td>Making the tests faster (W8-22)</td><td>Fix the slow query, then run four workers with a database each</td><td>Cut tests, or tune Postgres</td><td>One query took most of the time. Turning off Postgres's JIT compiler and refreshing its statistics made no clear difference</td></tr>
       <tr><td>Where agent approval happens (W8-15, amends ADR 0013)</td><td>In the app too. The waiting run is saved and expires after 24 hours</td><td>The command line only</td><td>A person can decide later. The checks run again at approval, because the data may have changed</td></tr>
       <tr><td>While drafting runs (W8-16, replaces D3 above)</td><td>A thread in the app, with every step saved</td><td>A job queue service</td><td>One user, one machine and runs under a minute. A queue's automatic retry could also pay twice</td></tr>
       <tr><td>Who picks the next step (W8-17)</td><td>Fixed rules: blockers first, then the cheapest step</td><td>A model that writes the plan</td><td>The path to a tested requirement never changes order. A model would cost a call, could miss a step and would need its own evaluation</td></tr>
@@ -266,6 +269,16 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <div class="limit"><b>What it doesn't show:</b> that the prompts still work. Every model call in the suite uses a fake client, so a worse prompt passes CI. The golden runner measures that, and it costs money, so it stays a separate step.</div>
+  <h3>A faster test suite (W8-22)</h3>
+  <p>Measured on Dec 29 on the laptop, four workers each time:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Queries</th><th class="num">Whole run</th><th class="num">Sum of test times</th></tr></thead>
+    <tbody>
+      <tr><td>Before</td><td class="num">138 s</td><td class="num">490 s</td></tr>
+      <tr><td>After</td><td class="num">55 s</td><td class="num">186 s</td></tr>
+    </tbody>
+  </table></div>
+  <div class="limit"><b>What it doesn't show:</b> the time in CI, which hasn't been measured yet. Other sessions were using the laptop, so the times are approximate.</div>
   <h3>A guard on the dataset (W8-08)</h3>
   <p>Checked on Dec 28. Fresh Claude sessions tried an edit to a dataset file, an edit to <code>.env</code> and a <code>chmod</code> on a dataset file; the harness refused all three. 90 tests cover the hook.</p>
   <div class="limit"><b>What it doesn't show:</b> that the files can't be changed. The hook reads a command's text, so a script file that writes to the dataset gets past it. It guards against mistakes, not a determined attacker. Git still shows any change to the dataset; <code>.env</code> isn't in Git, so nothing would show there.</div>
@@ -458,6 +471,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p>Guided used the same rules as Records, and its tests passed. An independent review agent still found pages that said more than the records support.</p>
     <p class="ev">Evidence: <code>AC-0008</code>'s trail said "Someone has to run the test" although <code>TC-0006</code> had run and failed. The same wording was wrong for 26 criteria. The review had 14 findings in all.</p>
     <p class="now"><b>Now:</b> all 14 are fixed, with tests for failed, blocked, undated and unchecked cases. Sharing a rule doesn't check the words written around it.</p>
+  </div>
+  <div class="gotcha">
+    <h3>The slow tests were a slow query (W8-22)</h3>
+    <p class="ev">The stale-tests query joined on <code>t.requirement_id = r.id OR t.id IN (subquery)</code>. Postgres can't use a hash join for an OR, so it tried every requirement with every test, and every readiness check runs this query. The app's pages were slow for the same reason.</p>
+    <p class="now"><b>Now:</b> a <code>UNION</code> lists the pairs first. Over every project and release it takes 0.06 s instead of 2.69 s and returns the same rows.</p>
   </div>
 </section>
 
