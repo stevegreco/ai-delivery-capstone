@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="en" data-palette="tidal" data-theme="light">
+<html lang="en" data-palette="tidal" data-theme="light" data-palettes="{{ palettes | map(attribute="key") | join(" ") }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Releases{% endblock %} · Assurance Copilot</title>
-  {# Not deferred: it must set the theme before anything is drawn. #}
+  {# Not deferred: it must set the palette and theme before anything is drawn. #}
   <script src="{{ app_file("theme.js") }}"></script>
-  {# Fonts, then tokens, the one palette, the page defaults, our overrides and our own styles. #}
+  {# Fonts, then tokens, the palettes to choose from, the page defaults, our overrides and our own styles. #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/tokens.css">
-  <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/palettes/tidal.css">
+  {% for p in palettes if p.file %}<link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/palettes/{{ p.key }}.css">
+  {% endfor %}
   <link rel="stylesheet" href="{{ taproot_url("tokens") }}/dist/css/base.css">
   <link rel="stylesheet" href="{{ app_file("taproot-overrides.css") }}">
   <link rel="stylesheet" href="{{ app_file("app.css") }}">
@@ -25,7 +26,7 @@
 <body>
   <a class="skip" href="#main">Skip to the page</a>
   <header class="side">
-    <a class="brand" href="{{ in_project("/releases", site.project.key) }}"><span class="mark">{{ icon("shield") }}</span>Assurance Copilot</a>
+    <a class="brand" href="{{ in_project("/releases", site.project.key) }}"><span class="mark">{{ icon("shield") }}</span><span>Assurance Copilot</span></a>
     <a class="proj" href="/projects"{% if path == "/projects" %} aria-current="page"{% endif %}><span><small>Project</small><strong>{{ site.project.short }}</strong></span>{{ icon("right") }}</a>
     {# The links live in nav.py. #}
     <nav class="navs" aria-label="Main">
@@ -42,7 +43,16 @@
       </div>
       {% endfor %}
     </nav>
-    <div class="foot"><button class="theme" id="theme" type="button">{{ icon("sun") }}<span id="theme-label">Dark theme</span></button></div>
+    <div class="foot">
+      <button class="theme" type="button" popovertarget="looks">{{ icon("palette") }}<span>Colors</span></button>
+      <button class="theme" id="theme" type="button">{{ icon("sun") }}<span id="theme-label">Dark theme</span></button>
+      <div class="looks" id="looks" popover>
+        <fieldset><legend>Colors</legend>
+          {% for p in palettes %}<label><input type="radio" name="palette" value="{{ p.key }}"><span class="swatch" style="background: {{ p.swatch }}"></span><span>{{ p.name }}<small>{{ p.look }}</small></span></label>
+          {% endfor %}
+        </fieldset>
+      </div>
+    </div>
   </header>
   <main class="main" id="main">
     <div class="wrap">

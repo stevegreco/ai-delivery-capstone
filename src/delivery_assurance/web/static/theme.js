@@ -1,38 +1,51 @@
-// The light/dark button. Light is the default, and the choice is kept in this browser.
-// Loaded in <head> before the stylesheets, so a page never flashes the other theme first.
-// Taproot reads data-theme on <html>.
+// The colors: a palette, and light or dark. Tidal and light are the defaults, and each choice is
+// kept in this browser. Loaded in <head> before the stylesheets, so a page never flashes other
+// colors first. Taproot reads data-palette and data-theme on <html>.
 (() => {
-  const KEY = "theme";
+  const root = document.documentElement;
+  const KEYS = { theme: "theme", palette: "app-palette" };   // "palette" held older choices
+  const allowed = { theme: ["light", "dark"], palette: root.dataset.palettes.split(" ") };
+  const first = { theme: "light", palette: root.dataset.palette };
 
-  // Anything but "dark" is light. That covers "system", which an earlier version could save.
-  const saved = () => {
+  // Anything we don't offer is the default. That covers "system", which an earlier version could save.
+  const saved = (what) => {
     try {
-      return localStorage.getItem(KEY) === "dark" ? "dark" : "light";
+      const value = localStorage.getItem(KEYS[what]);
+      return allowed[what].includes(value) ? value : first[what];
     } catch {
-      return "light"; // storage is blocked: the choice lasts for this page only
+      return first[what]; // storage is blocked: the choice lasts for this page only
     }
   };
 
-  const apply = (theme) => {
-    document.documentElement.dataset.theme = theme;
-    const label = document.getElementById("theme-label");
-    if (label) label.textContent = theme === "dark" ? "Light theme" : "Dark theme"; // what a click does
+  const apply = (what, value) => {
+    root.dataset[what] = value;
+    if (what === "theme") {
+      const label = document.getElementById("theme-label");
+      if (label) label.textContent = value === "dark" ? "Light theme" : "Dark theme"; // what a click does
+    } else {
+      for (const radio of document.querySelectorAll("input[name=palette]")) radio.checked = radio.value === value;
+    }
   };
 
-  apply(saved());
+  const choose = (what, value) => {
+    try {
+      localStorage.setItem(KEYS[what], value);
+    } catch {}
+    apply(what, value);
+  };
+
+  const restore = () => ["theme", "palette"].forEach((what) => apply(what, saved(what)));
+
+  restore();
 
   document.addEventListener("DOMContentLoaded", () => {
-    apply(saved());
-    document.getElementById("theme")?.addEventListener("click", () => {
-      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem(KEY, theme);
-      } catch {}
-      apply(theme);
-    });
+    restore();
+    document.getElementById("theme")?.addEventListener("click", () =>
+      choose("theme", root.dataset.theme === "dark" ? "light" : "dark"));
+    document.getElementById("looks")?.addEventListener("change", (event) => choose("palette", event.target.value));
   });
 
   // Chosen in another tab, or before coming back to this page with the back button.
-  addEventListener("storage", (event) => event.key === KEY && apply(saved()));
-  addEventListener("pageshow", (event) => event.persisted && apply(saved()));
+  addEventListener("storage", (event) => Object.values(KEYS).includes(event.key) && restore());
+  addEventListener("pageshow", (event) => event.persisted && restore());
 })();

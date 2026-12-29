@@ -17,8 +17,9 @@
   {% endfor %}
 </nav>
 
-<form method="get" action="{{ in_project("/traceability") }}" class="filters">
+<form method="get" action="{{ in_project("/traceability") }}">
   <input type="hidden" name="view" value="{{ active_view }}">
+<ds-field-row>
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">
     <option value="all">All releases</option>
     {% for r in site.releases | sort(reverse=true) %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
@@ -35,7 +36,8 @@
   </ds-select>
   {% endif %}
   <ds-text-field label="Search" name="q" value="{{ q }}" hint="ID, title, or text"></ds-text-field>
-  <ds-button type="submit" variant="secondary">Apply</ds-button>
+  <ds-button slot="actions" type="submit" variant="secondary">Apply</ds-button>
+</ds-field-row>
 </form>
 
 {% if active_view in ("tree", "requirements") and not active_release %}
@@ -90,77 +92,81 @@
 {% else %}<p>No requirements match these filters.</p>{% endif %}
 
 {% elif active_view == "requirements" %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Requirements">
-    <thead><tr><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Releases</th><th scope="col">Criteria</th><th scope="col">Active tests</th><th scope="col">Open defects</th><th scope="col">Status</th></tr></thead>
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Requirements</caption>
+    <thead><tr><th scope="col">Requirement</th><th scope="col">Priority</th><th scope="col">Releases</th><th scope="col" data-numeric>Criteria</th><th scope="col" data-numeric>Active tests</th><th scope="col" data-numeric>Open defects</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for req in reqs %}
       <tr>
         <th scope="row">{{ id_link(req.external_id) }}<br><span class="reg">{{ req.title }}</span></th>
-        <td data-l="Priority">{{ req.priority }}{% if req.release_blocking %}<br><span class="sm mut">Blocking</span>{% endif %}</td>
-        <td data-l="Releases">{{ req.releases | join(", ") or "-" }}</td>
-        <td data-l="Criteria">{{ req.ac_count }}</td>
-        <td data-l="Active tests">{{ req.active_tests }}</td>
-        <td data-l="Open defects">{{ req.open_defects }}</td>
-        <td data-l="Status">{% if req.health_label %}<ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge>{% else %}<span class="mut">Pick a release</span>{% endif %}</td>
+        <td>{{ req.priority }}{% if req.release_blocking %}<br><span class="sm mut">Blocking</span>{% endif %}</td>
+        <td>{{ req.releases | join(", ") or "-" }}</td>
+        <td>{{ req.ac_count }}</td>
+        <td>{{ req.active_tests }}</td>
+        <td>{{ req.open_defects }}</td>
+        <td>{% if req.health_label %}<ds-badge variant="{{ req.health_variant }}">{{ req.health_label }}</ds-badge>{% else %}<span class="mut">Pick a release</span>{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="7">No requirements match these filters.</td></tr>
     {% endfor %}
     </tbody>
-</table></div></section>
+</table></ds-table></section>
 
 {% elif active_view == "acs" %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Acceptance criteria">
-    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Status</th><th scope="col">Requirement</th><th scope="col">Active tests</th>{% if is_reference() %}<th scope="col">Action</th>{% endif %}</tr></thead>
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Acceptance criteria</caption>
+    <thead><tr><th scope="col">Acceptance criterion</th><th scope="col">Status</th><th scope="col">Requirement</th><th scope="col" data-numeric>Active tests</th>{% if is_reference() %}<th scope="col">Action</th>{% endif %}</tr></thead>
     <tbody>
     {% for ac in acs %}
       <tr>
         <th scope="row">{{ id_link(ac.external_id) }}<br><span class="reg">{{ shorten(ac.criterion, 130) }}</span></th>
-        <td data-l="Status">{{ status(ac.status) }}</td>
-        <td data-l="Requirement">{{ id_link(ac.requirement) }} <span class="sm mut">{{ ac.priority }}</span><br><span class="sm mut">{{ shorten(ac.requirement_title, 70) }}</span></td>
-        <td data-l="Active tests">{{ ac.active_tests }}</td>
+        <td>{{ status(ac.status) }}</td>
+        <td>{{ id_link(ac.requirement) }} <span class="sm mut">{{ ac.priority }}</span><br><span class="sm mut">{{ shorten(ac.requirement_title, 70) }}</span></td>
+        <td>{{ ac.active_tests }}</td>
         {% if is_reference() %}<td>{% if ac.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ ac.external_id) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ ac.external_id) }}{% endif %}</td>{% endif %}
       </tr>
     {% else %}
       <tr><td colspan="5">No acceptance criteria match these filters.</td></tr>
     {% endfor %}
     </tbody>
-</table></div></section>
+</table></ds-table></section>
 
 {% elif active_view == "tests" %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Tests">
-    <thead><tr><th scope="col">Test</th><th scope="col">Status</th><th scope="col">Requirement and criterion</th><th scope="col">Latest run</th><th scope="col">Open defects</th></tr></thead>
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Tests</caption>
+    <thead><tr><th scope="col">Test</th><th scope="col">Status</th><th scope="col">Requirement and criterion</th><th scope="col">Latest run</th><th scope="col" data-numeric>Open defects</th></tr></thead>
     <tbody>
     {% for t in tests %}
       <tr>
         <th scope="row">{{ id_link(t.external_id) }}<br><span class="reg">{{ t.title }}</span></th>
-        <td data-l="Status">{{ status(t.status) }}</td>
-        <td data-l="Links">{% if t.requirement %}{{ id_link(t.requirement) }}{% else %}<span class="mut">Not linked</span>{% endif %}{% if t.acs %} · {% for a in t.acs %}{{ id_link(a) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
-        <td data-l="Latest run">{% if t.latest_outcome %}{{ status(t.latest_outcome) }} <span class="sm mut">{{ id_link(t.latest_run) }} · {{ t.latest_release }}</span>{% else %}<span class="sm mut">Never run</span>{% endif %}</td>
-        <td data-l="Open defects">{% if t.open_defects %}{% for d in t.open_defects %}{{ id_link(d.external_id) }} <span class="sm mut">{{ d.severity }}</span>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}None{% endif %}</td>
+        <td>{{ status(t.status) }}</td>
+        <td>{% if t.requirement %}{{ id_link(t.requirement) }}{% else %}<span class="mut">Not linked</span>{% endif %}{% if t.acs %} · {% for a in t.acs %}{{ id_link(a) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</td>
+        <td>{% if t.latest_outcome %}{{ status(t.latest_outcome) }} <span class="sm mut">{{ id_link(t.latest_run) }} · {{ t.latest_release }}</span>{% else %}<span class="sm mut">Never run</span>{% endif %}</td>
+        <td>{% if t.open_defects %}{% for d in t.open_defects %}{{ id_link(d.external_id) }} <span class="sm mut">{{ d.severity }}</span>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}None{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="5">No tests match these filters.</td></tr>
     {% endfor %}
     </tbody>
-</table></div></section>
+</table></ds-table></section>
 
 {% elif active_view == "defects" %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Defects">
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Defects</caption>
     <thead><tr><th scope="col">Defect</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Test and requirement</th><th scope="col">Logged in</th></tr></thead>
     <tbody>
     {% for d in defects %}
       <tr>
         <th scope="row">{{ id_link(d.external_id) }}<br><span class="reg">{{ d.summary }}</span></th>
-        <td data-l="Severity"><ds-badge variant="{{ 'danger' if d.severity in ('S1', 'S2') and d.is_open else 'default' }}">{{ d.severity }}</ds-badge></td>
-        <td data-l="Status">{{ status(d.status) }}</td>
-        <td data-l="Links">{% if d.test %}{{ id_link(d.test) }}{% else %}-{% endif %}{% if d.requirement %} · {{ id_link(d.requirement) }}{% endif %}</td>
-        <td data-l="Logged in">{{ id_link(d.logged_release) }}</td>
+        <td><ds-badge variant="{{ 'danger' if d.severity in ('S1', 'S2') and d.is_open else 'default' }}">{{ d.severity }}</ds-badge></td>
+        <td>{{ status(d.status) }}</td>
+        <td>{% if d.test %}{{ id_link(d.test) }}{% else %}-{% endif %}{% if d.requirement %} · {{ id_link(d.requirement) }}{% endif %}</td>
+        <td>{{ id_link(d.logged_release) }}</td>
       </tr>
     {% else %}
       <tr><td colspan="5">No defects match these filters.</td></tr>
     {% endfor %}
     </tbody>
-</table></div></section>
+</table></ds-table></section>
 {% endif %}
 {% endblock %}

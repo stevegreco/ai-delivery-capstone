@@ -6,7 +6,8 @@
              else "Nothing to check again. Every approved item still matches its requirement's current version.", [("AI drafts", "/review")], "Stale approvals") }}
 {{ review_tabs("/review/stale", site.stale) }}
 {% if rows %}
-<section class="card"><div class="tw"><table class="t stack" aria-label="Stale approvals">
+<section class="card"><ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>Stale approvals</caption>
   <thead><tr><th scope="col" style="width: 44%">Approved item</th><th scope="col">What changed</th><th scope="col">Next step</th></tr></thead>
   <tbody>
   {% for r in rows %}
@@ -18,7 +19,7 @@
     <td>{{ go("Read " ~ ref, "/review/" ~ ref) }}</td></tr>
   {% endfor %}
   </tbody>
-</table></div></section>
+</table></ds-table></section>
 {% endif %}
 <p class="mut sm">An approval is for one version of a requirement. An item is listed here when the version has changed since, or when an approved or in-progress change request on the requirement came on or after the approval day. It still counts as coverage until someone changes it.</p>
 {% endblock %}

@@ -18,8 +18,9 @@ from delivery_assurance.readiness import BLOCKING_GAP_RULES, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
 from delivery_assurance.web.app import RULES, app
-from delivery_assurance.web.core import PROJECT, db, engine, taproot_url
+from delivery_assurance.web.core import PROJECT, TAPROOT, db, engine, taproot_url
 from delivery_assurance.web.nav import NAV, current
+from delivery_assurance.web.palettes import DEFAULT, PALETTES
 from delivery_assurance.web.reasons import gap_rows, reason_rows
 from test_review_tests import generated
 
@@ -188,7 +189,7 @@ def test_every_rule_is_listed_with_its_own_impact():
 
 def test_the_theme_is_set_before_the_page_is_drawn():
     text = client.get("/p/REFERENCE/releases").text
-    assert '<html lang="en" data-palette="tidal" data-theme="light">' in text
+    assert '<html lang="en" data-palette="tidal" data-theme="light" ' in text
     assert text.index("theme.js") < text.index("tokens.css") < text.index('id="theme"')
 
 
@@ -198,32 +199,46 @@ def test_an_old_saved_theme_or_palette_still_gives_a_working_page():
     script = Path(__file__).parents[1] / "src/delivery_assurance/web/static/theme.js"
     run = """
 const [file, saved] = process.argv.slice(1);
-const store = JSON.parse(saved), root = { dataset: { palette: "tidal", theme: "light" } }, on = {};
+const store = JSON.parse(saved), root = { dataset: { palette: "tidal", theme: "light", palettes: "tidal pine" } }, on = {};
 const label = {}, button = { addEventListener: (_, f) => (on.click = f) };
+const looks = { addEventListener: (_, f) => (on.pick = f) }, radio = { value: "pine" };
 globalThis.localStorage = { getItem: (k) => { if (store.blocked) throw 1; return store[k] ?? null; },
                             setItem: (k, v) => { if (store.blocked) throw 1; store[k] = v; } };
 globalThis.document = { documentElement: root, addEventListener: (_, f) => (on.ready = f),
-                        getElementById: (id) => ({ theme: button, "theme-label": label })[id] };
+                        getElementById: (id) => ({ theme: button, "theme-label": label, looks })[id],
+                        querySelectorAll: () => [radio] };
 globalThis.addEventListener = () => {};
 eval(require("fs").readFileSync(file, "utf8"));
 on.ready();
 const first = { ...root.dataset };
 on.click();
-console.log(JSON.stringify([first.theme, first.palette, root.dataset.theme, label.textContent]));
+on.pick({ target: radio });
+console.log(JSON.stringify([first.theme, first.palette, root.dataset.theme, label.textContent,
+                            root.dataset.palette, radio.checked, store["app-palette"] ?? null]));
 """
-    for saved, theme in (({}, "light"), ({"theme": "system"}, "light"), ({"theme": "dark"}, "dark"),
-                         ({"palette": "pine", "theme": "system"}, "light"), ({"blocked": True}, "light")):
+    for saved, theme, palette in (({}, "light", "tidal"), ({"theme": "system"}, "light", "tidal"),
+                                  ({"theme": "dark", "app-palette": "pine"}, "dark", "pine"),
+                                  ({"palette": "pine", "app-palette": "gone"}, "light", "tidal"),
+                                  ({"blocked": True}, "light", "tidal")):
         out = subprocess.run(["node", "-e", run, str(script), json.dumps(saved)], capture_output=True, text=True, check=True)
         other = {"light": "dark", "dark": "light"}[theme]
-        assert json.loads(out.stdout) == [theme, "tidal", other, f"{theme.capitalize()} theme"], saved
+        assert json.loads(out.stdout) == [theme, palette, other, f"{theme.capitalize()} theme",
+                                          "pine", True, None if "blocked" in saved else "pine"], saved
 
 
-def test_only_the_tidal_palette_is_loaded_and_our_overrides_come_after_it():
+def test_the_palette_choices_match_what_taproot_ships():
     text = client.get("/p/REFERENCE/releases").text
-    assert re.findall(r"palettes/(\w+)\.css", text) == ["tidal"]
-    assert text.index("palettes/tidal.css") < text.index("taproot-overrides.css") < text.index("app.css")
-    assert client.get(f"{taproot_url('tokens')}/dist/css/palettes/tidal.css").status_code == 200
-    assert client.get("/static/app/taproot-overrides.css").status_code == 200
+    files = {p.key: p for p in PALETTES if p.file}
+    assert set(files) == {f.stem for f in (TAPROOT / "tokens/dist/css/palettes").glob("*.css")}
+    assert re.findall(r"palettes/(\w+)\.css", text) == list(files)
+    assert re.findall(r'name="palette" value="(\w+)"', text) == [p.key for p in PALETTES] and DEFAULT in files
+    for p in PALETTES:
+        css = client.get(f"{taproot_url('tokens')}/dist/css/" + (f"palettes/{p.key}.css" if p.file else "tokens.css"))
+        assert css.status_code == 200
+        assert re.search(r"background-action-primary-default: (#\w+)", css.text)[1] == p.swatch, p.key
+    # The app's changes come last, and none of them sets a color: that would undo every palette.
+    assert text.index("palettes/") < text.index("taproot-overrides.css") < text.index("app.css")
+    assert not re.search(r"#[0-9a-f]{3,8}\b|--ds-[\w-]+:", client.get("/static/app/taproot-overrides.css").text)
 
 
 def test_sidebar_groups_its_links():

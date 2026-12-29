@@ -7,13 +7,14 @@
 {% macro chip(r) %}{% if r.item_type in ("STORY", "ENDPOINT") %}<span class="cite">{{ r.item_id }}</span>{% else %}<a class="cite" href="{{ href_for(r.item_id) }}">{{ r.item_id }}</a>{% endif %}{% endmacro %}
 
 {% macro stale_table(rows, label) %}
-<div class="tw"><table class="t stack" aria-label="{{ label }}">
+<ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr><th scope="col">Test</th><th scope="col">Requirement</th><th scope="col" style="width: 50%">Why</th><th scope="col">Last pass</th></tr></thead>
   <tbody>{% for s in rows %}
-    <tr><th scope="row">{{ id_link(s.test) }}</th><td data-l="Requirement">{{ id_link(s.requirement) }}</td>
-      <td data-l="Why">{{ s.why }}</td><td data-l="Last pass">{{ id_link(s.run) }}</td></tr>
+    <tr><th scope="row">{{ id_link(s.test) }}</th><td>{{ id_link(s.requirement) }}</td>
+      <td>{{ s.why }}</td><td>{{ id_link(s.run) }}</td></tr>
   {% endfor %}</tbody>
-</table></div>
+</table></ds-table>
 {% endmacro %}
 
 {% block content %}
@@ -48,7 +49,7 @@
 
 <article class="col g16">
 <section class="card pad col g12">
-  <div class="row sp"><h2 style="font-size: 1.25rem">{{ change.id }}: {{ types.get(change.type, label(change.type)) }}</h2>{{ status(change.status) }}</div>
+  <div class="row sp"><h2>{{ change.id }}: {{ types.get(change.type, label(change.type)) }}</h2>{{ status(change.status) }}</div>
   {% if change.description %}<p>{{ change.description }}</p>{% endif %}
   <dl class="kv">
     <dt>Requirement</dt><dd>{% for r in change.requirements %}{{ id_link(r) }} {{ titles.get(r, "") }}{{ ", " if not loop.last }}{% else %}None in the records{% endfor %}</dd>
@@ -107,15 +108,16 @@
   <div class="col g12" style="min-width: 0; flex: 1"><div class="col g4"><h3>The policy document disagrees with the change list</h3>
     <p class="sm">DOC-07 describes {% for c in wrong %}{{ id_link(c.change_id) }}{{ " and " if loop.revindex == 2 else ", " if not loop.last }}{% endfor %} differently from the change list. The change list wins here. Someone should correct the document.</p></div>
     <details class="plain"><summary class="b">Compare them</summary>
-    <div class="tw"><table class="t stack" aria-label="DOC-07 against the change list">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>DOC-07 against the change list</caption>
       <thead><tr><th scope="col">Change</th><th scope="col">DOC-07 says</th><th scope="col">The change list says</th><th scope="col">Same change</th></tr></thead>
       <tbody>{% for c in conflicts %}
         <tr><th scope="row">{{ id_link(c.change_id) }}</th>
-          <td data-l="DOC-07 says">{{ types[c.doc07_type] }} in {{ c.doc07_domain }}<br><span class="sm mut">{{ c.doc07_says }}</span> <span class="cite">DOC-07-T1</span></td>
-          <td data-l="The change list says">{% if c.csv_type %}{{ types[c.csv_type] }} in {{ c.csv_domain }}<br><span class="sm mut">{{ c.csv_says }}</span> {{ id_link(c.csv_requirement) }}{% else %}Not listed{% endif %}</td>
-          <td data-l="Same change">{% if c.agrees %}Yes{% else %}<span class="bad">No</span>{% endif %}</td></tr>
+          <td>{{ types[c.doc07_type] }} in {{ c.doc07_domain }}<br><span class="sm mut">{{ c.doc07_says }}</span> <span class="cite">DOC-07-T1</span></td>
+          <td>{% if c.csv_type %}{{ types[c.csv_type] }} in {{ c.csv_domain }}<br><span class="sm mut">{{ c.csv_says }}</span> {{ id_link(c.csv_requirement) }}{% else %}Not listed{% endif %}</td>
+          <td>{% if c.agrees %}Yes{% else %}<span class="bad">No</span>{% endif %}</td></tr>
       {% endfor %}</tbody>
-    </table></div></details></div>
+    </table></ds-table></details></div>
 </section>
 {% endif %}
 {% endblock %}

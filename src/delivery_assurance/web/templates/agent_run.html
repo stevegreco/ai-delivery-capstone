@@ -35,8 +35,8 @@
     <ds-text-area label="Note" name="note" rows="2" hint="Optional. Why you approve or reject it." value="{{ note }}"></ds-text-area>
     {{ reviewer_field(reviewer) }}
     <div class="row">
-      <button class="btn pri" type="submit" name="action" value="approve">Approve this run</button>
-      <button class="btn" type="submit" name="action" value="reject">Reject</button>
+      <ds-button type="submit" variant="primary" name="action" value="approve">Approve this run</ds-button>
+      <ds-button type="submit" variant="secondary" name="action" value="reject">Reject</ds-button>
     </div>
     <p class="progress sm" role="status"></p>
     <p class="sm mut">Your approval covers this one run and is used once. After it, a paid AI call explains the result{% if price %}. A whole run costs {{ about(price) }}{% endif %}. Rejecting ends the run and costs nothing.</p>
@@ -84,7 +84,7 @@
   {% call step("The agent hasn't explained the result yet", "warn") %}
     <p>The app stopped after the approval. The approved test already ran, so this only pays for the explanation.</p>
     <form method="post" action="/agent/{{ run.id }}/continue" class="paid col g12" data-message="The agent is explaining the result. This takes about 10 seconds.">
-      <div class="row"><button class="btn pri" type="submit">Continue the run</button></div>
+      <div class="row"><ds-button type="submit" variant="primary">Continue the run</ds-button></div>
       <p class="progress sm" role="status"></p>
       {% if price %}<p class="sm mut">Paid. A whole run costs {{ about(price) }}, and part of it is already spent.</p>{% endif %}
     </form>

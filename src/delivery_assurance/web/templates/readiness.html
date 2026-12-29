@@ -74,18 +74,19 @@
   {% set tally = [] %}
   {% for code, name in [("BLOCKED", "blocked"), ("REVIEW_REQUIRED", "need review"), ("ACCEPTED_RISK", "risk accepted"), ("INFO", "for information"), ("NOT_RATED", "not fully rated"), ("PASS", "passed")] if code in outcomes %}{% set _ = tally.append(outcomes.count(code) ~ " " ~ name) %}{% endfor %}
   {% call fold("All rules", rules | length, tally | join(", ")) %}
-    <div class="tw"><table class="t stack" aria-label="All rules">
+    <ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>All rules</caption>
       <thead><tr><th scope="col">Rule</th><th scope="col">Result</th><th scope="col">Affected items</th></tr></thead>
       <tbody>
       {% for r in rules %}
         <tr>
           <th scope="row"><div class="col g4">{{ r.rule.title }}<span class="sm mut reg">{{ r.rule.check }}</span></div></th>
-          <td data-l="Result">{{ status(r.outcome) }}</td>
-          <td data-l="Affected items">{% if r.rows %}<a href="#{{ r.outcome }}-{{ r.name }}"><span class="id">{{ r.rows[:2] | join(", ") }}</span>{% if r.rows | length > 2 %} and {{ r.rows | length - 2 }} more{% endif %}</a>{% else %}None{% endif %}</td>
+          <td>{{ status(r.outcome) }}</td>
+          <td>{% if r.rows %}<a href="#{{ r.outcome }}-{{ r.name }}"><span class="id">{{ r.rows[:2] | join(", ") }}</span>{% if r.rows | length > 2 %} and {{ r.rows | length - 2 }} more{% endif %}</a>{% else %}None{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
-    </table></div>
+    </table></ds-table>
   {% endcall %}
   </div>
 </section>

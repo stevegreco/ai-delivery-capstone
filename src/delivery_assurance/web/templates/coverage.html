@@ -1,5 +1,5 @@
 {% extends "release_base.html" %}
-{% from "macros.html" import reason_table, criteria, fold, count, status, id_link %}
+{% from "macros.html" import reason_table, criteria, fold, count, status, id_link, meter %}
 
 {% set total, covered = by_priority | sum(attribute="in_scope"), by_priority | sum(attribute="covered") %}
 {% set missing = blocking | length + others | length %}
@@ -10,14 +10,15 @@
 {% endblock %}
 
 {% macro tests(rows, label) %}
-<div class="tw"><table class="t stack" aria-label="{{ label }}">
+<ds-table narrow-layout="stack"><table>
+  <caption data-visually-hidden>{{ label }}</caption>
   <thead><tr><th scope="col">Test</th><th scope="col">Status</th><th scope="col">Requirement</th></tr></thead>
   <tbody>{% for t in rows %}
     <tr><th scope="row">{{ id_link(t.test) }} <span class="reg">{{ t.title | replace("_", " ") }}</span></th>
-      <td data-l="Status">{{ status(t.test_status) }}</td>
-      <td data-l="Requirement"><span class="id">{{ t.requirements or "None" }}</span></td></tr>
+      <td>{{ status(t.test_status) }}</td>
+      <td><span class="id">{{ t.requirements or "None" }}</span></td></tr>
   {% endfor %}</tbody>
-</table></div>
+</table></ds-table>
 {% endmacro %}
 
 {% block release_content %}
@@ -68,8 +69,7 @@
   <h2>Coverage by priority</h2>
   {% for p in by_priority %}
   <div class="col g4">
-    <div class="row sp sm"><span class="b">{{ p.priority }}</span><span class="num">{{ p.covered }} of {{ p.in_scope }}</span></div>
-    <div class="meter" aria-hidden="true"><i style="width: {{ (100 * p.covered / p.in_scope) | round(1) }}%"></i>{% if p.blocking %}<i class="f" style="width: {{ (100 * p.blocking / p.in_scope) | round(1) }}%"></i>{% endif %}</div>
+    {{ meter(p.priority, p.covered, p.in_scope) }}
     <p class="sm mut">
       {%- if not p.uncovered %}All have an active test
       {%- elif p.blocking == p.uncovered %}{{ p.uncovered }} missing, {{ "it blocks" if p.uncovered == 1 else "all block" }} the release

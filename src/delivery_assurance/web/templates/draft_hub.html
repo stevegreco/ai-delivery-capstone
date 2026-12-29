@@ -39,13 +39,15 @@
 </section>
 {% endif %}
 
-<form method="get" action="/draft" class="filters">
+<form method="get" action="/draft">
+<ds-field-row>
   <ds-select label="Release" name="release" value="{{ active_release or 'all' }}">
     <option value="all">All releases</option>
     {% for r in site.releases | sort(reverse=true) %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
   </ds-select>
   <ds-text-field label="Search" name="q" value="{{ q }}" hint="ID, requirement, or text"></ds-text-field>
-  <ds-button type="submit" variant="secondary">Apply</ds-button>
+  <ds-button slot="actions" type="submit" variant="secondary">Apply</ds-button>
+</ds-field-row>
 </form>
 
 {{ work("criteria", 1, "Clarify draft criteria", "These are too vague to agree on yet. AI rewrites one so two testers would reach the same result.", clarify, "/draft/ac/", "Clarify", "No draft criteria match.") }}
@@ -55,7 +57,8 @@
 <section class="card pad col g12">
   <h2>Draft from any other criterion</h2>
   <p class="mut">To add tests to a criterion that already has some, or rewrite an approved one.</p>
-  <form method="get" action="/draft/go" class="filters">
+  <form method="get" action="/draft/go">
+<ds-field-row>
     <ds-select label="Acceptance criterion" name="ac" value="{{ all_acs[0].ac }}">
       {% for row in all_acs %}
       <option value="{{ row.ac }}">{{ row.ac }} ({{ label(row.status) }}) · {{ shorten(row.requirement_title, 50) }}</option>
@@ -65,8 +68,9 @@
       <option value="test">Tests (approved criteria only)</option>
       <option value="ac">Clearer criteria</option>
     </ds-select>
-    <ds-button type="submit" variant="secondary">Open the free preview</ds-button>
-  </form>
+    <ds-button slot="actions" type="submit" variant="secondary">Open the free preview</ds-button>
+  </ds-field-row>
+</form>
 </section>
 {% endif %}
 {% endblock %}

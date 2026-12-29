@@ -83,7 +83,7 @@
     <p class="mut sm">Saving runs the code checks again. It doesn't approve the draft.</p>
   </form>
   {% elif test %}
-  <h2 style="font-size: 1.25rem">{{ s.current.title | gaps }}</h2>
+  <h2>{{ s.current.title | gaps }}</h2>
   {% endif %}
 
   <div class="quote col g4"><span class="sm mut">{{ "It should prove" if test else "It rewrites" }} {{ id_link(s.source_ac) }}{% if source and source.status != "APPROVED" %}, {{ label(source.status) | lower }}{% endif %} · for {{ id_link(s.requirement) }}{% if req_title %} {{ shorten(req_title, 90) }}{% endif %}</span>
@@ -99,17 +99,18 @@
   {% if s.test_values %}
   <details class="plain">
     <summary class="b">Where its values come from</summary>
-    <div class="tw" style="padding-top: 8px"><table class="t stack" aria-label="Test values">
+    <ds-table narrow-layout="stack" style="padding-top: 8px"><table>
+  <caption data-visually-hidden>Test values</caption>
       <thead><tr><th scope="col">Value</th><th scope="col">Origin</th><th scope="col">Source</th></tr></thead>
       <tbody>{% for v in s.test_values %}
-        <tr><th scope="row">{{ v.name }} = {{ v.value | gaps }}</th><td data-l="Origin">{{ {"PLACEHOLDER": "Placeholder"}.get(v.source, v.source | capitalize) }}</td>
-          <td data-l="Source">{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "None" }}{% endif %}</td></tr>
+        <tr><th scope="row">{{ v.name }} = {{ v.value | gaps }}</th><td>{{ {"PLACEHOLDER": "Placeholder"}.get(v.source, v.source | capitalize) }}</td>
+          <td>{% if v.source == "DERIVED" %}one step from {{ v.limit }} in {{ v.cite }}{% else %}{{ v.cite or "None" }}{% endif %}</td></tr>
       {% endfor %}</tbody>
-    </table></div>
+    </table></ds-table>
   </details>
   {% endif %}
   {% else %}
-  <dl class="kv big">
+  <dl class="kv">
     <dt>Given</dt><dd>{{ s.current.given | gaps }}</dd>
     <dt>When</dt><dd>{{ s.current.when | gaps }}</dd>
     <dt>Then</dt><dd>{{ s.current.then | gaps }}
@@ -153,8 +154,8 @@
       value="{{ form.get("note", "") if not editing else "" }}"></ds-text-area>
     {{ reviewer_field(reviewer) }}
     <div class="row">
-      {% if not d.in_the_way %}<button class="btn pri" type="submit" name="action" value="approve">Approve {{ d.ref }}</button>{% endif %}
-      <button class="btn" type="submit" name="action" value="reject">Reject{{ " " ~ d.ref if d.in_the_way }}</button>
+      {% if not d.in_the_way %}<ds-button type="submit" variant="primary" name="action" value="approve">Approve {{ d.ref }}</ds-button>{% endif %}
+      <ds-button type="submit" variant="secondary" name="action" value="reject">Reject{{ " " ~ d.ref if d.in_the_way }}</ds-button>
       <p class="sm mut" style="flex: 1 1 220px">{% if not d.in_the_way %}{% if test %}An approved test becomes active, and someone still has to run it.{% else %}An approved criterion joins the project. AI can then draft tests from it.{% endif %} {% endif %}A rejected draft is closed for good.</p>
     </div>
   </form>

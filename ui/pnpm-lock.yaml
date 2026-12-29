@@ -9,24 +9,24 @@ importers:
   .:
     dependencies:
       '@taproot-ds/tokens':
+        specifier: ^0.6.0
+        version: 0.6.0
+      '@taproot-ds/web-components':
         specifier: ^0.5.0
         version: 0.5.0
-      '@taproot-ds/web-components':
-        specifier: ^0.4.0
-        version: 0.4.0
 
 packages:
 
-  '@taproot-ds/tokens@0.5.0':
-    resolution: {integrity: sha512-SIDnXzCDdbKxUXpfz3JA2BO4vhRv9iXwJ2R9c+cpXf/+c+S4Zd2/dH8vyh3a5/702hpZ1AiEAD4Tu+ZfMSdv1w==}
+  '@taproot-ds/tokens@0.6.0':
+    resolution: {integrity: sha512-Xp3tUpNEUR85o3Zyz+UBllUsLTRStNzWIT75UCEfn8mr29XJaK1RwcMX1bY41yFi63OLVP+OzbxbTuCykrf6AA==}
 
-  '@taproot-ds/web-components@0.4.0':
-    resolution: {integrity: sha512-ZLFIhv/nWgWQTrDTx1sGKk5HmzGINXZKpJl1xT85zWvubBv+qaGvqii7ZVQXPokyZAbaICseT2RxQNvjSbh5GA==}
+  '@taproot-ds/web-components@0.5.0':
+    resolution: {integrity: sha512-+wtGeMN8gLLqLew66ilISqXTaYVlT1Vi5QyOb5cfJfBsH+IQVMJ1WKc2v+rs82IBnAvYicD4kN0o4QB8IfxzvQ==}
 
 snapshots:
 
-  '@taproot-ds/tokens@0.5.0': {}
+  '@taproot-ds/tokens@0.6.0': {}
 
-  '@taproot-ds/web-components@0.4.0':
+  '@taproot-ds/web-components@0.5.0':
     dependencies:
-      '@taproot-ds/tokens': 0.5.0
+      '@taproot-ds/tokens': 0.6.0
