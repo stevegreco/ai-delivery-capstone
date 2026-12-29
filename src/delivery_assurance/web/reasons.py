@@ -5,6 +5,7 @@ Display only. The readiness SQL decides which rows exist; this looks up the reco
 name, so a row can say more than the rule's own `detail` line.
 """
 
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from urllib.parse import quote
@@ -44,6 +45,15 @@ class Row:
     rule: str = ""
     name: str = ""       # the item's own title, when the item isn't the requirement
     can_accept: bool = False     # a person may accept it as a risk
+    short: str = ""      # `more` in fewer words, for the page; the rule's own words stay in `more`
+
+
+def stale_words(detail: str) -> str:
+    """Such as "Last passed on 2026-12-01, before CR-901 and version 2.0", from the rule's own words."""
+    day = re.search(r" on (\d{4}-\d\d-\d\d) ", detail)
+    since = [f"version {version.rstrip(',')}" if version else record
+             for record, version in re.findall(r"predates (\S+)(?: v(\S+))?", detail)]
+    return f"Last passed on {day[1]}, before {' and '.join(since)}" if day and since else ""
 
 
 def count(n: int, one: str, many: str | None = None) -> str:
@@ -134,6 +144,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
         found = Row(req, titles.get(req, req), reason["priority"], what,
                     " · ".join(m for m in more if m), about, href_for(about, project),
                     item=about, owner=team, step=step)
+        if reason["rule"] == "STALE_TEST" and not a:
+            found.short = stale_words(reason["detail"])
         return replace(found, **next_step(reason["rule"], req, about))
 
     found: dict[str, list[Row]] = defaultdict(list)

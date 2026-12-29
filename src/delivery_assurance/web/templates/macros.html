@@ -94,22 +94,23 @@
 {% macro status(code) %}{% if code %}<ds-badge variant="{{ badge(code) }}">{{ label(code) }}</ds-badge>{% else %}-{% endif %}{% endmacro %}
 
 {# Rows from web/reasons.py: what is wrong, which requirement it is about and the next step.
-   risks: the release whose risks can be accepted or withdrawn from this table, if any. #}
-{% macro reason_table(rows, label, risks="") -%}
+   risks: the release whose risks can be accepted or withdrawn from this table, if any.
+   about: the requirement whose own page this is, so the table does not repeat it. #}
+{% macro reason_table(rows, label, risks="", about="") -%}
 {% set next = namespace(any=risks) %}
 {% for r in rows if r.step or r.action != r.item %}{% set next.any = true %}{% endfor %}
 <ds-table narrow-layout="stack"><table>
   <caption data-visually-hidden>{{ label }}</caption>
-  <thead><tr><th scope="col" style="width: 44%">What’s wrong</th><th scope="col" style="width: 30%">Requirement</th>{% if next.any %}<th scope="col">Next step</th>{% endif %}</tr></thead>
+  <thead><tr><th scope="col" style="width: {{ 70 if about else 44 }}%">What’s wrong</th>{% if not about %}<th scope="col" style="width: 30%">Requirement</th>{% endif %}{% if next.any %}<th scope="col">Next step</th>{% endif %}</tr></thead>
   <tbody>
   {% for r in rows %}
     <tr class="reason"{% if r.anchor %} id="{{ r.anchor }}"{% endif %}>
       <th scope="row"><div class="col g4">
         <span>{{ r.what }}</span>
         {% if r.name %}<span class="sm mut reg">{{ id_link(r.item) }} {{ shorten(r.name, 130) }}</span>{% endif %}
-        {% if r.more or r.owner %}<span class="sm mut reg">{{ [r.more, r.owner] | select | join(" · ") }}</span>{% endif %}
+        {% if r.more or r.owner %}<span class="sm mut reg">{{ [r.short or r.more, r.owner] | select | join(" · ") }}</span>{% endif %}
       </div></th>
-      <td>{% if r.rule == "NO_SCOPE" %}None{% else %}{{ id_link(r.requirement) }} {{ r.title }} <span class="sm mut">{{ r.priority }}</span>{% endif %}</td>
+      {% if not about %}<td>{% if r.rule == "NO_SCOPE" %}None{% else %}{{ id_link(r.requirement) }} {{ r.title }} <span class="sm mut">{{ r.priority }}</span>{% endif %}</td>{% endif %}
       {% if next.any %}<td><div class="col g4">
         {% if r.impact == "ACCEPTED_RISK" %}{% if risks %}{{ go("Withdraw", in_project("/releases/" ~ risks ~ "/risk/" ~ r.rule ~ "/" ~ (r.item | urlencode))) }}{% endif %}
         {% else %}{% if r.action != r.item %}{{ go(r.action, r.href) }}{% else %}<span>{{ r.step or "None" }}</span>{% endif %}

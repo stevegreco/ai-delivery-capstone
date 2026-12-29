@@ -47,7 +47,7 @@
 {% if rows %}
 <section class="card">
   <div class="chead row sp"><h2>What it means for {{ release }}</h2>{{ rules() }}</div>
-  {{ reason_table(rows, "What it means for " ~ release, release) }}
+  {{ reason_table(rows, "What it means for " ~ release, release, about=item.id) }}
 </section>
 {% endif %}
 {% if elsewhere %}<p class="sm mut">Also {% for r, impact in elsewhere %}{{ "blocks" if impact == "BLOCKED" else "needs review for" }} <ds-link href="{{ href_for(item) }}?release={{ r | urlencode }}">{{ r }}</ds-link>{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}

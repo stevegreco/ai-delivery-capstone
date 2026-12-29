@@ -138,3 +138,11 @@ def test_a_criterion_page_says_which_draft_it_came_from_and_the_old_wording_lead
     assert f"Approved from AI draft {made} by {ME}" in page
     old = client.get("/p/REFERENCE/items/AC-0044").text
     assert "A clearer version is approved:" in old and f'href="/p/REFERENCE/items/{ac}"' in old
+
+
+def test_an_out_of_date_test_says_so_in_few_words_and_the_page_never_repeats_itself(client, conn):
+    page = plain(client.get("/p/DEMO/items/REQ-901").text)
+    assert "Last passed on 2026-12-01, before CR-901 and version 2.0" in page and "RULE_CHANGE" not in page
+    meaning = client.get("/p/DEMO/items/REQ-901").text.split("What it means for")[1].split("</table>")[0]
+    assert ">Requirement<" not in meaning
+    assert ">Requirement<" in client.get("/p/DEMO/releases/D27.01").text

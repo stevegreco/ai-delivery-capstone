@@ -30,7 +30,7 @@
 {% if change %}
 <div class="chg">
 <nav class="card queue" aria-label="Changes">
-  <div class="chead col g4"><h2>All {{ found.changes | length }} changes</h2></div>
+  <div class="chead col g4"><h2>{{ count(found.changes | length, "change") }}</h2></div>
   {% for code, group in groups %}
   <section class="list" aria-labelledby="status-{{ loop.index }}"><h3 class="li sm mut" id="status-{{ loop.index }}">{{ label(code) }} ({{ group | length }})</h3>
     {% for c in group %}
