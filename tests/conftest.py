@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from sqlalchemy import text
 
 from delivery_assurance.db import get_engine
+from parallel_db import pytest_configure, pytest_unconfigure  # noqa: F401  (pytest finds hooks here)
 
 # No test may pay by accident. load_dotenv() finds the real keys in a parent folder's .env, but it
 # never replaces a variable that is already set. So a call that slips past a fake is refused.

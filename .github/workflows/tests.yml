@@ -69,10 +69,7 @@ jobs:
           path: ~/.cache/fastembed
           key: ${{ steps.model.outputs.key }}
 
-      - name: Load the source data
-        run: uv run rebuild-db
-      - name: Build the search index
-        run: uv run index-docs
       # The one paid test stays skipped: it needs RUN_LIVE_LLM and an API key.
+      # Four workers, one per core. The run loads its own databases (tests/parallel_db.py).
       - name: Run the tests
-        run: uv run pytest -ra --durations=10
+        run: uv run pytest -n 4 -ra --durations=10
