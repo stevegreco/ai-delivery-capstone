@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 from mcp.client import Client
@@ -9,7 +10,7 @@ from mcp.client import Client
 from delivery_assurance.mcp_server import core, records, server
 from delivery_assurance.readiness import assess
 from delivery_assurance.traceability import ac_gaps, requirement_gaps, run_sql
-from delivery_assurance.web import app as web_app, items
+from delivery_assurance.web import app as web_app, items, requirement
 from mcp_kit import APPS, drawn, words
 
 RELEASES = [("REFERENCE", "R26.10"), ("REFERENCE", "R26.11"), ("SET_A", "R24.11"), ("SET_B", "RC-2026.10"),
@@ -97,22 +98,23 @@ async def test_a_trail_exists_for_every_kind_and_agrees_with_coverage(project):
     ("SET_A", "COM-151"), ("SET_B", "KB-002/Regression"), ("SET_C", "MBF-01")])
 async def test_a_trail_is_what_the_web_page_shows(project, item, monkeypatch):
     page = {}
-    monkeypatch.setattr(web_app, "page", lambda request, name, conn, **context: page.update(context))
-    monkeypatch.setattr(web_app, "chosen_release", lambda *_: "")
+    for module in (web_app, requirement):
+        monkeypatch.setattr(module, "page", lambda request, name, conn, **context: page.update(context))
+    request = SimpleNamespace(state=SimpleNamespace(project=SimpleNamespace(key=project)), query_params={}, cookies={})
     with core.reading() as conn:
-        web_app.item_page(None, item, project, conn)
+        web_app.item_page(request, item, project, conn)
     got = await call("trace_item", item=item, project=project)
     data = drawn(got)["data"]
     assert data["fields"] == core.plain(page["rec"]["fields"])
-    assert [r["item"] for r in data["related"]] == [r["item"] for r in page["related"]]
+    if "related" in page:
+        assert [r["item"] for r in data["related"]] == [r["item"] for r in page["related"]]
     assert [(r["release"], r["rule"], r["detail"]) for r in data["reasons"]] == \
            [(r["release"], r["rule"], r["detail"]) for r in page["reasons"]]
-    if "trace" in page:
-        assert [(t["ac"], t["test"], t["link_status"], t["run"]) for t in data["tests"]] == \
-               [(t["ac"], t["test"], t["link_status"], t["latest_run"]) for t in page["trace"] if t["test"]]
-        assert {t["test"] for t in data["tests"] if t["counts"]} == set(page["trail"]["active"])
-        assert data["defects"] == core.plain(page["trail"]["defects"])
-    if "tests" in page:
+    if "criteria" in page:            # a requirement
+        assert {t["test"] for t in data["tests"]} == {t["id"] for t in page["tests"]}
+        assert {t["test"] for t in data["tests"] if t["counts"]} == {t["id"] for t in page["tests"] if t["active"]}
+        assert [d["defect"] for d in data["defects"]] == [d["id"] for d in page["defects"]]
+    elif "tests" in page:
         assert [t["link"] for t in data["tests"]] == [t["link"] for t in page["tests"]]
     if "upstream" in page:
         assert [{k: v for k, v in u.items() if k != "title"} for u in data["up"]] == core.plain(page["upstream"])

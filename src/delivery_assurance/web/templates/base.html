@@ -30,15 +30,15 @@
     <a class="brand" href="/"><span class="mark">{{ icon("shield") }}</span><span>Assurance Copilot</span></a>
     <a class="proj" href="/projects"{% if path == "/projects" %} aria-current="page"{% endif %}><span><small>Project</small><strong>{{ site.project.short }}</strong></span>{{ icon("right") }}</a>
     {# The links live in nav.py. #}
-    {% macro entry(link) %}
+    {% macro nav_link(link) %}
     {% set href = link.at(site.project.key) %}
     {% set count = site[link.count] if link.count else 0 %}
     <li><a href="{{ href }}"{% if link == here %} aria-current="{{ "page" if path == href else "true" }}"{% endif %}>{{ icon(link.icon, 18) }}<span>{{ link.name }}</span>{% if count %}<span class="count">{{ count }}<span class="sr"> {{ link.counts }}</span></span>{% endif %}</a></li>
     {% endmacro %}
     <nav class="navs" aria-label="Main">
-      <ul>{% for link in nav %}{{ entry(link) }}{% endfor %}</ul>
+      <ul>{% for link in nav %}{{ nav_link(link) }}{% endfor %}</ul>
       <details{% if here in more %} open{% endif %}><summary>More{% if site.agent_waiting %}<span class="count">{{ site.agent_waiting }}<span class="sr"> waiting</span></span>{% endif %}{{ icon("down", 14, "turn") }}</summary>
-        <ul>{% for link in more %}{{ entry(link) }}{% endfor %}</ul></details>
+        <ul>{% for link in more %}{{ nav_link(link) }}{% endfor %}</ul></details>
     </nav>
     <div class="foot">
       <button class="theme" type="button" popovertarget="looks">{{ icon("palette") }}<span>Colors</span></button>

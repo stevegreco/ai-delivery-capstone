@@ -14,7 +14,7 @@ from delivery_assurance.db import get_engine
 from delivery_assurance.llm.usage import LlmCall, UsageBase
 from delivery_assurance.readiness import assess, render
 from delivery_assurance.readiness_summary import fingerprint
-from delivery_assurance.web.app import rule_results
+from delivery_assurance.web.rules import rule_results
 from delivery_assurance.web.core import db
 
 REQUEST_ID = "req_test_ac_labels"

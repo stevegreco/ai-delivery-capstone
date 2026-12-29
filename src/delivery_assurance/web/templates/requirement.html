@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, id_link, reason_table, reviewer_field, go, fold, status, count %}
+{% from "labels.html" import ai, rules, by %}
+{% set f = rec.fields %}
+{% set release = about %}
+{% block title %}{{ item }}{% endblock %}
+
+{% macro day(moment) %}{{ moment.strftime("%Y-%m-%d") if moment else "no date given" }}{% endmacro %}
+
+{% macro opened(t, action) %}{% if form.get("test") == t.id and form.get("action") == action %} open{% endif %}{% endmacro %}
+{% macro start(t, action) %}
+<form method="post" action="{{ href_for(item) }}/tests/{{ t.id | urlencode }}" class="col g16 once">
+  <input type="hidden" name="release" value="{{ release }}"><input type="hidden" name="seen" value="{{ t.seen }}"><input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+
+{# Retire a test, or keep it. #}
+{% macro choice(t, action, button, hint) %}
+{{ start(t, action) }}
+  <ds-text-area label="Why?" name="note" rows="2" required hint="{{ hint }}" value="{{ form.get("note", "") if form.get("test") == t.id and form.get("action") == action }}"></ds-text-area>
+  {{ reviewer_field(reviewer) }}
+  <div><ds-button type="submit" variant="primary">{{ button }}</ds-button></div>
+</form>
+{% endmacro %}
+
+{# What the test counts for in this release. #}
+{% macro standing(t) %}
+{%- if t.status == "RETIRED" %}<ds-badge>Retired</ds-badge>
+{%- elif not t.active %}<ds-badge variant="warning">{{ label(t.status) if t.status != "ACTIVE" else "Link not active" }}</ds-badge>
+{%- elif t.stale %}<ds-badge variant="warning">{{ "Needs a new run" if t.choice and t.choice.action == "KEEP" else "Out of date" }}</ds-badge>
+{%- elif t.outcome %}{{ status(t.outcome) }}
+{%- else %}<ds-badge variant="warning">Not run{{ " in " ~ release if release }}</ds-badge>{% endif -%}
+{% endmacro %}
+
+{% block content %}
+{% set right %}{% if worst in ("BLOCKED", "REVIEW_REQUIRED", "ACCEPTED_RISK") %}<ds-badge variant="{{ badge(worst) }}">{{ {"BLOCKED": "Blocks " ~ release, "REVIEW_REQUIRED": "Needs review for " ~ release}.get(worst, label(worst)) }}</ds-badge>{% endif %}{% endset %}
+{{ page_head(f.title or item, "", [("Requirements", in_project("/traceability"))], item, right) }}
+{% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
+{% if entry %}<ds-alert variant="success" label="Recorded" announce="polite">{% if entry.action == "RETIRE" %}{{ entry.test }} is retired and no longer counts.{% elif entry.action == "KEEP" %}{{ entry.test }} stays in use and needs a new run.{% else %}{{ entry.test }} {{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "was blocked"}[entry.outcome] }} on build {{ entry.build }}.{% endif %} Under {{ entry.person }}’s name.</ds-alert>{% endif %}
+
+<section class="card pad col g12">
+  <p>{{ f.description or f.title }}</p>
+  <p class="sm mut"><span class="id">{{ item }}</span>{% for part in (f.priority, f.owner, "version " ~ f.version if f.version, label(f.approval_status or f.status) if f.approval_status or f.status) if part %} · {{ part }}{% endfor %}
+    · {% for r in releases %}<ds-link href="{{ href_for(r) }}">{{ r }}</ds-link>{{ ", " if not loop.last }}{% else %}not in a release{% endfor %}</p>
+  {% if change %}<p class="sm">Changed{% if change.requested %} {{ day(change.requested) }}{% endif %} by <ds-link href="{{ in_project("/changes/" ~ change.id) }}">{{ change.id }}</ds-link>: {{ change.description }}</p>{% endif %}
+</section>
+
+{% if rows %}
+<section class="card">
+  <div class="chead row sp"><h2>What it means for {{ release }}</h2>{{ rules() }}</div>
+  {{ reason_table(rows, "What it means for " ~ release, release) }}
+</section>
+{% endif %}
+{% if elsewhere %}<p class="sm mut">Also {% for r, impact in elsewhere %}{{ "blocks" if impact == "BLOCKED" else "needs review for" }} <ds-link href="{{ href_for(item) }}?release={{ r | urlencode }}">{{ r }}</ds-link>{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+
+<section class="card" id="criteria">
+  <div class="chead"><h2>Acceptance criteria</h2></div>
+  {% if criteria %}
+  <ds-table narrow-layout="stack"><table>
+    <caption data-visually-hidden>Acceptance criteria</caption>
+    <thead><tr><th scope="col" style="width: 60%">Criterion</th><th scope="col">Test</th></tr></thead>
+    <tbody>
+    {% for a in criteria %}
+    <tr><th scope="row"><div class="col g4"><span class="reg">{{ a.criterion }}</span><span class="sm mut reg">{{ id_link(a.id) }}{% if a.status != "APPROVED" %} · {{ label(a.status) | lower }}{% endif %}{{ by(a.id) }}</span></div></th>
+      <td><div class="col g4">{% if a.tests %}<span>{% for t in a.tests %}<a class="id" href="#test-{{ t }}">{{ t }}</a>{{ ", " if not loop.last }}{% endfor %}</span>
+        {% elif a.status == "APPROVED" %}<ds-badge variant="warning">No test</ds-badge>{% else %}<span class="mut">Needs an approved wording first</span>{% endif %}
+        {% if is_reference() %}{% if a.drafts %}{{ go("Review " ~ ("the AI draft" if a.drafts | length == 1 else a.drafts | length ~ " AI drafts"), "/review/" ~ a.drafts[0]) }}
+        {% elif a.status == "APPROVED" %}{{ go("Draft tests", "/draft/test/" ~ a.id) }}{% else %}{{ go("Clarify", "/draft/ac/" ~ a.id) }}{% endif %}{% endif %}</div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></ds-table>
+  {% else %}<p class="pad">It has no acceptance criteria.</p>{% endif %}
+</section>
+
+<section class="card" id="tests">
+  <div class="chead row sp"><h2>Tests</h2>{% if agent %}{{ go("Run a test with the agent", "/agent?requirement=" ~ item) }}{% endif %}</div>
+  <ul class="list">
+  {% for t in tests %}
+  <li class="li col g12" id="test-{{ t.id }}">
+    <div class="row sp top nw g16"><div class="col g4"><span class="b">{{ t.title | gaps }}</span>
+      <span class="sm mut">{{ id_link(t.id) }}{% if t.criteria %} · tests {{ t.criteria | join(", ") }}{% endif %}{{ by(t.id) }}</span>
+      <span class="sm mut">{% if t.run %}{{ label(t.outcome) }} on {{ day(t.executed_at) }} in {{ id_link(t.run) }}{{ ", " ~ [t.environment, t.build] | select | join(", ") if t.environment or t.build }}{% if t.recorded_by %}. Recorded by hand by {{ t.recorded_by }}: {{ t.evidence }}{% elif t.evidence %} · <code>{{ t.evidence }}</code>{% endif %}
+        {%- elif t.other and t.other.latest_run %}Last run in {{ t.other.latest_release }}: {{ label(t.other.latest_outcome) | lower }} on {{ day(t.other.latest_run_at) }}, {{ id_link(t.other.latest_run) }}{% if t.other.latest_evidence %} · <code>{{ t.other.latest_evidence }}</code>{% endif %}
+        {%- else %}Never run{% endif %}</span>
+      {% if t.choice %}<span class="sm mut">{{ "Retired" if t.choice.action == "RETIRE" else "Kept" }} by {{ t.choice.person }}: {{ t.choice.note }}</span>{% endif %}</div>
+      <span class="fixed">{{ standing(t) }}</span></div>
+    {% if can_record and t.linked and t.status == "RETIRED" %}
+    <details class="plain"{{ opened(t, "KEEP") }}><summary>Bring it back</summary>{{ choice(t, "KEEP", "Bring it back", "It needs a new pass before it counts.") }}</details>
+    {% elif can_record and t.active %}
+    <div class="col">
+      {% if t.stale and not (t.choice and t.choice.action == "KEEP") %}<details class="plain"{{ opened(t, "KEEP") }}><summary>Keep it</summary>{{ choice(t, "KEEP", "Keep this test", "It needs a new pass before it counts.") }}</details>{% endif %}
+      <details class="plain"{{ opened(t, "RETIRE") }}><summary>Retire it</summary>{{ choice(t, "RETIRE", "Retire this test", "It stops counting. Its history stays.") }}</details>
+      <details class="plain"{{ opened(t, "RESULT") }}><summary>Record a result</summary>
+        {% set mine = form if form.get("test") == t.id else {} %}
+        {{ start(t, "RESULT") }}
+          <div class="quote col g4">{% for step in t.steps %}<p>{{ step }}</p>{% endfor %}<p><strong>It passes if:</strong> {{ t.expected_result }}</p></div>
+          <ds-radio-group label="What happened?" name="outcome" required value="{{ mine.get("outcome", "") }}">
+            <option value="PASS">It passed</option><option value="FAIL">It failed</option><option value="BLOCKED">It couldn’t be finished</option>
+          </ds-radio-group>
+          <ds-text-field label="Build" name="build" required value="{{ mine.get("build", "") }}"></ds-text-field>
+          <ds-text-field label="Day it ran" name="ran_on" required hint="Year-month-day." value="{{ mine.get("ran_on", today) }}"></ds-text-field>
+          <ds-text-area label="Evidence" name="note" rows="2" required hint="What you saw, or where the evidence is." value="{{ mine.get("note", "") }}"></ds-text-area>
+          {{ reviewer_field(reviewer) }}
+          <div class="col g6"><div><ds-button type="submit" variant="primary">Record this result</ds-button></div>
+            <p class="sm mut">The app didn’t run the test. The record will say that you did.</p></div>
+        </form></details>
+    </div>
+    {% endif %}
+  </li>
+  {% else %}<li class="li">No test is linked to it.</li>{% endfor %}
+  </ul>
+</section>
+
+<section class="card" id="defects">
+  <div class="chead"><h2>Open defects</h2></div>
+  <ul class="list">{% for d in defects %}<li class="li row sp"><span>{{ id_link(d.id) }} {{ d.summary }}{% if d.owner %} <span class="sm mut">{{ d.owner }}</span>{% endif %}</span><ds-badge variant="{{ "danger" if d.severity in ("S1", "S2") else "default" }}">{{ d.severity }}</ds-badge></li>
+  {% else %}<li class="li">None.</li>{% endfor %}</ul>
+</section>
+
+<section class="card list">
+  {% if before %}{% call fold("Earlier wording", before | length) %}{% for a in before %}<p>{{ a.criterion }} <span class="sm mut">{{ id_link(a.id) }}</span></p>{% endfor %}{% endcall %}{% endif %}
+  {% if story %}{% call fold("User story", about=story.id) %}<p>{{ story.story }}</p>{% if story.total > 1 %}<p class="sm mut">And {{ story.total - 1 }} more.</p>{% endif %}{% endcall %}{% endif %}
+  {% if query %}{% call fold("The exact SQL rule", about=rule) %}
+    <pre class="quote" tabindex="0" aria-label="SQL query ({{ rule }})">{{ query.text }}</pre>
+    <p class="sm mut"><code>{{ query.file }}</code></p>
+  {% endcall %}{% endif %}
+  {% call fold("Every stored field") %}
+    <dl class="kv">{% for k, v in f.items() %}<dt>{{ k.replace("_", " ") }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    {% if rec.source_file %}<p class="sm mut">Source: <code>{{ rec.source_file }}</code>, row {{ f.source_row }}</p>{% endif %}
+  {% endcall %}
+</section>
+{% endblock %}

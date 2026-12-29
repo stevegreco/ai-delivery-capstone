@@ -168,7 +168,7 @@ def find(conn: Connection, item: str, project: str) -> str:
 
 def reasons_naming(conn: Connection, item: str, project: str) -> list[dict]:
     """Every readiness reason about this item or with it as evidence, as on the web app's item page
-    (web/app.py has the same few lines; importing that module would start the web app)."""
+    (web/app.py has the same few lines; web/rules.py has them too, for the pages)."""
     return [{"release": rel["release"], "impact": r["impact"], "rule": r["rule"], "requirement": r["requirement"],
              "detail": r["detail"], "evidence": r["evidence"]}
             for rel in run_sql(conn, "releases", project=project) for r in assess(conn, rel["release"], project).reasons

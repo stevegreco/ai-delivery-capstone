@@ -17,10 +17,11 @@ from sqlalchemy import text
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, assess
 from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.traceability import requirement_gaps
-from delivery_assurance.web.app import RULES, app
+from delivery_assurance.web.app import app
 from delivery_assurance.web.core import PROJECT, TAPROOT, db, engine, taproot_url
 from delivery_assurance.web.nav import MORE, NAV, current
 from delivery_assurance.web.palettes import DEFAULT, PALETTES
+from delivery_assurance.web.rules import RULES
 from delivery_assurance.web.reasons import gap_rows, reason_rows
 from test_review_tests import generated
 
@@ -165,8 +166,8 @@ def test_item_page_leads_with_the_release_you_came_from():
     assert "R26.10 · Blocked" in browser().get("/p/REFERENCE/items/DEF-0010").text
     new = browser()
     new.get("/p/REFERENCE/releases/R27.01")
-    crumbs = new.get("/p/REFERENCE/items/REQ-117").text
-    assert "R27.01 · Blocked" in crumbs and "SQL query (UNCOVERED_RELEASE_BLOCKING)" in crumbs
+    page = new.get("/p/REFERENCE/items/REQ-117").text
+    assert "What it means for R27.01</h2>" in page and "SQL query (UNCOVERED_RELEASE_BLOCKING)" in page
 
 
 def test_requirement_trace_names_the_latest_run_and_its_evidence():
@@ -181,8 +182,8 @@ def test_runs_page_shows_the_call_log():
 
 
 def test_item_page_links_back_to_the_release_it_blocks():
-    for item in ("DEF-0010", "REQ-009"):
-        assert 'href="/p/REFERENCE/releases/R26.10#BLOCKED-OPEN_S1_DEFECT"' in client.get(f"/p/REFERENCE/items/{item}").text
+    assert 'href="/p/REFERENCE/releases/R26.10#BLOCKED-OPEN_S1_DEFECT"' in client.get("/p/REFERENCE/items/DEF-0010").text
+    assert "Blocks R26.10</ds-badge>" in browser().get("/p/REFERENCE/items/REQ-009").text
 
 
 def test_every_rule_is_listed_with_its_own_impact():
@@ -270,14 +271,6 @@ def test_item_page_folds_technical_details_and_explains_the_rule():
     assert "The exact SQL rule" in text and "Every stored field" in text
 
 
-def test_a_requirement_shows_where_its_evidence_stops():
-    gap = client.get("/p/REFERENCE/items/REQ-090").text
-    assert "Where the evidence stops" in gap and "2 linked, 0 active" in gap and "The gap" in gap
-    assert "How to close the gap" in gap
-    covered = client.get("/p/REFERENCE/items/REQ-009").text
-    assert "The gap" not in covered and "How to close the gap" not in covered
-
-
 def test_ask_page_says_which_step_is_free_without_cli_jargon():
     text = client.get("/ask", params={"q": "What happens after a payment timeout?"}).text
     assert "Find sources, free" in text and "Answer from this evidence (paid)" in text
@@ -353,7 +346,7 @@ def test_a_gap_leads_to_its_nearest_next_step():
         ensure_review_tables(conn)
         conn.execute(text("UPDATE test_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
         conn.execute(text("UPDATE ac_candidate SET status = 'REJECTED' WHERE requirement = 'REQ-059'"))
-        assert gap("REQ-059", conn) == ("See tests", "/p/REFERENCE/items/REQ-059")
+        assert gap("REQ-059", conn) == ("See tests", "/p/REFERENCE/items/REQ-059#tests")
         unlink = "DELETE FROM trace_link USING requirement r WHERE r.id = requirement_id AND r.external_id = 'REQ-059'"
         conn.execute(text(unlink))
         assert gap("REQ-059", conn) == ("Draft tests", "/draft?q=REQ-059#tests")

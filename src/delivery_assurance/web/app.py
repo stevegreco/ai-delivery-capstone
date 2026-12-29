@@ -6,7 +6,6 @@ from the @taproot-ds web components and tokens, served as static files from ui/.
 """
 
 from collections import Counter
-from dataclasses import dataclass
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -16,15 +15,15 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance import agent_runs, readiness_summary, risk_acceptance
-from delivery_assurance.readiness import BLOCKING_GAP_RULES, CRITERIA_RULE, IMPACT_ORDER, Readiness, assess
+from delivery_assurance import readiness_summary, risk_acceptance
+from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.review_queue import decisions
-from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain, requirement_evidence,
-                                             requirement_gaps, run_sql, test_hygiene,
+from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_gaps, run_sql, test_hygiene,
                                              trace_upstream)
 from delivery_assurance.web import (agent_pages, ask, changes, conflicts, drafting, explore, extraction, golden_pages, items, projects,
-                                    quality, reasons, reviews, runs, summary_update)
+                                    quality, reasons, requirement, reviews, runs, summary_update)
 from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, story as guided_story, work as guided_work
+from delivery_assurance.web.rules import RULES, query_of, reasons_naming, rule_results
 from delivery_assurance.web.core import (FIRST, HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
                                          from_this_app, href_for, in_project, known_project, last_project, page,
                                          read_form, release_or_404, remember_reviewer, remembered_reviewer,
@@ -38,6 +37,7 @@ for package in ("tokens", "web-components"):
 app.include_router(agent_pages.router)
 app.include_router(explore.router)
 app.include_router(changes.router)
+app.include_router(requirement.router)
 app.include_router(projects.router)
 app.include_router(extraction.router)
 app.include_router(conflicts.router)
@@ -116,61 +116,6 @@ def home(request: Request, project: str = Depends(known_project), conn: Connecti
             **row, "decision": result.decision, "counts": Counter(r["impact"] for r in result.reasons),
             "covered": sum(p["covered"] for p in coverage(conn, row["release"], project))})
     return page(request, "home.html", conn, release="", releases=releases)
-
-
-@dataclass(frozen=True)
-class Rule:
-    """How one readiness rule is shown. Display only: the SQL decides."""
-    impact: str
-    sql: str      # its query under sql/, without .sql; "" when the rule isn't a query
-    title: str    # plain-English name for the rule
-    check: str    # what must be true for it to pass
-
-
-IMPACTS = IMPACT_ORDER   # worst first
-
-RULES = {
-    "NO_SCOPE": Rule("REVIEW_REQUIRED", "readiness/no_scope", "Nothing in scope",
-                     "The release has at least one requirement in scope"),
-    "OPEN_S1_DEFECT": Rule("BLOCKED", "readiness/open_defects", "Open S1 defect",
-                           "No requirement in scope has an open S1 (critical) defect"),
-    "OPEN_S2_DEFECT": Rule("BLOCKED", "readiness/open_defects", "Open S2 defect",
-                           "No requirement in scope has an open S2 (high) defect without a documented risk acceptance"),
-    "UNCOVERED_P0": Rule("BLOCKED", "readiness/uncovered", "Missing active test (P0)",
-                         "Every P0 requirement has an active test, or a recorded risk acceptance"),
-    "UNCOVERED_RELEASE_BLOCKING": Rule("BLOCKED", "readiness/uncovered", "Missing active test (release-blocking)",
-                                       "Every release-blocking requirement has an active test"),
-    "UNCOVERED_P1": Rule("REVIEW_REQUIRED", "readiness/uncovered", "Missing active test (P1)",
-                         "Every other P1 requirement has an active test"),
-    "CRITERION_NOT_TESTED": Rule("REVIEW_REQUIRED", "readiness/untested_criteria", "Criterion without a test",
-                                 "Every approved criterion of a P0 or P1 requirement has an active test"),
-    "LATEST_RUN_FAIL": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run failed",
-                            "No P0 or P1 test failed its latest run in this release"),
-    "LATEST_RUN_BLOCKED": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Latest test run blocked",
-                               "No P0 or P1 test was blocked in its latest run in this release"),
-    "LATEST_RUN_NOT_RUN": Rule("REVIEW_REQUIRED", "readiness/latest_runs", "Test not run in this release",
-                               "Every P0 and P1 test has been run in this release"),
-    "STALE_TEST": Rule("REVIEW_REQUIRED", "impact/stale_tests", "Passing test may be out of date",
-                        "Every P0 and P1 test's last pass is known to follow its requirement's current version and agreed changes"),
-    "OPEN_MINOR_DEFECT": Rule("INFO", "readiness/open_defects", "Open minor defect",
-                              "No requirement in scope has an open S3 or S4 defect"),
-    "UNCLEAR_CRITERIA": Rule("INFO", "", "Unclear acceptance criteria",
-                             "Every rated criterion in scope can be tested as written. An AI model rated them, so this never affects the decision"),
-}
-
-
-def rule_results(result: Readiness, project: str = PROJECT) -> list[dict]:
-    """Every rule with the rows it returned. All of them ran, so no rows means it passed.
-    The first evidence ID is the row the rule is about: a defect, a requirement or a test."""
-    rows = {name: [r["evidence"][0] for r in result.reasons if r["rule"] == name] for name in RULES}
-    # A rule's outcome is the worst impact it gave: all of its rows accepted reads "Risk accepted".
-    worst = {name: min((r["impact"] for r in result.reasons if r["rule"] == name),
-                       key=IMPACT_ORDER.index, default="PASS") for name in RULES}
-    if worst["UNCLEAR_CRITERIA"] == "PASS" and result.unrated:   # not looked at isn't clear
-        worst["UNCLEAR_CRITERIA"] = "NOT_RATED"
-    return [{"name": name, "rule": rule, "rows": list(dict.fromkeys(rows[name])), "outcome": worst[name]}
-            for name, rule in RULES.items()
-            if name != "CRITERION_NOT_TESTED" or project in CRITERIA_RULE]   # not run isn't passed
 
 
 def stored_summary(conn: Connection, result: Readiness, project: str) -> dict | None:
@@ -304,24 +249,17 @@ def release_coverage(request: Request, release: str, project: str = Depends(know
                 orphans=[t for t in hygiene if t["issue"] == "ORPHAN"])
 
 
-def reasons_naming(conn: Connection, item: str, project: str) -> list[dict]:
-    """Every readiness reason, in any release, about this item or with it as evidence."""
-    results = [assess(conn, row["release"], project)
-               for row in run_sql(conn, "releases", project=project)]
-    return [{**reason, "release": result.release, "decision": result.decision}
-            for result in results for reason in result.reasons
-            if item == reason["requirement"] or item in reason["evidence"]]
-
-
 @app.get("/p/{project}/items/{item:path}", response_class=HTMLResponse)   # an ID may hold a slash (Set B)
 def item_page(request: Request, item: str, project: str = Depends(known_project),
               conn: Connection = Depends(db)):
-    """One requirement, AC, test, defect, run or trace link: its record and its trace."""
+    """One AC, test, defect, run or trace link: its record and its trace. A requirement has its own page."""
     rec = items.record(conn, item, project)
     if rec is None:
         if own_page := items.own_page(conn, item, project):
             return RedirectResponse(in_project(own_page, project))
         raise HTTPException(404, f"unknown item {item}")
+    if rec["kind"] == "REQ":
+        return requirement.requirement_page(request, conn, item, rec)
     kind = rec["kind"]
     context = {"item": item, "rec": rec, "related": items.related(conn, item, kind, project),
                "reasons": reasons_naming(conn, item, project), "rules_map": RULES}
@@ -333,37 +271,23 @@ def item_page(request: Request, item: str, project: str = Depends(known_project)
                 row.more = r["detail"].partition(". ")[2]
         # The reason the page leads with: the worst one, in the release the reader came from if any.
         lead = min(context["reasons"], key=lambda r: (r["release"] != chosen_release(request, project),
-                                                      IMPACTS.index(r["impact"])))
-        file = RULES[lead["rule"]].sql
-        context["lead"] = lead
-        if file:
-            context["query"] = {"file": f"sql/{file}.sql", "text": (SQL_DIR / f"{file}.sql").read_text()}
-    if kind == "REQ":
-        # One row per AC and test, with what the test's latest run showed.
-        runs = {r["test"]: r for r in requirement_evidence(conn, item, project)}
-        context["trace"] = [row | runs.get(row["test"], {})
-                            for row in requirement_chain(conn, item, project)]
-        context["trail"] = items.trail(conn, item, context["trace"], project)
-        context["agent_tests"] = agent_runs.can_start(conn, item, project=project).eligible_tests
-        context["step"] = next((row for r, row in context.get("effects", ())
-                                if r["rule"].startswith("UNCOVERED") and row.href != href_for(item, project)), None)
+                                                      IMPACT_ORDER.index(r["impact"])))
+        context |= {"lead": lead, "query": query_of(lead["rule"])}
     if kind == "AC":
         # The requirement's coverage path, cut down to this AC; an untested AC has one empty row.
         context["tests"] = [row for parent in context["related"]
                             for row in requirement_chain(conn, parent["item"], project)
                             if row["ac"] == item and row["test"]]
+        context["clearer"] = items.clearer(conn, item, project)
+    if kind in ("AC", "TC"):
+        context["draft"] = next((d for d in decisions(conn, project=project)
+                                 if d["external_id"] == item and d["action"] == "APPROVE"), None)
     if kind in ("TC", "DEF"):
         context["upstream"] = trace_upstream(conn, item, project)
     if kind == "TC":
         context |= {"runs": items.test_runs(conn, item, project),
                     "defects": items.test_defects(conn, item, project)}
-    title_ids = [r["item"] for r in context["related"]]
-    if "trace" in context:
-        title_ids += [t["ac"] for t in context["trace"] if t.get("ac")]
-        title_ids += [t["test"] for t in context["trace"] if t.get("test")]
-    context["item_titles"] = items.titles(conn, title_ids, project)
-    if "trail" in context:      # what a run would cost, beside the link that leads to its free preview
-        context["draft_cost"] = drafting.KINDS["test"].cost
+    context["item_titles"] = items.titles(conn, [r["item"] for r in context["related"]], project)
     return page(request, "item.html", conn, **context)
 
 

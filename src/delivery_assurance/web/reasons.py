@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from sqlalchemy import Connection, text
 
+from delivery_assurance import test_log
 from delivery_assurance.review_queue import ac_rows, item_ref, test_rows
 from delivery_assurance.risk_acceptance import can_accept
 from delivery_assurance.web import items
@@ -79,6 +80,15 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
     gaps = {g.requirement: g for g in gap_rows(
         conn, [r for r in reasons if r["rule"].startswith("UNCOVERED")], project)}
 
+    last = {e["test"]: e["action"] for e in test_log.history(conn, project) if e["action"] != "RESULT"}
+
+    def next_step(rule: str, req: str, about: str) -> dict:
+        """Where people may record results, a reason about a test leads to it on the requirement's page."""
+        if project not in test_log.PROJECTS or rule not in RUN_STEP:
+            return {}
+        verb = "Record a result" if rule != "STALE_TEST" or last.get(about) == "KEEP" else "Retire or keep it"
+        return {"action": verb, "href": f"{href_for(req, project)}?release={quote(release)}#test-{quote(about)}"}
+
     def row(reason: dict) -> Row:
         req = reason["requirement"]
         if reason["rule"] == "NO_SCOPE":     # about the release, not a requirement (W7-03)
@@ -116,9 +126,10 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
             what, more = reason["detail"], []
         if a:                                # W6-02: who accepted the risk, and why
             more = [f"accepted by {a['accepted_by']} ({a['id']}): {a['reason']}", *more]
-        return Row(req, titles.get(req, req), reason["priority"], what,
-                   " · ".join(m for m in more if m), about, href_for(about, project),
-                   item=about, owner=team, step=step)
+        found = Row(req, titles.get(req, req), reason["priority"], what,
+                    " · ".join(m for m in more if m), about, href_for(about, project),
+                    item=about, owner=team, step=step)
+        return replace(found, **next_step(reason["rule"], req, about))
 
     found: dict[str, list[Row]] = defaultdict(list)
     anchored: set[tuple[str, str]] = set()
@@ -200,7 +211,7 @@ def gap_rows(conn: Connection, gaps: list[dict], project: str) -> list[Row]:
         if linked:
             none = {1: "not active", 2: "neither active"}.get(len(linked), "none active")
             return (f"{count(len(linked), 'test')} written, {none}", not_active,
-                    "See tests" if len(linked) > 1 else "See test", href_for(req, project))
+                    "See tests" if len(linked) > 1 else "See test", href_for(req, project) + "#tests")
         if approved := len(work[req].approved):
             return ("No test written", count(approved, "approved criterion is", "approved criteria are")
                     + " ready for one", *(("Draft tests", f"/draft?q={req}#tests") if drafting else see))

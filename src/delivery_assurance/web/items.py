@@ -142,6 +142,14 @@ def story(conn: Connection, requirement: str, project: str) -> dict | None:
     return dict(row) if row else None
 
 
+def clearer(conn: Connection, ac: str, project: str) -> str | None:
+    """The criterion a person approved as a clearer version of this one, if any."""
+    return conn.execute(text("""
+        SELECT d.external_id FROM review_decision d JOIN ac_candidate c ON c.id = d.candidate_id
+        WHERE c.project = :project AND c.source_ac = :ac AND d.action = 'APPROVE' ORDER BY d.id DESC LIMIT 1"""),
+        {"project": project, "ac": ac}).scalar()
+
+
 def trail(conn: Connection, requirement: str, chain: list[dict], project: str) -> dict:
     """How far the evidence for a requirement goes, counted from its chain. A test counts as
     active the way the coverage query counts it: an ACTIVE test on an ACTIVE link."""
