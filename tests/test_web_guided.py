@@ -6,10 +6,13 @@ import re
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import insert, inspect, text
 
+from delivery_assurance import ac_labels, risk_acceptance
 from delivery_assurance import drafting_runs as runs
-from delivery_assurance import risk_acceptance
+from delivery_assurance.llm import model_for
+from delivery_assurance.llm.usage import UsageBase
+from delivery_assurance.llm.usage import record as record_call
 from delivery_assurance.readiness import assess
 from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work, path_of
 from delivery_assurance.web.guided.shell import in_words
@@ -19,11 +22,25 @@ from test_drafting_runs import engine, model  # noqa: F401  (fixtures)
 from test_review import candidate
 from test_review_tests import generated
 from test_web_drafting import live, seen  # noqa: F401  (fixture)
-from test_web_reviews import client, conn  # noqa: F401  (fixtures)
+from test_web_reviews import client  # noqa: F401  (fixture)
+from test_web_reviews import conn as database  # noqa: F401  (fixture)
 
 # ruff: noqa: F811
 AT = "/guided/p/REFERENCE/R26.10"
 ME = "Dana Lee"
+
+
+@pytest.fixture
+def conn(database):
+    """The database as `rebuild-db` leaves it: what people have reviewed and accepted since then is
+    taken away inside the test's transaction, so a decision made in the app can't break a test."""
+    for made in ("test_candidate", "ac_candidate"):
+        database.execute(text(f"UPDATE {made} SET status = 'EVAL'"))      # no page shows these
+    if inspect(database).has_table("risk_acceptance"):
+        database.execute(text("DELETE FROM risk_acceptance"))
+    for table in ("trace_link", "test_case", "acceptance_criterion"):
+        database.execute(text(f"DELETE FROM {table} WHERE origin = 'AI_APPROVED'"))
+    return database
 
 
 def plain(html: str) -> str:
@@ -35,6 +52,29 @@ def decide(client, ref, action="approve", at=AT, **fields):
     page = client.get(f"{at}/decide/{ref}").text
     return client.post(f"{at}/decide/{ref}", data={
         "seen": seen(page), "action": action, "reviewer": ME, "note": "Checked against its sources", **fields})
+
+
+def all_but(conn, requirement: str) -> dict:
+    """The query that skips every other step on R26.10, whatever this database has cleared already."""
+    blocking = find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocking
+    assert requirement in {s.requirement for s in blocking}
+    return {"skip": ",".join(s.requirement for s in blocking if s.requirement != requirement)}
+
+
+@pytest.fixture
+def rated(conn, monkeypatch):
+    """rated("AC-0203", "TESTABLE") saves one label. Real ones are hidden, and a fresh database has none."""
+    monkeypatch.setattr(ac_labels, "PROMPT_VERSION", "test-labels")
+    UsageBase.metadata.create_all(conn, checkfirst=True)
+
+    def rate(ac: str, label: str) -> None:
+        found = next(c for c in ac_labels.in_scope(conn, "R26.10") if c.ac == ac)
+        call = record_call(conn, provider="fake", model=model_for(ac_labels.TASK), prompt_version="test-labels",
+                           prompt_hash="0" * 64, input_tokens=0, output_tokens=0, cache_read_tokens=0,
+                           cache_write_tokens=0, latency_ms=0)
+        conn.execute(insert(ac_labels.AcLabel).values(
+            input_hash=found.input_hash, prompt_version="test-labels", label=label, reasons=[], llm_call_id=call))
+    return rate
 
 
 # --- Now: fixed rules pick the next thing ---------------------------------------------
@@ -63,10 +103,11 @@ def test_now_shows_one_step_and_skip_shows_the_next(client, conn):
     assert client.get(AT, params={"skip": everything}).text.count("no active test</h2>") == 1   # starts again
 
 
-def test_a_paid_step_names_its_price_and_a_visit_pays_nothing(client, model):
-    page = plain(client.get(AT, params={"skip": "REQ-021,REQ-059,REQ-072"}).text)
+def test_a_paid_step_names_its_price_and_a_visit_pays_nothing(client, conn, model, rated):
+    rated("AC-0203", "AMBIGUOUS")
+    html = client.get(AT, params=all_but(conn, "REQ-065")).text
+    page = plain(html)
     assert "Rate-limit failed login has no active test" in page and "None of its three criteria is approved" in page
-    html = client.get(AT, params={"skip": "REQ-021,REQ-059,REQ-072"}).text
     assert "Have AI rewrite it, about $0.03" in html and f'action="{AT}/draft/ac/AC-0203"' in html
     assert client.get(f"{AT}/draft/test/AC-0185").status_code == 200
     assert "AI can’t draft tests from it yet" in client.get(f"{AT}/draft/test/AC-0203").text
@@ -415,9 +456,12 @@ def test_a_top_priority_gap_can_be_accepted_as_a_risk(client, conn):
     assert "It has no active test" in page and "to review</h2>" not in page
 
 
-def test_only_a_rated_criterion_is_called_the_clearest(client, conn):
-    skip = {"skip": "REQ-021,REQ-059,REQ-072"}
-    assert "start with the clearest" in client.get(AT, params=skip).text
+def test_only_a_rated_criterion_is_called_the_clearest(client, conn, rated):
+    skip = all_but(conn, "REQ-065")
+    rated("AC-0202", "AMBIGUOUS")
+    rated("AC-0203", "INCOMPLETE")
+    page = client.get(AT, params=skip).text
+    assert "start with the clearest" in page and f'action="{AT}/draft/ac/AC-0202"' in page
     conn.execute(text("DELETE FROM ac_label"))
     assert "start with this one" in client.get(AT, params=skip).text
     assert "the clearest" not in client.get(f"{AT}/plan").text
@@ -437,3 +481,28 @@ def test_a_release_with_no_scope_never_says_none(client):
     page = plain(client.get("/guided/p/SET_C/Train-8/risk/NO_SCOPE/Train-8").text)
     assert "None" not in page and "Nobody can accept this one" in page
     assert "run or check these" not in client.get("/guided/p/SET_C/Train-8").text
+
+
+def test_a_run_under_an_unknown_release_is_a_404_and_cannot_be_stopped(live, model, engine):
+    model.gate.clear()
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    assert model.asked.wait(10)
+    wrong = address.replace("R26.10", "R99")
+    assert live.get(f"{wrong}/live").status_code == 404 and live.post(f"{wrong}/stop").status_code == 404
+    with engine.begin() as conn:
+        run = runs.read_run(conn, int(address.rpartition("/")[2]))
+    assert run["can_stop"] and not run["stopping"]           # nothing was recorded
+
+
+def test_a_gap_that_can_be_accepted_names_its_owner(client, conn):
+    conn.execute(text("UPDATE requirement SET owner = 'Orders Team' WHERE external_id = 'REQ-090'"))
+    page = client.get("/guided/p/REFERENCE/R26.11/risk/UNCOVERED_P0/REQ-090").text
+    assert "Orders Team has it." in page
+
+
+def test_a_blank_in_the_title_alone_is_explained(client, conn):
+    ref = f"T{generated(conn, title='Refund within <days> is accepted')}"
+    page = client.get(f"{AT}/decide/{ref}").text
+    assert "The marked words are blanks." in page
+    assert "The marked words" not in client.get(f"{AT}/decide/T{generated(conn)}").text

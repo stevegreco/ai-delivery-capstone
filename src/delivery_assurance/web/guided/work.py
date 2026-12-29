@@ -20,7 +20,7 @@ from delivery_assurance.review_decision import ensure_review_tables
 from delivery_assurance.review_queue import decisions
 from delivery_assurance.risk_acceptance import AcceptanceError
 from delivery_assurance.traceability import run_sql
-from delivery_assurance.web import drafting, items, reviews
+from delivery_assurance.web import drafting, items, reasons, reviews
 from delivery_assurance.web.core import (PROJECT, chosen_release, db, engine, in_project, known_project, last_project,
                                          page, read_form, release_or_404, remember_reviewer, remembered_reviewer,
                                          reviewer_in, templates, writer)
@@ -219,6 +219,7 @@ def run_live(request: Request, release: str, run_id: int, project: str = Depends
              begin=Depends(writer)):
     """The part of the run page that changes, for draft_run.js to ask for every second."""
     with begin() as conn:
+        release_or_404(conn, release, project)
         context = run_context(conn, drafting.run_or_404(conn, run_id), address(project, release))
     return templates.TemplateResponse(request, "guided/run_live.html", context, headers={"Cache-Control": "no-store"})
 
@@ -228,6 +229,7 @@ def stop_run(request: Request, release: str, run_id: int, project: str = Depends
              begin=Depends(writer)):
     """Free: the run ends before its next paid step. The run's page shows when it has."""
     with begin() as conn:
+        release_or_404(conn, release, project)
         drafting.run_or_404(conn, run_id)
         ask_to_stop(conn, run_id, remembered_reviewer(request))
     return RedirectResponse(address(project, release, f"/runs/{run_id}"), status_code=303)
@@ -269,13 +271,12 @@ def risk_page(request: Request, conn: Connection, release: str, rule: str, item:
     reason = next((r for r in result.reasons if (r["rule"], r["item"]) == (rule, item)), None)
     if reason is None:
         raise HTTPException(404, f"The rules give no such reason for {item} in {release}. It may be resolved.")
-    work = find_work(conn, result, project)
-    row = next((row for r, row in work.teams if r is reason), None) or next(
-        (row for r, row in work.accepted if r is reason), None)
+    row = reasons.reason_rows(conn, release, [reason], project)[rule][0]
+    blocked = sum(r["impact"] == "BLOCKED" for r in result.reasons)
     record = items.record(conn, item, project)
     return show(request, "risk", conn, release, result=result, records=in_project(f"/items/{item}", project),
                 reason=reason, row=row, rec=record, allowed=can_accept(reason), acceptance=reason.get("acceptance"),
-                title=items.titles(conn, [reason["requirement"], item], project), others=work.blocked - 1,
+                title=items.titles(conn, [reason["requirement"], item], project), others=blocked - 1,
                 refused=refused, form=form, reviewer=form.get("reviewer") or remembered_reviewer(request),
                 status=409 if refused else 200)
 

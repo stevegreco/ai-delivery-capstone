@@ -36,6 +36,8 @@ def trail_of(conn: Connection, ac: str, project: str) -> dict:
     """The stored steps behind a criterion. A rewrite starts from the wording it replaced."""
     approved = approvals(conn, project)
     decision = approved.get(ac)
+    if decision and not decision["candidate_id"]:      # an approved test, not a criterion
+        raise HTTPException(404, f"unknown acceptance criterion {ac}")
     draft = conn.execute(text("""
         SELECT c.*, g.created_at AS written_at FROM ac_candidate c JOIN grounded_output g ON g.id = c.grounded_output_id
         WHERE c.id = :id"""), {"id": decision["candidate_id"]}).mappings().one() if decision else None
@@ -66,14 +68,16 @@ def trail_of(conn: Connection, ac: str, project: str) -> dict:
             ORDER BY c.id"""), {"project": project, "ac": ac}).mappings()]
     now = rows[ac]
     linked = conn.execute(text("""
-        SELECT DISTINCT t.external_id AS id, t.title, t.status, t.origin FROM trace_link l
+        SELECT t.external_id AS id, t.title, t.status, t.origin, bool_or(l.status = 'ACTIVE') AS linked
+        FROM trace_link l
         JOIN test_case t ON t.id = l.test_case_id JOIN acceptance_criterion a ON a.id = l.acceptance_criterion_id
-        JOIN project p ON p.id = a.project_id AND p.key = :project WHERE a.external_id = :ac ORDER BY 1"""),
-        {"project": project, "ac": ac}).mappings().all()
+        JOIN project p ON p.id = a.project_id AND p.key = :project WHERE a.external_id = :ac
+        GROUP BY t.id ORDER BY 1"""), {"project": project, "ac": ac}).mappings().all()
+    # Coverage's own rule (uncovered.sql): an active test on an active link. Any other proves nothing here.
+    covering = [t["id"] for t in linked if t["status"] == "ACTIVE" and t["linked"]]
     ran = {r["test"]: r for r in requirement_evidence(conn, now["requirement"], project)}
-    passed = {t["id"]: ran.get(t["id"], {}).get("latest_outcome") for t in linked if t["status"] == "ACTIVE"}
-    outcomes = set(passed.values())
-    out_of_date = bool(passed.keys() & {s["test"] for s in impact(conn, project=project).stale})
+    outcomes = {ran.get(t, {}).get("latest_outcome") for t in covering}
+    out_of_date = bool(set(covering) & {s["test"] for s in impact(conn, project=project).stale})
     # Approved rewrites of this wording, which have trails of their own.
     rewrites = [{"id": i, "text": words} for i, words in conn.execute(text("""
         SELECT a.external_id, a.criterion FROM acceptance_criterion a
@@ -84,7 +88,7 @@ def trail_of(conn: Connection, ac: str, project: str) -> dict:
             "edits": edits, "decision": decision, "drafted": tests, "rewrites": rewrites,
             "passages": resolve(conn, project, draft["cited_chunk_ids"]) if draft else {},
             "linked": [t for t in linked if t["origin"] == "HUMAN"],
-            "runs": {t["id"]: ran[t["id"]] for t in linked if t["id"] in ran}, "has_test": bool(passed),
+            "runs": {t: ran[t] for t in covering if t in ran}, "has_test": bool(covering),
             "proven": "PASS" in outcomes and not outcomes & {"FAIL", "BLOCKED"} and not out_of_date,
             "failed": "FAIL" in outcomes, "blocked": "BLOCKED" in outcomes, "out_of_date": out_of_date}
 

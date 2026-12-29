@@ -1,5 +1,6 @@
 """W8-17: the Guided pages that explain. What they say must come from stored records. No LLM calls."""
 
+import json
 from types import SimpleNamespace as Made
 
 import pytest
@@ -8,14 +9,14 @@ from sqlalchemy import text
 
 from delivery_assurance.ai_quality import quality
 from delivery_assurance.review import approve
+from delivery_assurance.review_tests import approve_test
 from delivery_assurance.web import agent_pages, ask
 from delivery_assurance.web.app import app
 from delivery_assurance.web.nav import guided_href
 from delivery_assurance.web.quality import by_who
 from test_review import candidate
 from test_review_tests import generated
-from test_web_guided import AT, decide, plain
-from test_web_reviews import client, conn  # noqa: F401  (fixtures)
+from test_web_guided import AT, client, conn, database, decide, plain  # noqa: F401  (fixtures)
 
 # ruff: noqa: F811
 DEMO = "/guided/p/DEMO/D27.01"
@@ -141,3 +142,59 @@ def test_an_unknown_release_is_refused_before_anything_is_paid(monkeypatch):
 def test_the_switch_knows_every_projects_criteria():
     assert guided_href("/p/SET_C/items/MBS-001-AC1", "SET_C", "Train-7").endswith("/Train-7/trail/MBS-001-AC1")
     assert guided_href("/p/SET_C/items/MBS-001", "SET_C", "Train-7") == "/guided/p/SET_C/Train-7"
+
+
+def test_the_trail_of_an_approved_test_is_a_404(client, conn):
+    _, test = approve_test(conn, generated(conn), "Dana Lee")
+    assert client.get(f"{AT}/trail/{test}").status_code == 404
+
+
+def only(conn, status: str) -> None:
+    """No active test but the ones this test makes, whatever this database holds."""
+    conn.execute(text("UPDATE test_case SET status = :s"), {"s": status})
+
+
+def copy(conn, table: str, where: str, test: str, **changes) -> None:
+    """A second row like an existing one, with these fields changed."""
+    conn.execute(text(f"""INSERT INTO {table} SELECT (jsonb_populate_record(x, CAST(:changes AS jsonb))).*
+        FROM {table} x WHERE {where} ORDER BY id LIMIT 1"""), {"t": test, "changes": json.dumps(changes)})
+
+
+def test_a_test_on_an_inactive_link_proves_nothing(client, conn):
+    only(conn, "NEEDS_REVIEW")
+    # Links are all ACTIVE today, by a check in the schema. Trail must not depend on that: coverage doesn't.
+    conn.execute(text("ALTER TABLE trace_link DROP CONSTRAINT ck_trace_link_status"))
+    _, test = approve_test(conn, generated(conn), "Dana Lee")
+    its = "test_case_id = (SELECT id FROM test_case WHERE external_id = :t)"
+    core_id = conn.execute(text("SELECT id FROM test_case WHERE external_id = :t"), {"t": test}).scalar_one()
+    copy(conn, "test_execution", "CAST(:t AS text) IS NOT NULL", test, id=10**8, external_id="EX-TEST",
+         test_case_id=core_id, outcome="PASS", executed_at="2027-01-01T00:00:00Z")
+
+    def trail() -> str:
+        return plain(client.get(f"{AT}/trail/AC-0092").text)
+
+    assert "A test has shown that it works" in trail() and trail().count(f"{test} passed") == 1
+    conn.execute(text(f"UPDATE trace_link SET status = 'INACTIVE' WHERE {its}"), {"t": test})
+    assert "A test has shown that it works" not in trail() and f"{test} passed" not in trail()
+    assert "A test that a person approves" in trail() and "Have AI draft one" in trail()
+    copy(conn, "trace_link", its, test, id=10**8, external_id="TR-TEST", status="ACTIVE")
+    assert "A test has shown that it works" in trail() and trail().count(f"{test} passed") == 1   # counted once
+
+
+def test_a_trail_offers_new_drafts_once_all_are_rejected(client, conn):
+    only(conn, "NEEDS_REVIEW")
+    first = generated(conn)
+    offer = f'href="{AT}/draft/test/AC-0092">Have AI draft one'
+    assert offer not in client.get(f"{AT}/trail/AC-0092").text
+    decide(client, f"T{first}", action="reject")
+    assert offer in client.get(f"{AT}/trail/AC-0092").text
+
+
+def test_a_failed_answer_still_shows_what_it_cost(monkeypatch):
+    client = TestClient(app, base_url="http://localhost", headers={"origin": "http://localhost"})
+    call = Made(model="m", cost_usd=0.0125, call_id=1)
+    monkeypatch.setattr(ask, "ground", lambda pack, *a, **k: Made(
+        status="ERROR", pack=pack, error="MalformedOutput: cut off", output_id=7, answer_call=call, judge_call=None,
+        problems=[], verdicts=[], answer=None))
+    page = client.post(f"{AT}/ask", data={"q": "What happens after a timeout?"}).text
+    assert "Nothing was answered" in page and "Cost: $0.0125" in page

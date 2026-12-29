@@ -18,11 +18,12 @@
     {% if v and v.verdict != "SUPPORTED" %}<p class="sm"><span class="who wait">{{ label(v.verdict) }}</span> {{ v.reason }}</p>{% endif %}</div>{% endfor %}</div>{% endif %}
   {% if grounded.answer.not_covered %}<div class="col g4"><h2>What the policies don’t say</h2>{% for line in grounded.answer.not_covered %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
   {% set backed = verdicts.values() | selectattr("verdict", "equalto", "SUPPORTED") | list | length %}
-  <p class="sm mut">{% if verdicts %}A second AI call found {{ backed }} of {{ grounded.answer.claims | length }} sentences fully supported.{% elif grounded.answer.claims %}No second AI call checked it.{% else %}AI found no answer in the passages, so there was nothing to check.{% endif %} Cost: {{ spent(cost) }}.</p>
+  <p class="sm mut">{% if verdicts %}A second AI call found {{ backed }} of {{ grounded.answer.claims | length }} sentences fully supported.{% elif grounded.answer.claims %}No second AI call checked it.{% else %}AI found no answer in the passages, so there was nothing to check.{% endif %}</p>
 </section>
 {% set cited = grounded.answer.claims | map(attribute="cites") | sum(start=[]) | unique | sort %}
 {% if cited %}<section class="col"><h2>Where it says so</h2>{% for n in cited if n > 0 and n <= pack.hits | length %}{% set h = pack.hits[n - 1] %}<blockquote class="plainbox col g4" id="pack-{{ n }}"><p class="pre sm">{{ h.body }}</p><p class="id mut">{{ n }}. {{ h.citation }}</p></blockquote>{% endfor %}</section>{% endif %}
 {% endif %}
+<p class="sm mut">Cost: {{ spent(cost) }}.</p>
 {% elif pack.hits %}
 <section class="focus"><h2>{{ "The policies may say more" if named else "The policies may answer this" }}</h2>
   <p>AI answers from {{ pack.hits | length }} policy passages only, and names one for every sentence. It doesn’t read your project’s records here.</p>

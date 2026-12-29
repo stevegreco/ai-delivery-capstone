@@ -53,7 +53,7 @@
     {% else %}
     <dl class="gwt lead">{% for f in ("given", "when", "then") %}<div><dt>{{ f | capitalize }}</dt><dd>{{ s.current[f] | gaps }}</dd></div>{% endfor %}</dl>
     {% endif %}
-    {% set shown = ([s.current.preconditions, s.current.expected_result] + s.current.steps) | join(" ") if test else s.current.values() | join(" ") %}
+    {% set shown = ([s.current.title, s.current.preconditions, s.current.expected_result] + s.current.steps) | join(" ") if test else s.current.values() | join(" ") %}
     {% if not editing and "class=\"gap\"" in (shown | gaps | string) %}<p class="sm mut">The marked words are blanks. No source gives the value, so AI left it open and didn’t guess.</p>{% endif %}
     {{ sources(cited, passages) }}
   </div>
