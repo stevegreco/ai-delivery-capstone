@@ -12,7 +12,9 @@ The order is deliberate:
 
 **Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard, W8-13 the redesign, W8-09 change impact and projects in the app, W8-14 the AI quality page and summary updates, W8-15 approving agent runs in the app, W8-16 live drafting progress, W8-17 a guided view beside the records, W8-18 the app from Claude over MCP, W8-19 answers that lead with the answer. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left. W8-20, a labelled set for the answer judge.
+**In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
+
+**In review:** W8-20, a labelled set for the answer judge.
 
 ### Remaining work, in order
 

@@ -146,7 +146,14 @@ def render(runs: list[dict], cases: list[dict], labels: dict[str, dict]) -> str:
               f"{len(planted)}. The planted answer wins in the scores."]
     lines += [f"- **{c['case']}**, written {c['planted']}: “{c['claim']}” Labelled {labels[c['case']]['label']}, "
               f"{labels[c['case']]['confidence']}: {labels[c['case']]['reason']}" for c in differ]
+    lines += ["", "## Would this set have caught the W8-19 fault?", "",
+              "Yes. On 2026-12-29 Haiku 5.5 was also run 3 times with the old passage layout, which had no closing "
+              "tag. It rejected 15 of 105 clearly true claims (14%) and missed the bar. It accepted no planted false "
+              "claim."]
     lines += ["", "## Limits", "",
+              "- Both judges got every planted claim right, so the planted claims can't rank them. Harder ones might.",
+              "- Only 3 real claims are labelled as not fully supported, all borderline. That is too few to say how "
+              "often a judge accepts a real mistake.",
               "- On the real claims, the score shows whether the judge agrees with another Claude model. Both could "
               "share a blind spot. The planted claims don't depend on the labeller, but Claude wrote them, and real "
               "mistakes may be harder to spot.",

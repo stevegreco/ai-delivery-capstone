@@ -469,11 +469,12 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-20 · A labelled set for the answer judge
 `week-8` `build`
-**Status:** In progress · supporting tier
+**Status:** Built, in review · supporting tier
 > **Added Dec 29.** W8-19 found that the answer judge had been rejecting true claims. Nobody had measured it, so nobody knew.
 - **Learn:** Measuring a judge when nobody on the team labels anything, and what that score can and can't show.
 - **Do:** Freeze 60 claims with their questions and passages: 30 written with a known answer, and 30 real ones from new questions. Label the real ones blind. Score the answer judge on Haiku 5.5 and Sonnet 5.6, 3 runs each.
 - **Decided (Dec 29, by Steve):** Claude writes the planted claims and a Claude subagent labels the rest without seeing any verdict; none of the 10 questions W8-19 was tuned on is reused; false claims accepted and true claims rejected are reported apart, never averaged. If a model misses the bar, the result comes back to Steve before anything changes.
 - **The bar, set before the first run:** no planted false claim accepted, and at most 10% of the clearly true claims rejected.
 - **Done when:** both models are scored against the bar, and the report says what labels from another Claude model can't prove.
+- **Result:** both models meet the bar. Each accepted 0 of 54 planted false claims and rejected 0 of 105 clearly true ones, and Haiku costs about a twentieth as much ([answer-judge.md](../../eval/results/answer-judge.md)). With the faulty layout from before W8-19, Haiku rejects 15 of 105 and fails, so the set would have caught it. It has only 3 real unsupported claims, too few to say how often a judge accepts a real mistake.
 - **Check yourself:** Why are the planted claims stronger evidence than the labelled ones?
