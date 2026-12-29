@@ -78,3 +78,10 @@ def test_a_doubted_lead_gets_the_warning_and_no_headline(monkeypatch, url):
 def test_a_blocked_answer_is_not_presented_as_one(monkeypatch, url):
     page = shown(monkeypatch, url, "BLOCKED", "")
     assert headline(page) is None and 'variant="danger"' in page and "Why the checker doubted it" not in page
+
+
+def test_the_details_name_each_claim_by_its_words(monkeypatch):
+    """The card reorders claims, so "Claim 2" would point at nothing."""
+    page = shown(monkeypatch, "/ask", "FLAGGED", "SPS")
+    details = page[page.index("How this answer was made"):]
+    assert f"“{TEXTS[1]}” Partially supported." in details and "Claim 2" not in details

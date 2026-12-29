@@ -193,15 +193,15 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <p>v2 added two rules: keep undocumented details out of the expected result, and test each condition of a rule being broken. These are single runs on a demo set, not rates. Nothing was BLOCKED in either run, so only the unit tests show the deterministic checks working. Approvable means the gate would accept it, not that a reviewer has. Full output: <code>eval/results/test-generation.md</code>.</p>
   <h3>W8-19: answers before and after</h3>
   <div class="scroll"><table>
-    <thead><tr><th>Haiku 5.5, 10 questions, 6 runs each</th><th class="num">Old prompt</th><th class="num">New prompt</th></tr></thead>
+    <thead><tr><th>Haiku 5.5, 10 questions, 12 runs each</th><th class="num">Old prompt</th><th class="num">New prompt</th></tr></thead>
     <tbody>
-      <tr><td>Claims supported</td><td class="num">224/233 (96%)</td><td class="num">150/157 (96%)</td></tr>
-      <tr><td>First claims supported</td><td class="num">53/55 (96%)</td><td class="num">50/52 (96%)</td></tr>
-      <tr><td>Blocked answers</td><td class="num">2</td><td class="num">0</td></tr>
-      <tr><td>Claims per answer</td><td class="num">4.0</td><td class="num">2.6</td></tr>
+      <tr><td>Claims supported</td><td class="num">470/477 (98.5%)</td><td class="num">301/311 (96.8%)</td></tr>
+      <tr><td>First claims supported</td><td class="num">114/116 (98%)</td><td class="num">100/105 (95%)</td></tr>
+      <tr><td>Blocked answers</td><td class="num">1</td><td class="num">0</td></tr>
+      <tr><td>Claims per answer</td><td class="num">4.1</td><td class="num">3.0</td></tr>
     </tbody>
   </table></div>
-  <p>Answers got shorter and more direct, with no loss in supported claims once the judge could see the question. Before that, the new prompt scored 94% against 97%. The prompt was tuned on these same 10 questions, so the numbers describe fit. Whether a first sentence answers its question is for a person to judge: <code>eval/results/answer-comparison.md</code> lists them side by side.</p>
+  <p>Answers got shorter and more direct, at a cost of about 2 points in supported claims. Runs half this size put the gap anywhere from 0 to 4 points, and the one that showed none was briefly reported as "no loss". The prompt was tuned on these same 10 questions, so the numbers describe fit. Whether a first sentence answers its question is for a person to judge: <code>eval/results/answer-comparison.md</code> lists them side by side.</p>
 </section>
 
 <section id="code">
@@ -320,7 +320,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>"Answer directly" broke the questions with no answer</h3>
     <p>With the first version of the rule, the model used its first claim to say that the documents don't say. That claim had nothing to cite, so the citation check blocked the whole answer.</p>
     <p class="ev">Evidence: 6 of 30 answers blocked in the first comparison, against 0 with the old prompt.</p>
-    <p class="now"><b>Now:</b> the rule says a claim is about the subject, never about the pack, and gaps go in <code>not_covered</code>. In the last run no answer was blocked. A few first claims still talk about the pack.</p>
+    <p class="now"><b>Now:</b> the rule says a claim is about the subject, never about the pack, and gaps go in <code>not_covered</code>. Across 300 answers with the final prompt, 2 were blocked. A few first claims still talk about the pack.</p>
   </div>
   <div class="gotcha">
     <h3>One rule fixed one judge and would have broken another</h3>

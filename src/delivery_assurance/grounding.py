@@ -240,7 +240,7 @@ def judge_input(answer: GroundedAnswer, pack: EvidencePack, question: str | None
     """Each claim with only the passages it cites. The judge never sees the rest of
     the pack, so 'supported somewhere in the pack' can't pass for 'supported by
     what was cited'. question: only for claims that answer one. Drafted ACs and tests don't."""
-    parts = [f"Question the claims answer:\n{question}"] if question else []
+    parts = [f"Question the claims answer:\n<question>\n{question}\n</question>"] if question else []
     for i, claim in enumerate(answer.claims, start=1):
         passages = "\n".join(cited_passage(n, pack.hit(n).citation, pack.hit(n).body)
                              for n in claim.cites)
@@ -255,6 +255,8 @@ def judge_support(answer: GroundedAnswer, pack: EvidencePack, *, question: str |
     result, not a plain claim. Run only on answers that passed check_citations (every cite resolves).
     Returns one verdict per claim, in claim order. A claim the judge skipped
     gets UNSUPPORTED: a missing verdict must not read as a pass."""
+    if QUESTION_RULE in instructions and not (question and question.strip()):
+        raise ValueError("this judge prompt needs the question: without one, it accepts false claims")
     result = complete(prompt_version, instructions, judge_input(answer, pack, question),
                       output_schema=Judgement.model_json_schema(), **llm_options)
     try:

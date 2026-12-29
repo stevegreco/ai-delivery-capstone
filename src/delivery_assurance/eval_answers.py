@@ -80,7 +80,8 @@ def render(rows: list[dict], model: str, repeat: int) -> str:
         for prompt in PROMPTS:
             for r in (r for r in rows if r["q"] == q and r["prompt"] == prompt):
                 first = r["claims"][0] if r["claims"] else f"(no claims) {' '.join(r['not_covered'])}"
-                flag = f" *[{r['verdicts'][0]}]*" if r["verdicts"] and r["verdicts"][0] != "SUPPORTED" else ""
+                verdict = "BLOCKED" if r["blocked"] else (r["verdicts"] or ["SUPPORTED"])[0]
+                flag = f" *[{verdict}]*" if verdict != "SUPPORTED" else ""
                 lines.append(f"- {prompt}: {first}{flag}")
         lines.append("")
     lines += ["## Flagged claims", ""]
@@ -90,6 +91,8 @@ def render(rows: list[dict], model: str, repeat: int) -> str:
                 lines.append(f"- {r['prompt']}, {verdict}: {text} **Checker:** {reason}")
     lines += ["", "## Limits", "",
               "- The same model answers and judges, so both can share a blind spot.",
+              "- Scores move a few points between runs. A larger run on 2026-12-29 (120 answers per prompt, Haiku 5.5) "
+              "had 470 of 477 claims supported before (98.5%) and 301 of 311 after (96.8%).",
               "- 10 questions written by Claude, all on the reference project's documents."]
     return "\n".join(lines) + "\n"
 

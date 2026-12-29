@@ -5,6 +5,7 @@ Fake LLM client only: no network, no key, no cost. A real run is `uv run ground 
 
 import json
 import re
+from dataclasses import replace
 from datetime import date
 from types import SimpleNamespace
 
@@ -115,7 +116,7 @@ def test_every_paragraph_of_a_passage_stays_inside_its_tags():
 
 def test_judge_sees_the_question_only_when_claims_answer_one():
     claims = answer(("No, it proves nothing.", [1]))
-    assert judge_input(claims, PACK, "Did it fail?").startswith("Question the claims answer:\nDid it fail?\n\nClaim 1:")
+    assert judge_input(claims, PACK, "Did it fail?").startswith("Question the claims answer:\n<question>\nDid it fail?\n</question>\n\nClaim 1:")
     assert "Question" not in judge_input(claims, PACK)
 
 
@@ -128,6 +129,9 @@ def test_the_question_rule_never_goes_out_without_a_question(cleanup):
     assert QUESTION_RULE not in str(sent[0]["system"]) and "If a question is shown" not in str(sent[0]["system"])
     assert "If a question is shown" in str(sent[1]["system"]) and PACK.question in str(sent[1]["messages"])
     assert (draft.prompt_version, answered.prompt_version) == (JUDGE_VERSION, ANSWER_JUDGE_VERSION)
+    with pytest.raises(ValueError, match="needs the question"):
+        judge_answer(answer(("A.", [1])), replace(PACK, question="  "), client=client)
+    assert len(sent) == 2   # refused before the call, so nothing was paid
 
 
 def test_judge_verdicts_come_back_in_claim_order(cleanup):

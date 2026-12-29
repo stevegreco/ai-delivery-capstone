@@ -80,7 +80,7 @@
   <details class="plain sm"><summary class="b">How this answer was made, and what it cost</summary>
     <div class="col g12" style="padding-top: 10px">
     <ol class="numbers"><li>Search found {{ pack.hits | length }} passages, by meaning and by keyword.</li><li>AI wrote an answer from those passages only.</li>{% if grounded.answer and grounded.answer.claims %}<li>Fixed rules checked that each citation exists.</li>{% endif %}{% if grounded.judge_call %}<li>A second AI call compared each claim with its source.</li>{% endif %}</ol>
-    {% if verdicts %}<ul class="col g4">{% for v in verdicts.values() %}<li>Claim {{ v.claim }}: {{ label(v.verdict) | lower }}. <span class="mut">{{ v.reason }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if verdicts %}<ul class="col g4">{% for v in verdicts.values() %}<li>“{{ grounded.answer.claims[v.claim - 1].text }}” {{ label(v.verdict) }}. <span class="mut">{{ v.reason }}</span></li>{% endfor %}</ul>{% endif %}
     <ds-table narrow-layout="stack"><table>
   <caption data-visually-hidden>AI calls</caption>
       <thead><tr><th scope="col">Step</th><th scope="col">Model</th><th scope="col">Tokens in / out</th><th scope="col">Speed</th><th scope="col">Cost</th><th scope="col">Call ID</th></tr></thead>
