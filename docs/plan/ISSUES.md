@@ -448,7 +448,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-18 · Use the app from Claude
 `week-8` `build` `decide`
-**Status:** Built, in review · core tier · [ADR 0014](../adr/0014-app-inside-an-assistant.md) waits for approval · how to connect it: [connect-claude.md](../connect-claude.md)
+**Status:** Built, in review · core tier · [ADR 0014](../adr/0014-app-inside-an-assistant.md) · how to connect it: [connect-claude.md](../connect-claude.md)
 > **Added Dec 29.** A reviewer who already works in an AI assistant shouldn't have to leave it to see why a release is blocked or to decide on a draft. The web app stays, and both work on the same records.
 - **Learn:** What an MCP server and an MCP App are, and how a human gate survives when the interface is a model.
 - **Do:** Add an MCP server over the same core functions, with Taproot views that show inside the chat: readiness, coverage, traceability, change impact and evidence for every project, the review queue, one draft with its decision, risk acceptance, drafting and test runs. Leave the web app's code as it is.

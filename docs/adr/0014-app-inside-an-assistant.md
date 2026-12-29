@@ -1,6 +1,6 @@
 # ADR 0014: Using the app from an AI assistant
 
-- **Status:** Proposed. D1–D5 are Steve's decisions of 2026-12-29. D6 is his of the same day, after his first try. B1–B8 are choices Claude made while building and wait for Steve's approval
+- **Status:** Accepted, 2026-12-29. D1–D6 are Steve's decisions, D6 after his first try. B1–B8 are choices Claude made while building, and Steve approved them. Drafted by Claude
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-18 (use the app from Claude)
