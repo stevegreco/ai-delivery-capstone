@@ -40,7 +40,7 @@ Choices made while building:
 
 ## Labels on every page (W8-28)
 
-Approved by Steve on 2026-12-29, before the build. This section was drafted by Claude and waits for Steve's review.
+Accepted by Steve, 2026-12-29: the choices before the build, this section after it. Drafted by Claude.
 
 | # | Decision | Choice |
 |---|---|---|
