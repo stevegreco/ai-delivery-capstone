@@ -85,9 +85,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <figcaption>One approval. Teal: the model. Amber: the person's decision. The rest is our code.</figcaption></figure>
   <pre data-copy="uv run mcp-server">uv run mcp-server</pre>
   <h3>The server</h3>
-  <p>MCP is a standard way for an assistant to call another program's functions, which it calls tools. Ours are thin: each calls the function the web app already uses. The model has 15 tools. Four more, the ones that decide, are for the view only.</p>
+  <p>MCP is a standard way for an assistant to call another program's functions, which it calls tools. Ours are thin: each calls the function the web app already uses. The model has 16 tools. Four more, the ones that decide, are for the view only.</p>
   <h3>The views</h3>
-  <p>MCP Apps lets a tool's result come with an HTML page that the assistant's app shows in the chat. Ours use Taproot, packed into one file because the page may not load anything from outside.</p>
+  <p>MCP Apps lets a tool's result come with an HTML page that the assistant's app shows in the chat. Ours use Taproot, packed into one file because the page may not load anything from outside. Lookups answer in text. A view appears only when someone asks to see something or has a decision to make.</p>
   <h3>The ticket</h3>
   <p>Opening a draft, a risk or a test run gives the view a one-time ticket for that item as it was on screen. A decision without it is refused.</p>
   <h3>The assistant does the writing</h3>
@@ -96,12 +96,14 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="decisions">
   <h2>Decisions</h2>
-  <p>See ADR 0014 (<code>docs/adr/0014-app-inside-an-assistant.md</code>). <span class="open">Proposed</span> The first four are Steve's. The last four were made while building and wait for approval.</p>
+  <p>See ADR 0014 (<code>docs/adr/0014-app-inside-an-assistant.md</code>). <span class="open">Proposed</span> The first five are Steve's. The last five were made while building and wait for approval.</p>
   <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody>
 <tr><td>What it is</td><td>A second way in, same functions and data</td><td>Replacing the web app</td><td>Scanning a queue is still easier on a page</td></tr>
 <tr><td>How a person decides</td><td>Clicks in the view and types their name</td><td>The name in the server's settings</td><td>A setting would sign for whoever is at the keyboard</td></tr>
 <tr><td>Who writes drafts</td><td>The user's own assistant, checked by our rules</td><td>A paid call from our server</td><td>They already pay for a model</td></tr>
 <tr><td>Scope</td><td>Every action the app has</td><td>Reviews only</td><td>Less switching between tools</td></tr>
+<tr><td>How much to show</td><td>Text by default, one view on request, detail closed</td><td>A view for every lookup, as first built</td><td>One question drew three panels</td></tr>
+<tr><td>Where a view's data travels</td><td>In the hidden part of the result</td><td><code>structuredContent</code></td><td>An app may give that to the model instead of our text</td></tr>
 <tr><td>What proves a click</td><td>A ticket only the view receives</td><td>Trusting the assistant's app to hide the tools</td><td>That is its promise, not ours</td></tr>
 <tr><td>How far to trust the drafts</td><td>Never <code>OK</code>; approval needs a note</td><td>The same status as checked drafts</td><td>No second model compared them with their sources</td></tr>
 <tr><td>Drafts a person has edited</td><td>New ones are refused until they decide</td><td>Replacing them, with a warning</td><td>A model shouldn't push a person's work aside</td></tr>
@@ -112,14 +114,14 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <section id="results">
   <h2>Results</h2>
   <div class="scroll"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
-<tr><td>Full test suite, Dec 29</td><td>895 passed, 1 skipped. 117 of them are new</td></tr>
+<tr><td>Full test suite, Dec 29</td><td>921 passed, 1 skipped. 120 of them test this server</td></tr>
 <tr><td>Readiness over MCP against the rules</td><td>Same decision in all five projects</td></tr>
 <tr><td>Coverage over MCP against the web page</td><td>Same numbers for 7 releases in five projects</td></tr>
 <tr><td>Made-up, empty and borrowed tickets</td><td>Refused by all four decision tools</td></tr>
 <tr><td>Eight clicks at once on one ticket, 50 times</td><td>One counted each time</td></tr>
 <tr><td>A draft and a risk decided in the view, in a browser</td><td>Both showed in the web app</td></tr>
 </tbody></table></div>
-  <p class="limit">What this doesn't show: the clicks were made in our own test page, not yet in Claude Desktop. No live model has used the tools, so how well Claude picks one, or repeats an answer unchanged, hasn't been measured.</p>
+  <p class="limit">What this doesn't show: the clicks were made in our own test page, not yet in Claude Desktop. A live model has used the tools for one question, on the first version. How well Claude picks a tool, or repeats an answer unchanged, hasn't been measured.</p>
 </section>
 
 <section id="code">
@@ -127,7 +129,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
   <ul>
     <li>Tickets, replies and who may call what: <code>mcp_server/core.py</code></li>
     <li>Instructions to the model, and the server: <code>mcp_server/server.py</code></li>
-    <li>Tools: <code>records.py</code>, <code>readiness.py</code>, <code>changes.py</code>, <code>reviews.py</code>, <code>risks.py</code>, <code>drafting.py</code>, <code>test_runs.py</code></li>
+    <li>Tools: <code>records.py</code>, <code>readiness.py</code>, <code>changes.py</code>, <code>reviews.py</code>, <code>risks.py</code>, <code>drafting.py</code>, <code>test_runs.py</code>; the one that shows a view on request: <code>show.py</code></li>
     <li>Views: <code>mcp_app/src/</code>; a page to try them: <code>mcp_app/dev/</code></li>
     <li>Attacks on the gate: <code>tests/test_mcp_gate.py</code></li>
   </ul>
@@ -135,6 +137,10 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="gotchas">
   <h2>Gotchas</h2>
+  <div class="gotcha"><h3>The model never got the text we wrote for it</h3><p>We put the view's data in <code>structuredContent</code>, thinking only the view would read it. The app gave it to the model instead of our text, so our wording and the marks that say "this is data, not instructions" were lost.</p><p class="ev">Evidence: in the first real session, one readiness reply reached the model as 74,486 characters of JSON.</p><p class="now"><b>Now:</b> the data travels in the hidden part, the text is about 2,800 characters, and a test fails if a reply fills <code>structuredContent</code>.</p></div>
+
+  <div class="gotcha"><h3>Three lookups drew three panels</h3><p>A tool that is tied to a view draws it on every call, even when the model only wanted a fact.</p><p class="ev">Evidence: "Is R26.10 ready, and what would unblock it?" left three views and a long answer that repeated them.</p><p class="now"><b>Now:</b> lookups have no view, <code>show</code> draws one on request, and readiness is one card instead of 81 rows.</p></div>
+
   <div class="gotcha"><h3>The gate trusts the assistant's app</h3><p>An assistant with a terminal can write its own client, claim to show views, and read the ticket.</p><p class="ev">Evidence: our own test page does exactly this, on purpose, in <code>mcp_app/dev/</code>.</p><p class="now"><b>Now:</b> the ADR says so. Only sign-in would fix it.</p></div>
 
   <div class="gotcha"><h3>Approving in the web app would have spent money</h3><p>The web app goes on with an approved run by calling the paid model, whoever started the run.</p><p class="ev">Evidence: <code>save_decision()</code> in <code>web/agent_pages.py</code> calls <code>resume_run()</code> with no model given.</p><p class="now"><b>Now:</b> <code>resume_run()</code> refuses when an assistant started the run.</p></div>

@@ -1,6 +1,6 @@
 # ADR 0014: Using the app from an AI assistant
 
-- **Status:** Proposed. D1–D5 are Steve's decisions of 2026-12-29. B1–B6 are choices Claude made while building and wait for Steve's approval
+- **Status:** Proposed. D1–D5 are Steve's decisions of 2026-12-29. D6 is his of the same day, after his first try. B1–B7 are choices Claude made while building and wait for Steve's approval
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-18 (use the app from Claude)
@@ -21,6 +21,7 @@ The rules, queries and gates already live in Python functions that the command l
 | D3 | How a person decides | By clicking in the view. They type their name there; the assistant never fills it in | The name in the server's settings |
 | D4 | What is in scope | Everything the app does: reviews, risk acceptance, drafting and test runs, the last three built last | Reviews only |
 | D5 | Who writes drafts and plays the test agent | The user's own assistant, on its own usage, from our evidence and prompt. Our checks run on what it sends | A paid call from our server |
+| D6 | How much to show | Answers are text. A view appears only when a person asks to see something or has a decision to make, one per question. Readiness is one small card, and a decision view leads with the decision, with the detail closed | A view for every lookup, as first built |
 
 Choices made while building:
 
@@ -32,6 +33,15 @@ Choices made while building:
 | B4 | New drafts are refused while a person's edited draft waits for the same criterion | Otherwise a model could push a person's work out of the queue without a click |
 | B5 | A test run started by an assistant can't be continued by our paid model | The person approved a run, not a cost. The run stays `APPROVED` until the assistant explains it. This is a check in `agent_runs.py`, outside the UI |
 | B6 | Readiness, coverage, tracing, changes and risks work for every project. Drafts, reviews, test runs and document search work for REFERENCE only | The same limits as the web app |
+| B7 | What a view draws travels in the hidden part of the result (`_meta`), beside the ticket. Lookup tools have no view, and one `show` tool draws any of them on request. If an app drops the hidden part, the view asks for it again, for `show` tools only | See "What the first try showed" |
+
+## What the first try showed
+
+"Is R26.10 ready, and what would unblock it?" put three views in the chat, because the assistant made three lookups and each one drew a panel. Steve's word was "busy".
+
+It also showed a bug. The view's data went in the result's `structuredContent`, and this app gave the model that instead of our text: 74,486 characters for one release. The model lost our wording, including the marks that say document text is data and not instructions. D6 and B7 are the answer. The same reply is now about 2,800 characters, and a test fails if any lookup or view fills `structuredContent` again.
+
+We saw the app keep the hidden part with the result and not show it to the model. That it passes the hidden part to the view is what the MCP Apps rules say, and we have only seen it on our own test page.
 
 ## What stops a model from approving
 

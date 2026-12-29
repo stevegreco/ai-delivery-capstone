@@ -21,12 +21,15 @@ Restart Claude Desktop. Run the web app too (`uv run serve`) if you want its lin
 
 ## Things to ask
 
+Answers come as text. Say "show me" to get a view.
+
 - What projects do we have, and which releases are blocked?
 - Is R26.10 ready? What would unblock it?
 - What isn't covered in Set B?
 - Why is REQ-059 not covered?
 - What does CR-011 affect?
 - Show me the review queue.
+- Show me the readiness of R26.10.
 - Draft tests for AC-0092.
 - Run a test for REQ-077.
 
