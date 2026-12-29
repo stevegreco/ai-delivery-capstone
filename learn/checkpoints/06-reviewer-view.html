@@ -169,6 +169,18 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>It also covers changed rules, Ask, accepting a risk, past decisions and the test agent's approval.</p>
+  <h3>One page per release story (W8-27)</h3>
+  <p>The app opens on one page that answers one question: is this release safe to ship, and how do we know? It follows one rule from top to bottom. The decision comes first, then the rule and what changed, the tests that went out of date, what AI drafted, and how the tests went. The other pages are behind "All records".</p>
+  <p>Every block starts with one of three labels, each with its own icon:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Label</th><th>Means</th><th>On the page</th></tr></thead>
+    <tbody>
+      <tr><td>From your records</td><td>Loaded from a source, or entered by a person</td><td>The rule, the change, the criteria, the runs</td></tr>
+      <tr><td>Written by AI</td><td>A model wrote the text. It keeps this label after a person approves it</td><td>Drafted tests</td></tr>
+      <tr><td>Worked out by fixed rules</td><td>A query over the records. The same data always gives the same answer</td><td>The decision, the out-of-date tests</td></tr>
+    </tbody>
+  </table></div>
+  <p>Two actions are new, both in the demo project only. A person can <b>record a test result</b> (outcome, build, day, evidence, name) and <b>retire an out-of-date test</b> or keep it for a new run. Both are entries in <code>test_log</code>, a table that only grows and that <code>rebuild-db</code> never drops.</p>
 </section>
 
 <section id="decisions">
@@ -210,6 +222,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>While drafting runs (W8-16, replaces D3 above)</td><td>A thread in the app, with every step saved</td><td>A job queue service</td><td>One user, one machine and runs under a minute. A queue's automatic retry could also pay twice</td></tr>
       <tr><td>Who picks the next step (W8-17)</td><td>Fixed rules: blockers first, then the cheapest step</td><td>A model that writes the plan</td><td>The path to a tested requirement never changes order. A model would cost a call, could miss a step and would need its own evaluation</td></tr>
       <tr><td>Accepting a risk (W8-17)</td><td>In the app too, with a name and a reason. Never for an S1 defect</td><td>The command line only</td><td>Without it a person can't take an S2 defect any further</td></tr>
+      <tr><td>Where a new result comes from (W8-27, ADR 0015)</td><td>A person records it by hand, and the page says so</td><td>Importing a results file, or building a small refund service to test</td><td>It is the smallest honest option: the app never claims to have run anything</td></tr>
+      <tr><td>What happens to an out-of-date test (W8-27)</td><td>A person retires or keeps it, with a reason</td><td>Retiring it when the rule changes</td><td>A date can show that a pass is old. It can't show that the test is wrong</td></tr>
+      <tr><td>What needs a test (W8-27)</td><td>Every approved criterion, in the demo project only</td><td>One test per requirement, as elsewhere</td><td>One test could make a requirement with two criteria look proven. Elsewhere the rule would change the evaluation's answer key</td></tr>
       <tr><td>Old tests that were never activated (W8-17)</td><td>Draft new ones from the approved criterion</td><td>A button that activates the old test</td><td>Activating is a new kind of approval and would need its own record</td></tr>
     </tbody>
   </table></div>
@@ -307,7 +322,10 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>Blockers fell from 9 to 6, and the ones a person can clear from 4 to 1. The other 5 need a team.</p>
-  <div class="limit"><b>What it doesn't show:</b> that R26.10 can ship. It can't, because <code>DEF-0010</code> is an open S1. The approvals were Claude's, to test the path, not to judge the drafts. <code>R27.01</code> does reach REVIEW_REQUIRED in a test, but no loaded release can reach READY.</div>
+  <div class="limit"><b>What it doesn't show:</b> that R26.10 can ship. It can't, because <code>DEF-0010</code> is an open S1. The approvals were Claude's, to test the path, not to judge the drafts. <code>R27.01</code> does reach REVIEW_REQUIRED in a test, but none of the supplied releases reached READY.</div>
+  <h3>The release story (W8-27)</h3>
+  <p>Checked on Dec 29 in the browser, on a scratch database. The demo release <code>D27.01</code> went from "Not yet" to "Yes" with the page's own buttons: two tests retired, two drafts approved, two results recorded. The records view showed the same decision. The test suite covers the same path.</p>
+  <div class="limit"><b>What it doesn't show:</b> that the refund rule works. No software was tested. The two drafts were written by hand for the check, so it made no paid AI call, and the results are made up.</div>
 </section>
 
 <section id="code">
@@ -334,6 +352,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>Reasons and gaps as rows with a next step</td><td class="mono">src/delivery_assurance/web/reasons.py</td></tr>
       <tr><td>Explore data</td><td class="mono">src/delivery_assurance/web/explore.py, templates/explore.html</td></tr>
       <tr><td>The guided view (W8-17)</td><td class="mono">src/delivery_assurance/web/guided/, templates/guided/, static/guided.css, tests/test_web_guided*.py</td></tr>
+      <tr><td>The release story (W8-27)</td><td class="mono">web/guided/story.py, templates/guided/story.html, tests/test_story.py</td></tr>
+      <tr><td>Results and retired tests</td><td class="mono">src/delivery_assurance/test_log.py</td></tr>
+      <tr><td>The criterion rule</td><td class="mono">sql/readiness/untested_criteria.sql</td></tr>
       <tr><td>Draft with AI hub</td><td class="mono">templates/draft_hub.html, review_queue.requirement_standing()</td></tr>
     </tbody>
   </table></div>
@@ -483,6 +504,21 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p class="ev">They were checked in a new container and in CI. The laptop's Postgres refused to create the test database: <code>template1</code>, which it copies by default, was made with collation (text sorting) version 2.41, and the system now provides 2.36.</p>
     <p class="now"><b>Now:</b> the test database is copied from <code>template0</code>, which records no version. Check a tool on the machine people will use it on, not only on a clean one.</p>
   </div>
+  <div class="gotcha">
+    <h3>Nothing could ever be ready (W8-27)</h3>
+    <p class="ev">All eight loaded releases were BLOCKED or REVIEW_REQUIRED, and the app had no action that could change that. An approved test stayed "not run", because nothing could record a run. Every rule was right, and the product still had no ending.</p>
+    <p class="now"><b>Now:</b> one test walks a release from "Not yet" to READY through the page. Test the whole path a person takes, not only each rule.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Retiring the old tests made the decision worse (W8-27)</h3>
+    <p class="ev">With both out-of-date tests retired, <code>D27.01</code> went from REVIEW_REQUIRED to BLOCKED: <code>REQ-901</code> is release-blocking and now had no active test at all.</p>
+    <p class="now"><b>Now:</b> that stays, because it is true. An old test is weak evidence and no test is none. In a talk, approve the new tests first if the step backwards would distract.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A new status opened a door for the source files (W8-27)</h3>
+    <p class="ev">Adding <code>RETIRED</code> to the allowed test statuses also let a source file arrive with it. An existing loader test, which uses that value as its example of a bad one, failed and showed it.</p>
+    <p class="now"><b>Now:</b> <code>APP_ONLY</code> in <code>models.py</code> lists values that only a person in the app can set, and the loader still rejects them.</p>
+  </div>
 </section>
 
 <section id="questions">
@@ -508,6 +544,9 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>Guided and Records show the same release. How would you prove that they can't disagree about whether it may ship?</li>
     <li>The plan page looks like an agent's plan, but no model wrote it. What would have to change in the product before a model-written plan was worth its cost and its evaluation?</li>
     <li>Someone presses Stop while a model call is in flight. What is paid, what is saved, and why not cancel the call?</li>
+    <li>A person approved a test that AI wrote. Why does the page still say "Written by AI", and what would be lost if it didn't?</li>
+    <li>Someone records "passed" for a test nobody ran. What does the app catch, what can't it catch, and what would you add before using it for a real release?</li>
+    <li>The criterion rule is on for one project. What would change if it were on for the reference project, and who should decide that?</li>
   </ol>
   <p class="lede">Journal prompt: follow one reason on the R26.10 page to its source row. Write down each hop, and which function or query made it possible.</p>
 </section>

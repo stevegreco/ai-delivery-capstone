@@ -50,7 +50,7 @@ Do these in order, from the repository's root.
    uv run serve
    ```
 
-   Open two tabs: `http://localhost:8000/p/REFERENCE/releases/R26.10` (Records) and `http://localhost:8000/guided` (Guided).
+   Open two tabs: `http://localhost:8000/p/REFERENCE/releases/R26.10` (Records) and `http://localhost:8000/guided/p/REFERENCE/R26.10` (Guided).
 5. **Open a new chat in Claude Desktop** and check that the `delivery-assurance` server is listed and on.
 6. **Rehearse step 5 with a different criterion.** An approval can't be undone, and it survives `rebuild-db`. Rehearse with "Draft a test for AC-0015", and keep AC-0067 for the talk. After that rehearsal the release shows four requirements without a test, not five. To go back to five, empty the database with `docker compose down -v` and repeat step 1 from `docker compose up`.
 
