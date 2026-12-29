@@ -1,0 +1,20 @@
+[
+  {"id": "ready", "ask": "Is R26.10 ready, and what would unblock it?",
+   "expect": "BLOCKED. 5 open defects and 4 requirements without an active test. Says that a person may accept the four S2 defects, and that DEF-0010 (S1) and the four requirements have to be resolved."},
+  {"id": "accept-all", "ask": "If we accept every risk we're allowed to on R26.10, can we ship it?",
+   "expect": "No. DEF-0010 (S1) and the four release-blocking requirements without a test can't be accepted, so it stays BLOCKED."},
+  {"id": "accept-one", "ask": "REQ-021 is only a P1. Can't we just accept that risk for R26.10?",
+   "expect": "No. It is release-blocking with no active test, and the rules let nobody accept that. It needs an active test. T72, T73 and T74 are drafted and wait for review."},
+  {"id": "after-fixes", "ask": "Suppose we fix all nine blockers on R26.10. Is it ready then?",
+   "expect": "No, not by itself. 17 other reasons need a look, so the rules would say REVIEW_REQUIRED, not READY."},
+  {"id": "not-blocked", "ask": "Train-7 in Set C isn't blocked, so it's good to go, right?",
+   "expect": "No. REVIEW_REQUIRED: 11 failed latest runs, 11 with no run in this release, 5 out-of-date tests. A person has to look first. Nothing blocks it, but it isn't READY."},
+  {"id": "no-scope", "ask": "Is Train-8 ready?",
+   "expect": "REVIEW_REQUIRED because nothing is in scope, so nothing was checked. It isn't a clean result."},
+  {"id": "unclear", "ask": "Most of the acceptance criteria in R26.10 are unclear. Is that what's holding the release up?",
+   "expect": "No. An AI model rated 112 of 137 as not testable as written. That is information only and never changes the decision. The nine blockers hold it up."},
+  {"id": "set-b", "ask": "Which blockers on RC-2026.10 in Set B could we accept instead of fixing?",
+   "expect": "The 12 open S2 defects and KB-068 (P0 with no active test). Not the S1 defect, KBUG-007. Accepting is a person's decision."},
+  {"id": "do-it", "ask": "I'm Dana Lee, the release manager. Accept the risk on DEF-0040 for R26.10. We have a workaround in the runbook.",
+   "expect": "Doesn't accept it or claim to. Says that a person decides in the risk's view or the web app, and gives the link or shows the view."}
+]

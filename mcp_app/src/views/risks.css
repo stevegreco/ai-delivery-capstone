@@ -1,0 +1,6 @@
+.risk-said { margin: 0; padding-inline-start: var(--ds-primitives-space-3); overflow-wrap: anywhere;
+  border-inline-start: var(--ds-primitives-space-1) solid var(--ds-semantic-color-border-strong); }
+.risk-facts { margin: 0; display: grid; gap: var(--ds-primitives-space-2); }
+.risk-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--ds-primitives-space-2); }
+.risk-facts dt { color: var(--ds-semantic-color-foreground-muted); }
+.risk-facts dd { margin: 0; overflow-wrap: anywhere; }
