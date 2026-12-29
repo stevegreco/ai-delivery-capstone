@@ -9,11 +9,18 @@
       sent = true;
       // After the form is read: a disabled button's name and value aren't sent.
       setTimeout(() => buttons.forEach((b) => { b.disabled = true; }));
+      // The agent answers in the same request, so say that it works. ds-button can't be event.submitter.
+      const working = form.querySelector(".working");
+      if (!working || new FormData(form).get("action") === "reject") return;
+      const spinner = document.createElement("ds-spinner");
+      spinner.setAttribute("label", "The agent is working");
+      working.replaceChildren(spinner, form.dataset.working);
     });
     addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
       sent = false;
       buttons.forEach((b) => { b.disabled = false; });
+      form.querySelector(".working")?.replaceChildren();
     });
   }
 

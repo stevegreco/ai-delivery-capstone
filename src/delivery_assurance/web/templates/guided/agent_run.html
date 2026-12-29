@@ -1,0 +1,46 @@
+{% extends "guided/base.html" %}
+{% from "guided/bits.html" import ai, go, your_name, alert, spent %}
+{% from "agent_macros.html" import about %}
+{% set p, d, result, waiting, look = run.proposal, run.decision, run.result, run.state == WAITING, states[run.state] %}
+{% block title %}Agent run {{ run.id }}{% endblock %}
+{% block content %}
+{% if refused %}{% call alert("Nothing new was recorded", urgent=true) %}{{ refused }}{% endcall %}
+{% elif waiting and run.version > 1 %}{% call alert("Nothing ran yet: look again", urgent=true) %}Something changed after the agent asked. Read the warnings, then decide again.{% endcall %}{% endif %}
+<div class="col"><p class="mut">{{ run.requirement }}{% if run.title %}, {{ run.title | plain }}{% endif %}</p>
+  <h1>{% if waiting %}May the agent run this test?{% elif run.state == RUNNING %}The agent is working{% elif result %}The test {{ {"PASS": "passed", "FAIL": "failed", "BLOCKED": "couldn’t finish"}.get(result.outcome, "has no recorded result") }}{% elif run.state == APPROVED %}The agent hasn’t finished{% else %}{{ look.name }}{% endif %}</h1>
+  {% if result %}<p class="lead mut">This replayed a recorded run. It proves nothing new, and {{ site.release }} stands where it stood.</p>
+  {% elif run.state == RUNNING %}<p class="lead mut" role="status">This page updates by itself. You can leave it and come back.</p>
+  {% elif not waiting and run.state != APPROVED %}<p class="lead">{{ look.ended }}</p>{% endif %}</div>
+
+{% if p %}
+<section class="focus">
+  <h2>{{ p.test_title or p.arguments.test_case_id }}</h2>
+  <p><a class="id" href="{{ in_project("/items/" ~ p.arguments.test_case_id) }}">{{ p.arguments.test_case_id }}</a> on <span class="id">{{ p.arguments.build_id }}</span> in {{ p.arguments.environment }}{% if last_run %}, last run {{ last_run }}{% endif %}</p>
+  <div class="said col g6"><div>{{ ai("The agent’s reason") }}</div><p>{{ p.reason or "It gave none." }}</p></div>
+  {% if p.warnings %}{% call alert("Check before you decide" if waiting else "What the approver was warned about") %}<ul class="col g4">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+  {% if waiting %}
+  <p><span class="b">If you approve:</span> it replays one recorded run, once. Then a paid AI call explains the result{% if price %}. A whole run costs {{ about(price) }}{% endif %}. Rejecting costs nothing.</p>
+  <form method="post" action="{{ at }}/agent/{{ run.id }}/decide" class="col g16 once" data-working="Checking the test again, then the agent explains the result. This takes about 10 seconds.">
+    <input type="hidden" name="version" value="{{ run.version }}">
+    <ds-text-area label="Note" name="note" rows="2" hint="Optional. Why you approve or reject it." value="{{ note }}"></ds-text-area>
+    {{ your_name(reviewer) }}
+    <div class="row"><ds-button type="submit" variant="primary" name="action" value="approve">Approve this run</ds-button><ds-button type="submit" variant="secondary" name="action" value="reject">Reject</ds-button></div>
+    <p class="working sm" role="status"></p>
+  </form>
+  <p class="sm mut">Decide by {{ when(run.expires_at) }}.</p>
+  {% elif d %}<p>{{ d.decided_by }} {{ "approved" if d.approved else "rejected" }} it on {{ d.recorded_at | human_day }}.{% if d.note %} “{{ d.note }}”{% endif %}</p>
+  {% elif run.state == RUNNING %}<p class="mut">This run was started on the command line, so it is decided there.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if run.state == APPROVED %}
+<section class="focus"><h2>Finish it?</h2><p>The app stopped after the approval. The approved test already ran, so this only pays for the explanation.</p>
+  <form method="post" action="{{ at }}/agent/{{ run.id }}/continue" class="once" data-working="The agent is explaining the result. This takes about 10 seconds."><ds-button type="submit" variant="primary">Have it explain the result, paid</ds-button><p class="working sm" role="status"></p></form></section>
+{% elif run.state == COMPLETE and run.summary %}<section class="said col g6"><div>{{ ai() }}</div><p>{{ run.summary }}</p></section><p class="sm mut">Code reported the result. Fixed rules checked that AI names the right test, result and run.</p>
+{% elif run.state == COMPLETE %}{% call alert("AI’s explanation is held back") %}It broke a fixed rule, so it isn’t shown. The result still stands.{% endcall %}{% endif %}
+
+{% if steps %}<details class="more"><summary>What the agent did</summary><ol class="lst">{% for s in steps if not s.gate %}<li class="col g4"><p class="b">{{ s.title }}</p><p class="sm mut">{{ s.about }}</p></li>{% endfor %}
+  {% if run.detail and not (d and not d.approved) and run.state != COMPLETE and not waiting %}<li class="sm mut">{{ run.detail[0] | upper }}{{ run.detail[1:] }}.</li>{% endif %}</ol></details>{% endif %}
+<div class="row sp foot"><a class="lk" href="{{ at }}/agent">The test agent</a><span class="sm mut">Spent{{ " so far" if not run.finished_at }}: {{ spent(run.cost_usd) }}</span></div>
+{% endblock %}
+{% block foot %}{% endblock %}

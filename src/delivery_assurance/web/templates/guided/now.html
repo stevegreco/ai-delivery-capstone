@@ -77,6 +77,8 @@
 </section>
 {% endif %}
 
+{% if site.agent_waiting %}<p class="plainbox row sp"><span>The test agent wants to run a test and waits for your answer.</span>{{ go("Look at it", at ~ "/agent") }}</p>{% endif %}
+
 <div class="col g4">
 {% if work.teams %}
 <details class="more"{% if not step %} open{% endif %}><summary>{{ "The" if teams > 1 else "The one" }} {{ teams | words if teams > 1 }} thing{{ "s" if teams > 1 }} that need{{ "s" if teams == 1 }} a team</summary>
@@ -111,5 +113,5 @@
 </div>
 
 <div class="row sp foot"><p class="sm mut">Fixed rules decide whether a release can ship. AI has no say in it.</p>
-  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a><a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
+  <p class="row sm"><a class="lk" href="{{ at }}/decisions">What was decided</a><a class="lk" href="{{ at }}/changes">Changed rules</a>{% if drafting %}<a class="lk" href="{{ at }}/agent">Test agent</a>{% endif %}<a class="lk" href="{{ in_project("") | replace("/p/", "/guided/p/") }}">Other releases</a></p></div>
 {% endblock %}

@@ -45,6 +45,8 @@ GUIDED = [(re.compile(pattern), to) for pattern, to in [
     (r"/p/[^/]+/changes", "{at}/changes"),
     (r"/p/[^/]+/changes/([^/]+)", "{at}/changes/{0}"),
     (r"/p/[^/]+/items/(AC-[^/]+)", "{at}/trail/{0}"),
+    (r"/agent", "{at}/agent"),
+    (r"/agent/(\d+)", "{at}/agent/{0}"),
     (r"/draft/runs/(\d+)", "{at}/runs/{0}"),
     (r"/draft/(ac|test)/([^/]+)", "{at}/draft/{0}/{1}"),
 ]]

@@ -23,7 +23,7 @@ from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain
                                              trace_upstream)
 from delivery_assurance.web import (agent_pages, ask, changes, drafting, explore, golden_pages, items, projects, quality,
                                     reasons, reviews, runs, summary_update)
-from delivery_assurance.web.guided import read as guided_read, work as guided_work
+from delivery_assurance.web.guided import agent as guided_agent, read as guided_read, work as guided_work
 from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db,
                                          from_this_app, href_for, in_project, known_project, page,
                                          release_or_404, taproot_url, templates)
@@ -46,6 +46,7 @@ app.include_router(ask.router)
 app.include_router(summary_update.router)
 app.include_router(guided_work.router)
 app.include_router(guided_read.router)
+app.include_router(guided_agent.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too

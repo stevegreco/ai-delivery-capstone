@@ -6,8 +6,10 @@ They are plain functions, so FastAPI runs them in a thread and the app stays res
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -112,30 +114,42 @@ SHOWN = {"states": STATES, "when": when, "WAITING": agent_runs.WAITING, "APPROVE
          "RUNNING": agent.RUNNING, "COMPLETE": agent.COMPLETE}
 
 
-def start_page(request: Request, conn: Connection, requirement: str, environment: str,
-               refused: StartRefused | None = None) -> HTMLResponse:
+def start_facts(conn: Connection, requirement: str, environment: str) -> dict:
+    """Free: what both views show before a run starts."""
     requirement = requirement.strip().upper()
     environment = environment if environment in ENVIRONMENTS else ENVIRONMENTS[0]
     runs = agent_runs.list_runs(conn, project=PROJECT)
-    response = page(request, "agent.html", conn, **SHOWN, requirement=requirement, environment=environment,
-                    environments=ENVIRONMENTS, refused=refused,
-                    check=agent_runs.can_start(conn, requirement, environment=environment, project=PROJECT)
-                    if requirement else None,
-                    title=items.titles(conn, [requirement], PROJECT).get(requirement),
-                    price=agent_runs.estimate_cost(conn, project=PROJECT),
-                    waiting=[r for r in runs if r.state == agent_runs.WAITING],
-                    others=[r for r in runs if r.state != agent_runs.WAITING])
+    return {**SHOWN, "requirement": requirement, "environment": environment, "environments": ENVIRONMENTS,
+            "check": agent_runs.can_start(conn, requirement, environment=environment, project=PROJECT)
+            if requirement else None,
+            "title": items.titles(conn, [requirement], PROJECT).get(requirement),
+            "price": agent_runs.estimate_cost(conn, project=PROJECT),
+            "waiting": [r for r in runs if r.state == agent_runs.WAITING],
+            "others": [r for r in runs if r.state != agent_runs.WAITING]}
+
+
+def start_page(request: Request, conn: Connection, requirement: str, environment: str,
+               refused: StartRefused | None = None) -> HTMLResponse:
+    response = page(request, "agent.html", conn, refused=refused, **start_facts(conn, requirement, environment))
     if refused:
         response.status_code = 409
     return response
 
 
+def run_facts(request: Request, conn: Connection, run: SavedRun, refused: str, form: dict | None) -> dict:
+    """What both views show about a run."""
+    form = form or {}
+    return {**SHOWN, "run": run, "steps": steps_of(run), "last_run": last_run(run),
+            "price": agent_runs.estimate_cost(conn, project=PROJECT), "refused": refused,
+            "note": form.get("note", ""), "reviewer": reviewer_in(form) or remembered_reviewer(request)}
+
+
 def run_page(request: Request, conn: Connection, run: SavedRun, *, refused: str = "",
              form: dict | None = None) -> HTMLResponse:
-    form = form or {}
-    response = page(request, "agent_run.html", conn, **SHOWN, run=run, steps=steps_of(run), last_run=last_run(run),
-                    price=agent_runs.estimate_cost(conn, project=PROJECT), refused=refused,
-                    note=form.get("note", ""), reviewer=reviewer_in(form) or remembered_reviewer(request))
+    return finish(page(request, "agent_run.html", conn, **run_facts(request, conn, run, refused, form)), run, refused)
+
+
+def finish(response: HTMLResponse, run: SavedRun, refused: str) -> HTMLResponse:
     if refused:
         response.status_code = 409
     elif run.state == agent.RUNNING:
@@ -160,14 +174,19 @@ def start_or_pick(request: Request, requirement: str = "", environment: str = "Q
 @router.post("", response_class=HTMLResponse)
 def start(request: Request, form: dict = Depends(read_form)):
     """Paid: the agent works until it proposes a test, then the run waits."""
+    return save_start(form, "/agent", partial(start_page, request))
+
+
+def save_start(form: dict, at: str, start_page: Callable[..., HTMLResponse]) -> HTMLResponse:
+    """Start a run for either view: `at` is where its agent pages are, `start_page` draws a refusal."""
     requirement, environment = form.get("requirement", ""), form.get("environment", "")
     try:
         run = agent_runs.start_run(requirement, environment=environment, project=PROJECT,
                                    last_seen=number(form.get("seen")), engine=engine())
     except StartRefused as e:
         with engine().connect() as conn:
-            return start_page(request, conn, requirement, environment, refused=e)
-    return RedirectResponse(f"/agent/{run.id}", status_code=303)
+            return start_page(conn, requirement, environment, refused=e)
+    return RedirectResponse(f"{at}/{run.id}", status_code=303)
 
 
 @router.get("/{run_id:int}", response_class=HTMLResponse)
@@ -178,21 +197,26 @@ def show(request: Request, run_id: int, conn: Connection = Depends(db)):
 @router.post("/{run_id:int}/decide", response_class=HTMLResponse)
 def decide(request: Request, run_id: int, form: dict = Depends(read_form)):
     """Record the decision, which is free. After an approval, the agent goes on straight away (paid)."""
+    return save_decision(run_id, form, "/agent", partial(run_page, request))
+
+
+def save_decision(run_id: int, form: dict, at: str, run_page: Callable[..., HTMLResponse]) -> HTMLResponse:
+    """One decision, for either view. `run_page` draws the run with why it was refused."""
     reviewer, action = reviewer_in(form), form.get("action")
     refused = ("Enter your name, so the decision is on record as yours." if not reviewer
                else "Choose approve or reject." if action not in ("approve", "reject") else "")
     with engine().connect() as conn:
         run = run_or_404(conn, run_id)
         if refused:
-            return run_page(request, conn, run, refused=refused, form=form)
+            return run_page(conn, run, refused=refused, form=form)
     try:
         run = agent_runs.decide_run(run_id, Decision(action == "approve", reviewer, form.get("note", "")),
                                     version=number(form.get("version")), engine=engine())
         if run.state == agent_runs.APPROVED:
             agent_runs.resume_run(run_id, engine=engine())
     except AlreadyHandled:
-        return already_handled(request, run_id)
-    response = RedirectResponse(f"/agent/{run_id}", status_code=303)
+        return already_handled(run_id, run_page)
+    response = RedirectResponse(f"{at}/{run_id}", status_code=303)
     remember_reviewer(response, reviewer)
     return response
 
@@ -200,18 +224,22 @@ def decide(request: Request, run_id: int, form: dict = Depends(read_form)):
 @router.post("/{run_id:int}/continue", response_class=HTMLResponse)
 def go_on(request: Request, run_id: int):
     """Paid: finish an approved run that the app didn't get to continue."""
+    return save_continue(run_id, "/agent", partial(run_page, request))
+
+
+def save_continue(run_id: int, at: str, run_page: Callable[..., HTMLResponse]) -> HTMLResponse:
     with engine().connect() as conn:
         run_or_404(conn, run_id)
     try:
         agent_runs.resume_run(run_id, engine=engine())
     except AlreadyHandled:
-        return already_handled(request, run_id)
-    return RedirectResponse(f"/agent/{run_id}", status_code=303)
+        return already_handled(run_id, run_page)
+    return RedirectResponse(f"{at}/{run_id}", status_code=303)
 
 
-def already_handled(request: Request, run_id: int) -> HTMLResponse:
+def already_handled(run_id: int, run_page: Callable[..., HTMLResponse]) -> HTMLResponse:
     with engine().connect() as conn:
-        return run_page(request, conn, run_or_404(conn, run_id),
+        return run_page(conn, run_or_404(conn, run_id),
                         refused="This was already done, perhaps in another tab. The page shows the run as it is now.")
 
 
