@@ -75,6 +75,11 @@ class AlreadyHandled(RunnerError):
     """The run isn't at this step any more, for example after a second click. Nothing changed."""
 
 
+class StartedElsewhere(AlreadyHandled):
+    """The user's own assistant started the run over MCP (W8-18), so no paid model may finish it. The
+    run stays APPROVED with its result, and the assistant can still explain it."""
+
+
 @dataclass(frozen=True)
 class StartCheck:
     ok: bool
@@ -321,6 +326,9 @@ def resume_run(run_id: int, *, turn_fn: Callable[..., ToolTurn] | None = None,
     engine = engine or get_engine()
     with engine.begin() as conn:
         ensure_table(conn)
+        options = conn.execute(select(AgentPause.options).where(AgentPause.agent_run_id == run_id)).scalar()
+    if turn_fn is None and (options or {}).get("started_by"):
+        raise StartedElsewhere(f"run {run_id} was started by the user's own assistant, which explains it")
 
     def claim(conn: Connection) -> int:
         claimed = conn.execute(update(AgentRun).where(AgentRun.id == run_id, AgentRun.state == APPROVED)
