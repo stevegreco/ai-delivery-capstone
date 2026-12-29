@@ -1,6 +1,6 @@
 # ADR 0015: One page per release story
 
-- **Status:** Draft. D1–D5 are Steve's decisions, 2026-12-29. B1–B7 are choices Claude made while building and wait for Steve's approval. Drafted by Claude
+- **Status:** Accepted by Steve, 2026-12-29: D1–D5 before the build, B1–B7 (choices Claude made while building) after it. Drafted by Claude
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issue:** W8-27 (one page per release story)

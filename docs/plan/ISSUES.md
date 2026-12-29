@@ -537,7 +537,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-27 · One page per release story
 `week-8` `build`
-**Status:** Built, waiting for Steve's review of ADR 0015 · core tier
+**Status:** Built, not merged yet · core tier
 > **Added Dec 29.** The app answers one question, "is this release safe to ship, and how do we know?", across many screens. Text from AI, loaded records and computed results also look alike.
 - **Learn:** Saying where every statement comes from, and what it takes to go from "approved" to "proven".
 - **Do:** Build one page that tells a rule's story from top to bottom: the decision, the rule, what changed, the tests that went out of date, what AI drafted, and the results. Add what the story lacks: recording a test result and retiring a test.
