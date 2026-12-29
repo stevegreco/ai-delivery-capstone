@@ -71,7 +71,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 <body>
 <main>
 <header>
-  <div class="kicker">Checkpoint 04 · W5-01 to W5-04, W8-19 · updated Dec 29 with W8-19</div>
+  <div class="kicker">Checkpoint 04 · W5-01 to W5-04, W8-19, W8-20 · updated Dec 29 with W8-20</div>
   <h1>The model only says what a cited passage supports, and code checks that before anyone sees it</h1>
   <p class="lede">Grounded answers (W5-01) and generated acceptance criteria (W5-02) share one pipeline: a numbered evidence pack, cited output, deterministic checks that block, a judge that flags, and a provenance record. Generated tests (W5-03) follow the same pattern, starting from approved ACs. A human review gate (W5-04) decides what enters the traceability graph. After reading this you can answer the reviewer's question: how do you stop the model inventing business rules?</p>
   <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
@@ -191,6 +191,18 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     </tbody>
   </table></div>
   <p>v2 added two rules: keep undocumented details out of the expected result, and test each condition of a rule being broken. These are single runs on a demo set, not rates. Nothing was BLOCKED in either run, so only the unit tests show the deterministic checks working. Approvable means the gate would accept it, not that a reviewer has. Full output: <code>eval/results/test-generation.md</code>.</p>
+  <h3>W8-20: the answer judge against an answer key</h3>
+  <p>60 claims: 30 Claude wrote with a known answer, and 30 real ones a Claude subagent labelled without seeing a verdict. Nobody has reviewed the labels. The bar was set first: accept no planted false claim, and reject at most 10% of the clearly true ones.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>3 runs each</th><th class="num">Haiku 5.5</th><th class="num">Sonnet 5.6</th><th class="num">Haiku, old layout</th></tr></thead>
+    <tbody>
+      <tr><td>Planted false claims accepted</td><td class="num">0/54</td><td class="num">0/54</td><td class="num">0/54</td></tr>
+      <tr><td>Clearly true claims rejected</td><td class="num">0/105</td><td class="num">0/105</td><td class="num">15/105</td></tr>
+      <tr><td>Real unsupported claims accepted</td><td class="num">6/9</td><td class="num">3/9</td><td class="num">5/9</td></tr>
+      <tr><td>Cost per 100 claims</td><td class="num">$0.010</td><td class="num">$0.208</td><td class="num">$0.012</td></tr>
+    </tbody>
+  </table></div>
+  <p>Haiku stays the answer judge. The third row is 3 claims, 3 times each, so read it as a warning and not a rate.</p>
   <h3>W8-19: answers before and after</h3>
   <div class="scroll"><table>
     <thead><tr><th>Haiku 5.5, 10 questions, 12 runs each</th><th class="num">Old prompt</th><th class="num">New prompt</th></tr></thead>
@@ -211,6 +223,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>W5-02: <code>ac_generation.py</code> (<code>QUALITY_QUERIES</code>, <code>build_target_pack</code>, prompt v2, <code>check_numbers</code>, <code>run_one</code>), <code>ac_candidate.py</code>, <code>gen_ac_cli.py</code>; tests <code>test_ac_generation.py</code></li>
     <li>W5-04: <code>review.py</code> (state, re-check, approve/edit/reject), <code>review_decision.py</code>, <code>review_graph.py</code> (<code>materialize</code>, used by approve and rebuild-db), <code>review_cli.py</code>; CHECKs in <code>models.py</code> <code>ai_origin_checks()</code>; tests <code>test_review.py</code></li>
     <li>W5-03: <code>test_evidence.py</code> (pack), <code>test_generation.py</code> (prompts, <code>run_tests</code>), <code>test_checks.py</code> (value, number and API checks), <code>test_candidate.py</code>, <code>gen_tests_cli.py</code>, <code>review_tests.py</code>, <code>golden_tests.py</code> (scorer); tests <code>test_test_generation.py</code>, <code>test_review_tests.py</code>, <code>test_golden_tests.py</code></li>
+    <li>W8-20: <code>eval_answer_judge.py</code>, <code>eval/labels/answer_judge_cases.json</code> and <code>answer_judge_labels.csv</code>, <code>eval/results/answer-judge.md</code></li>
     <li>W8-19: <code>grounding.py</code> (<code>LEAD_RULE</code>, <code>cited_passage</code>, <code>judge_answer</code>), <code>web/ask.py</code> (<code>reading</code>), <code>eval_answers.py</code> (<code>uv run eval-answers</code>); tests <code>test_web_answers.py</code></li>
     <li>Results: <code>eval/results/test-generation.md</code>, <code>eval/results/ac-generation.md</code> (run output and document gaps), <code>eval/results/review-gate.md</code></li>
     <li>Full stories: <a href="https://claude.ai/artifact/NkSyukHjSRvG8N8fJGfMDT">W5-01 walkthrough</a> · <a href="https://claude.ai/artifact/NRVBFEwhwBvy1hDaUYWvzs">W5-02 walkthrough</a></li>
@@ -229,7 +242,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>A different judge model is stricter, not simply better</h3>
     <p>Sonnet as judge turned G-003 from OK to FLAGGED. It read "payment actions" (the passage says "payment and refund actions") as PARTIAL: an omission, not an invention.</p>
     <p class="ev">Evidence: W5-01 re-run with <code>--judge-model</code>, $0.09.</p>
-    <p class="now"><b>Now:</b> the default judge is the same model as the answer. Choosing a judge needs a labelled set of claims, which you'd write. <span class="open">open</span></p>
+    <p class="now"><b>Now:</b> the default judge is the same model as the answer. Since W8-20 a set of 60 claims backs that choice for answers.</p>
   </div>
   <div class="gotcha">
     <h3>A citation that exists can still be the wrong one</h3>
@@ -314,7 +327,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>A blank line made the judge reject the truth</h3>
     <p>The judge marked "A gateway timeout does not prove that authorization failed" as not supported, although the cited passage says exactly that. The sentence is in the passage's second paragraph. The judge's input labelled where a passage began but not where it ended.</p>
     <p class="ev">Evidence: the saved answer replayed on Haiku 5.5. Wrong 20 of 20 times as it was, right 20 of 20 with each passage in <code>&lt;passage&gt;</code> tags. Three false claims were still flagged every time. Sonnet 5.6 and Opus 5.5 read the old layout correctly, 5 of 5 each.</p>
-    <p class="now"><b>Now:</b> every passage has a closing tag, for both judges. The answer judge had never been measured: W6-03 chose Haiku on drafted tests only. It still has no labelled set. <span class="open">open</span></p>
+    <p class="now"><b>Now:</b> every passage has a closing tag, for both judges. The answer judge had never been measured: W6-03 chose Haiku on drafted tests only. W8-20 gave it an answer key, and the old layout fails on it.</p>
   </div>
   <div class="gotcha">
     <h3>"Answer directly" broke the questions with no answer</h3>
@@ -327,6 +340,12 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <p>The answer judge never saw the question, so it could mark down a correct "No, …" and once in a while pass a false "Yes, …". A new rule tells it to read the question as context, never as evidence. The same rule <i>without</i> a question made Haiku accept "Yes, a gateway timeout means the authorization failed", and drafted criteria are judged with no question.</p>
     <p class="ev">Evidence: 11 hand-written claims, 20 runs each on Haiku 5.5. With the question: 220 of 220 right. With the rule but no question: that false claim passed 20 of 20. With neither: it passed 4 of 20.</p>
     <p class="now"><b>Now:</b> answers have their own judge prompt, <code>answer-judge@v1</code>. Drafted criteria keep the old one, and a test stops the rule going out without a question. The control run found this, not the main one.</p>
+  </div>
+  <div class="gotcha">
+    <h3>A perfect score says little until something fails the test</h3>
+    <p>Both judges got every planted claim right. That could mean good judges or an easy test. So the layout already known to be broken was run on the same claims.</p>
+    <p class="ev">Evidence: 60 claims, 3 runs each. Haiku 5.5 now rejects 0 of 105 clearly true claims. With the old layout it rejects 15 of 105 (14%), over the 10% bar set before the first run.</p>
+    <p class="now"><b>Now:</b> the set can catch a judge that doubts the truth. It says little about one that accepts real mistakes: only 3 real claims were labelled unsupported, all borderline, and Haiku accepted 2 of them every time. <span class="open">needs harder false claims</span></p>
   </div>
 </section>
 
@@ -342,6 +361,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <li>In a generated boundary test, how do you tell which values came from the spec and which the model guessed? What stops a guess being labelled STATED?</li>
     <li>v2 turned G-005 green and G-009 red. What would you need to see before calling v2 better than v1?</li>
     <li>The judge flags the first sentence of an answer. What does the reader see, and why isn't the sentence hidden?</li>
+    <li>No person labelled the answer judge's test claims. Which parts of its score would you still defend, and which would you not?</li>
   </ol>
   <p class="lede">Journal prompt: say the difference between BLOCKED and FLAGGED in your own words, then pick the one gotcha above that would worry you most in production.</p>
 </section>
