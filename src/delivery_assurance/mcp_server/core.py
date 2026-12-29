@@ -16,7 +16,9 @@ from urllib.parse import quote
 from mcp.server.apps import Apps, client_supports_apps
 from mcp.server.mcpserver import Context
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from psycopg.errors import InvalidSchemaName, UndefinedTable
 from sqlalchemy import Connection
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from delivery_assurance.traceability import run_sql
 from delivery_assurance.web import core as web
@@ -93,14 +95,33 @@ def reply(text: str, view: str | None = None, data: dict | None = None, *, link:
                **({TICKET: ticket} if ticket else {})} or None)
 
 
+def setup_problem(error: Exception) -> str | None:
+    """What is wrong with the setup, if that is why a tool failed. Never quotes the error, which can
+    hold the database's address."""
+    if isinstance(error, OperationalError):
+        problem = "The database doesn't answer. Is Postgres running, and is the port in .env right?"
+    elif isinstance(error, ProgrammingError) and isinstance(error.orig, (UndefinedTable, InvalidSchemaName)):
+        problem = "The database has no data yet, or was loaded by an older version of the app."
+    elif isinstance(error, RuntimeError) and "DATABASE_URL" in str(error):
+        problem = "DATABASE_URL is not set: there is no .env in the folder the server runs from."
+    else:
+        return None
+    return f"{problem} See docs/connect-claude.md in the project."
+
+
 def refusals(tool: Callable[..., CallToolResult]) -> Callable[..., CallToolResult]:
-    """A refusal is a reply that says why, for the model and the view. Other errors stay errors."""
+    """A refusal is a reply that says why, for the model and the view. So is a setup problem. Other
+    errors stay errors."""
     @wraps(tool)
     def answer(*args, **kwargs) -> CallToolResult:
         try:
             return tool(*args, **kwargs)
         except Refused as e:
-            return CallToolResult(content=[TextContent(type="text", text=str(e))], is_error=True)
+            why = str(e)
+        except Exception as e:
+            if (why := setup_problem(e)) is None:
+                raise
+        return CallToolResult(content=[TextContent(type="text", text=why)], is_error=True)
     return answer
 
 

@@ -3,12 +3,14 @@ memory, because what matters is what a client gets and what it is refused. No LL
 
 import hashlib
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from mcp.client import Client
 from mcp.server.apps import APP_MIME_TYPE, Apps
 from mcp.server.mcpserver import Context, MCPServer
+from sqlalchemy import create_engine, text
 
 from delivery_assurance.mcp_server import core, server
 from delivery_assurance.readiness import assess
@@ -114,6 +116,33 @@ async def test_an_unknown_release_says_which_ones_exist():
     async with Client(server.build()) as client:
         got = await client.call_tool("get_readiness", {"release": "R99"})
         assert got.is_error and "R26.10" in words(got)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("url, says", [("postgresql+psycopg://nobody:secret@127.0.0.1:1/none", "Postgres running"),
+                                       (None, "DATABASE_URL is not set")])
+async def test_a_setup_problem_is_named_without_the_databases_address(monkeypatch, url, says):
+    def engine():
+        if url is None:
+            raise RuntimeError("DATABASE_URL is not set. Copy .env.example to .env.")
+        return create_engine(url)
+    monkeypatch.setattr(core.web, "engine", engine)
+    async with Client(server.build()) as client:
+        got = await client.call_tool("list_projects", {})
+    assert got.is_error and says in words(got) and "secret" not in words(got)
+
+
+@pytest.mark.anyio
+async def test_an_empty_database_is_named(monkeypatch):
+    @contextmanager
+    def empty():
+        with core.web.engine().connect() as conn:
+            conn.execute(text("SET LOCAL search_path TO pg_temp"))      # finds none of the tables
+            yield conn
+    monkeypatch.setattr(core, "reading", empty)
+    async with Client(server.build()) as client:
+        got = await client.call_tool("list_projects", {})
+    assert got.is_error and "no data yet" in words(got)
 
 
 LOOKUPS = (("list_projects", {}), ("get_readiness", {"release": "R26.10"}), ("get_coverage", {"release": "R26.10"}),
