@@ -25,6 +25,7 @@ from delivery_assurance.traceability import (SQL_DIR, ac_gaps, requirement_chain
                                              trace_upstream)
 from delivery_assurance.web import (agent_pages, changes, drafting, explore, golden_pages, items, projects, quality,
                                     reasons, reviews, runs, summary_update)
+from delivery_assurance.web.guided import work as guided_work
 from delivery_assurance.web.core import (HERE, PROJECT, REFERENCE, SHOWN, TAPROOT, chosen_release, db, engine,
                                          from_this_app, href_for, in_project, known_project, page, read_form,
                                          release_or_404, taproot_url, templates)
@@ -44,6 +45,7 @@ app.include_router(reviews.router)
 app.include_router(runs.router)
 app.include_router(quality.router)
 app.include_router(summary_update.router)
+app.include_router(guided_work.router)
 
 
 # The app has no sign-in, so it answers only to its own address (D5). Checking the host too
@@ -64,7 +66,8 @@ def error_page(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
     """Errors as a page with a way back, instead of raw JSON. The status code is kept."""
     project = getattr(request.state, "project", REFERENCE)
     SHOWN.set((project.key, frozenset()))
-    return templates.TemplateResponse(request, "error.html", {"error": exc, "site": {"project": project}},
+    name = "guided/error.html" if request.url.path.startswith("/guided") else "error.html"
+    return templates.TemplateResponse(request, name, {"error": exc, "site": {"project": project}},
                                       status_code=exc.status_code, headers=exc.headers)
 
 

@@ -1,0 +1,283 @@
+"""W8-17: the Guided view. It must show the same facts as Records and keep every guard, so these
+tests press its buttons and compare it with the shared functions. Everything rolls back, except the
+runs started with `live`, which clean up after themselves. No LLM calls."""
+
+import re
+
+import pytest
+from sqlalchemy import text
+
+from delivery_assurance import drafting_runs as runs
+from delivery_assurance import risk_acceptance
+from delivery_assurance.readiness import assess
+from delivery_assurance.web.guided.next_steps import CHECK_TEST, DRAFT_TEST, REWRITE, find_work
+from delivery_assurance.web.guided.work import questions
+from delivery_assurance.web.nav import guided_href
+from test_drafting_runs import engine, model  # noqa: F401  (fixtures)
+from test_review import candidate
+from test_review_tests import generated
+from test_web_drafting import live, seen  # noqa: F401  (fixture)
+from test_web_reviews import client, conn  # noqa: F401  (fixtures)
+
+# ruff: noqa: F811
+AT = "/guided/p/REFERENCE/R26.10"
+ME = "Dana Lee"
+
+
+def plain(html: str) -> str:
+    html = re.sub(r"<(head|script)[\s\S]*?</\1>", " ", html)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+def decide(client, ref, action="approve", at=AT, **fields):
+    page = client.get(f"{at}/decide/{ref}").text
+    return client.post(f"{at}/decide/{ref}", data={
+        "seen": seen(page), "action": action, "reviewer": ME, "note": "Checked against its sources", **fields})
+
+
+# --- Now: fixed rules pick the next thing ---------------------------------------------
+
+def test_work_is_sorted_by_who_can_do_it_and_nothing_is_lost(conn):
+    generated(conn, requirement="REQ-059", source_ac="AC-0185")
+    result = assess(conn, "R26.10", "REFERENCE")
+    work = find_work(conn, result, "REFERENCE")
+    blocking = [r for r in result.reasons if r["impact"] == "BLOCKED"]
+    assert work.blocked == len(blocking) == len(work.blocking) + len(work.teams)
+    kinds = {s.requirement: s.kind for s in work.blocking}
+    assert kinds["REQ-059"] == CHECK_TEST and kinds["REQ-072"] == DRAFT_TEST and kinds["REQ-065"] == REWRITE
+    assert [s.kind for s in work.blocking] == sorted((s.kind for s in work.blocking),
+                                                     key=(CHECK_TEST, "CHECK_AC", DRAFT_TEST, REWRITE).index)
+    assert {r["rule"] for r, _ in work.teams} == {"OPEN_S1_DEFECT", "OPEN_S2_DEFECT"}
+
+
+def test_now_shows_one_step_and_skip_shows_the_next(client, conn):
+    generated(conn, requirement="REQ-059", source_ac="AC-0185", title="A wrong role is refused")
+    first = client.get(AT).text
+    assert first.count("no active test</h2>") == 1 and "R26.10 can’t ship yet" in first
+    skip = re.search(r'\?skip=([^"]+)"', first)[1]
+    second = client.get(AT, params={"skip": skip}).text
+    assert re.search(r'id mut">(REQ-\d+)', first)[1] != re.search(r'id mut">(REQ-\d+)', second)[1]
+    everything = ",".join(s.requirement for s in find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocking)
+    assert client.get(AT, params={"skip": everything}).text.count("no active test</h2>") == 1   # starts again
+
+
+def test_a_paid_step_names_its_price_and_a_visit_pays_nothing(client, model):
+    page = plain(client.get(AT, params={"skip": "REQ-021,REQ-059,REQ-072"}).text)
+    assert "Rate-limit failed login has no active test" in page and "None of its three criteria is approved" in page
+    html = client.get(AT, params={"skip": "REQ-021,REQ-059,REQ-072"}).text
+    assert "Have AI rewrite it, about $0.03" in html and f'action="{AT}/draft/ac/AC-0203"' in html
+    assert client.get(f"{AT}/draft/test/AC-0185").status_code == 200
+    assert "AI can’t draft tests from it yet" in client.get(f"{AT}/draft/test/AC-0203").text
+    assert model.sent == 0
+
+
+def test_a_project_without_drafting_says_so_and_offers_no_paid_step(client):
+    page = client.get("/guided/p/SET_A/R24.11").text
+    assert "/draft/" not in page and "AI drafting works on the Reference project only" in page
+    assert client.get("/guided/p/SET_A/R24.11/decide/T1").status_code == 404
+    assert client.get("/guided/p/SET_A/R24.11/draft/test/AC-0185").status_code == 404
+
+
+# --- Decide -------------------------------------------------------------------------------
+
+def test_approving_a_test_clears_the_gap_and_says_so(client, conn):
+    ref = f"T{generated(conn, requirement='REQ-059', source_ac='AC-0185', questions=['Is REQ-059 the right one?'])}"
+    page = client.get(f"{AT}/decide/{ref}").text
+    assert "Would passing this test prove the criterion?" in page and "stops blocking R26.10" in page
+    before = find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocked
+    done = decide(client, ref)
+    assert done.status_code == 303 and done.headers["location"].startswith(f"{AT}?recorded=")
+    after = client.get(done.headers["location"]).text
+    assert "Approved, under Dana Lee’s name." in after
+    assert find_work(conn, assess(conn, "R26.10", "REFERENCE"), "REFERENCE").blocked == before - 1
+    assert "REQ-059" not in re.findall(r'id mut">(REQ-\d+)', after)
+
+
+def test_a_rewrite_shows_old_and_new_wording_and_an_approval_adds_a_criterion(client, conn):
+    ref = candidate(conn)
+    page = plain(client.get(f"{AT}/decide/{ref}").text)
+    assert "Old wording" in page and "New wording" in page and "Is this what the system should do?" in page
+    done = client.get(decide(client, ref).headers["location"]).text
+    assert "an approved criterion, so a test can be drafted from it" in done
+
+
+@pytest.mark.parametrize("made, fields, reason", [
+    (dict(), dict(reviewer=" "), "name"),
+    (dict(questions=["Which code?"]), dict(note=""), "question"),
+    (dict(expected_result="returns <code>"), dict(), "placeholder"),
+    (dict(), dict(action="reject", note=""), "reason"),
+    (dict(), dict(seen="999999"), "")])
+def test_a_refused_decision_writes_nothing_and_keeps_the_note(client, conn, made, fields, reason):
+    ref = f"T{generated(conn, **made)}"
+    count = "SELECT count(*) FROM review_decision"
+    before = conn.execute(text(count)).scalar_one()
+    refused = decide(client, ref, **{"note": "my own words"} | fields)
+    assert refused.status_code == 409 and "Not recorded" in refused.text and reason in refused.text.lower()
+    assert conn.execute(text(count)).scalar_one() == before
+    if fields.get("note") != "" and not made.get("expected_result"):
+        assert "my own words" in refused.text
+
+
+def test_a_second_click_and_another_site_record_nothing_more(client, conn):
+    ref = f"T{generated(conn)}"
+    form = {"seen": seen(client.get(f"{AT}/decide/{ref}").text), "action": "approve", "reviewer": ME, "note": "ok"}
+    assert client.post(f"{AT}/decide/{ref}", data=form, headers={"origin": "http://evil.test"}).status_code == 403
+    assert client.post(f"{AT}/decide/{ref}", data=form).status_code == 303
+    assert client.post(f"{AT}/decide/{ref}", data=form).status_code == 409
+    closed = client.get(f"{AT}/decide/{ref}").text
+    assert "This one is already approved" in closed and 'id="decide"' not in closed
+
+
+def test_a_broken_draft_can_be_changed_then_approved(client, conn):
+    ref = f"T{generated(conn, expected_result='returns <code>')}"
+    page = client.get(f"{AT}/decide/{ref}").text
+    assert "It can’t be approved yet" in page and 'value="approve"' not in page
+    form = client.get(f"{AT}/decide/{ref}?editing=1").text
+    saved = client.post(f"{AT}/decide/{ref}/edit", data={
+        "seen": seen(form), "reviewer": ME, "note": "", "title": "Replay creates no second charge",
+        "preconditions": "an authorized payment exists", "steps": "Submit the request\nSubmit it again",
+        "expected_result": "the existing payment is returned"})
+    assert saved.status_code == 303 and saved.headers["location"].startswith(f"{AT}/decide/{ref}?recorded=")
+    after = client.get(saved.headers["location"]).text
+    assert "Your change is saved." in after and "Written by AI, changed by a person" in after
+    assert decide(client, ref).status_code == 303
+
+
+def test_an_older_draft_says_there_is_a_newer_one(client, conn):
+    old, new = generated(conn), generated(conn)
+    assert "There is a newer draft" in client.get(f"{AT}/decide/T{old}").text
+    assert "There is a newer draft" not in client.get(f"{AT}/decide/T{new}").text
+
+
+def test_questions_that_name_a_record_come_first():
+    asked = ["Which load?", "Is 500 ms right after CR-027?", "How long?", "Does this AC belong to REQ-021?"]
+    assert questions(asked) == ([asked[1], asked[3]], [asked[0], asked[2]])
+    assert questions(["a", "b", "c"]) == (["a", "b"], ["c"]) and questions([]) == ([], [])
+
+
+# --- Paying for drafts ---------------------------------------------------------------------
+
+def test_one_click_is_one_run_and_leads_to_the_first_draft(live, model):
+    url = f"{AT}/draft/ac/AC-0044"
+    page = live.get(url).text
+    assert "about $0.03" in page
+    started = live.post(url, data={"seen": seen(page)})
+    assert started.status_code == 303 and started.headers["location"].startswith(f"{AT}/runs/")
+    runs.wait_for_runs()
+    done = live.get(started.headers["location"] + "/live").text
+    assert 'data-state="DONE"' in done and re.search(rf'data-next="{AT}/decide/\d+"', done)
+    again = live.post(url, data={"seen": seen(page)})        # the old page can't pay twice
+    assert again.status_code == 409 and "Nothing was run" in again.text and model.sent == 3
+
+
+def test_a_failed_run_says_so_and_offers_a_new_price(live, model):
+    model.queue = [ConnectionError("no network")]
+    url = f"{AT}/draft/ac/AC-0044"
+    address = live.post(url, data={"seen": seen(live.get(url).text)}).headers["location"]
+    runs.wait_for_runs()
+    page = live.get(address).text
+    assert 'data-state="FAILED"' in page and f'href="{url}"' in page and "draft_run.js" not in page
+
+
+# --- Accepted risk, and the end states -------------------------------------------------------
+
+def accept(client, rule, item, at=AT, **fields):
+    return client.post(f"{at}/risk/{rule}/{item}", data={"action": "accept", "reviewer": ME,
+                                                         "note": "Support has a workaround", **fields})
+
+
+def test_a_high_defect_can_be_accepted_and_withdrawn(client, conn):
+    assert f'href="{AT}/risk/OPEN_S2_DEFECT/DEF-0040"' in client.get(AT).text
+    done = accept(client, "OPEN_S2_DEFECT", "DEF-0040")
+    assert done.status_code == 303
+    assert "Risk accepted, under Dana Lee’s name." in client.get(done.headers["location"]).text
+    assert accept(client, "OPEN_S2_DEFECT", "DEF-0040").status_code == 409          # a second click
+    page = client.get(f"{AT}/risk/OPEN_S2_DEFECT/DEF-0040").text
+    assert "Support has a workaround" in page and "Withdraw it" in page
+    assert accept(client, "OPEN_S2_DEFECT", "DEF-0040", action="withdraw").status_code == 303
+    assert not risk_acceptance.current(conn, "R26.10", "REFERENCE")
+    told = plain(client.get(f"{AT}/decisions").text)
+    assert "Accepted a risk" in told and "Withdrew an accepted risk" in told and "DEF-0040" in told
+
+
+def test_a_critical_defect_can_never_be_accepted(client, conn):
+    page = client.get(f"{AT}/risk/OPEN_S1_DEFECT/DEF-0010").text
+    assert "Nobody can accept this one" in page and "<form method=\"post\"" not in page
+    assert accept(client, "OPEN_S1_DEFECT", "DEF-0010").status_code in (404, 409)
+    assert not risk_acceptance.current(conn, "R26.10", "REFERENCE")
+
+
+@pytest.mark.parametrize("fields", [dict(reviewer=""), dict(note=" ")])
+def test_accepting_needs_a_name_and_a_reason(client, conn, fields):
+    assert accept(client, "OPEN_S2_DEFECT", "DEF-0040", **fields).status_code == 409
+    assert not risk_acceptance.current(conn, "R26.10", "REFERENCE")
+
+
+def test_a_release_goes_from_blocked_to_its_end_state(client, conn):
+    """R27.01, by its own buttons: approve what is drafted for its gap, accept its S2 defects."""
+    at = "/guided/p/REFERENCE/R27.01"
+    work = find_work(conn, assess(conn, "R27.01", "REFERENCE"), "REFERENCE")
+    for step in work.blocking:
+        ref = f"T{generated(conn, requirement=step.requirement, source_ac=step.ac or step.drafts[0].state.source_ac)}"
+        assert decide(client, ref, at=at).status_code == 303
+    assert "The rest is with the teams" in client.get(at).text
+    for reason, _ in work.teams:
+        assert accept(client, reason["rule"], reason["item"], at=at).status_code == 303
+    end, records = client.get(at).text, client.get("/p/REFERENCE/releases/R27.01").text
+    result = assess(conn, "R27.01", "REFERENCE")
+    assert result.decision == "REVIEW_REQUIRED" and "Nothing blocks R27.01, but it needs a look" in end
+    assert "can't ship yet" not in records
+    # Take away what needs a look: what is left is a release that can ship with its accepted risks.
+    for decision, says in (("READY_WITH_RISK", "R27.01 can ship, with accepted risks"), ("READY", "R27.01 can ship<")):
+        kept = [r for r in result.reasons if decision == "READY_WITH_RISK" and r["impact"] == "ACCEPTED_RISK"]
+        assert says in ended(client, at, result, decision, kept)
+
+
+def ended(client, at, result, decision, reasons):
+    from dataclasses import replace
+    from delivery_assurance.web.guided import work
+    done = replace(result, decision=decision, reasons=reasons)
+    before, work.release_or_404 = work.release_or_404, lambda *_: done
+    try:
+        return client.get(at).text
+    finally:
+        work.release_or_404 = before
+
+
+# --- Both views, side by side -------------------------------------------------------------------
+
+def test_the_switch_leads_to_the_same_thing_in_the_other_view(client, conn):
+    ref = f"T{generated(conn)}"
+    client.cookies.set("release-REFERENCE", "R26.10")
+    assert f'href="{AT}/decide/{ref}">Guided</a>' in client.get(f"/review/{ref}").text
+    assert f'href="/review/{ref}">Records</a>' in client.get(f"{AT}/decide/{ref}").text
+    assert f'href="{AT}">Guided</a>' in client.get("/p/REFERENCE/releases/R26.10").text
+    assert 'href="/p/REFERENCE/releases/R26.10">Records</a>' in client.get(AT).text
+    assert guided_href("/p/SET_C/releases", "SET_C", "") == "/guided/p/SET_C"
+
+
+@pytest.mark.parametrize("project, release", [
+    ("REFERENCE", "R26.10"), ("REFERENCE", "R26.11"), ("REFERENCE", "R27.01"), ("SET_A", "R24.11"),
+    ("SET_B", "RC-2026.10"), ("SET_C", "Train-7"), ("DEMO", "D27.01")])
+def test_every_release_shows_the_same_decision_and_count(client, conn, project, release):
+    result = assess(conn, release, project)
+    page = plain(client.get(f"/guided/p/{project}/{release}").text)
+    work = find_work(conn, result, project)
+    assert {"BLOCKED": "can’t ship yet", "REVIEW_REQUIRED": "it needs a look"}[result.decision] in page
+    if work.blocking:
+        assert f"{len(work.blocking)} you can clear" in page
+    assert client.get(f"/guided/p/{project}/{release}/decisions").status_code == 200
+    assert release in client.get(f"/guided/p/{project}").text
+
+
+def test_the_front_door_opens_the_last_release(client):
+    assert client.get("/guided").headers["location"] == "/guided/p/REFERENCE"
+    client.get(AT)
+    assert client.get("/guided").headers["location"] == AT
+
+
+def test_errors_stay_in_the_guided_view(client):
+    for address in ("/guided/p/NOPE", "/guided/p/REFERENCE/R99", f"{AT}/decide/T999999", f"{AT}/runs/0",
+                    f"{AT}/risk/OPEN_S2_DEFECT/DEF-9999"):
+        page = client.get(address)
+        assert page.status_code == 404 and 'href="/guided">Back to the start' in page.text, address

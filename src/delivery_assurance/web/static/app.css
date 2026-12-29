@@ -97,6 +97,10 @@ h1 .id, h2 .id { font-size: .92em; line-height: inherit; }
 .proj { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--rc); color: var(--fg); line-height: 1.25; text-decoration: none; }
 .proj:hover { background: var(--well); }
 .proj small { display: block; color: var(--mut); font-size: .78125rem; }
+.views { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--rc); overflow: hidden; }
+.views > * { display: grid; place-items: center; min-height: 42px; padding: 0 10px; color: var(--fg); text-decoration: none; }
+.views > a:hover { background: var(--well); }
+.views > span { background: var(--sel); color: var(--onsel); font-weight: 600; }
 .navs { display: flex; flex-direction: column; gap: 20px; }
 .navs p { padding: 0 10px 4px; color: var(--mut); font-size: .78125rem; font-weight: 600; }
 .navs ul { display: flex; flex-direction: column; gap: 2px; }
@@ -134,7 +138,7 @@ h1 .id, h2 .id { font-size: .92em; line-height: inherit; }
 .tabs a { display: flex; flex: none; align-items: center; gap: 6px; min-height: 42px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--mut); text-decoration: none; }
 .tabs a:hover { color: var(--fg); }
 .tabs a[aria-current] { border-color: currentColor; color: var(--act); font-weight: 600; }
-.tabs a:focus-visible, .pick:focus-visible, .navs a:focus-visible { outline-offset: -2px; }
+.tabs a:focus-visible, .pick:focus-visible, .navs a:focus-visible, .views a:focus-visible { outline-offset: -2px; }
 
 /* --- Layout ----------------------------------------------------------------- */
 
