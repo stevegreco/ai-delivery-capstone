@@ -28,7 +28,7 @@ from decimal import Decimal
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.golden import ROOT
-from delivery_assurance.grounding import Judgement
+from delivery_assurance.grounding import Judgement, cited_passage
 from delivery_assurance.llm import PRICES_PER_MTOK, complete, default_model, eval_run
 from delivery_assurance.llm.usage import ensure_table
 from delivery_assurance.test_generation import JUDGE_INSTRUCTIONS, JUDGE_VERSION
@@ -44,7 +44,7 @@ ASK_ABOVE = Decimal("1.50")
 
 
 # v1, frozen, so its result can be reproduced. v2 replaced its placeholder and status-code
-# paragraph with numbered rules.
+# paragraph with numbered rules; v3 kept v2's rules and wrapped each passage in tags.
 V1_INSTRUCTIONS = """\
 You check the expected results of test cases against the sources they cite. You
 are given numbered claims. Each claim is one test case: its setup, its steps and
@@ -75,17 +75,23 @@ CURRENT = JUDGE_VERSION.split("@")[1]
 PROMPTS = {"v1": ("test-oracle-judge@v1", V1_INSTRUCTIONS), CURRENT: (JUDGE_VERSION, JUDGE_INSTRUCTIONS)}
 
 
-def batch_input(cases: list[dict]) -> str:
-    """The same layout as grounding.judge_input."""
+def untagged_passage(n: int, source: str, body: str) -> str:
+    """The layout v1 was measured with, frozen like its instructions."""
+    return f"  [{n}] {source}: {body}"
+
+
+def batch_input(cases: list[dict], prompt: str = CURRENT) -> str:
+    """The same layout as grounding.judge_input, except for v1."""
+    passage = untagged_passage if prompt == "v1" else cited_passage
     parts = []
     for n, c in enumerate(cases, start=1):
-        passages = "\n".join(f"  [{i}] {p['id']}: {p['text']}" for i, p in enumerate(c["passages"], 1))
+        passages = "\n".join(passage(i, p["id"], p["text"]) for i, p in enumerate(c["passages"], 1))
         parts.append(f"Claim {n}: {c['claim']}\nCited passages:\n{passages}")
     return "\n\n".join(parts)
 
 
 def judge_batch(cases: list[dict], repeat: int, prompt: str, options: dict) -> tuple[list[dict], dict]:
-    r = complete(*PROMPTS[prompt], batch_input(cases),
+    r = complete(*PROMPTS[prompt], batch_input(cases, prompt),
                  output_schema=Judgement.model_json_schema(), **options)
     given = {v.claim: v for v in Judgement.model_validate_json(r.text).verdicts}
     answers = [{"case": c["case"], "repeat": repeat,
@@ -176,6 +182,11 @@ def render(runs: list[dict], cases: list[dict], labels: dict[str, dict]) -> str:
               "- Repeats show stability. There are still only 36 separate cases, all from the reference project.",
               "- The v2 prompt was written after reading Haiku's v1 mistakes, some of them on these same tests. "
               "Its score is not held-out evidence.",
+              "- v3 has v2's instructions. It only wraps each passage in tags, after the judge for answers "
+              "misread a two-paragraph passage. That judge isn't measured here.",
+              "- The small gap between v2 and v3 above is noise. Both layouts were run 12 more times on "
+              "Haiku on 2026-12-29: each missed 0 of 144 planted errors, and flagged 28 (v2) and 26 (v3) "
+              "of 276 good tests.",
               "- Claude wrote the planted errors, and real mistakes may be harder to spot."]
     return "\n".join(lines) + "\n"
 

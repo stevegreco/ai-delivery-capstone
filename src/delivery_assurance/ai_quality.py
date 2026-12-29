@@ -40,7 +40,8 @@ TOPICS = {
 TASKS = {   # workflow, or the prompt's name for calls logged outside one -> plain words
     "ac-classifier": "Check whether criteria are clear", "ac-generation": "Draft criteria",
     "test-generation": "Draft tests", "test-oracle-judge": "Check drafted tests",
-    "grounded-answer": "Answer document questions", "grounding-judge": "Check answers and drafts",
+    "grounded-answer": "Answer document questions", "answer-judge": "Check answers",
+    "grounding-judge": "Check drafted criteria (and answers, until Dec 29)",
     "readiness-summary": "Explain a release", "readiness-judge": "Check release summaries",
     "test-execution-agent": "Run a test with the agent", "workflow-diagram": "Read the workflow diagram",
     "golden-test-match": "Match tests to test questions", "injection-eval": "Prompt-injection check",
@@ -67,6 +68,7 @@ JOBS = (
     Job("readiness-judge", readiness_summary.JUDGE_VERSION, default_model, "LLM_MODEL", "Judge"),
     Job("grounded-answer", grounding.ANSWER_VERSION, default_model, "LLM_MODEL"),
     Job("ac-generation", ac_generation.PROMPT_VERSION, default_model, "LLM_MODEL"),
+    Job("answer-judge", grounding.ANSWER_JUDGE_VERSION, default_model, "LLM_MODEL", "Judge"),
     Job("grounding-judge", grounding.JUDGE_VERSION, default_model, "LLM_MODEL", "Judge"),
     Job("test-execution-agent", agent.PROMPT_VERSION, lambda: model_for("test-execution-agent"),
         "LLM_MODEL_TEST_EXECUTION_AGENT"),

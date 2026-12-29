@@ -17,7 +17,8 @@ RECENT = 25
 # Prompt slug (before @vN) -> plain-English task name for non-technical readers.
 PROMPT_TASKS = {
     "grounded-answer": "Answer a document question",
-    "grounding-judge": "Fact-check a document answer",
+    "answer-judge": "Fact-check a document answer",
+    "grounding-judge": "Fact-check drafted criteria (and answers, until Dec 29)",
     "ac-generation": "Draft acceptance criteria",
     "test-generation": "Draft test cases",
     "test-oracle-judge": "Fact-check a draft test",

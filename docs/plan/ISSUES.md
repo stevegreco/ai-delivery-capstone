@@ -455,3 +455,14 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Decided (Dec 29, by Steve):** core tier; three dependencies (`mcp`, `@modelcontextprotocol/ext-apps`, `esbuild`); a person approves by clicking in the view and types their name there; every action the app offers is in scope, with drafting, test runs and risk acceptance last; for drafting and test runs, the user's own assistant does the writing on its own usage, from our evidence and prompt, and our checks run on what it sends back. After the first try: answers are text, with one view when a person asks to see something or has to decide.
 - **Done when:** the same readiness answer comes from the command line, the web app and Claude for every project; a decision made in Claude shows in the web app and the other way round; and no call the model can make approves, rejects, edits or accepts anything.
 - **Check yourself:** Which three things stop Claude from approving its own draft, and which one of them would hold if the host misbehaved?
+
+### W8-19 · Answers that lead with the answer
+`week-8` `build`
+**Status:** Built, in review · supporting tier
+> **Added Dec 29.** A correct answer read like an audit log: a warning first, then caveats, with the checker's reasons between the sentences. The checker was also wrong, because it lost track of a passage's second paragraph.
+- **Learn:** Showing doubt without burying the answer, and why a checker needs its own check.
+- **Do:** Fix how passages reach the judges. Make the first claim the direct answer, and rebuild the answer on the Ask page and in the guided view around it.
+- **Decided (Dec 29, by Steve):** the lead is a claim like any other, cited and checked, not a separate summary or a rewrite; a flagged lead gets the warning above it and no headline style; other flagged claims move to their own group with their passage; both screens change; old and new prompts are compared on 10 questions; the answer judge sees the question, as context and never as evidence.
+- **Done when:** a supported answer opens with a direct answer, a flagged claim shows the passage it was checked against, and the comparison shows no loss in supported claims.
+- **Result:** answers got shorter, about 3 claims instead of 4, but "no loss" wasn't quite met: 96.8% of claims were supported with the new prompt, against 98.5% with the old one (120 answers each, [answer-comparison.md](../../eval/results/answer-comparison.md)). The prompt was tuned on these same questions, and the answer judge has no labelled set yet.
+- **Check yourself:** Why is the first sentence checked like the rest, and what does the reader see when that check fails?

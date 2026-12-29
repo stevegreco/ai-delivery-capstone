@@ -75,7 +75,21 @@ def build_pack(conn: Connection, question: str, k: int = 5, method: str = "hybri
 # --- 2. Answer -----------------------------------------------------------------
 
 # v2 (W8-02 D8): v1 + SOURCE_IS_DATA. injection-eval compares the two.
-ANSWER_VERSION = "grounded-answer@v2"
+# v3 (W8-19): v2 + LEAD_RULE, so the first claim is the answer. eval-answers compares the two.
+ANSWER_VERSION = "grounded-answer@v3"
+
+LEAD_RULE = """\
+- The first claim answers the question directly, in plain words a busy reader
+  can act on. Don't open with background, a definition or a caveat.
+- Plain words must not say more than the cited text. Don't add a reason, a
+  purpose, a consequence or a word like "always" that it doesn't state, and keep
+  its conditions ("where applicable", "normally").
+- After it, add at most three claims, only ones the reader needs to understand or
+  act on that answer, most important first.
+- A claim is about the subject, never about the pack. What the pack doesn't say
+  goes under "not_covered" and nowhere else. If the pack doesn't answer the
+  question, return no claims.
+"""
 
 ANSWER_INSTRUCTIONS = """\
 You answer questions for a software delivery team using ONLY the evidence pack
@@ -93,7 +107,7 @@ Rules:
   covers nothing, return no claims.
 - An item marked ARCHIVED is no longer approved. You may cite it only to say
   what used to apply and that it was superseded, never as a current rule.
-
+""" + LEAD_RULE + """
 Return:
 - claims: the answer, as a list of {text, cites}.
 - not_covered: what the question asked that the pack does not answer (may be empty).
@@ -158,9 +172,13 @@ def check_citations(answer: GroundedAnswer, pack: EvidencePack) -> list[Citation
 # v2 (2026-12-08): passages now carry their full citation, ARCHIVED label included,
 # and one rule says what a claim built on archived text may and may not do.
 # v1 saw only chunk ID + text, so old guidance stated as a current rule passed.
-JUDGE_VERSION = "grounding-judge@v2"
+# v3 (2026-12-29): same instructions, but each passage is wrapped in tags (cited_passage).
+JUDGE_VERSION = "grounding-judge@v3"
+# The same rules + QUESTION_RULE, for claims that answer a question. Drafted ACs answer none, so they
+# keep the prompt above: with the rule but no question, Haiku accepted a false "Yes, ..." 20 times in 20.
+ANSWER_JUDGE_VERSION = "answer-judge@v1"
 
-JUDGE_INSTRUCTIONS = """\
+JUDGE_RULES = """\
 You check whether claims are supported by the source text they cite. You are
 given numbered claims; under each are the exact source passages it cites.
 
@@ -177,10 +195,25 @@ is at most PARTIAL, however plausible it sounds.
 A passage marked ARCHIVED is no longer approved. A claim that states archived
 guidance as what applies now is UNSUPPORTED, even if the passage says it word
 for word. It is SUPPORTED only if it says the guidance is old or superseded.
+"""
 
+QUESTION_RULE = """
+If a question is shown first, the claims answer it. Use it only to understand what
+a claim means:
+- It is never evidence. A fact, number or condition found in the question but not
+  in the passages is not supported.
+- Judge an opening "Yes" or "No" as the answer it gives to the question. It is
+  supported if the passages lead to that answer, even if they never use the word.
+  If they lead to the opposite answer, the claim is UNSUPPORTED.
+"""
+
+JUDGE_RETURN = """
 Return one verdict per claim: {claim, verdict, reason}. claim is the claim's
 number; reason is one sentence naming what is or isn't in the passages.
 """
+
+JUDGE_INSTRUCTIONS = JUDGE_RULES + JUDGE_RETURN
+ANSWER_JUDGE_INSTRUCTIONS = JUDGE_RULES + QUESTION_RULE + JUDGE_RETURN
 
 Support = Literal["SUPPORTED", "PARTIAL", "UNSUPPORTED"]
 
@@ -197,26 +230,34 @@ class Judgement(BaseModel):
     verdicts: list[Verdict]
 
 
-def judge_input(answer: GroundedAnswer, pack: EvidencePack) -> str:
+def cited_passage(n: int, source: str, body: str) -> str:
+    """One passage as a judge reads it. The closing tag shows where it ends: without it, Haiku
+    rejected true claims that quoted a passage's text after a blank line."""
+    return f'<passage n="{n}" source="{source}">\n{body}\n</passage>'
+
+
+def judge_input(answer: GroundedAnswer, pack: EvidencePack, question: str | None = None) -> str:
     """Each claim with only the passages it cites. The judge never sees the rest of
     the pack, so 'supported somewhere in the pack' can't pass for 'supported by
-    what was cited'."""
-    parts = []
+    what was cited'. question: only for claims that answer one. Drafted ACs and tests don't."""
+    parts = [f"Question the claims answer:\n<question>\n{question}\n</question>"] if question else []
     for i, claim in enumerate(answer.claims, start=1):
-        passages = "\n".join(f"  [{n}] {pack.hit(n).citation}: {pack.hit(n).body}"
-                              for n in claim.cites)
+        passages = "\n".join(cited_passage(n, pack.hit(n).citation, pack.hit(n).body)
+                             for n in claim.cites)
         parts.append(f"Claim {i}: {claim.text}\nCited passages:\n{passages}")
     return "\n\n".join(parts)
 
 
-def judge_support(answer: GroundedAnswer, pack: EvidencePack, *,
+def judge_support(answer: GroundedAnswer, pack: EvidencePack, *, question: str | None = None,
                   prompt_version: str = JUDGE_VERSION, instructions: str = JUDGE_INSTRUCTIONS,
                   **llm_options) -> tuple[list[Verdict], LLMResult]:
     """prompt_version/instructions are swappable: W5-03 judges a test's expected
     result, not a plain claim. Run only on answers that passed check_citations (every cite resolves).
     Returns one verdict per claim, in claim order. A claim the judge skipped
     gets UNSUPPORTED: a missing verdict must not read as a pass."""
-    result = complete(prompt_version, instructions, judge_input(answer, pack),
+    if QUESTION_RULE in instructions and not (question and question.strip()):
+        raise ValueError("this judge prompt needs the question: without one, it accepts false claims")
+    result = complete(prompt_version, instructions, judge_input(answer, pack, question),
                       output_schema=Judgement.model_json_schema(), **llm_options)
     try:
         given = {v.claim: v for v in Judgement.model_validate_json(result.text).verdicts}
@@ -225,6 +266,12 @@ def judge_support(answer: GroundedAnswer, pack: EvidencePack, *,
     return [given.get(i) or Verdict(claim=i, verdict="UNSUPPORTED",
                                     reason="the judge returned no verdict for this claim")
             for i in range(1, len(answer.claims) + 1)], result
+
+
+def judge_answer(answer: GroundedAnswer, pack: EvidencePack, **llm_options) -> tuple[list[Verdict], LLMResult]:
+    """judge_support for an answer: the judge also sees the question, as context, never as evidence."""
+    return judge_support(answer, pack, question=pack.question, prompt_version=ANSWER_JUDGE_VERSION,
+                         instructions=ANSWER_JUDGE_INSTRUCTIONS, **llm_options)
 
 
 # --- 5. Whole flow + record ----------------------------------------------------
@@ -279,7 +326,7 @@ def ground(pack: EvidencePack, *, prompt_version: str = ANSWER_VERSION,
                                               **llm_options)
         problems = check_citations(answer, pack)
         if not problems and answer.claims:
-            verdicts, judge_call = judge_support(answer, pack, engine=engine, **judge_kw)
+            verdicts, judge_call = judge_answer(answer, pack, engine=engine, **judge_kw)
     except (MalformedOutput, LLMRefusal) as e:
         error = f"{type(e).__name__}: {e}"
         if answer_call is None:

@@ -4,6 +4,8 @@ Fake LLM client only: no network, no key, no cost. A real run is `uv run ground 
 """
 
 import json
+import re
+from dataclasses import replace
 from datetime import date
 from types import SimpleNamespace
 
@@ -12,8 +14,8 @@ from sqlalchemy import delete, select
 
 from delivery_assurance.db import get_engine
 from delivery_assurance.grounding import (
-    ANSWER_VERSION, JUDGE_VERSION, Claim, EvidencePack, GroundedAnswer, check_citations, ground,
-    judge_input, judge_support)
+    ANSWER_JUDGE_VERSION, ANSWER_VERSION, JUDGE_VERSION, QUESTION_RULE, Claim, EvidencePack, GroundedAnswer, check_citations, ground,
+    judge_answer, judge_input, judge_support)
 from delivery_assurance.grounded_output import GroundedOutput
 from delivery_assurance.llm.usage import LlmCall
 from delivery_assurance.retrieval import Hit
@@ -103,6 +105,35 @@ def test_judge_sees_only_the_cited_passages():
     assert "DOC-04§3" in text and "DOC-02§2" not in text
 
 
+def test_every_paragraph_of_a_passage_stays_inside_its_tags():
+    """Without tags, Haiku rejected true claims quoting DOC-02§2's second paragraph, 20 runs of 20."""
+    body = "Requests need an idempotency key.\n\nA gateway timeout does not prove that authorization failed."
+    pack = EvidencePack("q", (hit("DOC-02§2", body), hit("DOC-04§3", "Wait.")), "hybrid", 5, False)
+    text = judge_input(answer(("A timeout proves nothing.", [1, 2]), ("Wait.", [2])), pack)
+    passages = re.findall(r'<passage n="(\d+)" source="[^"]+">\n(.*?)\n</passage>', text, re.DOTALL)
+    assert passages == [("1", body), ("2", "Wait."), ("2", "Wait.")]
+
+
+def test_judge_sees_the_question_only_when_claims_answer_one():
+    claims = answer(("No, it proves nothing.", [1]))
+    assert judge_input(claims, PACK, "Did it fail?").startswith("Question the claims answer:\n<question>\nDid it fail?\n</question>\n\nClaim 1:")
+    assert "Question" not in judge_input(claims, PACK)
+
+
+def test_the_question_rule_never_goes_out_without_a_question(cleanup):
+    """Drafted ACs answer no question, and the rule alone made Haiku accept a false "Yes"."""
+    reply = {"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "ok"}]}
+    client, sent = fake_client(reply, reply)
+    _, draft = judge_support(answer(("A.", [1])), PACK, client=client)
+    _, answered = judge_answer(answer(("A.", [1])), PACK, client=client)
+    assert QUESTION_RULE not in str(sent[0]["system"]) and "If a question is shown" not in str(sent[0]["system"])
+    assert "If a question is shown" in str(sent[1]["system"]) and PACK.question in str(sent[1]["messages"])
+    assert (draft.prompt_version, answered.prompt_version) == (JUDGE_VERSION, ANSWER_JUDGE_VERSION)
+    with pytest.raises(ValueError, match="needs the question"):
+        judge_answer(answer(("A.", [1])), replace(PACK, question="  "), client=client)
+    assert len(sent) == 2   # refused before the call, so nothing was paid
+
+
 def test_judge_verdicts_come_back_in_claim_order(cleanup):
     client, sent = fake_client({"verdicts": [
         {"claim": 2, "verdict": "PARTIAL", "reason": "no retry count in the passage"},
@@ -130,6 +161,7 @@ def test_supported_answer_is_ok_and_traceable(cleanup):
         {"verdicts": [{"claim": 1, "verdict": "SUPPORTED", "reason": "stated in [1]"}]})
     g = ground(PACK, client=client)
     assert g.status == "OK" and len(sent) == 2
+    assert PACK.question in str(sent[1]["messages"])
     row = stored(g.output_id)
     assert row.chunk_ids == ["DOC-02§2", "DOC-04§3"]
     assert row.prompt_version == ANSWER_VERSION

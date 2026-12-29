@@ -169,7 +169,7 @@ def answer(request: Request, release: str, form: dict = Depends(read_form), proj
     grounded = ask.answer_question(q)
     with engine().connect() as conn:
         return show(request, "answer", conn, release, records=f"/ask?{ask.query(q)}", q=q, grounded=grounded,
-                    named=items.named_in(conn, q, project), pack=grounded.pack,
+                    named=items.named_in(conn, q, project), pack=grounded.pack, reading=ask.reading(grounded),
                     verdicts={v.claim: v for v in grounded.verdicts}, cost=ask.cost_of(grounded))
 
 

@@ -12,7 +12,7 @@ The order is deliberate:
 
 **Done:** Weeks 1–5 (except the two dropped issues), W6-01 change impact and stale tests, W6-02 readiness explanation and risk acceptance, W6-03 model comparison, W7-01 caching, W7-02 adapters and Set A, W7-03 Sets B and C, W8-04 agentic test execution (v1), and the app: W8-01 readiness view, W8-05 review workspace, W8-06 drafting in the app, W8-07 tests in CI, W8-08 the dataset guard, W8-13 the redesign, W8-09 change impact and projects in the app, W8-14 the AI quality page and summary updates, W8-15 approving agent runs in the app, W8-16 live drafting progress. Each issue's status and PR is in [ISSUES.md](ISSUES.md).
 
-**In review:** W8-17, a guided view beside the records, and W8-18, using the app from Claude over MCP (core).
+**In review:** W8-17, a guided view beside the records, W8-18, using the app from Claude over MCP (core), and W8-19, answers that lead with the answer.
 
 **In progress:** W8-02 final evaluation. The build pieces, the golden run and the held-out check are done; the defense prep is left.
 
@@ -49,6 +49,7 @@ Work that stays human: the W3-02 labels, ADR decisions and W8-02 defense prep.
 - **Dec 28 · App redesign.** W8-13 to W8-16 added for the redesign. W8-13 restyles the existing pages and now comes before W8-09; W8-14, W8-15 and W8-16 follow it. All are supporting tier.
 - **Dec 29 · Guided view.** W8-17 added, supporting tier: a second view that leads from one decision to the next. The existing screens stay.
 - **Dec 29 · The app inside Claude.** W8-18 added, core tier: an MCP server with views in the chat, beside the web app.
+- **Dec 29 · Answers that read as answers.** W8-19 added, supporting tier, after a correct answer proved hard to read and its fact-check proved wrong.
 
 ## The original plan
 
