@@ -1,7 +1,8 @@
 // Pieces that more than one view draws.
 import { html } from "./html.js";
 
-const DECISIONS = { READY: ["success", "Ready"], REVIEW_REQUIRED: ["warning", "Needs review"], BLOCKED: ["danger", "Blocked"] };
+const DECISIONS = { READY: ["success", "Ready"], READY_WITH_RISK: ["warning", "Ready, with accepted risk"],
+  REVIEW_REQUIRED: ["warning", "Needs review"], BLOCKED: ["danger", "Blocked"] };
 const IMPACTS = { BLOCKED: ["danger", "Blocks the release"], REVIEW_REQUIRED: ["warning", "Needs a look"],
   ACCEPTED_RISK: ["info", "Risk accepted"], INFO: ["default", "For information"] };
 

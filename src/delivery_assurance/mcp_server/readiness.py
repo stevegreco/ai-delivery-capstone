@@ -16,8 +16,8 @@ LISTED = 25     # reasons per rule in the text; the view has them all
 def view_tools(apps: Apps) -> None:
     @view_tool(apps, "Release readiness")
     def get_readiness(release: str, project: str = "REFERENCE"):
-        """Whether a release can ship: the decision from fixed rules (READY, REVIEW_REQUIRED or BLOCKED),
-        every reason with its record IDs, and what a person can do next. Works for every project."""
+        """Whether a release can ship: the decision from fixed rules (READY, READY_WITH_RISK, REVIEW_REQUIRED
+        or BLOCKED), every reason with its record IDs, and what a person can do next. Works for every project."""
         with core.reading() as conn:
             key = project_of(conn, project).key
             release = release_of(conn, release, key)
