@@ -16,6 +16,8 @@
 {% set title, sub = kinds[rec.kind] ~ " " ~ item, "" %}
 {% endif %}
 {{ page_head(title, sub, crumbs, item, right) }}
+{% if refused %}<ds-alert variant="danger" label="Not recorded" announce="urgent">{{ refused[0] | upper }}{{ refused[1:] }}.</ds-alert>{% endif %}
+{% if entries and entries[0].id | string == logged %}<ds-alert variant="success" label="{{ "Marked as fixed" if entries[0].action == "FIX" else "Open again" }}" announce="polite">{{ item }} {{ "no longer counts against a release" if entries[0].action == "FIX" else "counts against its releases again" }}. Recorded under {{ entries[0].person }}’s name.</ds-alert>{% endif %}
 {% if done %}<ds-alert variant="success" label="{{ "Risk accepted" if done.action == "ACCEPT" else "Acceptance withdrawn" }}" announce="polite">{{ item }} {{ "no longer blocks" if done.action == "ACCEPT" else "counts against" }} {{ done.release }}. Recorded under {{ done.accepted_by }}’s name.</ds-alert>{% endif %}
 
 <div class="two">
@@ -58,9 +60,34 @@
 </section>
 {% endif %}
 
-{% if rec.kind == "DEF" and (risky or accepted or critical) %}
+{% macro log_form(action) %}
+<form method="post" action="{{ in_project("/defects/" ~ (item | urlencode)) }}" class="col g16 once">
+  <input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="seen" value="{{ seen }}">
+  {{ caller() }}
+</form>
+{% endmacro %}
+{% if rec.kind == "DEF" and (risky or accepted or critical or can_fix or can_reopen) %}
 <section class="card pad col g12" id="act">
   <h2>What you can do</h2>
+  {% if can_fix %}
+  <details class="plain"{% if form.get("action") == "FIX" %} open{% endif %}><summary>Mark as fixed</summary>
+    {% call log_form("FIX") %}
+      <p class="mut">It stops counting against every release. The source file stays as it is.</p>
+      <ds-text-field label="Build with the fix" name="build" required value="{{ form.get("build", "") }}"></ds-text-field>
+      <ds-text-area label="How was it checked?" name="note" rows="3" required hint="What you saw, or where the evidence is." value="{{ form.get("note", "") }}"></ds-text-area>
+      {{ reviewer_field(reviewer) }}
+      <div class="col g6"><div><ds-button type="submit" variant="primary">Mark as fixed</ds-button></div>
+        <p class="sm mut">The app didn’t check the build. The record will say that you did.</p></div>
+    {% endcall %}</details>
+  {% elif can_reopen %}
+  <details class="plain"{% if form.get("action") == "REOPEN" %} open{% endif %}><summary>Open it again</summary>
+    {% call log_form("REOPEN") %}
+      <p class="mut">It goes back to the status in its source file and counts again.</p>
+      <ds-text-area label="Why isn’t it fixed?" name="note" rows="3" required value="{{ form.get("note", "") }}"></ds-text-area>
+      {{ reviewer_field(reviewer) }}
+      <div><ds-button type="submit" variant="primary">Open it again</ds-button></div>
+    {% endcall %}</details>
+  {% endif %}
   {% for release in risky %}
   <details class="plain"><summary>Accept the risk for {{ release }}</summary>
     <form method="post" action="{{ href_for(release) }}/risk/OPEN_S2_DEFECT/{{ item | urlencode }}" class="col g16 once">
@@ -73,6 +100,14 @@
   {% endfor %}
   {% for release in accepted %}<div>{{ go("Withdraw the accepted risk for " ~ release, href_for(release) ~ "/risk/OPEN_S2_DEFECT/" ~ (item | urlencode)) }}</div>{% endfor %}
   {% if critical %}<p>Nobody can accept a critical defect as a risk. It has to be fixed.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if entries %}
+<section class="card">
+  <div class="chead"><h2>What people recorded</h2></div>
+  <ol class="list">{% for e in entries %}<li class="li col g4"><span><strong>{{ "Marked as fixed" if e.action == "FIX" else "Opened again" }}</strong> by {{ e.person }}{% if e.build %} in {{ e.build }}{% endif %}</span>
+    <span>{{ e.note }}</span><span class="sm mut">{{ e.recorded_at.strftime("%Y-%m-%d %H:%M") }}. The app didn’t check this.</span></li>{% endfor %}</ol>
 </section>
 {% endif %}
 

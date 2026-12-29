@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import Connection, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from delivery_assurance import readiness_summary, risk_acceptance
+from delivery_assurance import defect_log, readiness_summary, risk_acceptance
 from delivery_assurance.readiness import BLOCKING_GAP_RULES, IMPACT_ORDER, Readiness, assess
 from delivery_assurance.review_queue import decisions
 from delivery_assurance.traceability import (ac_gaps, requirement_chain, requirement_gaps, run_sql, test_hygiene,
@@ -251,6 +251,32 @@ def release_coverage(request: Request, release: str, project: str = Depends(know
 def item_page(request: Request, item: str, project: str = Depends(known_project),
               conn: Connection = Depends(db)):
     """One AC, test, defect, run or trace link: its record and its trace. A requirement has its own page."""
+    return show_item(request, conn, item, project)
+
+
+@app.post("/p/{project}/defects/{item:path}", response_class=HTMLResponse)
+def log_defect(request: Request, item: str, form: dict = Depends(read_form), project: str = Depends(known_project),
+               conn: Connection = Depends(db), begin=Depends(writer)):
+    """Mark a defect as fixed, or undo that. One transaction: the entry and the new status."""
+    rec = items.record(conn, item, project)
+    if rec is None or rec["kind"] != "DEF":
+        raise HTTPException(404, f"unknown defect {item}")
+    seen = form.get("seen", "")
+    try:
+        with begin() as tx:
+            entry = defect_log.record(tx, project, item, form.get("action", ""), person=reviewer_in(form),
+                                      note=form.get("note", ""), build=form.get("build"),
+                                      seen=int(seen) if seen.isascii() and seen.isdigit() else -1)
+        response = RedirectResponse(f"{href_for(item, project)}?logged={entry}", status_code=303)
+    except defect_log.DefectLogError as e:
+        response = show_item(request, conn, item, project, refused=str(e), form=form)
+        response.status_code = 409
+    remember_reviewer(response, reviewer_in(form))
+    return response
+
+
+def show_item(request: Request, conn: Connection, item: str, project: str, *, refused: str = "",
+              form: dict | None = None) -> HTMLResponse:
     rec = items.record(conn, item, project)
     if rec is None:
         if own_page := items.own_page(conn, item, project):
@@ -283,10 +309,15 @@ def item_page(request: Request, item: str, project: str = Depends(known_project)
     if kind in ("TC", "DEF"):
         context["upstream"] = trace_upstream(conn, item, project)
     if kind == "DEF":
+        entries = defect_log.history(conn, project, item)
+        context |= {"entries": entries[::-1], "seen": entries[-1]["id"] if entries else 0, "refused": refused,
+                    "form": form or {}, "logged": request.query_params.get("logged", ""),
+                    "can_fix": project in defect_log.PROJECTS and rec["fields"]["status"] in defect_log.OPEN,
+                    "can_reopen": bool(entries) and entries[-1]["action"] == "FIX"}
         about = request.query_params.get("release", "")
         history = risk_acceptance.history(conn, about, project)
         latest = history[-1] if history else None
-        context |= {"reviewer": remembered_reviewer(request),
+        context |= {"reviewer": (form or {}).get("reviewer") or remembered_reviewer(request),
                     "risky": [r["release"] for r in context["reasons"] if risk_acceptance.can_accept(r)],
                     "accepted": [r["release"] for r in context["reasons"] if r["impact"] == "ACCEPTED_RISK"],
                     "critical": any(r["rule"] == "OPEN_S1_DEFECT" for r in context["reasons"]),

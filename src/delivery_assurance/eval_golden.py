@@ -30,7 +30,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import Connection
 
-from delivery_assurance import golden_runs
+from delivery_assurance import defect_log, golden_runs
 from delivery_assurance.ac_classifier import PROMPT_VERSION
 from delivery_assurance.db import get_engine
 from delivery_assurance.gen_tests_cli import GOLDEN_ACS
@@ -85,7 +85,8 @@ def score(s: Scenario, a: Answer | None, error: str = "") -> dict:
 def run_scenario(conn: Connection, s: Scenario, opts: Options) -> dict:
     scorer = scorer_for(s)
     try:
-        return score(s, scorer(conn, s, opts) if scorer else None)
+        with defect_log.as_filed(conn):      # W8-30: a defect marked as fixed in the app changes no score
+            return score(s, scorer(conn, s, opts) if scorer else None)
     except Exception as e:  # one broken scorer must not hide the other 29 results
         conn.rollback()
         return score(s, None, error=f"{type(e).__name__}: {e}"[:200])

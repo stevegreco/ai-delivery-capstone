@@ -24,6 +24,10 @@ def conn(database):
         database.execute(text(f"UPDATE {made} SET status = 'EVAL'"))      # no page shows these
     if inspect(database).has_table("risk_acceptance"):
         database.execute(text("DELETE FROM risk_acceptance"))
+    if inspect(database).has_table("defect_log"):
+        database.execute(text("""UPDATE defect SET status = source_payload ->> 'status' WHERE external_id IN
+            (SELECT defect FROM defect_log) AND source_payload ? 'status'"""))
+        database.execute(text("DELETE FROM defect_log"))
     for table in ("trace_link", "test_case", "acceptance_criterion"):
         database.execute(text(f"DELETE FROM {table} WHERE origin = 'AI_APPROVED'"))
     return database

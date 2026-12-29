@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 from sqlalchemy import Connection, text
 
-from delivery_assurance import test_log
+from delivery_assurance import defect_log, test_log
 from delivery_assurance.review_queue import ac_rows, item_ref, test_rows
 from delivery_assurance.risk_acceptance import can_accept
 from delivery_assurance.web import items
@@ -99,6 +99,8 @@ def reason_rows(conn: Connection, release: str, reasons: list[dict], project: st
         if rule == "CRITERION_NOT_TESTED" and project in DRAFTING:
             return ({"action": "Review draft", "href": f"/review/{drafted[about]}"} if about in drafted
                     else {"action": "Draft tests", "href": f"/draft/test/{about}"})
+        if rule in DEFECT_STEP and project in defect_log.PROJECTS:
+            return {"action": "Mark as fixed", "href": f"{href_for(about, project)}#act"}
         if project not in test_log.PROJECTS or rule not in RUN_STEP:
             return {}
         verb = "Record a result" if rule != "STALE_TEST" or last.get(about) == "KEEP" else "Retire or keep it"
