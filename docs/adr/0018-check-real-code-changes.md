@@ -1,6 +1,6 @@
 # ADR 0018: Test the idea on real code changes first
 
-- **Status:** Decisions D1–D8 accepted by Steve, 2026-12-29. This text was drafted by Claude and is waiting for his review
+- **Status:** Accepted by Steve, 2026-12-29: decisions D1–D8 and this text. Drafted by Claude
 - **Date:** 2026-12-29
 - **Decider:** Steve Greco
 - **Issues:** R-01 to R-05 ([REVISED.md](../plan/REVISED.md))
