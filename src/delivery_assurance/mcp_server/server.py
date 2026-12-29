@@ -14,7 +14,7 @@ from delivery_assurance.mcp_server.core import VIEW
 APP_HTML = Path(__file__).with_name("app.html")
 
 # Each has view_tools(apps), text_tools(server), or both.
-SLICES = ("readiness",)
+SLICES = ("records", "readiness", "changes", "reviews", "risks", "drafting", "test_runs")
 
 INSTRUCTIONS = """\
 Release readiness, test coverage, traceability, change impact and the review of AI drafts, for several

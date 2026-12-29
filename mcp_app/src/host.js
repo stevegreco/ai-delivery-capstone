@@ -70,6 +70,8 @@ function say(message, variant = "danger") {
 }
 
 const common = {
+  // <ds-button data-do="open" data-tool="show_draft" data-ref="T72">: the other data- values are its arguments.
+  open: ({ tool, ...args }, c) => c.open(tool, args),
   web: () => app.openLink({ url: shown.link }),
   back: async () => {
     const call = before.pop();

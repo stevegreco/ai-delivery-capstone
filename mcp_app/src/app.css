@@ -1,6 +1,12 @@
 @import "@taproot-ds/tokens";
 @import "@taproot-ds/tokens/palettes/tidal";
 @import "@taproot-ds/tokens/base";
+@import "./views/records.css";
+@import "./views/changes.css";
+@import "./views/reviews.css";
+@import "./views/risks.css";
+@import "./views/drafting.css";
+@import "./views/test_runs.css";
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
