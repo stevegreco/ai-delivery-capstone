@@ -534,3 +534,14 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** the tool's numbers are the page's numbers, a missing report or an empty log says "no result", and a call without a price is never counted as free.
 - **Result:** the summary is about 1,900 characters and the longest part about 2,600. It calls no model and has no view. It can't say what the person's own assistant uses: that isn't in the log ([ADR 0014](../adr/0014-app-inside-an-assistant.md)).
 - **Check yourself:** Why does the reply say that the cost of this chat is unknown, instead of leaving it out?
+
+### W8-27 · One page per release story
+`week-8` `build`
+**Status:** In progress · core tier
+> **Added Dec 29.** The app answers one question, "is this release safe to ship, and how do we know?", across many screens. Text from AI, loaded records and computed results also look alike.
+- **Learn:** Saying where every statement comes from, and what it takes to go from "approved" to "proven".
+- **Do:** Build one page that tells a rule's story from top to bottom: the decision, the rule, what changed, the tests that went out of date, what AI drafted, and the results. Add what the story lacks: recording a test result and retiring a test.
+- **Decided (Dec 29, by Steve):** see [ADR 0015](../adr/0015-one-page-release-story.md). A person records results by hand; a person retires an out-of-date test or keeps it for a re-run; every approved criterion needs a test, in `DEMO` only for now; the page is the front door and the rest goes behind "All records"; the three source labels go on this page and the draft page first.
+- **Not in this issue:** the three labels on the remaining pages, results from a real test runner, and the criterion rule for the other projects.
+- **Done when:** `D27.01` can go from "not yet" to `READY` in the app, with every step taken by a named person, and each block on the page says whether it is a record, AI's text or a rule's result.
+- **Check yourself:** Why is a test that AI drafted and a person approved still labelled as AI's?
