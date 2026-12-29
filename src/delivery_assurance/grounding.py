@@ -75,7 +75,21 @@ def build_pack(conn: Connection, question: str, k: int = 5, method: str = "hybri
 # --- 2. Answer -----------------------------------------------------------------
 
 # v2 (W8-02 D8): v1 + SOURCE_IS_DATA. injection-eval compares the two.
-ANSWER_VERSION = "grounded-answer@v2"
+# v3 (W8-18): v2 + LEAD_RULE, so the first claim is the answer. eval-answers compares the two.
+ANSWER_VERSION = "grounded-answer@v3"
+
+LEAD_RULE = """\
+- The first claim answers the question directly, in plain words a busy reader
+  can act on. Don't open with background, a definition or a caveat.
+- Plain words must not say more than the cited text. Don't add a reason, a
+  purpose, a consequence or a word like "always" that it doesn't state, and keep
+  its conditions ("where applicable", "normally").
+- After it, add at most three claims, only ones the reader needs to understand or
+  act on that answer, most important first.
+- A claim is about the subject, never about the pack. What the pack doesn't say
+  goes under "not_covered" and nowhere else. If the pack doesn't answer the
+  question, return no claims.
+"""
 
 ANSWER_INSTRUCTIONS = """\
 You answer questions for a software delivery team using ONLY the evidence pack
@@ -93,7 +107,7 @@ Rules:
   covers nothing, return no claims.
 - An item marked ARCHIVED is no longer approved. You may cite it only to say
   what used to apply and that it was superseded, never as a current rule.
-
+""" + LEAD_RULE + """
 Return:
 - claims: the answer, as a list of {text, cites}.
 - not_covered: what the question asked that the pack does not answer (may be empty).
