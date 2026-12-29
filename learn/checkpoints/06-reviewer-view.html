@@ -278,7 +278,8 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
       <tr><td>After</td><td class="num">55 s</td><td class="num">186 s</td></tr>
     </tbody>
   </table></div>
-  <div class="limit"><b>What it doesn't show:</b> the time in CI, which hasn't been measured yet. Other sessions were using the laptop, so the times are approximate.</div>
+  <p>In CI, the tests on the PR took 84 s and the whole job 1 min 49 s. Runs earlier that day took 6 to 10 minutes.</p>
+  <div class="limit"><b>What it doesn't show:</b> exact times. Other sessions were using the laptop, and the CI time is from one run.</div>
   <h3>A guard on the dataset (W8-08)</h3>
   <p>Checked on Dec 28. Fresh Claude sessions tried an edit to a dataset file, an edit to <code>.env</code> and a <code>chmod</code> on a dataset file; the harness refused all three. 90 tests cover the hook.</p>
   <div class="limit"><b>What it doesn't show:</b> that the files can't be changed. The hook reads a command's text, so a script file that writes to the dataset gets past it. It guards against mistakes, not a determined attacker. Git still shows any change to the dataset; <code>.env</code> isn't in Git, so nothing would show there.</div>
@@ -476,6 +477,11 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
     <h3>The slow tests were a slow query (W8-22)</h3>
     <p class="ev">The stale-tests query joined on <code>t.requirement_id = r.id OR t.id IN (subquery)</code>. Postgres can't use a hash join for an OR, so it tried every requirement with every test, and every readiness check runs this query. The app's pages were slow for the same reason.</p>
     <p class="now"><b>Now:</b> a <code>UNION</code> lists the pairs first. Over every project and release it takes 0.06 s instead of 2.69 s and returns the same rows.</p>
+  </div>
+  <div class="gotcha">
+    <h3>Parallel tests passed everywhere except the laptop's own database (W8-22)</h3>
+    <p class="ev">They were checked in a new container and in CI. The laptop's Postgres refused to create the test database: <code>template1</code>, which it copies by default, was made with collation (text sorting) version 2.41, and the system now provides 2.36.</p>
+    <p class="now"><b>Now:</b> the test database is copied from <code>template0</code>, which records no version. Check a tool on the machine people will use it on, not only on a clean one.</p>
   </div>
 </section>
 

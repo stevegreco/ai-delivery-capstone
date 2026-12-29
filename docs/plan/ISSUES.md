@@ -481,12 +481,12 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 
 ### W8-22 · A faster test suite
 `week-8` `build`
-**Status:** Built, in review · supporting tier
+**Status:** Done · supporting tier
 > **Added Dec 29.** The tests took 6 to 10 minutes in CI, and sessions had begun writing their own scripts to split them.
 - **Learn:** Finding where time goes before cutting anything, and what tests must stop sharing before they can run side by side.
 - **Do:** Rewrite the two slow change-impact queries with the same rows. Run the tests on four workers, each with a database of its own.
 - **Decided (Dec 29, by Steve):** fix the query first, then add `pytest-xdist`, a development dependency; no test is cut.
 - **Done when:** the whole suite passes with and without workers, and both queries return the rows they did before.
-- **Result:** 957 tests pass both ways. On the laptop with four workers, the query fix took the suite from 138 to 55 seconds. The stale-tests query went from 2.69 to 0.06 seconds over every project and release. The time in CI isn't measured yet.
+- **Result:** 957 tests pass both ways. On the laptop with four workers, the query fix took the suite from 138 to 55 seconds. The stale-tests query went from 2.69 to 0.06 seconds over every project and release. In CI, the tests on the PR took 84 seconds and the whole job 1 min 49 s.
 - **How to run it:** `uv run pytest -n 4` for everything, in databases it makes and drops. `uv run pytest tests/test_x.py` for one file, in your own database.
 - **Check yourself:** Why does each worker need its own database, when most tests roll back what they write?
