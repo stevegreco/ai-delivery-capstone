@@ -446,7 +446,17 @@ Notes marked *Scope change* on finished issues record how they changed while bei
 - **Done when:** a person can take a release from blocked through each decision that is theirs to its end state, switch to the records at any point and see the same facts, and nothing else on the existing screens has changed.
 - **Check yourself:** Who picked the step you are looking at, and how would you prove that both views agree?
 
-### W8-18 · Answers that lead with the answer
+### W8-18 · Use the app from Claude
+`week-8` `build` `decide`
+**Status:** Built, in review · core tier · [ADR 0014](../adr/0014-app-inside-an-assistant.md) · how to connect it: [connect-claude.md](../connect-claude.md)
+> **Added Dec 29.** A reviewer who already works in an AI assistant shouldn't have to leave it to see why a release is blocked or to decide on a draft. The web app stays, and both work on the same records.
+- **Learn:** What an MCP server and an MCP App are, and how a human gate survives when the interface is a model.
+- **Do:** Add an MCP server over the same core functions, with Taproot views that show inside the chat: readiness, coverage, traceability, change impact and evidence for every project, the review queue, one draft with its decision, risk acceptance, drafting and test runs. Leave the web app's code as it is.
+- **Decided (Dec 29, by Steve):** core tier; three dependencies (`mcp`, `@modelcontextprotocol/ext-apps`, `esbuild`); a person approves by clicking in the view and types their name there; every action the app offers is in scope, with drafting, test runs and risk acceptance last; for drafting and test runs, the user's own assistant does the writing on its own usage, from our evidence and prompt, and our checks run on what it sends back. After the first try: answers are text, with one view when a person asks to see something or has to decide.
+- **Done when:** the same readiness answer comes from the command line, the web app and Claude for every project; a decision made in Claude shows in the web app and the other way round; and no call the model can make approves, rejects, edits or accepts anything.
+- **Check yourself:** Which three things stop Claude from approving its own draft, and which one of them would hold if the host misbehaved?
+
+### W8-19 · Answers that lead with the answer
 `week-8` `build`
 **Status:** Built, in review · supporting tier
 > **Added Dec 29.** A correct answer read like an audit log: a warning first, then caveats, with the checker's reasons between the sentences. The checker was also wrong, because it lost track of a passage's second paragraph.

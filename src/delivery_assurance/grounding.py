@@ -75,7 +75,7 @@ def build_pack(conn: Connection, question: str, k: int = 5, method: str = "hybri
 # --- 2. Answer -----------------------------------------------------------------
 
 # v2 (W8-02 D8): v1 + SOURCE_IS_DATA. injection-eval compares the two.
-# v3 (W8-18): v2 + LEAD_RULE, so the first claim is the answer. eval-answers compares the two.
+# v3 (W8-19): v2 + LEAD_RULE, so the first claim is the answer. eval-answers compares the two.
 ANSWER_VERSION = "grounded-answer@v3"
 
 LEAD_RULE = """\

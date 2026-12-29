@@ -53,7 +53,7 @@ def answer_question(q: str, archived: bool = False) -> Grounded:
 
 
 def reading(grounded: Grounded) -> dict | None:
-    """The answer in the order a person reads it (W8-18). Both answer pages use it.
+    """The answer in the order a person reads it (W8-19). Both answer pages use it.
 
     The first claim is the answer. It leads as a headline only if the judge supported it. Other
     claims the judge doubted move to `doubtful`. With no verdicts, nothing was checked, so nothing

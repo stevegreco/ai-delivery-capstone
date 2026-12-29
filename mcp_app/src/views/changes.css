@@ -1,0 +1,4 @@
+/* Changes and evidence. */
+.change-ids { align-items: center; }
+.passage { margin: 0; padding-inline-start: var(--ds-primitives-space-3); white-space: pre-line; overflow-wrap: anywhere;
+  border-inline-start: var(--ds-semantic-indicator-width) solid var(--ds-semantic-color-border-strong); }

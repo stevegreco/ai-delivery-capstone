@@ -1,4 +1,4 @@
-"""W8-18: an answer leads with the answer, on both pages. Stand-ins for the model, so nothing is spent."""
+"""W8-19: an answer leads with the answer, on both pages. Stand-ins for the model, so nothing is spent."""
 
 import re
 from types import SimpleNamespace as Made
