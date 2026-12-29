@@ -570,7 +570,7 @@ Notes marked *Scope change* on finished issues record how they changed while bei
   4. Review follows the chosen project, Reference or Demo.
   5. An action sits on the page of the thing it changes: a risk on the release, a test's result or retirement on the requirement.
   6. Old Guided and story addresses redirect to the matching page.
-  7. One PR per issue. W8-27, W8-28 and W8-29 merge one after another, once this one is ready.
+  7. One PR per issue. W8-27, W8-28 and W8-29 merge one after another, once this one is ready. **Changed the same day by Steve:** all of it stays together on the `revised` branch and is not merged into `main`.
 - **Not in this issue:** new features, changes to the readiness rules, and the views inside Claude.
 - **Done when:** there is one view and no switch, everything a person could do before still works, `D27.01` can still go from "not ready" to `READY` in the app, and tests check each moved action.
 - **Check yourself:** Which rules would have broken if the logic had lived in the templates we deleted?

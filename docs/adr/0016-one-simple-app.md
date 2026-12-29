@@ -20,7 +20,7 @@ The web app had three front ends for the same data: the Records pages, the Guide
 | 4 | Review | Follows the chosen project, Reference or Demo | Reference only |
 | 5 | Where actions go | On the page of the thing they change: a risk on the release, a test's result or retirement on the requirement | A page for each action |
 | 6 | Old addresses | Guided and story links redirect to the matching page | They stop working |
-| 7 | Merging | One PR per issue: W8-27, W8-28, then W8-29, once this one is ready | One PR for all three |
+| 7 | Merging | One PR per issue: W8-27, W8-28, then W8-29, once this one is ready. **Changed by Steve, 2026-12-29:** the work stays on the `revised` branch and is not merged into `main` | One PR for all three |
 
 Choices made while building:
 

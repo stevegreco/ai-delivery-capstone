@@ -16,7 +16,7 @@ The order is deliberate:
 
 **In review:** W8-21, the refund scenario in the app, W8-23, conflicts between documents, and W8-24, requirement extraction.
 
-**Built, not merged:** W8-27, one page per release story, W8-28, the source labels, W8-29, one simple app, and W8-30, marking a defect as fixed. They merge in that order. W8-29 replaces the story page and most of the labels.
+**On the `revised` branch, not going into `main`:** W8-27, one page per release story, W8-28, the source labels, W8-29, one simple app, and W8-30, marking a defect as fixed. W8-29 replaces the story page and most of the labels.
 
 ### Remaining work, in order
 
