@@ -4,6 +4,7 @@ Fake LLM client only: no network, no key, no cost. A real run is `uv run ground 
 """
 
 import json
+import re
 from datetime import date
 from types import SimpleNamespace
 
@@ -101,6 +102,15 @@ def cleanup():
 def test_judge_sees_only_the_cited_passages():
     text = judge_input(answer(("Wait for reconciliation.", [2])), PACK)
     assert "DOC-04§3" in text and "DOC-02§2" not in text
+
+
+def test_every_paragraph_of_a_passage_stays_inside_its_tags():
+    """Without tags, Haiku rejected true claims quoting DOC-02§2's second paragraph, 20 runs of 20."""
+    body = "Requests need an idempotency key.\n\nA gateway timeout does not prove that authorization failed."
+    pack = EvidencePack("q", (hit("DOC-02§2", body), hit("DOC-04§3", "Wait.")), "hybrid", 5, False)
+    text = judge_input(answer(("A timeout proves nothing.", [1, 2]), ("Wait.", [2])), pack)
+    passages = re.findall(r'<passage n="(\d+)" source="[^"]+">\n(.*?)\n</passage>', text, re.DOTALL)
+    assert passages == [("1", body), ("2", "Wait."), ("2", "Wait.")]
 
 
 def test_judge_verdicts_come_back_in_claim_order(cleanup):

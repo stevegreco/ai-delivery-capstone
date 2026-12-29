@@ -158,7 +158,8 @@ def check_citations(answer: GroundedAnswer, pack: EvidencePack) -> list[Citation
 # v2 (2026-12-08): passages now carry their full citation, ARCHIVED label included,
 # and one rule says what a claim built on archived text may and may not do.
 # v1 saw only chunk ID + text, so old guidance stated as a current rule passed.
-JUDGE_VERSION = "grounding-judge@v2"
+# v3 (2026-12-29): same instructions, but each passage is wrapped in tags (cited_passage).
+JUDGE_VERSION = "grounding-judge@v3"
 
 JUDGE_INSTRUCTIONS = """\
 You check whether claims are supported by the source text they cite. You are
@@ -197,14 +198,20 @@ class Judgement(BaseModel):
     verdicts: list[Verdict]
 
 
+def cited_passage(n: int, source: str, body: str) -> str:
+    """One passage as a judge reads it. The closing tag shows where it ends: without it, Haiku
+    rejected true claims that quoted a passage's text after a blank line."""
+    return f'<passage n="{n}" source="{source}">\n{body}\n</passage>'
+
+
 def judge_input(answer: GroundedAnswer, pack: EvidencePack) -> str:
     """Each claim with only the passages it cites. The judge never sees the rest of
     the pack, so 'supported somewhere in the pack' can't pass for 'supported by
     what was cited'."""
     parts = []
     for i, claim in enumerate(answer.claims, start=1):
-        passages = "\n".join(f"  [{n}] {pack.hit(n).citation}: {pack.hit(n).body}"
-                              for n in claim.cites)
+        passages = "\n".join(cited_passage(n, pack.hit(n).citation, pack.hit(n).body)
+                             for n in claim.cites)
         parts.append(f"Claim {i}: {claim.text}\nCited passages:\n{passages}")
     return "\n\n".join(parts)
 
