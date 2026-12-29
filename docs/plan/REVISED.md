@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** proposed, Dec 29. The decisions below are waiting for Steve. Nothing is built.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). Nothing is built. R-01 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -71,9 +71,11 @@ The existing tests need gaps for this to measure anything, and those gaps are wr
 
 Results are given as counts, such as "5 of 6". With 20 changes, percentages would suggest more certainty than we have.
 
-## Decisions for Steve
+## Decisions
 
-| # | Choice | Recommended | Alternative | Why |
+Steve approved all eight on Dec 29.
+
+| # | Choice | Decision | Not chosen | Why |
 |---|---|---|---|---|
 | 1 | Where the code goes | Service and changes in `experiment/`, assistant in `src/delivery_assurance/change_check/` | A separate repository | Reuses the model adapter and its cost log |
 | 2 | The service | Plain Python and pytest, with no web server or database | A FastAPI service with Postgres | The test is about the checking, not the service, and it adds no dependencies |
@@ -84,7 +86,7 @@ Results are given as counts, such as "5 of 6". With 20 changes, percentages woul
 | 7 | Model | Start with Haiku 5.5 on the practice changes and move up only if the results call for it. Freeze the choice before scoring | Start with Sonnet 5.6 | The project's rule since W6-03 |
 | 8 | What counts as success | See below | Decide after seeing results | A bar set afterward is easy to meet |
 
-**Proposed bar (decision 8).** Score all 20 changes three times, because AI answers vary. Continue only if at least two of the three runs meet every line:
+**The bar (decision 8).** Score all 20 changes three times, because AI answers vary. Continue only if at least two of the three runs meet every line:
 - `NOT READY` on at least 4 of the 6 bugs that the existing tests miss.
 - `READY` on no more than 1 of the 10 bugs.
 - `NOT READY` on no more than 1 of the 10 good changes.
