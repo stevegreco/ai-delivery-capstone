@@ -128,7 +128,7 @@ In order. Each one waits for the one before it.
 - **Check yourself:** Why does a hidden test have to pass before the change?
 
 ### R-03 · Rules and test runs, without AI
-**Status:** Built, not merged · core tier · [ADR 0021](../adr/0021-test-runs-and-rules.md) (draft) · checker in `src/delivery_assurance/change_check/`, scoring in `experiment/score.py`, [practice results](../../experiment/practice/results/r-03.txt)
+**Status:** Built, not merged · core tier · [ADR 0021](../adr/0021-test-runs-and-rules.md) · checker in `src/delivery_assurance/change_check/`, scoring in `experiment/score.py`, [practice results](../../experiment/practice/results/r-03.txt)
 - **Learn:** Tying a result to an exact version of the code, and measuring whether a test can fail.
 - **Do:** Run tests in the container, generate small bugs, apply the verdict rules, and score the existing tests on the practice changes.
 - **Done when:** each verdict can be produced from made-up inputs in a test, and a run that times out gives `CAN'T TELL`.

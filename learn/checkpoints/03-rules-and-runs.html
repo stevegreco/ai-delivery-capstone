@@ -85,7 +85,7 @@ ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
 
 <section id="decisions">
   <h2>Decisions</h2>
-  <p>Steve made these on Dec 30. They are in ADR 0021, a draft that he still has to approve, together with five choices Claude made while building.</p>
+  <p>Steve made these on Dec 30. They are in ADR 0021, which he accepted the same day, together with five choices Claude made while building.</p>
   <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody><tr><td>What identifies a version</td><td>A fingerprint of the files, for the code and the tests, plus the image ID</td><td>A Git commit</td><td>Changed and broken copies have no commit</td></tr><tr><td>Container</td><td>A new one for each run</td><td>One that stays up</td><td>Nothing carries over from one run to the next</td></tr><tr><td>A test that crashes</td><td>It failed</td><td>No answer</td><td>It passed before the change, so the change caused the crash</td></tr><tr><td>Where the small bugs go</td><td>The whole service, after the change</td><td>Before the change</td><td>It has to test the code that would ship</td></tr><tr><td>When tests are good enough</td><td>Each promise at risk has a test that noticed something, and every small bug on a changed line is noticed</td><td>The first half only</td><td>The first half called both missed bugs <code>READY</code></td></tr><tr><td>Baseline</td><td>Tests only, with the full rules reported separately</td><td>One of the two</td><td>The assistant has to be compared with something simple</td></tr></tbody></table></div>
 </section>
 

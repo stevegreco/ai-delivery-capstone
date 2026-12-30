@@ -1,6 +1,6 @@
 # ADR 0021: Test runs, small bugs and the verdict rules
 
-- **Status:** Draft, 2026-12-30. Steve made decisions D1 to D6 before the build. The choices B1 to B5 and this text are waiting for his approval. Drafted by Claude
+- **Status:** Accepted by Steve, 2026-12-30: D1 to D6 before the build, B1 to B5 (choices Claude made while building) and this text after it. Drafted by Claude
 - **Date:** 2026-12-30
 - **Decider:** Steve Greco
 - **Issue:** R-03 ([REVISED.md](../plan/REVISED.md))
