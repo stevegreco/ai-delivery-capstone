@@ -2,7 +2,7 @@
 
 This project asks one question about real code: **is this change safe to ship, and what proves it?** It is a learning project, so the aim is a system whose every part can be explained and defended.
 
-**Status:** planned, not built. The first step is a small experiment to find out whether the idea works: [docs/plan/REVISED.md](docs/plan/REVISED.md).
+**Status:** the first step is a small experiment to find out whether the idea works. Its refund service is built, and the checking is not: [docs/plan/REVISED.md](docs/plan/REVISED.md).
 
 ## The idea
 
@@ -17,6 +17,7 @@ This project asks one question about real code: **is this change safe to ship, a
 | Path | What is there |
 |---|---|
 | [docs/plan/REVISED.md](docs/plan/REVISED.md) | The plan, its decisions and its issues |
+| [experiment/](experiment/PROMISES.md) | The refund service, its five promises and its tests |
 | [docs/adr/](docs/adr/README.md) | The decisions so far, and which still apply |
 | [src/delivery_assurance/llm/](src/delivery_assurance/llm/) | The model adapter. It logs the tokens, time and cost of every call |
 | [plugins/learning-project/](plugins/learning-project/) | The skills used to write the lessons |
