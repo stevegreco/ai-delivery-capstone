@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rules Checkpoint</title>
+<meta name="claude:search" content="Checkpoint lesson on judging a code change without AI: test runs in a container, small bugs put into copies of the code, and fixed verdict rules. Covers decisions, results, gotchas and architect questions. One reading column in a teal lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>.gotcha{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:.9rem 1rem;margin-bottom:.8rem}.gotcha h3{margin-top:0}.gotcha .ev{color:var(--muted);font-size:.9rem}.gotcha p:last-child{margin:0}</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint · R-03 · Dec 30</div>
+  <h1>A passing test isn't proof until it can fail</h1>
+  <p class="lede">R-03 built the part of the checker that decides a verdict, with no AI in it. After reading this you can defend what counts as proof, and why the rules sometimes say <code>CAN'T TELL</code>.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <p>The checker applies a change to a copy of the service and runs the tests on it. If they all pass, it asks a second question: would these tests have noticed a bug? To find out, it breaks more copies on purpose, one small bug each, and runs the tests again.</p>
+  <figure><div class="scroll"><svg viewBox="0 0 740 250" role="img" aria-label="The change is applied to a copy. Its tests run in a container. A failure gives NOT READY and an unfinished run gives CAN'T TELL. If every test passes, copies with small bugs are tested. If the ones that matter go unnoticed the verdict is CAN'T TELL, otherwise READY."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="currentColor" stroke-opacity=".55"/></marker></defs><g font-family="IBM Plex Sans, sans-serif" fill="currentColor" font-size="13"><rect x="10" y="30" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="85.0" y="54" text-anchor="middle" font-weight="600">Changed copy</text><text x="85.0" y="72" text-anchor="middle" font-size="12" opacity=".8">patch applied</text><rect x="220" y="30" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="295.0" y="54" text-anchor="middle" font-weight="600">Run the tests</text><text x="295.0" y="72" text-anchor="middle" font-size="12" opacity=".8">in a container</text><rect x="430" y="30" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="505.0" y="54" text-anchor="middle" font-weight="600">Break copies</text><text x="505.0" y="72" text-anchor="middle" font-size="12" opacity=".8">one small bug each</text><rect x="130" y="170" width="140" height="56" rx="6" fill="none" stroke="#b87414" stroke-width="1.6"/><text x="200.0" y="194" text-anchor="middle" font-weight="600">NOT READY</text><text x="200.0" y="212" text-anchor="middle" font-size="12" opacity=".8">a test fails</text><rect x="320" y="170" width="170" height="56" rx="6" fill="none" stroke="#7a8791" stroke-width="1.6"/><text x="405.0" y="194" text-anchor="middle" font-weight="600">CAN'T TELL</text><text x="405.0" y="212" text-anchor="middle" font-size="12" opacity=".8">proof is missing</text><rect x="570" y="170" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="645.0" y="194" text-anchor="middle" font-weight="600">READY</text><text x="645.0" y="212" text-anchor="middle" font-size="12" opacity=".8">nothing is missing</text><path d="M160 58H217" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><path d="M370 58H427" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="398" y="50" text-anchor="middle" font-size="12">pass</text><path d="M260 86L205 167" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="222" y="122" text-anchor="end" font-size="12">fail</text><path d="M325 86L378 167" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="330" y="136" text-anchor="end" font-size="12">unfinished</text><path d="M480 86L432 167" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="466" y="136" font-size="12">not noticed</text><path d="M550 86L632 167" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="606" y="122" font-size="12">noticed</text></g></svg></div><figcaption>How one change gets its verdict. The first rule that matches wins, from left to right.</figcaption></figure>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td><code>runs.py</code></td><td>Runs tests in a new container and ties the result to exactly what ran</td></tr><tr><td><code>small_bugs.py</code></td><td>Makes copies with one small bug each, using four fixed edits</td></tr><tr><td><code>rules.py</code></td><td>Turns the results into a verdict. It runs nothing and calls no AI</td></tr><tr><td><code>check.py</code></td><td>Puts the three together for one change</td></tr><tr><td><code>score.py</code></td><td>Checks a set of changes, then compares the verdicts with the answers</td></tr></tbody></table></div>
+  <h3>One practice change, step by step</h3>
+  <p>Practice change <code>p02</code> has a bug that the existing tests miss: two equal refunds count as one.</p>
+  <ol>
+    <li>The existing tests run on the changed code and all pass. A team that stops here would ship it.</li>
+    <li>The checker makes 38 broken copies. Two of the small bugs are on the line that changed.</li>
+    <li>One of them turns <code>r.order_id == order.order_id</code> into <code>!=</code>, so the service adds up the refunds of the wrong orders. Every test still passes.</li>
+    <li>The tests can't be trusted on that line, so the verdict is <code>CAN'T TELL</code>. The checker hasn't found the bug, but it knows that nobody looked.</li>
+  </ol>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Steve made these on Dec 30. They are in ADR 0021, a draft that he still has to approve, together with five choices Claude made while building.</p>
+  <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody><tr><td>What identifies a version</td><td>A fingerprint of the files, for the code and the tests, plus the image ID</td><td>A Git commit</td><td>Changed and broken copies have no commit</td></tr><tr><td>Container</td><td>A new one for each run</td><td>One that stays up</td><td>Nothing carries over from one run to the next</td></tr><tr><td>A test that crashes</td><td>It failed</td><td>No answer</td><td>It passed before the change, so the change caused the crash</td></tr><tr><td>Where the small bugs go</td><td>The whole service, after the change</td><td>Before the change</td><td>It has to test the code that would ship</td></tr><tr><td>When tests are good enough</td><td>Each promise at risk has a test that noticed something, and every small bug on a changed line is noticed</td><td>The first half only</td><td>The first half called both missed bugs <code>READY</code></td></tr><tr><td>Baseline</td><td>Tests only, with the full rules reported separately</td><td>One of the two</td><td>The assistant has to be compared with something simple</td></tr></tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>The six practice changes, using only the existing tests:</p>
+  <div class="scroll"><table><thead><tr><th></th><th>Tests only</th><th>Full rules</th></tr></thead><tbody><tr><td>Bugs caught</td><td>1 of 3</td><td>1 of 3</td></tr><tr><td>Bugs called <code>READY</code></td><td>2 of 3</td><td>0 of 3</td></tr><tr><td>False alarms</td><td>0 of 3</td><td>0 of 3</td></tr><tr><td>Good changes called <code>READY</code></td><td>3 of 3</td><td>1 of 3</td></tr><tr><td><code>CAN'T TELL</code></td><td>0</td><td>2 bugs, 2 good changes</td></tr></tbody></table></div>
+  <p class="shows" style="margin-top:.8rem">The small bugs stopped both wrong <code>READY</code> answers. They caught no more bugs, because catching one takes a better test. Writing those is the assistant's job in R-04.</p>
+  <p class="limit">What this doesn't show: that the rules work on other changes. One rule was changed after looking at these six, so they can't be a fair test of it. The 20 changes are.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <pre data-copy="uv run python experiment/score.py experiment/practice">uv run python experiment/score.py experiment/practice</pre>
+  <ul>
+    <li>The verdict rules: <code>judge()</code> in <code>src/delivery_assurance/change_check/rules.py</code></li>
+    <li>What a run can report: <code>read_report()</code> in <code>runs.py</code>, next to it</li>
+    <li>The four edits: <code>edits()</code> in <code>small_bugs.py</code></li>
+    <li>Each verdict from made-up evidence: <code>tests/test_change_rules.py</code></li>
+    <li>Proof that the container keeps tests in: <code>tests/test_change_runs.py</code></li>
+    <li>The recorded results: <code>experiment/practice/results/r-03.txt</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha"><h3>One noticed bug proves very little</h3><p>The plan asked for one test per promise that noticed a small bug. Any reasonable test does that, even one far from the limit.</p><p class="ev">Evidence: on the original service, the tests for every promise notice at least 8 small bugs, including promises with known gaps.</p><p><b>Now:</b> every small bug on a changed line has to be noticed too.</p></div>
+  <div class="gotcha"><h3>CAN'T TELL can be the right answer for a good change</h3><p>Practice change <code>p06</code> is good, but it adds a method and no test for it.</p><p class="ev">Evidence: removing the new check for an unknown order makes no test fail.</p><p><b>Now:</b> we read it as “this has no proof”, not as a mistake. Too many of these would still fail the bar, which allows 4 of 20.</p></div>
+  <div class="gotcha"><h3>The small bugs miss a gap we know about</h3><p>No edit makes the service pay twice while every test still passes, so the gap in P4 stays hidden.</p><p class="ev">Evidence: none of the 8 unnoticed small bugs on the original service has to do with repeated requests.</p><p><b>Now:</b> the edits stay as they are. Adding one for a gap we already know would tune the checker to the answers.</p></div>
+  <div class="gotcha"><h3>Stopping Docker's command doesn't stop the container</h3><p>When a run takes too long, only the command that started it ends. The container keeps running.</p><p class="ev">Evidence: <code>run_tests()</code> names each container so that it can stop it by name.</p><p><b>Now:</b> a timeout ends the container as well.</p></div>
+  <div class="gotcha"><h3>The rule list and the container solve different problems</h3><p>The container protects the machine from a test. It does not protect the result: a test shares a process with pytest and could fake its report.</p><p class="ev">Evidence: the checks compare the list of tests and the exit code, which catches accidents only.</p><p><b>Now:</b> it is a known limit, accepted because the tests come from our own model.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Why is a timeout <code>CAN'T TELL</code> and not <code>NOT READY</code>, when a crash is <code>NOT READY</code>?</li>
+    <li>What could go wrong if a result didn't carry a fingerprint of the tests, only of the code?</li>
+    <li>Why do the small bugs go into the code after the change, and not before it?</li>
+    <li>The rule about changed lines was added after looking at the practice results. Why is that fair, and when would it stop being fair?</li>
+    <li>A change only deletes lines. Which of the rules still protect you?</li>
+    <li>Why does the scoring read the answers only after every verdict is final?</li>
+  </ol>
+  <p style="margin-top:.8rem"><b>Journal:</b> think of a test suite you have relied on. How would you find out whether its tests can fail?</p>
+</section>
+
+<section>
+  <h2>Related</h2>
+  <p>Before this: <a href="https://claude.ai/artifact/Je7k4h6LSyafJfChP6Vpa2">R-02, the answer key</a>. Next is R-04, the assistant and the AI review.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
