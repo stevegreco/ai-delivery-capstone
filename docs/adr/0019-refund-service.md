@@ -38,4 +38,4 @@ Claude made these, and Steve can change them.
 - Someone can avoid approval by splitting a refund. That is a known limit, not a planted bug.
 - A manager can't reject a refund, so a waiting refund holds its part of the total for good.
 - The service saves nothing, so the experiment says nothing about bugs that involve a database.
-- The session that built the service knows the gaps. The assistant must not, so R-04's test for leaked answers has to cover `experiment/GAPS.md`.
+- The session that built the service knows the gaps. The assistant must not, so R-04's test for leaked answers has to cover `experiment/GAPS.md` and the lesson in `learn/`.

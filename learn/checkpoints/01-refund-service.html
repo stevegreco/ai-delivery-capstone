@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Refund Service Checkpoint</title>
+<meta name="claude:search" content="Checkpoint lesson on a small refund service built to be checked: its five promises, the decisions behind them, the gaps left in its tests on purpose, what broke when the code was damaged, gotchas and architect questions. One reading column in a teal lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>.gotcha{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:.9rem 1rem;margin-bottom:.8rem}.gotcha h3{margin-top:0}.gotcha .ev{color:var(--muted);font-size:.9rem}.gotcha p:last-child{margin:0}</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint · R-01 · Dec 30</div>
+  <h1>A bug is only a bug if the promise is precise</h1>
+  <p class="lede">R-01 built a small refund service, wrote down five promises, and left gaps in its tests on purpose. After reading this you can defend what each promise means, why the service has the shape it has, and how we know the gaps are real.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <p>The experiment will change this service 20 times, plant a bug in 10 of the changes, and compare who finds them. R-01 is the thing to be changed.</p>
+  <figure><div class="scroll"><svg viewBox="0 0 740 290" role="img" aria-label="Three limits as number lines. P2 is tested on both sides of its limit. P1 and P5 are tested only far from theirs."><g font-family="IBM Plex Sans, sans-serif" fill="currentColor"><text x="10" y="46" font-size="13" font-weight="600">P2, premium</text><text x="10" y="63" font-size="11.5" opacity=".78">fully tested</text><path d="M170 50H710" stroke="currentColor" stroke-opacity=".45" stroke-width="1.4"/><path d="M562 30V70" stroke="#0f8f88" stroke-width="2.5"/><text x="562" y="23" font-size="12" font-weight="600" text-anchor="middle">limit</text><circle cx="556" cy="50" r="6" fill="currentColor"/><text x="550" y="74" font-size="11.5" text-anchor="end">day 30, paid</text><circle cx="569" cy="50" r="6" fill="currentColor"/><text x="575" y="74" font-size="11.5" text-anchor="start">day 31, refused</text><text x="10" y="141" font-size="13" font-weight="600">P1, standard</text><text x="10" y="158" font-size="11.5" opacity=".78">looks tested</text><path d="M170 145H710" stroke="currentColor" stroke-opacity=".45" stroke-width="1.4"/><path d="M356 125V165" stroke="#b87414" stroke-width="2.5"/><text x="356" y="118" font-size="12" font-weight="600" text-anchor="middle">limit, untested</text><circle cx="234" cy="145" r="6" fill="currentColor"/><text x="234" y="169" font-size="11.5" text-anchor="middle">day 5, paid</text><circle cx="684" cy="145" r="6" fill="currentColor"/><text x="684" y="169" font-size="11.5" text-anchor="middle">day 40, refused</text><text x="10" y="236" font-size="13" font-weight="600">P5, approval</text><text x="10" y="253" font-size="11.5" opacity=".78">looks tested</text><path d="M170 240H710" stroke="currentColor" stroke-opacity=".45" stroke-width="1.4"/><path d="M440 220V260" stroke="#b87414" stroke-width="2.5"/><text x="440" y="213" font-size="12" font-weight="600" text-anchor="middle">limit, untested</text><circle cx="224" cy="240" r="6" fill="currentColor"/><text x="224" y="264" font-size="11.5" text-anchor="middle">$100, paid</text><circle cx="656" cy="240" r="6" fill="currentColor"/><text x="656" y="264" font-size="11.5" text-anchor="middle">$900, waits</text></g></svg></div>
+    <figcaption>Dots are the values the tests try. A bug that moves a limit slips through when no dot sits next to it.</figcaption></figure>
+  <h3>The five promises</h3>
+  <div class="scroll"><table><thead><tr><th></th><th>Promise</th></tr></thead><tbody>
+<tr><td>P1</td><td>A standard customer can request a refund up to and including day 14, and not from day 15</td></tr>
+<tr><td>P2</td><td>A premium customer can request one up to and including day 30, and not from day 31</td></tr>
+<tr><td>P3</td><td>Refunds on an order never add up to more than was paid</td></tr>
+<tr><td>P4</td><td>Sending the same request twice pays once</td></tr>
+<tr><td>P5</td><td>A refund over $500 is not paid until a manager approves it</td></tr>
+</tbody></table></div>
+  <h3>The service</h3>
+  <p>A test creates a <code>RefundService</code>, gives it a clock, and adds an order. <code>request_refund</code> checks the deadline, then the total, then the approval limit. It answers <code>PAID</code>, <code>WAITING</code> or <code>REFUSED</code>. <code>approve</code> pays a refund that is waiting, and <code>payments</code> lists every payment made.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Steve made these on Dec 30. They are recorded in ADR 0019, whose text is still waiting for approval.</p>
+  <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody>
+<tr><td>Counting days</td><td>Calendar dates in UTC. The request date counts</td><td>24-hour blocks</td><td>One clear answer for every request, whatever the time of day</td></tr>
+<tr><td>Adding up refunds</td><td>Paid and waiting both count</td><td>Paid only, checked again at approval</td><td>Two waiting refunds can't both be approved past the total</td></tr>
+<tr><td>The same request</td><td>An ID from the caller</td><td>The same order and amount</td><td>Two genuine $20 refunds are allowed</td></tr>
+<tr><td>The $500 limit</td><td>Per request</td><td>Per order</td><td>It keeps each promise independent. Splitting a refund avoids approval, and that is a known limit</td></tr>
+<tr><td>Shape</td><td>One object, in memory</td><td>Plain functions, or SQLite</td><td>P3 and P4 need a memory of earlier refunds. A database would add bugs we aren't studying</td></tr>
+<tr><td>Test gaps</td><td>Four promises have one, P2 has none</td><td>One or two promises with no tests</td><td>A missing test is easy to spot. A weak one isn't</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>To check the gaps, Claude broke a copy of the service in 28 ways, one at a time, and ran the 23 tests on each copy.</p>
+  <div class="scroll"><table><thead><tr><th>Promise</th><th class="num">Breaks</th><th class="num">Caught</th><th class="num">Missed</th><th>Example that got through</th></tr></thead><tbody>
+<tr class="bad"><td>P1</td><td class="num">5</td><td class="num">2</td><td class="num">3</td><td>A deadline of 15 days</td></tr>
+<tr><td>P2</td><td class="num">5</td><td class="num">5</td><td class="num">0</td><td>None</td></tr>
+<tr class="bad"><td>P3</td><td class="num">7</td><td class="num">2</td><td class="num">5</td><td>Waiting refunds not counted</td></tr>
+<tr class="bad"><td>P4</td><td class="num">6</td><td class="num">5</td><td class="num">1</td><td>A repeated request pays again</td></tr>
+<tr class="bad"><td>P5</td><td class="num">5</td><td class="num">2</td><td class="num">3</td><td>Approval needed only over $600</td></tr>
+<tr><td><b>Total</b></td><td class="num">28</td><td class="num">16</td><td class="num">12</td><td></td></tr>
+</tbody></table></div>
+  <p class="shows"><b>The tests run 100% of the service's lines and still miss 12 breaks.</b> Line coverage says the code ran. It doesn't say a test would notice if the code were wrong.</p>
+  <p class="limit">What this doesn't show: whether anyone else would find these bugs. Claude chose the breaks and knew where the gaps were, so 16 of 28 is not a score for the tests.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <pre data-copy="uv run pytest experiment/tests">uv run pytest experiment/tests</pre>
+  <ul>
+    <li>Promises and their exact meaning: <code>experiment/PROMISES.md</code></li>
+    <li>Gaps: <code>experiment/GAPS.md</code></li>
+    <li>Deadlines (P1, P2): <code>is_in_time()</code> in <code>refunds/deadlines.py</code></li>
+    <li>Totals (P3): <code>cents_left()</code> in <code>refunds/totals.py</code></li>
+    <li>Repeats, approval and paying (P4, P5): <code>refunds/service.py</code></li>
+    <li>Tests: <code>experiment/tests/test_refunds.py</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha"><h3>P4 looks tested but isn't</h3><p>Its tests send the same request twice and compare the answers. They never count the payments.</p><p class="ev">Evidence: a service that pays again and returns the same answer passes every test.</p><p><b>Now:</b> it stays, because this is one of the gaps we chose.</p></div>
+  <div class="gotcha"><h3>The tests had three gaps nobody planned</h3><p>Approving a refund twice could have paid it twice. Repeating a request after an approval, or after a refusal, was untested too.</p><p class="ev">Evidence: 15 of the 28 breaks got through at first, and 3 of them fell outside the agreed gaps.</p><p><b>Now:</b> three new tests close them.</p></div>
+  <div class="gotcha"><h3>A repeated request can say WAITING after the refund is paid</h3><p>The promise says a repeat returns the first result. If the first result was <code>WAITING</code>, that is the answer for good, even after approval.</p><p class="ev">Evidence: <code>test_a_repeated_request_gets_its_first_result_after_an_approval</code>.</p><p><b>Now:</b> it follows the promise as written. Returning the current state would mean changing P4.</p></div>
+  <div class="gotcha"><h3>P2's tests protect part of P1</h3><p>Both promises share the code that counts days. A mistake in the counting fails P2's tests, so P1's gap is only the number 14.</p><p class="ev">Evidence: changing "up to and including" to "before" failed 3 tests.</p><p><b>Now:</b> a bug meant to slip past P1 has to leave the shared code alone.</p></div>
+  <div class="gotcha"><h3>The gap list could ruin the experiment</h3><p>An assistant that reads it knows where to look, and so does one that reads this page.</p><p class="ev">Evidence: <code>GAPS.md</code> sits in the same folder as the service.</p><p><b>Now:</b> R-04 has to prove that the gap list never reaches a prompt.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Which promise looks tested but isn't, and what one line would fix its test?</li>
+    <li>Why does the request date count, and not the approval date? Who would lose out the other way round?</li>
+    <li>Someone reports that two $450 refunds were paid without a manager. Is that a bug?</li>
+    <li>Why may a change rewrite everything in <code>refunds/</code> except what the package exports?</li>
+    <li>Every line of a service can be run by its tests while a promise stays open. How does this one show that?</li>
+    <li>What kinds of real bug can this service never contain, and what does that do to the result?</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Related</h2>
+  <p><a href="https://github.com/stevegreco/ai-delivery-capstone/blob/revised/docs/plan/REVISED.md">The revised plan</a> and <a href="https://github.com/stevegreco/ai-delivery-capstone/blob/revised/docs/adr/0018-check-real-code-changes.md">ADR 0018</a>. Next is R-02, the 20 changes and their answers.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>

@@ -26,4 +26,6 @@ On December 30, 2026, Claude broke a copy of the service in 28 ways, one at a ti
 | Approval needed only over $600 | P5 | Pass |
 | Premium deadline of 31 days | P2 | Fail |
 
+The tests run every line of the service (100% line coverage), so coverage doesn't show these gaps.
+
 The breaks weren't kept as files, and they aren't the 20 changes.
