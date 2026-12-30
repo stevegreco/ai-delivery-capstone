@@ -1,6 +1,6 @@
 # ADR 0022: The assistant and the one-prompt AI review
 
-- **Status:** Draft. Steve made D1 to D7 on 2026-12-30. B1 to B5 (choices Claude made while building) and this text wait for approval. Drafted by Claude
+- **Status:** Accepted by Steve, 2026-12-30: D1 to D6 before the build, D7 during it, B1 to B5 (choices Claude made while building) and this text after it. Drafted by Claude
 - **Date:** 2026-12-30
 - **Decider:** Steve Greco
 - **Issue:** R-04 ([REVISED.md](../plan/REVISED.md))
