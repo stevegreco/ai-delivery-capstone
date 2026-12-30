@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 and R-02 are merged into `revised`. R-03 is built. R-04 is next.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 to R-03 are merged into `revised`. R-04 is built. R-05 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -109,6 +109,15 @@ An estimate for scoring all 20 changes three times. It assumes about 25,000 toke
 
 Practice runs come on top. R-04 measures the real token use on the practice changes, and Steve approves the updated figure before scoring starts.
 
+**Measured in R-04 (Dec 30):** Haiku 5.5 at medium effort, six practice changes, three times each.
+
+| | Tokens in | Tokens out | Cost per change | Time per change |
+|---|---|---|---|---|
+| Assistant | 15,798 | 4,041 | $0.0035 | 23 seconds |
+| AI review | 6,890 | 407 | $0.0008 | 3 seconds |
+
+The practice round cost $0.078 in total. At these figures, scoring the 20 changes three times costs **about $0.26**. Steve hasn't approved that figure yet.
+
 ## Issues
 
 In order. Each one waits for the one before it.
@@ -128,14 +137,14 @@ In order. Each one waits for the one before it.
 - **Check yourself:** Why does a hidden test have to pass before the change?
 
 ### R-03 · Rules and test runs, without AI
-**Status:** Built, not merged · core tier · [ADR 0021](../adr/0021-test-runs-and-rules.md) · checker in `src/delivery_assurance/change_check/`, scoring in `experiment/score.py`, [practice results](../../experiment/practice/results/r-03.txt)
+**Status:** Merged into `revised` · core tier · [ADR 0021](../adr/0021-test-runs-and-rules.md) · checker in `src/delivery_assurance/change_check/`, scoring in `experiment/score.py`, [practice results](../../experiment/practice/results/r-03.txt)
 - **Learn:** Tying a result to an exact version of the code, and measuring whether a test can fail.
 - **Do:** Run tests in the container, generate small bugs, apply the verdict rules, and score the existing tests on the practice changes.
 - **Done when:** each verdict can be produced from made-up inputs in a test, and a run that times out gives `CAN'T TELL`.
 - **Check yourself:** Why is a timeout not `NOT READY`?
 
 ### R-04 · The assistant and the AI review
-**Status:** Not started · core tier
+**Status:** Built, not merged · core tier · [ADR 0022](../adr/0022-assistant-and-ai-review.md) · paid runs in `experiment/compare.py`, [practice results](../../experiment/practice/results/r-04-round-1.txt), frozen in `tests/test_frozen.py`
 - **Learn:** Letting AI produce evidence without letting it decide.
 - **Do:** Find promises at risk, write tests, and connect both to the rules. Add the one-prompt AI review. Tune on the practice changes only, then freeze the prompts and model.
 - **Done when:** all three methods run on the practice changes, a test proves that no answer, hidden test, recorded result or `experiment/GAPS.md` reaches a prompt, and the measured cost is in this plan.

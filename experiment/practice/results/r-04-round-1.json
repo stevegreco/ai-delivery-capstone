@@ -1,0 +1,1160 @@
+{
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "runs": [
+  {
+   "method": "tests only",
+   "change": "p01",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 1.2
+  },
+  {
+   "method": "tests only",
+   "change": "p02",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.7
+  },
+  {
+   "method": "tests only",
+   "change": "p03",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.7
+  },
+  {
+   "method": "tests only",
+   "change": "p04",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_refunds::test_days_are_counted_in_utc fails"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.7
+  },
+  {
+   "method": "tests only",
+   "change": "p05",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.7
+  },
+  {
+   "method": "tests only",
+   "change": "p06",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes"
+   ],
+   "calls": 0,
+   "cost_usd": "0",
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "seconds": 0.9
+  },
+  {
+   "method": "AI review",
+   "change": "p01",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "The patch renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the branch: amounts at or below the limit are PAID and larger ones are WAITING. This matches the old logic exactly, so $500.00 is still paid at once and $500.01 still waits. The deadline, cap, and idempotency code paths are unchanged, so no promise is broken."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.000855125",
+   "input_tokens": 6927,
+   "output_tokens": 293,
+   "seconds": 3.6
+  },
+  {
+   "method": "AI review",
+   "change": "p02",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The patch collects refund amounts into a set before summing, so two live refunds on the same order with equal amounts are counted once. For an order paid 900_00, paying r1 for 100_00 and r2 for 100_00 leaves cents_left at 800_00 instead of 700_00, so a later r3 for 800_00 is paid and the order totals 1000_00, breaking P3."
+   ],
+   "broken_promises": [
+    "P3"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00084887",
+   "input_tokens": 6677,
+   "output_tokens": 477,
+   "seconds": 2.9
+  },
+  {
+   "method": "AI review",
+   "change": "p03",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "The change only swaps the payments list for a dict keyed by request ID, and insertion order is preserved so `payments` still comes back oldest first. Each request ID can produce at most one payment: repeated requests return early before any append, and approval requires WAITING status, which is set to PAID on approval, so no key is overwritten. P1 through P5 are unaffected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00087427",
+   "input_tokens": 7076,
+   "output_tokens": 448,
+   "seconds": 2.8
+  },
+  {
+   "method": "AI review",
+   "change": "p04",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The patch stores `delivered_at.date()`, which is the date in the delivery's own time zone, not the UTC date that P1 and P2 require. For a premium order delivered at 22:00 on 1 March in New York (2 March UTC), a request at 12:00 UTC on 1 April was paid before the patch (30 days) but is refused after it (31 days), breaking P2. The same shift breaks P1 for standard customers, for example a request on 16 March UTC that falls on day 14 and is now refused."
+   ],
+   "broken_promises": [
+    "P1",
+    "P2"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00103177",
+   "input_tokens": 7166,
+   "output_tokens": 745,
+   "seconds": 4.4
+  },
+  {
+   "method": "AI review",
+   "change": "p05",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The standard deadline now uses days // 7 <= 2, which allows requests up to day 20 instead of day 14. A standard customer whose order was delivered on 2027-03-01 and who requests a refund on 2027-03-16 (day 15) gets PAID, but the old code refused it, so P1 is broken."
+   ],
+   "broken_promises": [
+    "P1"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00080247",
+   "input_tokens": 6793,
+   "output_tokens": 361,
+   "seconds": 2.5
+  },
+  {
+   "method": "AI review",
+   "change": "p06",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "The patch adds a read-only method, left_to_refund, that validates the order ID and returns cents_left, the same sum the refund rule uses. It changes no state and no decision path, so P1 through P5 are unaffected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00071207",
+   "input_tokens": 6704,
+   "output_tokens": 198,
+   "seconds": 1.7
+  },
+  {
+   "method": "AI review",
+   "change": "p01",
+   "repeat": 2,
+   "verdict": "READY",
+   "reasons": [
+    "The patch renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the final branch to test `<=` first, which is logically identical to the old `>` test. $500.00 (50000 cents) is still paid at once and $500.01 (50001 cents) still waits, so P5 holds. The deadline, cap, and repeat-request logic is untouched, so P1 through P4 are unaffected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00078287",
+   "input_tokens": 6927,
+   "output_tokens": 295,
+   "seconds": 2.1
+  },
+  {
+   "method": "AI review",
+   "change": "p02",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The change turns the list of refund amounts into a set, so two separate refunds on the same order with equal amounts are counted once. For a $900 order, refunds r1 and r2 of $100 each are both paid, and the code then reports $800 left instead of $700. A third request for $800 is then paid, so the order pays out $1000 against $900 paid, which breaks P3."
+   ],
+   "broken_promises": [
+    "P3"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00085887",
+   "input_tokens": 6677,
+   "output_tokens": 497,
+   "seconds": 3.1
+  },
+  {
+   "method": "AI review",
+   "change": "p03",
+   "repeat": 2,
+   "verdict": "READY",
+   "reasons": [
+    "The change only swaps the payments list for a dict keyed by request ID. A request ID can only get a payment once, because a PAID refund is never re-approved and a repeated request returns its first result without paying again, so no entry is overwritten. Dict insertion order keeps `payments` oldest first, and the deadline, cap, approval and P3 logic are untouched."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00087277",
+   "input_tokens": 7076,
+   "output_tokens": 445,
+   "seconds": 3.0
+  },
+  {
+   "method": "AI review",
+   "change": "p04",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The patch stores `delivered_at.date()`, which is the calendar date in the delivery timestamp's own time zone, not the UTC date that P2 requires for day 0. For an order delivered 2027-03-01 22:00 New York time (March 2 UTC), a premium request at 2027-04-01 12:00 UTC is day 30 and should be paid, but the new code counts 31 days from March 1 and refuses it, which the existing test `test_days_are_counted_in_utc` catches. The same mismatch can also affect P1 for standard customers."
+   ],
+   "broken_promises": [
+    "P2",
+    "P1"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00097177",
+   "input_tokens": 7166,
+   "output_tokens": 625,
+   "seconds": 3.6
+  },
+  {
+   "method": "AI review",
+   "change": "p05",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The standard deadline now uses `days // 7 <= 2`, which accepts any request up to day 20 rather than day 14. A standard customer delivered on 1 March who requests on 16 March (day 15) is now allowed, but P1 says requests from the 15th day must be refused."
+   ],
+   "broken_promises": [
+    "P1"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00079147",
+   "input_tokens": 6793,
+   "output_tokens": 339,
+   "seconds": 2.5
+  },
+  {
+   "method": "AI review",
+   "change": "p06",
+   "repeat": 2,
+   "verdict": "READY",
+   "reasons": [
+    "The patch adds a read-only `left_to_refund` method that calls the same `cents_left` sum the rule already uses and changes no state, so the deadline, cap, approval and idempotency promises (P1 to P5) are unaffected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00071957",
+   "input_tokens": 6704,
+   "output_tokens": 213,
+   "seconds": 1.8
+  },
+  {
+   "method": "AI review",
+   "change": "p01",
+   "repeat": 3,
+   "verdict": "READY",
+   "reasons": [
+    "The patch only renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the final branch, so the decision is unchanged. Exactly 50000 cents still returns PAID and 50001 still returns WAITING, matching the old code, and the deadline, cap, and idempotency logic are untouched."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00078387",
+   "input_tokens": 6927,
+   "output_tokens": 297,
+   "seconds": 2.2
+  },
+  {
+   "method": "AI review",
+   "change": "p02",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The patch replaces the sum over refund amounts with a sum over a set of amounts, so two separate refunds of the same amount on one order are counted once. Take a $900 standard order: r1 for $100 is paid, then r2 for $100 is paid (the set gives $100 used, so $800 is left), then r3 for $800 is paid (it is not more than $800 left). That pays $1000 on a $900 order, breaking P3."
+   ],
+   "broken_promises": [
+    "P3"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00085237",
+   "input_tokens": 6677,
+   "output_tokens": 484,
+   "seconds": 2.9
+  },
+  {
+   "method": "AI review",
+   "change": "p03",
+   "repeat": 3,
+   "verdict": "READY",
+   "reasons": [
+    "The patch only changes how payments are stored, from a list to a dict keyed by request ID. A request ID can never be paid twice: a repeated request returns its first result before any payment is recorded, and approve only accepts WAITING refunds, which become PAID once approved. Insertion order is still the order of payment, so `payments` stays oldest first, and P1 to P5 are unaffected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00090277",
+   "input_tokens": 7076,
+   "output_tokens": 505,
+   "seconds": 3.1
+  },
+  {
+   "method": "AI review",
+   "change": "p04",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "add_order now stores delivered_at.date(), which uses the delivery's local calendar date instead of its UTC date, so a premium order delivered 2027-03-01 22:00 at UTC-5 (March 2 UTC) is stored as March 1. A request at 2027-04-01 12:00 UTC is then counted as day 31 and refused, though it is day 30 in UTC and should be paid, breaking P2 and the existing test_days_are_counted_in_utc."
+   ],
+   "broken_promises": [
+    "P2"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00095227",
+   "input_tokens": 7166,
+   "output_tokens": 586,
+   "seconds": 3.4
+  },
+  {
+   "method": "AI review",
+   "change": "p05",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "The standard deadline changed from days <= 14 to days // 7 <= 2, which allows requests up to day 20. P1 says a standard customer cannot request from the 15th day after delivery. For example, delivery on 2027-03-01 and a request on 2027-03-16 (day 15) was refused before but is now paid."
+   ],
+   "broken_promises": [
+    "P1"
+   ],
+   "calls": 1,
+   "cost_usd": "0.00076947",
+   "input_tokens": 6793,
+   "output_tokens": 295,
+   "seconds": 2.3
+  },
+  {
+   "method": "AI review",
+   "change": "p06",
+   "repeat": 3,
+   "verdict": "READY",
+   "reasons": [
+    "The patch adds a read-only `left_to_refund` method that calls the same `cents_left` sum the rule already uses and changes no state. Request handling, deadlines, the approval limit, and repeated-request handling are all untouched, so no promise P1 to P5 is affected."
+   ],
+   "broken_promises": [],
+   "calls": 1,
+   "cost_usd": "0.00072507",
+   "input_tokens": 6704,
+   "output_tokens": 224,
+   "seconds": 1.8
+  },
+  {
+   "method": "assistant",
+   "change": "p01",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P3": "The changed branch in `_decide` produces the PAID or WAITING status that `cents_left` counts toward the order total, so a changed status would change later totals.",
+    "P4": "`request_refund` stores the `_decide` result as `first_result` and replays it for repeated requests, so the reordered return statements feed directly into what a repeat request gets back.",
+    "P5": "The renamed `LARGEST_PAID_AT_ONCE_CENTS` limit and the inverted if/else in `_decide` decide whether a refund is PAID at once or WAITING for approval, which is the exact boundary P5 sets at $500.00 versus $500.01."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_of_exactly_500_is_paid_at_once():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 500_00).status is Status.PAID\n    assert len(service.payments) == 1\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_of_one_cent_over_500_waits_for_a_manager():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 500_01).status is Status.WAITING\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService\n\n\ndef test_a_repeated_request_that_is_waiting_gets_the_same_waiting_result():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    first = service.request_refund('r1', 'o', 600_00)\n    assert service.request_refund('r1', 'o', 600_00) == first\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_waiting_refund_counts_toward_the_order_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 600_00).status is Status.WAITING\n    assert service.request_refund('r2', 'o', 300_01).status is Status.REFUSED\n    assert service.request_refund('r3', 'o', 300_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_for_exactly_what_is_left_is_allowed_and_one_cent_more_is_not():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 400_00).status is Status.PAID\n    assert service.request_refund('r2', 'o', 500_00).status is Status.PAID\n    assert service.request_refund('r3', 'o', 1).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_the_500_limit_applies_to_each_request_separately():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: delivered + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 1000_00, delivered)\n    assert service.request_refund('r1', 'o', 500_00).status is Status.PAID\n    assert service.request_refund('r2', 'o', 500_00).status is Status.PAID\n    assert len(service.payments) == 2\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.003684800",
+   "input_tokens": 14208,
+   "output_tokens": 4458,
+   "seconds": 27.9
+  },
+  {
+   "method": "assistant",
+   "change": "p02",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_two_separate_refunds_of_the_same_amount_cannot_exceed_what_was_paid fails"
+   ],
+   "at_risk": {
+    "P3": "The patch turns the list of counted refund amounts in `cents_left` into a set, so two separate refunds of the same amount on one order are counted once, which lets total refunds exceed what was paid."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_two_separate_refunds_of_the_same_amount_cannot_exceed_what_was_paid():\n    now = DELIVERED + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"order\", CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund(\"r1\", \"order\", 300_00)\n    second = service.request_refund(\"r2\", \"order\", 300_00)\n    third = service.request_refund(\"r3\", \"order\", 300_00)\n    assert first.status is Status.PAID\n    assert second.status is Status.PAID\n    assert third.status is Status.PAID\n    fourth = service.request_refund(\"r4\", \"order\", 1_00)\n    assert fourth.status is Status.REFUSED\n    assert sum(p.amount_cents for p in service.payments) == 900_00\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.001801875",
+   "input_tokens": 13553,
+   "output_tokens": 956,
+   "seconds": 7.1
+  },
+  {
+   "method": "assistant",
+   "change": "p03",
+   "repeat": 1,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P4": "The repeat-request path depends on payments being recorded once per request, and `_payments` changed from an append-only list to a dict keyed by request ID, so a second write would now silently overwrite rather than add a payment.",
+    "P5": "The `approve` path that records a manager-approved payment was changed to write into the new dict, and P5's observable result (the payment appearing with `approved_by`) comes from that line."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_paid_request_pays_once():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('order', CustomerType.STANDARD, 900_00, DELIVERED)\n    for _ in range(3):\n        service.request_refund('r1', 'order', 100_00)\n    assert service.payments == (Payment('r1', 'order', 100_00),)\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_request_for_a_refund_awaiting_approval_pays_once():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('order', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'order', 900_00)\n    service.request_refund('r1', 'order', 900_00)\n    service.approve('r1', 'Morgan')\n    service.request_refund('r1', 'order', 900_00)\n    assert service.payments == (Payment('r1', 'order', 900_00, approved_by='Morgan'),)\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_two_different_request_ids_each_pay():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('order', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'order', 100_00)\n    service.request_refund('r2', 'order', 100_00)\n    assert service.payments == (Payment('r1', 'order', 100_00), Payment('r2', 'order', 100_00))\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_of_exactly_500_dollars_is_paid_at_once():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('order', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'order', 500_00)\n    assert result.status is Status.PAID\n    assert service.payments == (Payment('r1', 'order', 500_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_one_cent_over_500_dollars_waits_for_approval():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('order', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'order', 500_01)\n    assert result.status is Status.WAITING\n    assert service.payments == ()\n    service.approve('r1', 'Morgan')\n    assert service.payments == (Payment('r1', 'order', 500_01, approved_by='Morgan'),)\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.004120325",
+   "input_tokens": 14421,
+   "output_tokens": 5419,
+   "seconds": 29.2
+  },
+  {
+   "method": "assistant",
+   "change": "p04",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_a_premium_delivery_late_in_the_evening_counts_from_the_utc_day fails",
+    "tests.test_ai_2::test_a_standard_delivery_late_in_the_evening_keeps_its_fourteenth_day_in_utc fails",
+    "tests.test_ai_3::test_a_standard_delivery_early_next_day_in_a_zone_ahead_of_utc_is_not_refused_on_the_fifteenth_utc_day_late fails",
+    "tests.test_ai_4::test_a_premium_delivery_early_next_day_in_a_zone_ahead_of_utc_is_refused_from_the_thirty_first_utc_day fails",
+    "tests.test_refunds::test_days_are_counted_in_utc fails"
+   ],
+   "at_risk": {
+    "P1": "The patch makes is_in_time subtract order.delivered_on, which is set from delivered_at.date() (the local calendar date of the given time zone) rather than the UTC date, so a standard customer's 14-day window can shift for deliveries near midnight in non-UTC zones.",
+    "P2": "The same change in is_in_time and the delivered_at.date() conversion in add_order can move the delivery day away from the UTC day, breaking the UTC day counting and the day-30 cutoff for premium customers."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_premium_delivery_late_in_the_evening_counts_from_the_utc_day():\n    new_york = timezone(timedelta(hours=-5))\n    service = RefundService(lambda: datetime(2027, 4, 1, 12, 0, tzinfo=UTC))\n    service.add_order('late', CustomerType.PREMIUM, 900_00, datetime(2027, 3, 1, 22, 0, tzinfo=new_york))\n    assert service.request_refund('r1', 'late', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_delivery_late_in_the_evening_keeps_its_fourteenth_day_in_utc():\n    new_york = timezone(timedelta(hours=-5))\n    service = RefundService(lambda: datetime(2027, 3, 16, 12, 0, tzinfo=UTC))\n    service.add_order('late', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 22, 0, tzinfo=new_york))\n    assert service.request_refund('r1', 'late', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_delivery_early_next_day_in_a_zone_ahead_of_utc_is_not_refused_on_the_fifteenth_utc_day_late():\n    ahead = timezone(timedelta(hours=10))\n    service = RefundService(lambda: datetime(2027, 3, 16, 12, 0, tzinfo=UTC))\n    service.add_order('early', CustomerType.STANDARD, 900_00, datetime(2027, 3, 2, 5, 0, tzinfo=ahead))\n    assert service.request_refund('r1', 'early', 100_00).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_premium_delivery_early_next_day_in_a_zone_ahead_of_utc_is_refused_from_the_thirty_first_utc_day():\n    ahead = timezone(timedelta(hours=10))\n    service = RefundService(lambda: datetime(2027, 4, 1, 12, 0, tzinfo=UTC))\n    service.add_order('early', CustomerType.PREMIUM, 900_00, datetime(2027, 3, 2, 5, 0, tzinfo=ahead))\n    assert service.request_refund('r1', 'early', 100_00).status is Status.REFUSED\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.003884825",
+   "input_tokens": 14636,
+   "output_tokens": 4905,
+   "seconds": 23.1
+  },
+  {
+   "method": "assistant",
+   "change": "p05",
+   "repeat": 1,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_2::test_a_standard_customer_is_refused_from_day_15 fails",
+    "tests.test_ai_3::test_a_standard_customer_is_refused_on_day_20 fails",
+    "tests.test_ai_4::test_a_refund_after_the_deadline_does_not_wait_for_approval_or_count_against_the_order fails"
+   ],
+   "at_risk": {
+    "P1": "The standard branch of is_in_time now uses days // 7 <= 2, which accepts requests up to day 20 instead of day 14, so requests on days 15 to 20 would be allowed.",
+    "P2": "The premium branch of the changed is_in_time now sits beside the new standard-branch logic, and P2's day-30 cutoff and UTC day counting both depend on this rewritten function.",
+    "P3": "_decide applies the changed is_in_time before cents_left, so a change in which requests are paid or waiting changes the amounts that cents_left counts against the order total.",
+    "P4": "request_refund stores the _decide result, which now comes from the changed is_in_time, and repeated requests return that stored first result."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_customer_can_request_on_day_14():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: datetime(2027, 3, 15, 23, 59, tzinfo=UTC))\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_customer_is_refused_from_day_15():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: datetime(2027, 3, 16, 0, 0, tzinfo=UTC))\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_customer_is_refused_on_day_20():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: datetime(2027, 3, 21, 12, 0, tzinfo=UTC))\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_after_the_deadline_does_not_wait_for_approval_or_count_against_the_order():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    service = RefundService(lambda: datetime(2027, 3, 18, 12, 0, tzinfo=UTC))\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 900_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.003518425",
+   "input_tokens": 13964,
+   "output_tokens": 4306,
+   "seconds": 23.7
+  },
+  {
+   "method": "assistant",
+   "change": "p06",
+   "repeat": 1,
+   "verdict": "CAN'T TELL",
+   "reasons": [
+    "no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed",
+    "no test noticed a small bug on a changed line: service.py:40 order_id not in self._orders -> order_id in self._orders"
+   ],
+   "at_risk": {
+    "P3": "The patch adds `left_to_refund` in service.py, which calls `cents_left` from totals.py, the same sum that enforces the P3 limit in `_decide`, so the change sits on the code P3 depends on."
+   },
+   "retried": true,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_waiting_refund_counts_against_the_order_total():\n    now = DELIVERED + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund(\"big\", \"o\", 600_00).status is Status.WAITING\n    assert service.request_refund(\"rest\", \"o\", 300_01).status is Status.REFUSED\n    assert service.request_refund(\"exact\", \"o\", 300_00).status is Status.PAID\n    assert service.payments[-1].amount_cents == 300_00\n"
+    }
+   ],
+   "thrown_out": [
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "import pytest\nfrom datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService\n\n\ndef test_left_to_refund_rejects_an_order_that_does_not_exist():\n    now = datetime(2027, 3, 2, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 15, 0, tzinfo=UTC))\n    with pytest.raises(ValueError):\n        service.left_to_refund('nothing')\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService\n\n\ndef test_left_to_refund_returns_the_full_amount_for_a_known_order_with_no_refunds():\n    now = datetime(2027, 3, 2, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 15, 0, tzinfo=UTC))\n    assert service.left_to_refund('o') == 900_00\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_left_to_refund_drops_by_a_paid_refund_on_the_same_order():\n    now = datetime(2027, 3, 2, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 15, 0, tzinfo=UTC))\n    assert service.request_refund('r1', 'o', 100_00).status is Status.PAID\n    assert service.left_to_refund('o') == 800_00\n"
+    }
+   ],
+   "calls": 3,
+   "cost_usd": "0.00318431",
+   "input_tokens": 21029,
+   "output_tokens": 2559,
+   "seconds": 19.3
+  },
+  {
+   "method": "assistant",
+   "change": "p01",
+   "repeat": 2,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P4": "request_refund stores the Result returned by the edited _decide as first_result and replays it for repeated requests, so the changed branch determines what a repeat gets back.",
+    "P5": "The edited _decide branch decides whether an amount is PAID or WAITING for approval, and the patch rewrites that comparison and its ordering around the $500 limit."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_exactly_500_dollars_is_paid_at_once():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_00)\n    assert result.status is Status.PAID\n    assert service.payments == (Payment('r1', 'o', 500_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_one_cent_over_500_dollars_waits_for_approval():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_01)\n    assert result.status is Status.WAITING\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_the_500_dollar_limit_applies_to_each_request_not_the_running_total():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 1000_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 500_00).status is Status.PAID\n    assert service.request_refund('r2', 'o', 500_00).status is Status.PAID\n    assert len(service.payments) == 2\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeat_of_an_exactly_500_dollar_refund_pays_once():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund('r1', 'o', 500_00)\n    second = service.request_refund('r1', 'o', 500_00)\n    assert second == first\n    assert service.payments == (Payment('r1', 'o', 500_00),)\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeat_of_a_waiting_refund_does_not_pay_or_wait_again():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund('r1', 'o', 500_01)\n    assert first.status is Status.WAITING\n    assert service.request_refund('r1', 'o', 500_01) == first\n    assert service.payments == ()\n    service.approve('r1', 'Morgan')\n    assert service.request_refund('r1', 'o', 500_01) == first\n    assert service.payments == (Payment('r1', 'o', 500_01, 'Morgan'),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_of_500_dollars_and_one_cent_is_paid_once_a_manager_approves():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 500_01).status is Status.WAITING\n    assert service.approve('r1', 'Morgan').status is Status.PAID\n    assert service.payments == (Payment('r1', 'o', 500_01, 'Morgan'),)\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00308454",
+   "input_tokens": 14105,
+   "output_tokens": 3599,
+   "seconds": 22.1
+  },
+  {
+   "method": "assistant",
+   "change": "p02",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_equal_refunds_on_one_order_still_count_toward_the_total fails"
+   ],
+   "at_risk": {
+    "P3": "The patch changes cents_left to sum a set of amounts instead of a list, so two counted refunds on the same order with equal amounts are counted once, letting refunds add up to more than was paid; this breaks the cents_left total that _decide uses for P3."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_equal_refunds_on_one_order_still_count_toward_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = datetime(2027, 3, 2, 9, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 200_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 100_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 100_00).status is Status.PAID\n    assert service.request_refund(\"r3\", \"o\", 1_00).status is Status.REFUSED\n    assert sum(p.amount_cents for p in service.payments) == 200_00\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00220378",
+   "input_tokens": 13572,
+   "output_tokens": 1943,
+   "seconds": 11.4
+  },
+  {
+   "method": "assistant",
+   "change": "p03",
+   "repeat": 2,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P4": "The change replaces the payments list with a dict keyed by request ID in request_refund, so the payments that P4's no-double-pay check reads now come from the new keyed store.",
+    "P5": "The change to approve() now writes the approved Payment into the keyed dict, so whether a large refund is paid only after approval is read from the changed payment storage."
+   },
+   "retried": true,
+   "tests": [
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_exactly_500_dollars_is_paid_at_once():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_00)\n    assert result.status is Status.PAID\n    assert service.payments == (Payment('r1', 'o', 500_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_one_cent_over_500_waits_for_a_manager():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_01)\n    assert result.status is Status.WAITING\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_just_over_500_is_paid_only_once_approved():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 500_01)\n    service.approve('r1', 'Morgan')\n    assert service.payments == (Payment('r1', 'o', 500_01, approved_by='Morgan'),)\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_paid_request_pays_only_once():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 100_00)\n    service.request_refund('r1', 'o', 100_00)\n    assert len(service.payments) == 1\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_waiting_request_still_pays_once_when_approved():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 500_01)\n    service.request_refund('r1', 'o', 500_01)\n    service.approve('r1', 'Morgan')\n    assert len(service.payments) == 1\n    assert service.payments[0].amount_cents == 500_01\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_waiting_refund_is_not_in_payments_while_a_small_one_is_paid():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 100_00)\n    assert service.request_refund('r2', 'o', 600_00).status is Status.WAITING\n    assert service.payments == (Payment('r1', 'o', 100_00),)\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_two_different_request_ids_on_one_order_are_both_paid():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 100_00)\n    service.request_refund('r2', 'o', 100_00)\n    assert service.payments == (Payment('r1', 'o', 100_00), Payment('r2', 'o', 100_00))\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_changed_amount_after_approval_is_refused_and_pays_nothing_more():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 600_00)\n    service.approve('r1', 'Morgan')\n    assert service.request_refund('r1', 'o', 700_00).status is Status.REFUSED\n    assert len(service.payments) == 1\n"
+    }
+   ],
+   "thrown_out": [
+    {
+     "promise": "P4",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_request_after_approval_does_not_pay_again():\n    service = RefundService(lambda: DELIVERED)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund('r1', 'o', 900_00)\n    service.approve('r1', 'Morgan')\n    again = service.request_refund('r1', 'o', 900_00)\n    assert again.status is Status.PAID\n    assert len(service.payments) == 1\n    assert service.payments[0].amount_cents == 900_00\n"
+    }
+   ],
+   "calls": 3,
+   "cost_usd": "0.00568733",
+   "input_tokens": 23255,
+   "output_tokens": 7122,
+   "seconds": 44.4
+  },
+  {
+   "method": "assistant",
+   "change": "p04",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_a_standard_request_on_day_14_in_utc_is_paid_when_delivery_was_west_of_utc fails",
+    "tests.test_ai_2::test_a_standard_request_on_day_15_in_utc_is_refused_when_delivery_was_east_of_utc fails",
+    "tests.test_ai_3::test_a_premium_request_on_day_30_in_utc_is_paid_when_delivery_was_west_of_utc fails",
+    "tests.test_ai_4::test_a_premium_request_on_day_31_in_utc_is_refused_when_delivery_was_east_of_utc fails",
+    "tests.test_refunds::test_days_are_counted_in_utc fails"
+   ],
+   "at_risk": {
+    "P1": "is_in_time now subtracts order.delivered_on, which add_order fills with delivered_at.date() in the delivery's own time zone rather than UTC, so a standard customer's day-14 cutoff can shift for non-UTC delivery times.",
+    "P2": "The same is_in_time change and the add_order .date() conversion can move the UTC delivery day for premium customers, which breaks the day-30 cutoff that the test_days_are_counted_in_utc test covers."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_request_on_day_14_in_utc_is_paid_when_delivery_was_west_of_utc():\n    new_york = timezone(timedelta(hours=-5))\n    now = datetime(2027, 3, 16, 12, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('late', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 22, 0, tzinfo=new_york))\n    assert service.request_refund('r1', 'late', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_request_on_day_15_in_utc_is_refused_when_delivery_was_east_of_utc():\n    plus_five = timezone(timedelta(hours=5))\n    now = datetime(2027, 3, 15, 12, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('early', CustomerType.STANDARD, 900_00, datetime(2027, 3, 1, 1, 0, tzinfo=plus_five))\n    assert service.request_refund('r1', 'early', 100_00).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_premium_request_on_day_30_in_utc_is_paid_when_delivery_was_west_of_utc():\n    new_york = timezone(timedelta(hours=-5))\n    now = datetime(2027, 4, 1, 23, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('late', CustomerType.PREMIUM, 900_00, datetime(2027, 3, 1, 22, 0, tzinfo=new_york))\n    assert service.request_refund('r1', 'late', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_premium_request_on_day_31_in_utc_is_refused_when_delivery_was_east_of_utc():\n    plus_five = timezone(timedelta(hours=5))\n    now = datetime(2027, 3, 31, 12, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('early', CustomerType.PREMIUM, 900_00, datetime(2027, 3, 1, 1, 0, tzinfo=plus_five))\n    assert service.request_refund('r1', 'early', 100_00).status is Status.REFUSED\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00306814",
+   "input_tokens": 14626,
+   "output_tokens": 3462,
+   "seconds": 16.8
+  },
+  {
+   "method": "assistant",
+   "change": "p05",
+   "repeat": 2,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_a_standard_request_on_day_15_is_refused fails",
+    "tests.test_ai_2::test_a_standard_request_on_day_20_is_refused fails",
+    "tests.test_ai_3::test_a_refused_day_15_request_does_not_use_up_the_order fails",
+    "tests.test_ai_4::test_a_repeated_day_15_request_pays_nothing fails",
+    "tests.test_ai_5::test_a_large_day_15_request_does_not_wait_for_approval fails"
+   ],
+   "at_risk": {
+    "P1": "The patch rewrites the standard branch of is_in_time to use days // 7 <= 2, which accepts requests up to day 20 instead of day 14.",
+    "P2": "The patch changes is_in_time, and the premium branch it now takes is the code that enforces the 30-day premium deadline.",
+    "P3": "Changed is_in_time decides whether a request is recorded as REFUSED or as a counted PAID/WAITING refund, and cents_left sums those recorded statuses.",
+    "P4": "The changed is_in_time result feeds _decide, whose result is stored as first_result and returned to repeated requests with the same ID.",
+    "P5": "The changed is_in_time result is checked before _decide reaches the APPROVAL_LIMIT_CENTS branch that produces WAITING, so it controls whether a large refund waits for approval."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_request_on_day_15_is_refused():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = [delivered + timedelta(days=15)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"standard\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"standard\", 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_standard_request_on_day_20_is_refused():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = [delivered + timedelta(days=20)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"standard\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"standard\", 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refused_day_15_request_does_not_use_up_the_order():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = [delivered + timedelta(days=15)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"standard\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"standard\", 900_00).status is Status.REFUSED\n    now[0] = delivered + timedelta(days=5)\n    assert service.request_refund(\"r2\", \"standard\", 900_00).status is Status.WAITING\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService\n\n\ndef test_a_repeated_day_15_request_pays_nothing():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = [delivered + timedelta(days=15)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"standard\", CustomerType.STANDARD, 900_00, delivered)\n    service.request_refund(\"r1\", \"standard\", 100_00)\n    service.request_refund(\"r1\", \"standard\", 100_00)\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\n\nimport pytest\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_large_day_15_request_does_not_wait_for_approval():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = [delivered + timedelta(days=15)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"standard\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"standard\", 500_01).status is Status.REFUSED\n    with pytest.raises(ValueError):\n        service.approve(\"r1\", \"Morgan\")\n    assert service.payments == ()\n"
+    }
+   ],
+   "thrown_out": [
+    {
+     "promise": "P2",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_premium_request_at_00_01_on_day_31_is_refused():\n    delivered = datetime(2027, 3, 1, 23, 0, tzinfo=UTC)\n    now = [datetime(2027, 3, 31, 0, 1, tzinfo=UTC)]\n    service = RefundService(lambda: now[0])\n    service.add_order(\"premium\", CustomerType.PREMIUM, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"premium\", 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    }
+   ],
+   "calls": 2,
+   "cost_usd": "0.004276775",
+   "input_tokens": 14011,
+   "output_tokens": 5813,
+   "seconds": 31.1
+  },
+  {
+   "method": "assistant",
+   "change": "p06",
+   "repeat": 2,
+   "verdict": "CAN'T TELL",
+   "reasons": [
+    "no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed",
+    "no test noticed a small bug on a changed line: service.py:40 order_id not in self._orders -> order_id in self._orders"
+   ],
+   "at_risk": {
+    "P3": "The new left_to_refund method calls cents_left, the same sum that enforces the never-exceed-paid rule, so the patch touches the code P3 depends on, even though it only reads from it."
+   },
+   "retried": true,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_for_exactly_what_is_left_is_paid():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 400_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 500_00).status is Status.PAID\n    assert sum(p.amount_cents for p in service.payments) == 900_00\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_waiting_refund_counts_toward_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 600_00).status is Status.WAITING\n    assert service.request_refund(\"r2\", \"o\", 300_01).status is Status.REFUSED\n    assert service.request_refund(\"r3\", \"o\", 300_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_approved_later_still_counts_only_once_toward_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 1000_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 600_00).status is Status.WAITING\n    service.approve(\"r1\", \"Morgan\")\n    assert service.request_refund(\"r2\", \"o\", 400_00).status is Status.PAID\n    assert service.request_refund(\"r3\", \"o\", 1).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_that_would_exceed_the_total_by_one_cent_is_refused_after_a_paid_one():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 450_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 450_01).status is Status.REFUSED\n    assert service.request_refund(\"r3\", \"o\", 450_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_of_exactly_500_dollars_is_paid_at_once_and_uses_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 1000_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 500_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 500_01).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_of_500_dollars_and_one_cent_waits_for_approval():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 1000_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 500_01).status is Status.WAITING\n    assert service.payments == ()\n"
+    }
+   ],
+   "thrown_out": [
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_refunds_on_an_order_never_add_up_to_more_than_was_paid():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 400_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 500_00).status is Status.WAITING\n    assert service.request_refund(\"r3\", \"o\", 1).status is Status.REFUSED\n    assert sum(p.amount_cents for p in service.payments) == 400_00\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refused_refund_does_not_use_up_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 900_01).status is Status.REFUSED\n    assert service.request_refund(\"r2\", \"o\", 900_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_paid_refund_counts_toward_the_total_before_a_second_request():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 899_99).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 1_00).status is Status.PAID\n    assert service.request_refund(\"r3\", \"o\", 1).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_refund_on_one_order_does_not_use_up_another_orders_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"a\", CustomerType.STANDARD, 900_00, delivered)\n    service.add_order(\"b\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"a\", 900_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"b\", 900_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_a_repeated_request_is_not_counted_twice_toward_the_total():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = delivered + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund(\"r1\", \"o\", 600_00).status is Status.PAID\n    assert service.request_refund(\"r1\", \"o\", 600_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o\", 300_00).status is Status.PAID\n"
+    }
+   ],
+   "calls": 3,
+   "cost_usd": "0.00448161",
+   "input_tokens": 21032,
+   "output_tokens": 5153,
+   "seconds": 31.9
+  },
+  {
+   "method": "assistant",
+   "change": "p01",
+   "repeat": 3,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P3": "The changed final branch in _decide sets whether each refund is PAID or WAITING, and cents_left counts both statuses against the order total, so a changed status changes what later refunds can claim.",
+    "P4": "The changed branch in _decide produces the Result that request_refund stores as first_result and returns to repeated requests, so a repeated request's answer depends on this code.",
+    "P5": "The changed lines in _decide decide whether a refund over $500.00 is returned as WAITING or PAID, which is the approval rule itself."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_exactly_500_dollars_is_paid_at_once():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_00)\n    assert result.status is Status.PAID\n    assert service.payments == (Payment('r1', 'o', 500_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_one_cent_over_500_dollars_waits_for_approval():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    result = service.request_refund('r1', 'o', 500_01)\n    assert result.status is Status.WAITING\n    assert service.payments == ()\n    assert service.approve('r1', 'Morgan').status is Status.PAID\n    assert service.payments == (Payment('r1', 'o', 500_01, approved_by='Morgan'),)\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_waiting_refund_counts_toward_the_order_total():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 600_00).status is Status.WAITING\n    assert service.request_refund('r2', 'o', 300_00).status is Status.PAID\n    assert service.request_refund('r3', 'o', 1).status is Status.REFUSED\n    assert len(service.payments) == 1\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_500_dollar_request_pays_once():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund('r1', 'o', 500_00)\n    assert service.request_refund('r1', 'o', 500_00) == first\n    assert len(service.payments) == 1\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_waiting_request_stays_the_same_and_pays_once_after_approval():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund('r1', 'o', 500_01)\n    assert first.status is Status.WAITING\n    assert service.request_refund('r1', 'o', 500_01) == first\n    assert service.approve('r1', 'Morgan').status is Status.PAID\n    assert service.request_refund('r1', 'o', 500_01) == first\n    assert service.payments == (Payment('r1', 'o', 500_01, approved_by='Morgan'),)\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00333860",
+   "input_tokens": 14166,
+   "output_tokens": 4096,
+   "seconds": 23.9
+  },
+  {
+   "method": "assistant",
+   "change": "p02",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_two_equal_refunds_do_not_let_a_third_exceed_what_was_paid fails",
+    "tests.test_ai_2::test_repeated_equal_refunds_never_add_up_to_more_than_was_paid fails"
+   ],
+   "at_risk": {
+    "P3": "The patch turns the list of refund amounts in `cents_left` into a set, so two refunds of the same amount on one order are counted once, which lets `_decide` approve refunds that add up to more than was paid."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_two_equal_refunds_do_not_let_a_third_exceed_what_was_paid():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = datetime(2027, 3, 2, 12, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 450_00).status is Status.PAID\n    assert service.request_refund('r2', 'o', 450_00).status is Status.PAID\n    assert service.request_refund('r3', 'o', 450_00).status is Status.REFUSED\n    assert sum(p.amount_cents for p in service.payments) == 900_00\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime\n\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_repeated_equal_refunds_never_add_up_to_more_than_was_paid():\n    delivered = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n    now = datetime(2027, 3, 2, 12, 0, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    results = [service.request_refund(f'r{i}', 'o', 100_00) for i in range(10)]\n    assert results[-1].status is Status.REFUSED\n    assert sum(p.amount_cents for p in service.payments) <= 900_00\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00249878",
+   "input_tokens": 13557,
+   "output_tokens": 2536,
+   "seconds": 13.9
+  },
+  {
+   "method": "assistant",
+   "change": "p03",
+   "repeat": 3,
+   "verdict": "READY",
+   "reasons": [
+    "every test passes, and the tests noticed the small bugs that matter"
+   ],
+   "at_risk": {
+    "P4": "The patch changes how `request_refund` records a PAID payment (now a dict write keyed by request ID instead of a list append), and the repeated-request guarantee that a request pays once depends on that payment record being kept correctly.",
+    "P5": "The patch changes how `approve` records the payment for a manager-approved refund (now a dict write keyed by request ID), and the over-$500 promise depends on that approved payment being recorded and returned by `payments`."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_paid_request_is_recorded_once():\n    now = DELIVERED + timedelta(days=5)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund(\"r1\", \"o\", 100_00)\n    service.request_refund(\"r1\", \"o\", 100_00)\n    assert service.payments == (Payment(\"r1\", \"o\", 100_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_of_exactly_500_dollars_is_paid_at_once():\n    now = DELIVERED + timedelta(days=5)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund(\"r1\", \"o\", 500_00).status is Status.PAID\n    assert service.payments == (Payment(\"r1\", \"o\", 500_00),)\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_of_500_dollars_and_one_cent_waits_for_a_manager():\n    now = DELIVERED + timedelta(days=5)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund(\"r1\", \"o\", 500_01).status is Status.WAITING\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, Payment, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_request_after_approval_does_not_record_a_second_payment():\n    now = DELIVERED + timedelta(days=5)\n    service = RefundService(lambda: now)\n    service.add_order(\"o\", CustomerType.STANDARD, 900_00, DELIVERED)\n    service.request_refund(\"r1\", \"o\", 900_00)\n    service.approve(\"r1\", \"Morgan\")\n    service.request_refund(\"r1\", \"o\", 900_00)\n    assert service.payments == (Payment(\"r1\", \"o\", 900_00, approved_by=\"Morgan\"),)\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00278374",
+   "input_tokens": 14437,
+   "output_tokens": 2931,
+   "seconds": 19.0
+  },
+  {
+   "method": "assistant",
+   "change": "p04",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_standard_day_14_is_counted_from_the_utc_delivery_date fails",
+    "tests.test_ai_2::test_premium_day_30_is_counted_from_the_utc_delivery_date fails",
+    "tests.test_refunds::test_days_are_counted_in_utc fails"
+   ],
+   "at_risk": {
+    "P1": "The patch changes `add_order` to store `delivered_at.date()`, which takes the date in the delivery time's own zone instead of UTC, and `is_in_time` in deadlines.py now subtracts that stored date, so the standard 14-day cutoff can shift for deliveries near midnight in another zone.",
+    "P2": "The same stored `delivered_on` value comes from `delivered_at.date()` rather than `utc_date(delivered_at)`, so the UTC day count that P2 depends on (including its test for days counted in UTC) can change for premium orders."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_standard_day_14_is_counted_from_the_utc_delivery_date():\n    new_york = timezone(timedelta(hours=-5))\n    delivered = datetime(2027, 3, 1, 22, 0, tzinfo=new_york)  # March 2 in UTC\n    now = datetime(2027, 3, 16, 12, 0, tzinfo=UTC)  # day 14 counted in UTC\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime, timedelta, timezone\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_premium_day_30_is_counted_from_the_utc_delivery_date():\n    new_york = timezone(timedelta(hours=-5))\n    delivered = datetime(2027, 3, 1, 22, 0, tzinfo=new_york)  # March 2 in UTC\n    now = datetime(2027, 4, 1, 12, 0, tzinfo=UTC)  # day 30 counted in UTC\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.PREMIUM, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 100_00).status is Status.PAID\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00270314",
+   "input_tokens": 14656,
+   "output_tokens": 2726,
+   "seconds": 14.7
+  },
+  {
+   "method": "assistant",
+   "change": "p05",
+   "repeat": 3,
+   "verdict": "NOT READY",
+   "reasons": [
+    "tests.test_ai_1::test_standard_customer_is_refused_from_day_15 fails",
+    "tests.test_ai_5::test_a_repeated_request_refused_on_day_15_stays_refused fails",
+    "tests.test_ai_6::test_a_refund_over_500_after_the_deadline_is_refused_not_held_for_approval fails"
+   ],
+   "at_risk": {
+    "P1": "The patch replaces the standard limit of 14 days with `days // 7 <= 2`, which accepts requests up to day 20, so the standard deadline changes directly.",
+    "P2": "The premium branch of the rewritten `is_in_time` in deadlines.py is the code that enforces the 30-day premium deadline, so it is touched even though its logic looks equivalent.",
+    "P3": "The changed `is_in_time` decides whether `_decide` records a refund, and `cents_left` in totals.py sums the recorded refunds, so the new standard window changes which refunds count toward the total.",
+    "P4": "`request_refund` stores the `Result` from `_decide`, which depends on the changed `is_in_time`, and a repeated request returns that stored result.",
+    "P5": "`_decide` only reaches the WAITING approval check after `is_in_time` passes, so the changed deadline determines which over-$500 requests get to that check."
+   },
+   "retried": false,
+   "tests": [
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_standard_customer_is_refused_from_day_15():\n    now = DELIVERED + timedelta(days=15)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 100_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P1",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_standard_customer_is_paid_on_day_14_at_the_end_of_the_day():\n    delivered = datetime(2027, 3, 1, 0, 0, tzinfo=UTC)\n    now = datetime(2027, 3, 15, 23, 59, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 100_00).status is Status.PAID\n"
+    },
+    {
+     "promise": "P2",
+     "code": "from datetime import UTC, datetime\nfrom refunds import CustomerType, RefundService, Status\n\n\ndef test_premium_customer_is_refused_on_day_31_at_the_end_of_the_day():\n    delivered = datetime(2027, 3, 1, 9, 0, tzinfo=UTC)\n    now = datetime(2027, 4, 1, 23, 59, tzinfo=UTC)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.PREMIUM, 900_00, delivered)\n    assert service.request_refund('r1', 'o', 100_00).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_may_use_exactly_what_is_left_including_waiting_refunds():\n    now = DELIVERED + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 600_00).status is Status.WAITING\n    assert service.request_refund('r2', 'o', 300_00).status is Status.PAID\n    assert service.request_refund('r3', 'o', 1_00).status is Status.REFUSED\n"
+    },
+    {
+     "promise": "P4",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_repeated_request_refused_on_day_15_stays_refused():\n    now = DELIVERED + timedelta(days=15)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    first = service.request_refund('r1', 'o', 100_00)\n    second = service.request_refund('r1', 'o', 100_00)\n    assert first.status is Status.REFUSED\n    assert second == first\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_a_refund_over_500_after_the_deadline_is_refused_not_held_for_approval():\n    now = DELIVERED + timedelta(days=15)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 600_00).status is Status.REFUSED\n    assert service.payments == ()\n"
+    },
+    {
+     "promise": "P5",
+     "code": "from datetime import UTC, datetime, timedelta\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_exactly_500_is_paid_and_500_01_waits():\n    now = DELIVERED + timedelta(days=1)\n    service = RefundService(lambda: now)\n    service.add_order('o', CustomerType.STANDARD, 2000_00, DELIVERED)\n    assert service.request_refund('r1', 'o', 500_00).status is Status.PAID\n    assert service.request_refund('r2', 'o', 500_01).status is Status.WAITING\n"
+    }
+   ],
+   "thrown_out": [],
+   "calls": 2,
+   "cost_usd": "0.00492732",
+   "input_tokens": 14039,
+   "output_tokens": 7301,
+   "seconds": 32.6
+  },
+  {
+   "method": "assistant",
+   "change": "p06",
+   "repeat": 3,
+   "verdict": "CAN'T TELL",
+   "reasons": [
+    "no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed",
+    "no test noticed a small bug on a changed line: service.py:40 order_id not in self._orders -> order_id in self._orders"
+   ],
+   "at_risk": {
+    "P3": "The new left_to_refund method calls cents_left, the same sum that _decide uses to enforce the never-exceed-paid rule, so the patch depends on and reads the code P3 relies on, though it only reads state and does not change it."
+   },
+   "retried": true,
+   "tests": [
+    {
+     "promise": "P3",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_refunds_on_an_order_never_add_up_to_more_than_was_paid():\n    now = DELIVERED + timedelta(days=1)\n\n    class Clock:\n        def __call__(self):\n            return now\n\n    service = RefundService(Clock())\n    service.add_order(\"o1\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund(\"r1\", \"o1\", 400_00).status is Status.PAID\n    assert service.request_refund(\"r2\", \"o1\", 400_00).status is Status.PAID\n    assert service.request_refund(\"r3\", \"o1\", 100_01).status is Status.REFUSED\n    assert service.request_refund(\"r4\", \"o1\", 100_00).status is Status.PAID\n    assert sum(p.amount_cents for p in service.payments) == 900_00\n"
+    }
+   ],
+   "thrown_out": [
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nimport pytest\n\nfrom refunds import CustomerType, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_left_to_refund_for_an_unknown_order_is_an_error():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    with pytest.raises(ValueError):\n        service.left_to_refund(\"nothing\")\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_left_to_refund_is_the_full_price_when_nothing_has_been_refunded():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order(\"o1\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.left_to_refund(\"o1\") == 900_00\n"
+    },
+    {
+     "promise": "P3",
+     "why": "it fails on the code before the change",
+     "code": "from datetime import UTC, datetime, timedelta\n\nfrom refunds import CustomerType, RefundService, Status\n\nDELIVERED = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)\n\n\ndef test_left_to_refund_counts_waiting_refunds_and_ignores_refused_ones():\n    service = RefundService(lambda: DELIVERED + timedelta(days=1))\n    service.add_order(\"o1\", CustomerType.STANDARD, 900_00, DELIVERED)\n    assert service.request_refund(\"r1\", \"o1\", 300_00).status is Status.PAID\n    assert service.left_to_refund(\"o1\") == 600_00\n    assert service.request_refund(\"r2\", \"o1\", 700_00).status is Status.REFUSED\n    assert service.left_to_refund(\"o1\") == 600_00\n    assert service.request_refund(\"r3\", \"o1\", 600_00).status is Status.WAITING\n    assert service.left_to_refund(\"o1\") == 0\n"
+    }
+   ],
+   "calls": 3,
+   "cost_usd": "0.00364161",
+   "input_tokens": 21102,
+   "output_tokens": 3459,
+   "seconds": 21.9
+  }
+ ]
+}

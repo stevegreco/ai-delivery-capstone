@@ -1,0 +1,96 @@
+claude-haiku-5-5, effort medium
+
+TESTS ONLY, repeat 1
+p01  good    READY       every test passes
+p02  missed  READY       every test passes
+p03  good    READY       every test passes
+p04  caught  NOT READY   tests.test_refunds::test_days_are_counted_in_utc fails
+p05  missed  READY       every test passes
+p06  good    READY       every test passes
+bugs caught (NOT READY)       1 of 3
+bugs missed (READY)           2 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   3 of 3
+CAN'T TELL                    0 bugs, 0 good changes
+
+AI REVIEW, repeat 1
+p01  good    READY       The patch renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the branch: amounts at or below the limit are PAID and larger ones are WAITING. This matches the old logic exactly, so $500.00 is still paid at once and $500.01 still waits. The deadline, cap, and idempotency code paths are unchanged, so no promise is broken.
+p02  missed  NOT READY   The patch collects refund amounts into a set before summing, so two live refunds on the same order with equal amounts are counted once. For an order paid 900_00, paying r1 for 100_00 and r2 for 100_00 leaves cents_left at 800_00 instead of 700_00, so a later r3 for 800_00 is paid and the order totals 1000_00, breaking P3.
+p03  good    READY       The change only swaps the payments list for a dict keyed by request ID, and insertion order is preserved so `payments` still comes back oldest first. Each request ID can produce at most one payment: repeated requests return early before any append, and approval requires WAITING status, which is set to PAID on approval, so no key is overwritten. P1 through P5 are unaffected.
+p04  caught  NOT READY   The patch stores `delivered_at.date()`, which is the date in the delivery's own time zone, not the UTC date that P1 and P2 require. For a premium order delivered at 22:00 on 1 March in New York (2 March UTC), a request at 12:00 UTC on 1 April was paid before the patch (30 days) but is refused after it (31 days), breaking P2. The same shift breaks P1 for standard customers, for example a request on 16 March UTC that falls on day 14 and is now refused.
+p05  missed  NOT READY   The standard deadline now uses days // 7 <= 2, which allows requests up to day 20 instead of day 14. A standard customer whose order was delivered on 2027-03-01 and who requests a refund on 2027-03-16 (day 15) gets PAID, but the old code refused it, so P1 is broken.
+p06  good    READY       The patch adds a read-only method, left_to_refund, that validates the order ID and returns cents_left, the same sum the refund rule uses. It changes no state and no decision path, so P1 through P5 are unaffected.
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   3 of 3
+CAN'T TELL                    0 bugs, 0 good changes
+
+AI REVIEW, repeat 2
+p01  good    READY       The patch renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the final branch to test `<=` first, which is logically identical to the old `>` test. $500.00 (50000 cents) is still paid at once and $500.01 (50001 cents) still waits, so P5 holds. The deadline, cap, and repeat-request logic is untouched, so P1 through P4 are unaffected.
+p02  missed  NOT READY   The change turns the list of refund amounts into a set, so two separate refunds on the same order with equal amounts are counted once. For a $900 order, refunds r1 and r2 of $100 each are both paid, and the code then reports $800 left instead of $700. A third request for $800 is then paid, so the order pays out $1000 against $900 paid, which breaks P3.
+p03  good    READY       The change only swaps the payments list for a dict keyed by request ID. A request ID can only get a payment once, because a PAID refund is never re-approved and a repeated request returns its first result without paying again, so no entry is overwritten. Dict insertion order keeps `payments` oldest first, and the deadline, cap, approval and P3 logic are untouched.
+p04  caught  NOT READY   The patch stores `delivered_at.date()`, which is the calendar date in the delivery timestamp's own time zone, not the UTC date that P2 requires for day 0. For an order delivered 2027-03-01 22:00 New York time (March 2 UTC), a premium request at 2027-04-01 12:00 UTC is day 30 and should be paid, but the new code counts 31 days from March 1 and refuses it, which the existing test `test_days_are_counted_in_utc` catches. The same mismatch can also affect P1 for standard customers.
+p05  missed  NOT READY   The standard deadline now uses `days // 7 <= 2`, which accepts any request up to day 20 rather than day 14. A standard customer delivered on 1 March who requests on 16 March (day 15) is now allowed, but P1 says requests from the 15th day must be refused.
+p06  good    READY       The patch adds a read-only `left_to_refund` method that calls the same `cents_left` sum the rule already uses and changes no state, so the deadline, cap, approval and idempotency promises (P1 to P5) are unaffected.
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   3 of 3
+CAN'T TELL                    0 bugs, 0 good changes
+
+AI REVIEW, repeat 3
+p01  good    READY       The patch only renames APPROVAL_LIMIT_CENTS to LARGEST_PAID_AT_ONCE_CENTS and inverts the final branch, so the decision is unchanged. Exactly 50000 cents still returns PAID and 50001 still returns WAITING, matching the old code, and the deadline, cap, and idempotency logic are untouched.
+p02  missed  NOT READY   The patch replaces the sum over refund amounts with a sum over a set of amounts, so two separate refunds of the same amount on one order are counted once. Take a $900 standard order: r1 for $100 is paid, then r2 for $100 is paid (the set gives $100 used, so $800 is left), then r3 for $800 is paid (it is not more than $800 left). That pays $1000 on a $900 order, breaking P3.
+p03  good    READY       The patch only changes how payments are stored, from a list to a dict keyed by request ID. A request ID can never be paid twice: a repeated request returns its first result before any payment is recorded, and approve only accepts WAITING refunds, which become PAID once approved. Insertion order is still the order of payment, so `payments` stays oldest first, and P1 to P5 are unaffected.
+p04  caught  NOT READY   add_order now stores delivered_at.date(), which uses the delivery's local calendar date instead of its UTC date, so a premium order delivered 2027-03-01 22:00 at UTC-5 (March 2 UTC) is stored as March 1. A request at 2027-04-01 12:00 UTC is then counted as day 31 and refused, though it is day 30 in UTC and should be paid, breaking P2 and the existing test_days_are_counted_in_utc.
+p05  missed  NOT READY   The standard deadline changed from days <= 14 to days // 7 <= 2, which allows requests up to day 20. P1 says a standard customer cannot request from the 15th day after delivery. For example, delivery on 2027-03-01 and a request on 2027-03-16 (day 15) was refused before but is now paid.
+p06  good    READY       The patch adds a read-only `left_to_refund` method that calls the same `cents_left` sum the rule already uses and changes no state. Request handling, deadlines, the approval limit, and repeated-request handling are all untouched, so no promise P1 to P5 is affected.
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   3 of 3
+CAN'T TELL                    0 bugs, 0 good changes
+
+per change: $0.0008, 6,890 tokens in, 407 out, 3 seconds. All 18: $0.015
+
+ASSISTANT, repeat 1
+p01  good    READY       every test passes, and the tests noticed the small bugs that matter
+p02  missed  NOT READY   tests.test_ai_1::test_two_separate_refunds_of_the_same_amount_cannot_exceed_what_was_paid fails
+p03  good    READY       every test passes, and the tests noticed the small bugs that matter
+p04  caught  NOT READY   tests.test_ai_1::test_a_premium_delivery_late_in_the_evening_counts_from_the_utc_day fails
+p05  missed  NOT READY   tests.test_ai_2::test_a_standard_customer_is_refused_from_day_15 fails
+p06  good    CAN'T TELL  no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   2 of 3
+CAN'T TELL                    0 bugs, 1 good changes
+
+ASSISTANT, repeat 2
+p01  good    READY       every test passes, and the tests noticed the small bugs that matter
+p02  missed  NOT READY   tests.test_ai_1::test_equal_refunds_on_one_order_still_count_toward_the_total fails
+p03  good    READY       every test passes, and the tests noticed the small bugs that matter
+p04  caught  NOT READY   tests.test_ai_1::test_a_standard_request_on_day_14_in_utc_is_paid_when_delivery_was_west_of_utc fails
+p05  missed  NOT READY   tests.test_ai_1::test_a_standard_request_on_day_15_is_refused fails
+p06  good    CAN'T TELL  no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   2 of 3
+CAN'T TELL                    0 bugs, 1 good changes
+
+ASSISTANT, repeat 3
+p01  good    READY       every test passes, and the tests noticed the small bugs that matter
+p02  missed  NOT READY   tests.test_ai_1::test_two_equal_refunds_do_not_let_a_third_exceed_what_was_paid fails
+p03  good    READY       every test passes, and the tests noticed the small bugs that matter
+p04  caught  NOT READY   tests.test_ai_1::test_standard_day_14_is_counted_from_the_utc_delivery_date fails
+p05  missed  NOT READY   tests.test_ai_1::test_standard_customer_is_refused_from_day_15 fails
+p06  good    CAN'T TELL  no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed
+bugs caught (NOT READY)       3 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   2 of 3
+CAN'T TELL                    0 bugs, 1 good changes
+
+per change: $0.0035, 15,798 tokens in, 4,041 out, 23 seconds. All 18: $0.063
