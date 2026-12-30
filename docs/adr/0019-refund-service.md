@@ -1,6 +1,6 @@
 # ADR 0019: The refund service, its promises and its test gaps
 
-- **Status:** D1 to D3 decided by Steve, 2026-12-30. Text drafted by Claude, waiting for Steve's approval
+- **Status:** Accepted by Steve, 2026-12-30: D1 to D3 before the build, B1 to B4 (choices Claude made while building) and this text after it. Drafted by Claude
 - **Date:** 2026-12-30
 - **Decider:** Steve Greco
 - **Issue:** R-01 ([REVISED.md](../plan/REVISED.md))
@@ -23,7 +23,7 @@ The experiment plants bugs in a small service and measures who finds them. That 
 
 ## Choices made while building
 
-Claude made these, and Steve can change them.
+Claude made these, and Steve approved them.
 
 | # | Choice | Why |
 |---|---|---|

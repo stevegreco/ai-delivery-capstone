@@ -32,4 +32,4 @@ The supplied data describes software that doesn't exist. The app can check that 
 
 ## Amendment, 2026-12-29: the old app is removed first
 
-Steve decided to remove the old app from `revised` before R-01. The plan had left that until after R-05. The model adapter (`llm/`), its cost log and the decision records stay. The cost is that reusing any other part means copying it back from `capstone-one-app`.
+Steve decided to remove the old app from `revised` before R-01, and approved this text on 2026-12-30. The plan had left that until after R-05. The model adapter (`llm/`), its cost log and the decision records stay. The cost is that reusing any other part means copying it back from `capstone-one-app`.
