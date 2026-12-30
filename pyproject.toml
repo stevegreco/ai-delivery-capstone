@@ -21,5 +21,6 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "experiment/tests"]
+pythonpath = ["experiment"]  # so the tests can import `refunds`
 markers = ["live: makes a real, paid LLM call (opt-in: RUN_LIVE_LLM=1)"]

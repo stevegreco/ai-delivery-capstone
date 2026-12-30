@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). Nothing is built. R-01 is next.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 is built. R-02 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -112,7 +112,7 @@ Practice runs come on top. R-04 measures the real token use on the practice chan
 In order. Each one waits for the one before it.
 
 ### R-01 · The refund service, its promises and its tests
-**Status:** Not started · core tier
+**Status:** Built, not merged · core tier · [ADR 0019](../adr/0019-refund-service.md) · [promises](../../experiment/PROMISES.md), [gaps](../../experiment/GAPS.md)
 - **Learn:** Writing a promise precisely enough to test.
 - **Do:** Build the service, write down the five promises, and write existing tests with known gaps.
 - **Done when:** the tests pass, and the gaps are listed with the promise each one leaves open.
@@ -136,7 +136,7 @@ In order. Each one waits for the one before it.
 **Status:** Not started · core tier
 - **Learn:** Letting AI produce evidence without letting it decide.
 - **Do:** Find promises at risk, write tests, and connect both to the rules. Add the one-prompt AI review. Tune on the practice changes only, then freeze the prompts and model.
-- **Done when:** all three methods run on the practice changes, a test proves that no answer or hidden test reaches a prompt, and the measured cost is in this plan.
+- **Done when:** all three methods run on the practice changes, a test proves that no answer, hidden test or `experiment/GAPS.md` reaches a prompt, and the measured cost is in this plan.
 - **Check yourself:** What can go wrong if AI writes a test that agrees with the bug?
 
 ### R-05 · Score it and decide
