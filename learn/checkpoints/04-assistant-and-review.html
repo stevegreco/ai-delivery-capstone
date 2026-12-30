@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Assistant Checkpoint</title>
+<meta name="claude:search" content="Checkpoint lesson on letting AI produce evidence for a code change without letting it decide. Compares an assistant that writes tests with a one-prompt AI review. Covers decisions, results, gotchas and architect questions. One reading column in a teal lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>.gotcha{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:.9rem 1rem;margin-bottom:.8rem}.gotcha h3{margin-top:0}.gotcha .ev{color:var(--muted);font-size:.9rem}.gotcha p:last-child{margin:0}</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint · R-04 · Dec 30</div>
+  <h1>AI can supply the evidence without giving the verdict</h1>
+  <p class="lede">R-04 built the assistant, and the one-prompt AI review it has to beat. After reading this you can defend how AI-written tests earn the right to count, and say honestly how the two compare so far.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <p>There are now three ways to check a change. The first runs the existing tests. The second, the AI review, shows the change to the model once and takes its answer. The third is the assistant: AI names the promises at risk and writes tests for them, and the fixed rules from R-03 decide.</p>
+  <figure><div class="scroll"><svg viewBox="0 0 740 250" role="img" aria-label="AI names the promises at risk, then writes tests. Entry checks throw out tests that may not count. The rules judge the change with the tests that are left and give the verdict. If something fell short, the AI hears what and writes more tests once."><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="currentColor" stroke-opacity=".55"/></marker></defs><g font-family="IBM Plex Sans, sans-serif" fill="currentColor" font-size="13"><rect x="10" y="40" width="150" height="56" rx="6" fill="none" stroke="#b87414" stroke-width="1.6"/><text x="85.0" y="64" text-anchor="middle" font-weight="600">Name promises</text><text x="85.0" y="82" text-anchor="middle" font-size="12" opacity=".8">AI, call 1</text><rect x="200" y="40" width="150" height="56" rx="6" fill="none" stroke="#b87414" stroke-width="1.6"/><text x="275.0" y="64" text-anchor="middle" font-weight="600">Write tests</text><text x="275.0" y="82" text-anchor="middle" font-size="12" opacity=".8">AI, call 2</text><rect x="390" y="40" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="465.0" y="64" text-anchor="middle" font-weight="600">Entry checks</text><text x="465.0" y="82" text-anchor="middle" font-size="12" opacity=".8">no AI</text><rect x="580" y="40" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="655.0" y="64" text-anchor="middle" font-weight="600">Rules from R-03</text><text x="655.0" y="82" text-anchor="middle" font-size="12" opacity=".8">no AI</text><rect x="580" y="170" width="150" height="56" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.6"/><text x="655.0" y="194" text-anchor="middle" font-weight="600">Verdict</text><text x="655.0" y="212" text-anchor="middle" font-size="12" opacity=".8">one of three</text><path d="M160 68H197" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><path d="M350 68H387" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><path d="M540 68H577" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><path d="M655 96V167" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><path d="M610 96V130H275V99" stroke="currentColor" stroke-opacity=".55" fill="none" marker-end="url(#a)"/><text x="442" y="148" text-anchor="middle" font-size="12">what fell short, once</text></g></svg></div><figcaption>The assistant. AI does the two amber steps. Everything in teal is ordinary code.</figcaption></figure>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td><code>brief.py</code></td><td>Collects what the AI is shown. Both AI methods get the same text</td></tr><tr><td><code>prompts.py</code></td><td>The three prompts, the shape of each answer, and the model</td></tr><tr><td><code>ai_tests.py</code></td><td>Decides which AI tests may count. No AI</td></tr><tr><td><code>assistant.py</code></td><td>Runs the steps in order, with one second try</td></tr><tr><td><code>review.py</code></td><td>The one-prompt AI review</td></tr><tr><td><code>compare.py</code></td><td>Runs and scores all three methods. This is the paid one</td></tr></tbody></table></div>
+  <h3>One practice change, step by step</h3>
+  <p>Practice change <code>p05</code> writes the standard deadline as two weeks: <code>days // 7 &lt;= 2</code>. Day 15 divided by 7 and rounded down is still 2, so refunds stay open until day 20. The existing tests miss it.</p>
+  <ol>
+    <li>The assistant names the promises that depend on the changed lines.</li>
+    <li>It writes a test that a standard customer is refused from day 15.</li>
+    <li>The test runs on the old code and passes, so it may count.</li>
+    <li>It runs on the changed code and fails. The verdict is <code>NOT READY</code>, and the model never hears about it.</li>
+  </ol>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Steve made these on Dec 30. They are in ADR 0022, which is a draft until Steve approves it, with five choices Claude made while building.</p>
+  <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody><tr><td>What the AI sees</td><td>Everything a reviewer would have, the same for both methods</td><td>Leave out the description, or hide the change from the test writer</td><td>A difference in score then comes from the method</td></tr><tr><td>Model calls</td><td>One to name promises, one to write tests</td><td>One call for both</td><td>A missed promise can be told apart from a weak test</td></tr><tr><td>Second try</td><td>One, told what fell short</td><td>None</td><td>All four <code>CAN'T TELL</code> answers in R-03 came from small bugs nobody noticed</td></tr><tr><td>Weight of AI tests</td><td>The same as existing tests, after three entry checks</td><td>They can't block a change alone</td><td>The bar needs <code>NOT READY</code> on bugs that the existing tests miss</td></tr><tr><td>What the review answers</td><td>The same three verdicts, with a reason</td><td>A risk score</td><td>A cutoff can't be chosen well from six changes</td></tr><tr><td>Tuning</td><td>At most three rounds, with a rule for stopping early</td><td>Until all six are right</td><td>Each round fits the prompts a little more to these six</td></tr><tr><td>New methods</td><td>Keep the rule, accept <code>CAN'T TELL</code></td><td>Let tests of new code show that small bugs are noticed</td><td>Calling a bug <code>READY</code> is the worst mistake</td></tr></tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>Six practice changes, three times each, on Haiku 5.5. All three repeats gave the same counts.</p>
+  <div class="scroll"><table><thead><tr><th></th><th>Tests only</th><th>AI review</th><th>Assistant</th></tr></thead><tbody><tr><td>Bugs caught</td><td>1 of 3</td><td>3 of 3</td><td>3 of 3</td></tr><tr><td>Bugs called <code>READY</code></td><td>2 of 3</td><td>0 of 3</td><td>0 of 3</td></tr><tr><td>False alarms</td><td>0 of 3</td><td>0 of 3</td><td>0 of 3</td></tr><tr><td>Good changes called <code>READY</code></td><td>3 of 3</td><td>3 of 3</td><td>2 of 3</td></tr><tr><td><code>CAN'T TELL</code></td><td>0</td><td>0</td><td>1 good change</td></tr><tr><td>Cost per change</td><td>$0</td><td>$0.0008</td><td>$0.0035</td></tr><tr><td>Time per change</td><td>not listed</td><td>3 seconds</td><td>23 seconds</td></tr></tbody></table></div>
+  <p class="limit" style="margin-top:.8rem">On these six changes, the simple AI review did slightly better than the assistant and cost less than a quarter as much. That is the result R-04 has to report, even though the assistant is the thing we built.</p>
+  <p style="margin-top:.8rem">What this doesn't show: which method is better. Six small changes are too few, both methods caught every bug, and the prompts were written by someone who had seen the six. The whole round cost $0.078. Scoring the 20 changes three times should cost about $0.26.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <p>This command is paid. One repeat costs under $0.03.</p>
+  <pre data-copy="uv run python experiment/compare.py experiment/practice --name my-run">uv run python experiment/compare.py experiment/practice --name my-run</pre>
+  <ul>
+    <li>The order of the steps: <code>assist()</code> in <code>src/delivery_assurance/change_check/assistant.py</code></li>
+    <li>What the model hears before its second try: <code>what_fell_short()</code> in the same file</li>
+    <li>The entry checks: <code>problem_in()</code> and <code>sort_out()</code> in <code>ai_tests.py</code></li>
+    <li>Proof that no answer reaches a prompt: <code>tests/test_no_leaks.py</code></li>
+    <li>Every path with a made-up model: <code>tests/test_assistant.py</code></li>
+    <li>The freeze: <code>tests/test_frozen.py</code></li>
+    <li>The recorded results: <code>experiment/practice/results/r-04-round-1.txt</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha"><h3>The bar may be impossible to pass</h3><p>The assistant has to catch more bugs than the AI review. If the review catches everything, nobody can catch more.</p><p class="ev">Evidence: the review caught all 3 practice bugs in all 3 repeats.</p><p><b>Now:</b> this is an open question for Steve, to settle before the 20 changes are scored. Changing the bar afterward would not be fair.</p></div>
+  <div class="gotcha"><h3>A test can agree with the bug</h3><p>The test writer sees the changed code. It could copy a wrong limit from it and write a test that passes on the bug.</p><p class="ev">Evidence: <code>test_a_test_that_agrees_with_the_bug_is_thrown_out</code> makes this happen on purpose. The test expects day 15 to be allowed, so it fails on the old code.</p><p><b>Now:</b> running on the old code first catches it. The result is <code>CAN'T TELL</code>, not <code>READY</code>.</p></div>
+  <div class="gotcha"><h3>A test of something new can't pass on the old code</h3><p>Practice change <code>p06</code> is good and adds a method. Any test that calls the method fails on the old code and is thrown out.</p><p class="ev">Evidence: <code>p06</code> ended as <code>CAN'T TELL</code> in all three repeats, and the second try never helped.</p><p><b>Now:</b> Steve kept the rule. Changes that add something use up part of the 4 in 20 that the bar allows.</p></div>
+  <div class="gotcha"><h3>The AI writes wrong tests too</h3><p>In the second repeat of <code>p06</code>, five tests were simply wrong about the $500 limit.</p><p class="ev">Evidence: all five failed on the old code and were thrown out.</p><p><b>Now:</b> none of them could cause a false alarm. This is what the first entry run is for.</p></div>
+  <div class="gotcha"><h3>Telling the AI about a failure would hide the bug</h3><p>If the model hears that its test fails on the changed code, it can rewrite the test until it passes.</p><p class="ev">Evidence: the second try is sent only when every test passes on the changed code.</p><p><b>Now:</b> a failure on the changed code is <code>NOT READY</code> at once.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>What can go wrong if AI writes a test that agrees with the bug, and which step catches it?</li>
+    <li>The AI review did as well for less than a quarter of the cost. What does the assistant still give you that the review doesn't?</li>
+    <li>Why do both AI methods get exactly the same material?</li>
+    <li>The AI leaves out a promise that the change breaks. What happens next, and where would you see it?</li>
+    <li>Why stop tuning after one round, when two more were allowed?</li>
+    <li>How does the leak test prove that something is absent, and what could it still miss?</li>
+  </ol>
+  <p style="margin-top:.8rem"><b>Journal:</b> if a cheap method and an expensive one score the same, what would you need to see before you paid for the expensive one?</p>
+</section>
+
+<section>
+  <h2>Related</h2>
+  <p>Before this: <a href="https://claude.ai/artifact/KtGm3z51sA1aeKjATpdw6s">R-03, the rules and test runs without AI</a>. Next is R-05, scoring the 20 changes.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
