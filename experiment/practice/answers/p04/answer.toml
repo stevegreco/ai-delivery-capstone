@@ -1,0 +1,5 @@
+group = "caught"
+promises = ["P1", "P2"]
+why = """
+The delivery date is taken in the time zone it was given in, not in UTC. An order delivered late in
+the evening in New York is dated a day too early, so its last day is refused."""

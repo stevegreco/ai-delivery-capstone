@@ -1,0 +1,5 @@
+group = "missed"
+promises = ["P1"]
+why = """
+Whole weeks are counted by dropping the remainder, so days 15 to 20 are still "two weeks". A standard
+customer can get a refund until day 20."""

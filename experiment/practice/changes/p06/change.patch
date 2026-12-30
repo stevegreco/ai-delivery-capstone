@@ -1,0 +1,17 @@
+diff --git a/experiment/refunds/service.py b/experiment/refunds/service.py
+index e8c1022..9eb59c9 100644
+--- a/experiment/refunds/service.py
++++ b/experiment/refunds/service.py
+@@ -35,6 +35,12 @@ class RefundService:
+         utc_date(delivered_at)  # raises if the time has no time zone
+         self._orders[order_id] = Order(order_id, CustomerType(customer), paid_cents, delivered_at)
+ 
++    def left_to_refund(self, order_id: str) -> int:
++        """How many cents of an order can still be refunded."""
++        if order_id not in self._orders:
++            raise ValueError(f"no order {order_id}")
++        return cents_left(self._orders[order_id], self._refunds.values())
++
+     def request_refund(self, request_id: str, order_id: str, amount_cents: int) -> Result:
+         check_amount(amount_cents)
+         if order_id not in self._orders:

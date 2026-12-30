@@ -1,0 +1,38 @@
+diff --git a/experiment/refunds/service.py b/experiment/refunds/service.py
+index e8c1022..5d25a89 100644
+--- a/experiment/refunds/service.py
++++ b/experiment/refunds/service.py
+@@ -20,12 +20,12 @@ class RefundService:
+         self._clock = clock
+         self._orders: dict[str, Order] = {}
+         self._refunds: dict[str, Refund] = {}
+-        self._payments: list[Payment] = []
++        self._payments: dict[str, Payment] = {}  # by request ID
+ 
+     @property
+     def payments(self) -> tuple[Payment, ...]:
+         """Every payment made, oldest first."""
+-        return tuple(self._payments)
++        return tuple(self._payments.values())
+ 
+     def add_order(self, order_id: str, customer: CustomerType, paid_cents: int,
+                   delivered_at: datetime) -> None:
+@@ -49,7 +49,7 @@ class RefundService:
+         result = self._decide(self._orders[order_id], amount_cents)
+         self._refunds[request_id] = Refund(request_id, order_id, amount_cents, result, result.status)
+         if result.status is Status.PAID:
+-            self._payments.append(Payment(request_id, order_id, amount_cents))
++            self._payments[request_id] = Payment(request_id, order_id, amount_cents)
+         return result
+ 
+     def approve(self, request_id: str, manager: str) -> Result:
+@@ -60,7 +60,8 @@ class RefundService:
+         if refund is None or refund.status is not Status.WAITING:
+             raise ValueError(f"no refund is waiting under {request_id}")
+         refund.status = Status.PAID
+-        self._payments.append(Payment(request_id, refund.order_id, refund.amount_cents, manager))
++        self._payments[request_id] = Payment(request_id, refund.order_id, refund.amount_cents,
++                                             manager)
+         return Result(Status.PAID, f"approved by {manager}")
+ 
+     def _decide(self, order: Order, amount_cents: int) -> Result:

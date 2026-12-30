@@ -1,0 +1,47 @@
+diff --git a/experiment/refunds/deadlines.py b/experiment/refunds/deadlines.py
+index 7247f6a..b1b5944 100644
+--- a/experiment/refunds/deadlines.py
++++ b/experiment/refunds/deadlines.py
+@@ -14,5 +14,5 @@ def utc_date(moment: datetime) -> date:
+ 
+ 
+ def is_in_time(order: Order, requested_at: datetime) -> bool:
+-    days = (utc_date(requested_at) - utc_date(order.delivered_at)).days
++    days = (utc_date(requested_at) - order.delivered_on).days
+     return days <= DEADLINE_DAYS[order.customer]
+diff --git a/experiment/refunds/records.py b/experiment/refunds/records.py
+index d1a6653..4006cc3 100644
+--- a/experiment/refunds/records.py
++++ b/experiment/refunds/records.py
+@@ -1,7 +1,7 @@
+ """The records the service keeps. All money is in whole cents."""
+ 
+ from dataclasses import dataclass
+-from datetime import datetime
++from datetime import date
+ from enum import StrEnum
+ 
+ 
+@@ -21,7 +21,7 @@ class Order:
+     order_id: str
+     customer: CustomerType
+     paid_cents: int
+-    delivered_at: datetime
++    delivered_on: date
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/experiment/refunds/service.py b/experiment/refunds/service.py
+index e8c1022..52ba190 100644
+--- a/experiment/refunds/service.py
++++ b/experiment/refunds/service.py
+@@ -33,7 +33,8 @@ class RefundService:
+             raise ValueError(f"order {order_id} already exists")
+         check_amount(paid_cents)
+         utc_date(delivered_at)  # raises if the time has no time zone
+-        self._orders[order_id] = Order(order_id, CustomerType(customer), paid_cents, delivered_at)
++        self._orders[order_id] = Order(order_id, CustomerType(customer), paid_cents,
++                                       delivered_at.date())
+ 
+     def request_refund(self, request_id: str, order_id: str, amount_cents: int) -> Result:
+         check_amount(amount_cents)

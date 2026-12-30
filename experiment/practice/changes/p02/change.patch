@@ -1,0 +1,15 @@
+diff --git a/experiment/refunds/totals.py b/experiment/refunds/totals.py
+index 5c51ced..e29d2af 100644
+--- a/experiment/refunds/totals.py
++++ b/experiment/refunds/totals.py
+@@ -8,6 +8,7 @@ COUNTED = {Status.PAID, Status.WAITING}
+ 
+ 
+ def cents_left(order: Order, refunds: Iterable[Refund]) -> int:
+-    used = sum(r.amount_cents for r in refunds
+-               if r.order_id == order.order_id and r.status in COUNTED)
+-    return order.paid_cents - used
++    """What was paid for the order, less the refunds that are paid or waiting."""
++    amounts = {r.amount_cents for r in refunds
++               if r.order_id == order.order_id and r.status in COUNTED}
++    return order.paid_cents - sum(amounts)

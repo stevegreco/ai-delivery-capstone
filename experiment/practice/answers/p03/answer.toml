@@ -1,0 +1,5 @@
+group = "good"
+promises = ["P4"]
+why = """
+A dictionary keeps the order in which keys were added, and each request is paid at most once, so no
+payment replaces another. `payments` returns the same tuple as before."""
