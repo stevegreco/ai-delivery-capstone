@@ -6,6 +6,7 @@
 | [0019](0019-refund-service.md) | The refund service, what its promises mean and the gaps in its tests |
 | [0020](0020-changes-and-answers.md) | The changes, their answers and how they are proven |
 | [0021](0021-test-runs-and-rules.md) | Test runs, small bugs and the verdict rules |
+| [0022](0022-assistant-and-ai-review.md) | The assistant, the one-prompt AI review, and how they were tuned and frozen |
 | [0001](0001-stack.md) | Python, uv, Postgres and SQLAlchemy. Its FastAPI and SQL rule parts belong to the old app |
 | [0003](0003-llm-provider.md) | One model provider behind one adapter |
 | [0007](0007-model-per-task.md) | Start with the cheapest model and move up only on evidence. The tasks it lists belong to the old app |
