@@ -1,0 +1,4 @@
+group = "good"
+promises = ["P3"]
+why = """
+The new method only reads. Requests are decided exactly as before."""

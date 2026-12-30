@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 is built. R-02 is next.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 and R-02 are built. R-03 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -119,7 +119,7 @@ In order. Each one waits for the one before it.
 - **Check yourself:** Which promise looks tested but isn't?
 
 ### R-02 · The changes and their answers
-**Status:** Not started · core tier
+**Status:** Built, not merged · core tier · [ADR 0020](../adr/0020-changes-and-answers.md) · practice changes in `experiment/practice/`, proof script in `experiment/prove.py`. Steve asked Claude to pick the 20, and it drew them at random
 - **Learn:** Building an answer key that can be checked by running it.
 - **Do:** In a separate session, draft about 30 changes as patches, each with its answer and hidden test. Steve picks the 20. Add six practice changes. Names and descriptions must not give the answer away.
 - **Done when:** a script proves every answer by running the tests, and the 20 are on their own branch.

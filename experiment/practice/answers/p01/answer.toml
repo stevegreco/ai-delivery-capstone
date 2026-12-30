@@ -1,0 +1,5 @@
+group = "good"
+promises = ["P5"]
+why = """
+The comparison and the order of the two returns are both turned around, so the result is the same.
+$500.00 is still paid at once and $500.01 still waits."""

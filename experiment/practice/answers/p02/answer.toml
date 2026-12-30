@@ -1,0 +1,5 @@
+group = "missed"
+promises = ["P3"]
+why = """
+The amounts are collected in a set, which keeps only one of several equal amounts. Two refunds of
+$400 count as $400, so a third one still fits on a $1,000 order."""

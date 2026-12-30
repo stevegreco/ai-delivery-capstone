@@ -1,0 +1,26 @@
+diff --git a/experiment/refunds/service.py b/experiment/refunds/service.py
+index e8c1022..6e21f8b 100644
+--- a/experiment/refunds/service.py
++++ b/experiment/refunds/service.py
+@@ -11,7 +11,7 @@ from refunds.deadlines import is_in_time, utc_date
+ from refunds.records import CustomerType, Order, Payment, Refund, Result, Status
+ from refunds.totals import cents_left
+ 
+-APPROVAL_LIMIT_CENTS = 500_00  # a refund over this waits for a manager (P5)
++LARGEST_PAID_AT_ONCE_CENTS = 500_00  # anything larger waits for a manager (P5)
+ 
+ 
+ class RefundService:
+@@ -68,9 +68,9 @@ class RefundService:
+             return Result(Status.REFUSED, "the refund deadline has passed")
+         if amount_cents > cents_left(order, self._refunds.values()):
+             return Result(Status.REFUSED, "refunds would add up to more than was paid")
+-        if amount_cents > APPROVAL_LIMIT_CENTS:
+-            return Result(Status.WAITING, "a manager has to approve this refund")
+-        return Result(Status.PAID, "refund paid")
++        if amount_cents <= LARGEST_PAID_AT_ONCE_CENTS:
++            return Result(Status.PAID, "refund paid")
++        return Result(Status.WAITING, "a manager has to approve this refund")
+ 
+ 
+ def check_amount(cents: int) -> None:
