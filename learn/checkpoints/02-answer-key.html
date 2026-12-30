@@ -83,7 +83,7 @@ return order.paid_cents - sum(amounts)</pre>
 
 <section id="decisions">
   <h2>Decisions</h2>
-  <p>Steve made these on Dec 30. ADR 0020 records them and is waiting for his approval.</p>
+  <p>Steve made these on Dec 30. They are recorded in ADR 0020, which he accepted the same day.</p>
   <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody><tr><td>Storage</td><td>Changes and answers in two folders</td><td>One folder for each change</td><td>The assistant can be given one folder, so an answer can't leak by accident</td></tr><tr><td>Size</td><td>Small pull requests with a real purpose</td><td>Edits of a few lines</td><td>A bug on its own in a tiny patch is too easy to find</td></tr><tr><td>Spread</td><td>One or two missed bugs for each gap</td><td>No rule</td><td>The bar is 4 of 6, so one promise shouldn't decide the result</td></tr><tr><td>Proof of a good change</td><td>Its own hidden test and everyone else's</td><td>Its own hidden test only</td><td>A bug nobody noticed would count against a checker that finds it</td></tr></tbody></table></div>
 </section>
 

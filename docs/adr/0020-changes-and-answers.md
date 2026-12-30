@@ -1,6 +1,6 @@
 # ADR 0020: The changes, their answers and how they are proven
 
-- **Status:** Proposed. D1 to D4 were decided by Steve on 2026-12-30. B1 to B3 and this text wait for approval. Drafted by Claude
+- **Status:** Accepted by Steve, 2026-12-30: D1 to D4 before the build, B1 to B3 (choices Claude made while building) and this text after it. Drafted by Claude
 - **Date:** 2026-12-30
 - **Decider:** Steve Greco
 - **Issue:** R-02 ([REVISED.md](../plan/REVISED.md))

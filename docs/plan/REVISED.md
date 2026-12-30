@@ -119,7 +119,7 @@ In order. Each one waits for the one before it.
 - **Check yourself:** Which promise looks tested but isn't?
 
 ### R-02 · The changes and their answers
-**Status:** Built, not merged · core tier · [ADR 0020](../adr/0020-changes-and-answers.md), waiting for Steve's approval · practice changes in `experiment/practice/`, proof script in `experiment/prove.py`. Steve asked Claude to pick the 20, and it drew them at random
+**Status:** Built, not merged · core tier · [ADR 0020](../adr/0020-changes-and-answers.md) · practice changes in `experiment/practice/`, proof script in `experiment/prove.py`. Steve asked Claude to pick the 20, and it drew them at random
 - **Learn:** Building an answer key that can be checked by running it.
 - **Do:** In a separate session, draft about 30 changes as patches, each with its answer and hidden test. Steve picks the 20. Add six practice changes. Names and descriptions must not give the answer away.
 - **Done when:** a script proves every answer by running the tests, and the 20 are on their own branch.
