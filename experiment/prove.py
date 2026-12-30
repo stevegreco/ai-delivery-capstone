@@ -24,6 +24,7 @@ import sys
 import tempfile
 import tomllib
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,6 +34,7 @@ PROMISES = {"P1", "P2", "P3", "P4", "P5"}
 GROUPS = {"caught", "missed", "good"}
 EXISTING = "existing"
 TIME_LIMIT_SECONDS = 60
+AT_ONCE = min(6, os.cpu_count() or 1)  # each run has its own copy, so they can't affect each other
 
 
 @dataclass(frozen=True)
@@ -143,14 +145,15 @@ def prove(folder: Path) -> dict[str, list[str]]:
     before = run_tests(changes)
     if EXISTING not in before.passed:
         raise ValueError("the existing tests fail before any change")
-    results = {}
-    for change in changes:
+
+    def check(change: Change) -> list[str]:
         if banned := outside_service(change.patch):
-            results[change.id] = [f"it touches {', '.join(banned)}"]
-            continue
+            return [f"it touches {', '.join(banned)}"]
         found = [] if change.id in before.passed else ["its hidden test fails before the change"]
-        results[change.id] = found + problems(change, run_tests(changes, change.patch))
-    return results
+        return found + problems(change, run_tests(changes, change.patch))
+
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        return dict(zip([c.id for c in changes], pool.map(check, changes)))
 
 
 def main(folder: Path) -> int:
