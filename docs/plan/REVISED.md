@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 to R-03 are merged into `revised`. R-04 is built. R-05 is next.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 to R-04 are merged into `revised`. R-05 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -144,7 +144,7 @@ In order. Each one waits for the one before it.
 - **Check yourself:** Why is a timeout not `NOT READY`?
 
 ### R-04 · The assistant and the AI review
-**Status:** Built, not merged · core tier · [ADR 0022](../adr/0022-assistant-and-ai-review.md) · paid runs in `experiment/compare.py`, [practice results](../../experiment/practice/results/r-04-round-1.txt), frozen in `tests/test_frozen.py`
+**Status:** Merged into `revised` · core tier · [ADR 0022](../adr/0022-assistant-and-ai-review.md) · paid runs in `experiment/compare.py`, [practice results](../../experiment/practice/results/r-04-round-1.txt), frozen in `tests/test_frozen.py`
 - **Learn:** Letting AI produce evidence without letting it decide.
 - **Do:** Find promises at risk, write tests, and connect both to the rules. Add the one-prompt AI review. Tune on the practice changes only, then freeze the prompts and model.
 - **Done when:** all three methods run on the practice changes, a test proves that no answer, hidden test, recorded result or `experiment/GAPS.md` reaches a prompt, and the measured cost is in this plan.
