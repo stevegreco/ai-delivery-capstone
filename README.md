@@ -2,7 +2,7 @@
 
 This project asks one question about real code: **is this change safe to ship, and what proves it?** It is a learning project, so the aim is a system whose every part can be explained and defended.
 
-**Status:** the first step is a small experiment to find out whether the idea works. Its refund service is built, and the checking is not: [docs/plan/REVISED.md](docs/plan/REVISED.md).
+**Status:** the first step is a small experiment to find out whether the idea works. Its refund service, its practice changes and the checking without AI are built, and the AI part is not: [docs/plan/REVISED.md](docs/plan/REVISED.md).
 
 ## The idea
 
@@ -18,6 +18,7 @@ This project asks one question about real code: **is this change safe to ship, a
 |---|---|
 | [docs/plan/REVISED.md](docs/plan/REVISED.md) | The plan, its decisions and its issues |
 | [experiment/](experiment/PROMISES.md) | The refund service, its five promises and its tests |
+| [src/delivery_assurance/change_check/](src/delivery_assurance/change_check/) | The checker: test runs in a container, small bugs and the verdict rules |
 | [docs/adr/](docs/adr/README.md) | The decisions so far, and which still apply |
 | [src/delivery_assurance/llm/](src/delivery_assurance/llm/) | The model adapter. It logs the tokens, time and cost of every call |
 | [plugins/learning-project/](plugins/learning-project/) | The skills used to write the lessons |
@@ -31,6 +32,7 @@ cp .env.example .env                # settings; if port 5432 is taken, see the n
 uv sync                             # Python packages
 docker compose up -d --wait         # Postgres, which holds the log of model calls
 uv run pytest                       # free, and makes no model calls
+uv run python experiment/score.py experiment/practice   # checks the practice changes, about 30 seconds
 ```
 
 ## The original capstone

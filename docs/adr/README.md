@@ -5,6 +5,7 @@
 | [0018](0018-check-real-code-changes.md) | Test the idea on real code changes first |
 | [0019](0019-refund-service.md) | The refund service, what its promises mean and the gaps in its tests |
 | [0020](0020-changes-and-answers.md) | The changes, their answers and how they are proven |
+| [0021](0021-test-runs-and-rules.md) | Test runs, small bugs and the verdict rules (draft) |
 | [0001](0001-stack.md) | Python, uv, Postgres and SQLAlchemy. Its FastAPI and SQL rule parts belong to the old app |
 | [0003](0003-llm-provider.md) | One model provider behind one adapter |
 | [0007](0007-model-per-task.md) | Start with the cheapest model and move up only on evidence. The tasks it lists belong to the old app |

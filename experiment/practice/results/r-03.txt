@@ -1,0 +1,36 @@
+
+TESTS ONLY
+p01  good    READY       every test passes
+p02  missed  READY       every test passes
+p03  good    READY       every test passes
+p04  caught  NOT READY   tests.test_refunds::test_days_are_counted_in_utc fails
+p05  missed  READY       every test passes
+p06  good    READY       every test passes
+bugs caught (NOT READY)       1 of 3
+bugs missed (READY)           2 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   3 of 3
+CAN'T TELL                    0 bugs, 0 good changes
+
+FULL RULES
+p01  good    CAN'T TELL  no test noticed a small bug on a changed line: service.py:14 50000 -> 50001
+                         no test noticed a small bug on a changed line: service.py:14 50000 -> 49999
+                         no test noticed a small bug on a changed line: service.py:71 amount_cents <= LARGEST_PAID_AT_ONCE_CENTS -> amount_cents < LARGEST_PAID_AT_ONCE_CENTS
+p02  missed  CAN'T TELL  no test noticed a small bug on a changed line: totals.py:13 r.order_id == order.order_id -> r.order_id != order.order_id
+                         no test noticed a small bug on a changed line: totals.py:13 r.status in COUNTED -> r.status not in COUNTED
+p03  good    READY       every test passes, and the tests noticed the small bugs that matter
+p04  caught  NOT READY   tests.test_refunds::test_days_are_counted_in_utc fails
+p05  missed  CAN'T TELL  no test noticed a small bug on a changed line: deadlines.py:7 2 -> 3
+                         no test noticed a small bug on a changed line: deadlines.py:7 2 -> 1
+                         no test noticed a small bug on a changed line: deadlines.py:21 days // 7 <= STANDARD_WEEKS -> days // 7 < STANDARD_WEEKS
+                         no test noticed a small bug on a changed line: deadlines.py:21 7 -> 8
+                         no test noticed a small bug on a changed line: deadlines.py:21 7 -> 6
+p06  good    CAN'T TELL  no test noticed a small bug on a changed line: service.py:40 if order_id not in self._orders -> removed
+                         no test noticed a small bug on a changed line: service.py:40 order_id not in self._orders -> order_id in self._orders
+bugs caught (NOT READY)       1 of 3
+bugs missed (READY)           0 of 3
+false alarms (NOT READY)      0 of 3
+good changes passed (READY)   1 of 3
+CAN'T TELL                    2 bugs, 2 good changes
+
+6 changes, 198 small bugs, 29 seconds
