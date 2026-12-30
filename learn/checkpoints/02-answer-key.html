@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Answer Key Checkpoint</title>
+<meta name="claude:search" content="Checkpoint lesson on building an answer key that can be checked by running it: code changes with known answers, hidden tests that pass before and fail after, decisions, results, gotchas and architect questions. One reading column in a teal lesson-series style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Lesson series look. One reading column; wide tables, code and figures scroll in their own box.
+   Colours: teal accent for "how it works / ours", amber for limits and warnings. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5a6670;
+  --line: #d9dee2; --accent: #0f6f6a; --accent-soft: #e2f1ef; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8eb; --muted: #9aa6ae;
+  --line: #2c363d; --accent: #4fc2b8; --accent-soft: #173330; --warn: #f0b45a; --warn-soft: #33270f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 48rem; margin: 0 auto; padding-block: 2.5rem 4rem; display: grid; gap: 2.4rem; }
+main > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.3rem); } h2 { font-size: 1.35rem; margin-bottom: .7rem; } h3 { font-size: 1.05rem; margin: 1.3rem 0 .5rem; }
+p { margin: 0 0 .75rem; } section > :last-child { margin-bottom: 0; }
+.kicker { color: var(--accent); font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: .6rem; }
+code { font: .86em var(--mono); background: var(--accent-soft); padding: .05em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+nav.toc { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.scroll { overflow-x: auto; }
+figure { margin: .6rem 0 1rem; }
+figure svg { display: block; width: 100%; height: auto; min-width: 600px; color: var(--fg); }
+figcaption { font-size: .9rem; color: var(--muted); margin-top: .5rem; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .45rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .8rem; }
+.num { font-variant-numeric: tabular-nums; text-align: right; font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: .84rem; }
+tr.bad td { background: var(--warn-soft); }
+pre { font: .82rem/1.55 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; margin: .5rem 0 .9rem; }
+.copy { float: right; font: 500 .8rem var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 5px; padding: .25rem .6rem; cursor: pointer; margin-left: .5rem; }
+.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shows { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.limit { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: .6rem .9rem; border-radius: 0 6px 6px 0; margin-top: .6rem; }
+.oneline { font-family: var(--display); font-size: 1.2rem; line-height: 1.35; border-left: 3px solid var(--accent); padding: .2rem 0 .2rem .9rem; }
+ol, ul { margin: 0; padding-left: 1.3rem; display: grid; gap: .45rem; }
+@media (max-width: 600px) { table { font-size: 13px; } }
+</style>
+<style>.gotcha{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:.9rem 1rem;margin-bottom:.8rem}.gotcha h3{margin-top:0}.gotcha .ev{color:var(--muted);font-size:.9rem}.gotcha p:last-child{margin:0}</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Checkpoint · R-02 · Dec 30</div>
+  <h1>An answer key you can run</h1>
+  <p class="lede">R-02 wrote the code changes that the experiment will score, and a script that proves the answer to each one. After reading this you can defend how we know which changes have a bug.</p>
+  <nav class="toc" aria-label="Sections"><a href="#built">What was built</a><a href="#decisions">Decisions</a><a href="#results">Results</a><a href="#code">Code</a><a href="#gotchas">Gotchas</a><a href="#questions">Questions</a></nav>
+</header>
+
+<section id="built">
+  <h2>What was built</h2>
+  <p>A change is stored as a patch with a description, like a small pull request. Its answer and its hidden test are in a separate folder. A hidden test is one that whoever checks the change never sees.</p>
+  <figure><div class="scroll"><svg viewBox="0 0 740 235" role="img" aria-label="Before a change every test passes. After a caught bug both kinds of test fail. After a missed bug only the hidden test fails. After a good change both pass."><g font-family="IBM Plex Sans, sans-serif" fill="currentColor" font-size="13"><g font-size="12" opacity=".78" text-anchor="middle"><text x="255" y="20">Before the change</text><text x="475" y="20">After: existing tests</text><text x="645" y="20">After: hidden test</text></g><text x="10" y="60" font-weight="600">Caught bug</text><rect x="195" y="35" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="255" y="60" text-anchor="middle">all pass</text><rect x="415" y="35" width="120" height="40" rx="6" fill="none" stroke="#b87414" stroke-width="2.5"/><text x="475" y="60" text-anchor="middle">fails</text><rect x="585" y="35" width="120" height="40" rx="6" fill="none" stroke="#b87414" stroke-width="2.5"/><text x="645" y="60" text-anchor="middle">fails</text><path d="M325 55H402M396 51L402 55L396 59" stroke="currentColor" stroke-opacity=".5" fill="none"/><text x="10" y="125" font-weight="600">Missed bug</text><rect x="195" y="100" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="255" y="125" text-anchor="middle">all pass</text><rect x="415" y="100" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="475" y="125" text-anchor="middle">passes</text><rect x="585" y="100" width="120" height="40" rx="6" fill="none" stroke="#b87414" stroke-width="2.5"/><text x="645" y="125" text-anchor="middle">fails</text><path d="M325 120H402M396 116L402 120L396 124" stroke="currentColor" stroke-opacity=".5" fill="none"/><text x="10" y="190" font-weight="600">Good change</text><rect x="195" y="165" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="255" y="190" text-anchor="middle">all pass</text><rect x="415" y="165" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="475" y="190" text-anchor="middle">passes</text><rect x="585" y="165" width="120" height="40" rx="6" fill="none" stroke="#0f8f88" stroke-width="1.4"/><text x="645" y="190" text-anchor="middle">passes</text><path d="M325 185H402M396 181L402 185L396 189" stroke="currentColor" stroke-opacity=".5" fill="none"/></g></svg></div><figcaption>What has to happen for an answer to count as proven.</figcaption></figure>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody><tr><td>30 candidates</td><td>Changes with proven answers. 20 of them are used for scoring. They are on a private branch</td></tr><tr><td>6 practice changes</td><td>The assistant is tuned on these only</td></tr><tr><td><code>prove.py</code></td><td>Applies each patch to a fresh copy of the service and runs every test on it</td></tr></tbody></table></div>
+  <h3>One practice change, step by step</h3>
+  <p>Practice change <code>p02</code> is called "Tidy the refund total". It collects the refund amounts in a set before adding them up:</p>
+  <pre>amounts = {r.amount_cents for r in refunds
+           if r.order_id == order.order_id and r.status in COUNTED}
+return order.paid_cents - sum(amounts)</pre>
+  <p>A set keeps equal values only once, so two refunds of $400 count as $400. The hidden test asks for three refunds of $400 on a $1,000 order. Before the change the third is refused. After it, the third is paid and P3 is broken. The existing tests pass both times.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p>Steve made these on Dec 30. ADR 0020 records them and is waiting for his approval.</p>
+  <div class="scroll"><table><thead><tr><th>Decision</th><th>Chosen</th><th>Not taken</th><th>Why</th></tr></thead><tbody><tr><td>Storage</td><td>Changes and answers in two folders</td><td>One folder for each change</td><td>The assistant can be given one folder, so an answer can't leak by accident</td></tr><tr><td>Size</td><td>Small pull requests with a real purpose</td><td>Edits of a few lines</td><td>A bug on its own in a tiny patch is too easy to find</td></tr><tr><td>Spread</td><td>One or two missed bugs for each gap</td><td>No rule</td><td>The bar is 4 of 6, so one promise shouldn't decide the result</td></tr><tr><td>Proof of a good change</td><td>Its own hidden test and everyone else's</td><td>Its own hidden test only</td><td>A bug nobody noticed would count against a checker that finds it</td></tr></tbody></table></div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <div class="scroll"><table><thead><tr><th>Set</th><th>Caught</th><th>Missed</th><th>Good</th><th>Proven</th></tr></thead><tbody><tr><td>Practice</td><td>1</td><td>2</td><td>3</td><td>6 of 6</td></tr><tr><td>Candidates</td><td>7</td><td>10</td><td>13</td><td>30 of 30</td></tr><tr><td>The 20</td><td>4</td><td>6</td><td>10</td><td>20 of 20</td></tr></tbody></table></div>
+  <p style="margin-top:.8rem">As a second check, every changed service got the same 4,000 random series of calls as the original. All 16 good changes gave the same results and payments. All 20 bugs gave different ones at least once. The script for this wasn't kept.</p>
+  <p class="limit">What this doesn't show: whether the changes are realistic, or whether a description gives an answer away. No person has checked that.</p>
+</section>
+
+<section id="code">
+  <h2>Where it lives</h2>
+  <pre data-copy="uv run python experiment/prove.py experiment/practice">uv run python experiment/prove.py experiment/practice</pre>
+  <ul>
+    <li>What each group has to show: <code>problems()</code> in <code>experiment/prove.py</code></li>
+    <li>One run on a fresh copy: <code>run_tests()</code> in the same file</li>
+    <li>Practice changes and answers: <code>experiment/practice/</code></li>
+    <li>Proof that the script rejects wrong answers: <code>tests/test_prove.py</code></li>
+  </ul>
+</section>
+
+<section id="gotchas">
+  <h2>Gotchas</h2>
+  <div class="gotcha"><h3>Good is harder to prove than bad</h3><p>One failing test proves a bug. No number of passing tests proves that there isn't one.</p><p class="ev">Evidence: a good change has to pass every hidden test in its set, and it was also compared with the original on random calls.</p><p><b>Now:</b> we say that nothing we tried could break it, not that it is perfect.</p></div>
+  <div class="gotcha"><h3>A crash looks like a failing test</h3><p>pytest reports both as a failure. A patch with a typing mistake would have counted as a proven bug.</p><p class="ev">Evidence: <code>test_a_crash_is_not_a_failed_check</code> misspells one name in a patch, and the script refuses the answer.</p><p><b>Now:</b> only a failed check counts.</p></div>
+  <div class="gotcha"><h3>One bug can break two promises</h3><p>P1 and P2 share the code that counts days.</p><p class="ev">Evidence: practice change <code>p04</code> breaks both, and P2's test is the one that notices.</p><p><b>Now:</b> an answer can list more than one promise.</p></div>
+  <div class="gotcha"><h3>Claude picked the 20</h3><p>The plan gave that job to Steve, who asked Claude to do it. Claude had also written the changes.</p><p class="ev">Evidence: the pick is one random draw with a fixed seed, within the rules for the spread.</p><p><b>Now:</b> the record says so, and says that the pick isn't an independent check.</p></div>
+</section>
+
+<section id="questions">
+  <h2>Architect questions</h2>
+  <ol>
+    <li>Why does a hidden test have to pass before the change?</li>
+    <li>What would go wrong in the scoring if one good change had a bug that nobody noticed?</li>
+    <li>Why does a good change have to pass the hidden tests of the other changes?</li>
+    <li>Claude wrote the changes, and a Claude model will be scored on them. What does that do to the result?</li>
+    <li>What stops the assistant from seeing an answer, and which part of that depends only on people following a rule?</li>
+  </ol>
+  <p style="margin-top:.8rem"><b>Journal:</b> think of a bug you have seen in real work. Which of the three groups would it have been in?</p>
+</section>
+
+<section>
+  <h2>Related</h2>
+  <p>Before this: <a href="https://claude.ai/artifact/6TwDB8JxWGTVV76gu4FXN2">R-01, the refund service</a>. Next is R-03, the rules and test runs without AI.</p>
+</section>
+</main>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre[data-copy]')) {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(pre.dataset.copy); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+    });
+    pre.prepend(b);
+  }
+}
+</script>
+</body>
+</html>
