@@ -1,6 +1,6 @@
 # Revised plan: is this change safe to ship?
 
-**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 and R-02 are built. R-03 is next.
+**Status:** decided by Steve, Dec 29 ([ADR 0018](../adr/0018-check-real-code-changes.md)). R-01 and R-02 are merged into `revised`. R-03 is built. R-04 is next.
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
@@ -59,8 +59,10 @@ The existing tests need gaps for this to measure anything, and those gaps are wr
 | Verdict | Rule |
 |---|---|
 | `NOT READY` | An existing test fails, or a new test that passed before the change now fails |
-| `CAN'T TELL` | A promise at risk has no passing test that noticed a small bug, or a step didn't finish |
+| `CAN'T TELL` | A promise at risk has no passing test that noticed a small bug, no test noticed a small bug on a line that changed, or a step didn't finish |
 | `READY` | Everything else |
+
+The part about changed lines was added in R-03, before any scoring, because the first version let both missed practice bugs through ([ADR 0021](../adr/0021-test-runs-and-rules.md), D5).
 
 **Known weak spot:** if AI misses a promise in step 1, the rules never look at it and can wrongly say `READY`. The result lists these misses separately.
 
@@ -112,21 +114,21 @@ Practice runs come on top. R-04 measures the real token use on the practice chan
 In order. Each one waits for the one before it.
 
 ### R-01 · The refund service, its promises and its tests
-**Status:** Built, not merged · core tier · [ADR 0019](../adr/0019-refund-service.md) · [promises](../../experiment/PROMISES.md), [gaps](../../experiment/GAPS.md)
+**Status:** Merged into `revised` · core tier · [ADR 0019](../adr/0019-refund-service.md) · [promises](../../experiment/PROMISES.md), [gaps](../../experiment/GAPS.md)
 - **Learn:** Writing a promise precisely enough to test.
 - **Do:** Build the service, write down the five promises, and write existing tests with known gaps.
 - **Done when:** the tests pass, and the gaps are listed with the promise each one leaves open.
 - **Check yourself:** Which promise looks tested but isn't?
 
 ### R-02 · The changes and their answers
-**Status:** Built, not merged · core tier · [ADR 0020](../adr/0020-changes-and-answers.md) · practice changes in `experiment/practice/`, proof script in `experiment/prove.py`. Steve asked Claude to pick the 20, and it drew them at random
+**Status:** Merged into `revised` · core tier · [ADR 0020](../adr/0020-changes-and-answers.md) · practice changes in `experiment/practice/`, proof script in `experiment/prove.py`. Steve asked Claude to pick the 20, and it drew them at random
 - **Learn:** Building an answer key that can be checked by running it.
 - **Do:** In a separate session, draft about 30 changes as patches, each with its answer and hidden test. Steve picks the 20. Add six practice changes. Names and descriptions must not give the answer away.
 - **Done when:** a script proves every answer by running the tests, and the 20 are on their own branch.
 - **Check yourself:** Why does a hidden test have to pass before the change?
 
 ### R-03 · Rules and test runs, without AI
-**Status:** Not started · core tier
+**Status:** Built, not merged · core tier · [ADR 0021](../adr/0021-test-runs-and-rules.md) · checker in `src/delivery_assurance/change_check/`, scoring in `experiment/score.py`, [practice results](../../experiment/practice/results/r-03.txt)
 - **Learn:** Tying a result to an exact version of the code, and measuring whether a test can fail.
 - **Do:** Run tests in the container, generate small bugs, apply the verdict rules, and score the existing tests on the practice changes.
 - **Done when:** each verdict can be produced from made-up inputs in a test, and a run that times out gives `CAN'T TELL`.
@@ -136,7 +138,7 @@ In order. Each one waits for the one before it.
 **Status:** Not started · core tier
 - **Learn:** Letting AI produce evidence without letting it decide.
 - **Do:** Find promises at risk, write tests, and connect both to the rules. Add the one-prompt AI review. Tune on the practice changes only, then freeze the prompts and model.
-- **Done when:** all three methods run on the practice changes, a test proves that no answer, hidden test or `experiment/GAPS.md` reaches a prompt, and the measured cost is in this plan.
+- **Done when:** all three methods run on the practice changes, a test proves that no answer, hidden test, recorded result or `experiment/GAPS.md` reaches a prompt, and the measured cost is in this plan.
 - **Check yourself:** What can go wrong if AI writes a test that agrees with the bug?
 
 ### R-05 · Score it and decide

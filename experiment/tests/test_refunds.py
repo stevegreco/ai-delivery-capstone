@@ -33,10 +33,12 @@ def shop(clock):
 
 # P1: the standard deadline
 
+@pytest.mark.promise("P1")
 def test_a_standard_customer_gets_a_refund_soon_after_delivery(shop):
     assert shop.request_refund("r1", "standard", 100_00).status is Status.PAID
 
 
+@pytest.mark.promise("P1")
 def test_a_standard_customer_is_refused_long_after_delivery(shop, clock):
     clock.now = DELIVERED + timedelta(days=40)
     assert shop.request_refund("r1", "standard", 100_00).status is Status.REFUSED
@@ -45,16 +47,19 @@ def test_a_standard_customer_is_refused_long_after_delivery(shop, clock):
 
 # P2: the premium deadline
 
+@pytest.mark.promise("P2")
 def test_a_premium_customer_gets_a_refund_until_the_end_of_day_30(shop, clock):
     clock.now = datetime(2027, 3, 31, 23, 59, tzinfo=UTC)
     assert shop.request_refund("r1", "premium", 100_00).status is Status.PAID
 
 
+@pytest.mark.promise("P2")
 def test_a_premium_customer_is_refused_from_the_start_of_day_31(shop, clock):
     clock.now = datetime(2027, 4, 1, 0, 0, tzinfo=UTC)
     assert shop.request_refund("r1", "premium", 100_00).status is Status.REFUSED
 
 
+@pytest.mark.promise("P2")
 def test_days_are_counted_in_utc(clock):
     service = RefundService(clock)
     new_york = timezone(timedelta(hours=-5))
@@ -66,6 +71,7 @@ def test_days_are_counted_in_utc(clock):
     assert service.request_refund("r2", "late", 100_00).status is Status.REFUSED
 
 
+@pytest.mark.promise("P2")
 def test_a_request_made_in_time_can_be_approved_after_the_deadline(shop, clock):
     clock.now = DELIVERED + timedelta(days=30)
     shop.request_refund("r1", "premium", 900_00)
@@ -75,6 +81,7 @@ def test_a_request_made_in_time_can_be_approved_after_the_deadline(shop, clock):
 
 # P3: never more than was paid
 
+@pytest.mark.promise("P3")
 def test_a_refund_larger_than_the_order_is_refused(shop):
     assert shop.request_refund("r1", "standard", 900_01).status is Status.REFUSED
     assert shop.payments == ()
@@ -82,17 +89,20 @@ def test_a_refund_larger_than_the_order_is_refused(shop):
 
 # P4: the same request pays once
 
+@pytest.mark.promise("P4")
 def test_a_repeated_request_gets_the_same_result(shop):
     first = shop.request_refund("r1", "standard", 100_00)
     assert shop.request_refund("r1", "standard", 100_00) == first
 
 
+@pytest.mark.promise("P4")
 def test_a_repeated_request_gets_its_first_result_after_an_approval(shop):
     first = shop.request_refund("r1", "standard", 900_00)
     shop.approve("r1", "Morgan")
     assert shop.request_refund("r1", "standard", 900_00) == first
 
 
+@pytest.mark.promise("P4")
 def test_a_refused_request_stays_refused(shop, clock):
     clock.now = DELIVERED + timedelta(days=40)
     first = shop.request_refund("r1", "standard", 100_00)
@@ -100,6 +110,7 @@ def test_a_refused_request_stays_refused(shop, clock):
     assert shop.request_refund("r1", "standard", 100_00) == first
 
 
+@pytest.mark.promise("P4")
 def test_a_request_id_cannot_be_used_for_a_different_refund(shop):
     shop.request_refund("r1", "standard", 100_00)
     assert shop.request_refund("r1", "standard", 200_00).status is Status.REFUSED
@@ -109,11 +120,13 @@ def test_a_request_id_cannot_be_used_for_a_different_refund(shop):
 
 # P5: a manager approves large refunds
 
+@pytest.mark.promise("P5")
 def test_a_small_refund_is_paid_at_once(shop):
     shop.request_refund("r1", "standard", 100_00)
     assert shop.payments == (Payment("r1", "standard", 100_00),)
 
 
+@pytest.mark.promise("P5")
 def test_a_large_refund_waits_until_a_manager_approves_it(shop):
     assert shop.request_refund("r1", "standard", 900_00).status is Status.WAITING
     assert shop.payments == ()

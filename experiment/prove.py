@@ -88,7 +88,7 @@ def run_tests(changes: list[Change], patch: Path | None = None) -> Run:
         for change in changes:
             shutil.copy(change.hidden_test, tests / f"test_{change.id}.py")
 
-        (copy / "pytest.ini").write_text("[pytest]\n")
+        (copy / "pytest.ini").write_text("[pytest]\nmarkers = promise(id): the promise this test checks\n")
         report = copy / "report.xml"
         subprocess.run(
             [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
