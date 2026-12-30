@@ -1,7 +1,0 @@
-{% extends "base.html" %}
-{% from "macros.html" import page_head, go %}
-{% block title %}{{ "Not found" if error.status_code == 404 else "Error" }}{% endblock %}
-{% block content %}
-{{ page_head("Not found" if error.status_code == 404 else "Something went wrong", error.detail) }}
-<div>{{ go("Back to releases", in_project("/releases")) }}</div>
-{% endblock %}

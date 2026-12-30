@@ -1,5 +1,0 @@
-acceptance_criterion_id,requirement_id,criterion,criterion_type,status
-AC-901,REQ-901,"A refund submitted within 30 days of delivery is accepted, and a refund submitted later is rejected, for every customer.",BUSINESS,SUPERSEDED
-AC-902,REQ-901,"For a standard customer, a refund submitted within 14 days of delivery is accepted, and a refund submitted more than 14 days after delivery is rejected.",BUSINESS,APPROVED
-AC-903,REQ-901,"For a premium customer, a refund submitted within 30 days of delivery is accepted, and a refund submitted more than 30 days after delivery is rejected.",BUSINESS,APPROVED
-AC-904,REQ-902,"A partial refund larger than the remaining refundable amount is rejected.",BUSINESS,APPROVED

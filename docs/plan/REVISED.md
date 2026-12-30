@@ -4,9 +4,11 @@
 
 **Branch:** everything here goes to `revised`, one branch and PR per issue. `main` keeps the original capstone.
 
+**Cleanup (Dec 29):** Steve decided to remove the old app from this branch before R-01, instead of choosing what to remove after R-05. The model adapter, its cost log and the decision records stay. The rest is on `main` and at the tag `capstone-one-app`.
+
 ## Why
 
-The supplied data describes software that doesn't exist, so the app can only check records about tests. All 183 tests share one expected result, and every evidence link is a placeholder. No rule can tell whether a test would catch a bug.
+The supplied data describes software that doesn't exist, so the original app can only check records about tests. All 183 tests share one expected result, and every evidence link is a placeholder. No rule can tell whether a test would catch a bug.
 
 The revised project asks one question about real code: **is this change safe to ship, and what proves it?**
 
@@ -146,7 +148,7 @@ In order. Each one waits for the one before it.
 
 ## If it works
 
-These get planned after R-05, not before: one page per change, a check on the pull request, turning production failures into promises, and which parts of the current app to remove.
+These get planned after R-05, not before: one page per change, a check on the pull request, turning production failures into promises, and whether any part of the original app is worth bringing back.
 
 ## Limits
 

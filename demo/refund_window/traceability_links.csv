@@ -1,4 +1,0 @@
-link_id,requirement_id,acceptance_criterion_id,test_case_id,link_type,status
-TR-901,REQ-901,AC-901,TC-901,VERIFIES,ACTIVE
-TR-902,REQ-901,AC-901,TC-902,VERIFIES,ACTIVE
-TR-903,REQ-902,AC-904,TC-903,VERIFIES,ACTIVE

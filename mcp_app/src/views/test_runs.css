@@ -1,5 +1,0 @@
-.test-run-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--ds-primitives-space-1) var(--ds-primitives-space-3); }
-.test-run-facts dt { color: var(--ds-semantic-color-foreground-muted); }
-.test-run-facts dd { margin: 0; overflow-wrap: anywhere; }
-.test-run-list { padding-inline-start: var(--ds-primitives-space-4); }

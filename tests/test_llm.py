@@ -16,7 +16,6 @@ from anthropic.types import ThinkingBlock, ToolUseBlock
 from dotenv import load_dotenv
 from sqlalchemy import delete, select
 
-from delivery_assurance import models
 from delivery_assurance.db import get_engine
 from delivery_assurance.llm import (Attachment, LLMRefusal, MalformedOutput, ToolOutput, ToolSpec, complete,
                                     converse, eval_run, judge_options, trace)
@@ -234,11 +233,6 @@ def test_only_the_adapter_imports_anthropic():
             if any(n.split(".")[0] == "anthropic" for n in names):
                 offenders.append(path.relative_to(SRC).as_posix())
     assert set(offenders) == {"llm/claude.py"}
-
-
-def test_usage_log_is_not_dropped_by_rebuild():
-    """rebuild-db drops everything in models.Base; llm_call must not be in it."""
-    assert "llm_call" not in models.Base.metadata.tables
 
 
 @pytest.mark.live

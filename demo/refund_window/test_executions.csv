@@ -1,4 +1,0 @@
-execution_id,test_case_id,release,environment,executed_at,outcome,duration_seconds,build_id,evidence_uri
-EX-901,TC-901,D27.01,QA,2026-12-01T09:00,PASS,12,build-9001,evidence://EX-901
-EX-902,TC-902,D27.01,QA,2026-12-01T09:05,PASS,11,build-9001,evidence://EX-902
-EX-903,TC-903,D27.01,QA,2026-12-01T09:10,PASS,14,build-9001,evidence://EX-903

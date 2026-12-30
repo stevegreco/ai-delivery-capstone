@@ -1,4 +1,0 @@
-test_case_id,requirement_id,domain,title,test_type,preconditions,steps,expected_result,automation_status,status,owner
-TC-901,REQ-901,refunds,Refund on day 20 is accepted,POSITIVE,A delivered order for a standard customer,1. Submit a refund 20 days after delivery,The refund is accepted.,AUTOMATED,ACTIVE,Refunds QA
-TC-902,REQ-901,refunds,API refuses a refund on day 31,BOUNDARY,A delivered order for a standard customer,1. Submit a refund through the refund API 31 days after delivery,The refund is rejected.,AUTOMATED,ACTIVE,Refunds QA
-TC-903,REQ-902,refunds,Partial refund above the remaining amount is rejected,NEGATIVE,An order that is already partly refunded,1. Submit a partial refund above the remaining refundable amount,The refund is rejected.,AUTOMATED,ACTIVE,Refunds QA
